@@ -434,8 +434,8 @@ CREATE TABLE `Dimensions` (
   PRIMARY KEY (`Code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `DimensionSetUp`;
-CREATE TABLE `DimensionSetUp` (
+DROP TABLE IF EXISTS `dimensionsetup`;
+CREATE TABLE `dimensionsetup` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `Dimension_type` VARCHAR(100) NULL,
   PRIMARY KEY (`id`)
@@ -1485,7 +1485,7 @@ ALTER TABLE `FixedAssetsLine` ADD INDEX(`documentno`);
 
 -- Foreign keys
 ALTER TABLE `audittrail` ADD CONSTRAINT `audittrail_ibfk_1` FOREIGN KEY (`userid`) REFERENCES `www_users` (`userid`);
-ALTER TABLE `Dimensions` ADD CONSTRAINT `FK_Dimensions_DimensionSetUp` FOREIGN KEY (`id`) REFERENCES `DimensionSetUp` (`id`);
+ALTER TABLE `Dimensions` ADD CONSTRAINT `FK_Dimensions_DimensionSetUp` FOREIGN KEY (`id`) REFERENCES `dimensionsetup` (`id`);
 ALTER TABLE `FixedAssetsLine` ADD CONSTRAINT `FK_FixedAssetsLine_AssetsHeader` FOREIGN KEY (`documentno`) REFERENCES `AssetsHeader` (`documentno`);
 ALTER TABLE `Generalledger` ADD CONSTRAINT `FK_Generalledger_acct` FOREIGN KEY (`accountcode`) REFERENCES `acct` (`accno`);
 ALTER TABLE `Generalledger` ADD CONSTRAINT `FK_Generalledger_acct1` FOREIGN KEY (`balaccountcode`) REFERENCES `acct` (`accno`);
