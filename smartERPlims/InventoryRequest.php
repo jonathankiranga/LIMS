@@ -143,7 +143,7 @@ while ($storeRow = DB_fetch_array($stores)) {
 }
 echo '</select></div><div class="col-md-4"><label>Required date</label><input class="form-control" type="date" name="required_date" value="' . ir_h(isset($_POST['required_date']) ? $_POST['required_date'] : '') . '"></div></div>';
 echo '<div class="form-group"><label>Purpose / justification</label><textarea class="form-control" name="purpose" rows="3" required>' . ir_h(isset($_POST['purpose']) ? $_POST['purpose'] : '') . '</textarea></div>';
-echo '<div class="table-responsive"><table class="table table-bordered" id="inventory-request-lines"><thead><tr><th>Stock item</th><th>Quantity</th></tr></thead><tbody>';
+echo '<div class="table-responsive"><table class="table table-bordered" id="inventory-request-lines"><thead><tr><th>Stock item</th><th>Store / tank</th><th>Quantity</th></tr></thead><tbody>';
 for ($i = 0; $i < 8; $i++) {
     $selectedCode = isset($_POST['itemcode'][$i]) ? $_POST['itemcode'][$i] : '';
     $selectedQty = isset($_POST['quantity'][$i]) ? $_POST['quantity'][$i] : '';
