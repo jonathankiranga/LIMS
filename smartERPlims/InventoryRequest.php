@@ -13,7 +13,9 @@ function ir_h($value) {
 }
 
 $message = '';
-if (isset($_POST['submit_request'])) {
+if (isset($_POST['submit_request']) && (!isset($_POST['FormID']) || !hash_equals((string)$_SESSION['FormID'], (string)$_POST['FormID']))) {
+    $message = 'Your session validation has expired. Reload the page and try again.';
+} elseif (isset($_POST['submit_request'])) {
     $requester = isset($_SESSION['UserID']) ? trim($_SESSION['UserID']) : '';
     $store = isset($_POST['store_code']) ? trim($_POST['store_code']) : '';
     $purpose = isset($_POST['purpose']) ? trim($_POST['purpose']) : '';
