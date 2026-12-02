@@ -20,6 +20,7 @@ if (isset($_POST['submit_request'])) {
     $requiredDate = isset($_POST['required_date']) ? trim($_POST['required_date']) : '';
     $items = (isset($_POST['itemcode']) && is_array($_POST['itemcode'])) ? $_POST['itemcode'] : array();
     $quantities = (isset($_POST['quantity']) && is_array($_POST['quantity'])) ? $_POST['quantity'] : array();
+    $locations = (isset($_POST['location_code']) && is_array($_POST['location_code'])) ? $_POST['location_code'] : array();
 
     if ($requester === '' || $store === '' || $purpose === '' || count($items) === 0) {
         $message = 'Complete the store, purpose and at least one item.';
@@ -35,6 +36,7 @@ if (isset($_POST['submit_request'])) {
             foreach ($items as $index => $rawCode) {
                 $code = trim((string)$rawCode);
                 $qty = isset($quantities[$index]) ? (float)$quantities[$index] : 0;
+                $lineLocation = isset($locations[$index]) && trim((string)$locations[$index]) !== '' ? trim((string)$locations[$index]) : $store;
                 if ($code === '' || $qty <= 0 || !is_finite($qty)) {
                     continue;
                 }
@@ -53,8 +55,24 @@ if (isset($_POST['submit_request'])) {
                     $message = 'One selected item is no longer active in the stock catalogue.';
                     break;
                 }
+                $tankCheck = DB_query("SELECT COUNT(*) FROM productionunit WHERE itemcode='" . ir_escape($code) . "'", $db);
+                $tankCountRow = DB_fetch_row($tankCheck);
+                if ((int)$tankCountRow[0] > 0) {
+                    $locationCheck = DB_query("SELECT tankname FROM productionunit WHERE itemcode='" . ir_escape($code) . "' AND tankname='" . ir_escape($lineLocation) . "'", $db);
+                    if (!DB_fetch_row($locationCheck)) {
+                        $message = 'Select a tank assigned to the selected item.';
+                        break;
+                    }
+                } else {
+                    $locationCheck = DB_query("SELECT code FROM stores WHERE code='" . ir_escape($lineLocation) . "'", $db);
+                    if (!DB_fetch_row($locationCheck)) {
+                        $message = 'Select a valid store for each stock item.';
+                        break;
+                    }
+                }
                 $cleanLines[] = array(
                     'itemcode' => $item['itemcode'],
+                    'location_code' => $lineLocation,
                     'description' => $item['descrip'],
                     'unit_code' => $item['units'],
                     'part_per_unit' => ((float)$item['partperunit'] > 0 ? (float)$item['partperunit'] : 1),
@@ -90,9 +108,9 @@ if (isset($_POST['submit_request'])) {
                     foreach ($cleanLines as $line) {
                         $lineNo++;
                         $lineSql = "INSERT INTO inventoryrequestline
-                            (request_id, line_no, itemcode, item_description, unit_code, part_per_unit, requested_qty)
+                            (request_id, line_no, itemcode, location_code, item_description, unit_code, part_per_unit, requested_qty)
                             VALUES (" . $requestId . ", " . $lineNo . ",
-                            '" . ir_escape($line['itemcode']) . "', '" . ir_escape($line['description']) . "',
+                            '" . ir_escape($line['itemcode']) . "', '" . ir_escape($line['location_code']) . "', '" . ir_escape($line['description']) . "',
                             '" . ir_escape($line['unit_code']) . "', " . (float)$line['part_per_unit'] . ",
                             " . (float)$line['quantity'] . ")";
                         DB_query($lineSql, $db);
@@ -129,11 +147,23 @@ echo '<div class="table-responsive"><table class="table table-bordered" id="inve
 for ($i = 0; $i < 8; $i++) {
     $selectedCode = isset($_POST['itemcode'][$i]) ? $_POST['itemcode'][$i] : '';
     $selectedQty = isset($_POST['quantity'][$i]) ? $_POST['quantity'][$i] : '';
+    $selectedLocation = isset($_POST['location_code'][$i]) ? $_POST['location_code'][$i] : '';
     echo '<tr><td><select class="form-control" name="itemcode[]"><option value="">Select catalogue item</option>';
     $itemsResult = DB_query("SELECT itemcode, descrip FROM stockmaster WHERE COALESCE(inactive,0)=0 ORDER BY descrip", $db);
     while ($stockRow = DB_fetch_array($itemsResult)) {
         $selected = ($selectedCode === $stockRow['itemcode']) ? ' selected' : '';
         echo '<option value="' . ir_h($stockRow['itemcode']) . '"' . $selected . '>' . ir_h($stockRow['descrip']) . ' (' . ir_h($stockRow['itemcode']) . ')</option>';
+    }
+    echo '</select></td><td><select class="form-control" name="location_code[]"><option value="">Use request store</option>';
+    $locationOptions = DB_query("SELECT code AS location_code, Storename AS location_name FROM stores ORDER BY Storename", $db);
+    while ($locationRow = DB_fetch_array($locationOptions)) {
+        $selected = ($selectedLocation === $locationRow['location_code']) ? ' selected' : '';
+        echo '<option value="' . ir_h($locationRow['location_code']) . '"' . $selected . '>' . ir_h($locationRow['location_name']) . '</option>';
+    }
+    $tankOptions = DB_query("SELECT DISTINCT tankname AS location_code, tankname AS location_name FROM productionunit ORDER BY tankname", $db);
+    while ($tankRow = DB_fetch_array($tankOptions)) {
+        $selected = ($selectedLocation === $tankRow['location_code']) ? ' selected' : '';
+        echo '<option value="' . ir_h($tankRow['location_code']) . '"' . $selected . '>Tank: ' . ir_h($tankRow['location_name']) . '</option>';
     }
     echo '</select></td><td><input class="form-control" type="number" min="0.0001" step="0.0001" name="quantity[]" value="' . ir_h($selectedQty) . '"></td></tr>';
 }
