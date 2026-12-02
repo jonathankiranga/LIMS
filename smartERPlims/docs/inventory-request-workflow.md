@@ -1,35 +1,29 @@
 # Inventory / reagent request workflow
 
-## Scope agreed
-- Requests may contain active items already registered in `stockmaster` only.
-- The existing approval process is to be reused.
-- A request may be fulfilled by stock issue, purchasing, or a combination of both.
-- Existing ERP stock, purchase-order, RFQ and GRN posting routines remain authoritative.
-- New database table and column names are lowercase.
+## Agreed scope
+- Users request active items already registered in `stockmaster`; no catalogue creation.
+- Existing approval conventions are reused.
+- A request can be fulfilled by stock issue, purchasing, or both.
+- Existing ERP stock ledger, FIFO/batch/serial, RFQ/PO and GRN routines remain authoritative.
+- All newly introduced table and column names are lowercase.
 
-## Migration
-Apply `smartERPlims/sql/create_inventory_request_tables.sql` only after backing up the database. It creates:
-- `inventoryrequestheader`: request ownership, store, purpose, dates and approval state.
-- `inventoryrequestline`: requested/available/approved/issued/purchased/received quantities and links to existing fulfilment documents.
+## Files
+- `sql/create_inventory_request_tables.sql`: additive schema migration.
+- `InventoryRequest.php`: submit requests and view the current user's recent requests.
+- `ApproveInventoryRequests.php`: review, approve or reject pending requests.
 
-The migration deliberately does not add foreign keys to legacy ERP tables because their key definitions and storage engines vary across installations. The line-to-header relationship is enforced by a foreign key within the new tables.
+## Approval behaviour
+Approval records the approver and calculates a stock-ledger balance snapshot for the request's selected store. It splits each line into a planned issue quantity and a purchase shortage. The balance is not reserved: it must be rechecked at actual issue posting. Approval does not create a type-40 issue document, post a ledger movement, create an RFQ or create a purchase order.
 
-## Important integration rules
-1. Do not create stock ledger entries when a request is submitted or approved.
-2. Calculate availability from `stockledger` for the selected item and store; do not trust `stockmaster.averagestock`.
-3. Recheck stock inside the issue-posting transaction immediately before posting.
-4. Use existing type-40 stock issue and FIFO/batch/serial routines for actual issues.
-5. Pass shortages to the existing procurement/RFQ/PO workflow. Do not fabricate supplier, price, currency or purchasing data.
-6. Persist the linked issue/RFQ/PO document references and enforce one-time fulfilment to prevent duplicate postings.
-7. Keep request approval distinct from the existing type-40 issue authorisation. A request must be approved before issue or procurement hand-off.
-8. Do not expose direct SQL writes to the browser; all writes must be server-side, validated and protected by the ERP session/FormID conventions.
+## Deployment steps
+1. Back up the database and apply the SQL migration in a test database.
+2. Copy the two PHP pages into the SmartERPlims application directory.
+3. Register both pages in Page Security and grant access to the appropriate requester and approver roles.
+4. Add menu links only after the security tokens are assigned.
+5. Test request submission, duplicate item prevention, inactive items, approval, rejection, no stock, partial stock, concurrent approvals and database rollback.
 
-## Current implementation status
-This branch contains the additive schema migration and integration contract only. The PHP workflow pages and posting adapters are not yet implemented. This is intentional: the existing type-40 page has an approval/posting split, and the purchasing process has mandatory supplier, pricing and RFQ details. Those paths must be integrated and tested before enabling the workflow in a live ERP.
+## Known integration boundary
+The PHP pages establish request capture and approval only. The issue and procurement fulfilment adapters remain separate work. This is deliberate: issue posting must use the existing FIFO/batch/serial-aware type-40 process, while procurement requires the ERP's supplier, price, currency, RFQ and PO details. No automated stock posting or purchasing is enabled by these pages.
 
-## Deployment
-1. Back up the database.
-2. Review the migration and run it in a test database first.
-3. Implement and test the PHP request, approval and fulfilment pages against the target installation.
-4. Test mixed fulfilment, partial receipts, rejected requests, insufficient stock at posting, duplicate submissions, and rollback behaviour.
-5. Only then deploy the PHP pages and migration to production.
+## Stock balance limitation
+The approval snapshot uses the existing stock ledger by item and store. Tank-managed stock uses the separate production/tank balance path in the legacy application and must be integrated with that path before tank items are approved for automated issue allocation.
