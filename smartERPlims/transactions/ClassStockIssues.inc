@@ -279,18 +279,19 @@ function Getitems($itemcode,$qty,$uom,$sp=0,$batchrowid=0){
                 . '<td>%s</td>'
                 . '<td>%s</td>'
                 . '<td>%s</td>'
-                . '<td><input type="text" name="quantity['.$line_no.']" value="'.$qty.'" size="5" readonly="readonly" /></td>'
-                . '<td><select name="location['.$line_no.']"  onchange="ReloadForm(prodform.refresh)">%s</select></td>'
-                . '<td><input type="text" class="number cell" readonly="readonly" value="'.$stockbalance.'"  size="8"/></td>'
                 . '<td>%s</td>'
-                . '<td><input type="text" class="number cell" readonly="readonly" value="'.$baseamount.'"  size="8"/></td>'
+                . '<td><input type="text" name="quantity['.$line_no.']" value="'.$qty.'" size="5" readonly="readonly" /></td>'
+                . '<td><select name="location['.$line_no.']" onchange="ReloadForm(prodform.refresh)">%s</select></td>'
+                . '<td><input type="text" class="number cell" readonly="readonly" value="'.$stockbalance.'" size="8"/></td>'
+                . '<td>%s</td>'
+                . '<td><input type="text" class="number cell" readonly="readonly" value="'.$baseamount.'" size="8"/></td>'
                 . '<td class="number cell"><input type="text" class="number" name="netamount['.$line_no.']" value="'.number_format($netamount,2).'" readonly="readonly" size="8"/></td>'
                 . '<td class="number cell"><input type="text" class="number" name="vatamount['.$line_no.']" value="'.number_format($vatamount,2).'" readonly="readonly" size="8"/></td>'
                 . '<td class="number cell"><input type="text" class="number" name="grossamount['.$line_no.']" value="'.number_format($grossamount,2).'" readonly="readonly" size="8"/></td>'
-                . '</tr>',$ID,$BC,$NAME,$qty,$serialDisplay,trim($stocklist['barcode']),trim($stocklist['stockname']),$this->MakeStoreTankForItem($ID,$line_no),getGriduom($line_no,$UOM ));
+                . '</tr>',$ID,$BC,$NAME,$qty,$ID,$BC,$NAME,$serialDisplay,$this->MakeStoreTankForItem($ID,$line_no),getGriduom($line_no,$UOM ));
            }
             
-              $this->htmltable .= sprintf('<tfoot><tr><td colspan="10"><td class="number cell">%s</td></tr></tfoot>',number_format($runningnettotal,2));
+              $this->htmltable .= sprintf('<tfoot><tr><td colspan="11" class="text-right">Total</td><td class="number cell">%s</td></tr></tfoot>',number_format($runningnettotal,2));
               
               $_SESSION['hideOrShow']=($this->tankStore=='')?"button":"submit";
               $_SESSION['htmltable']=$this->htmltable;
