@@ -76,13 +76,59 @@ include('includes/header.inc');
  }elseif(isset($_POST['refresh']) or !isset($_POST['submit'])){
  
 $pge = htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8');
-echo '<div class="centre">';
-echo '<form autocomplete="off"action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8') .'" method="post" id="salesform">';
+echo '<div class="container-fluid stock-issues-page">';
+echo '<form autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8') .'" method="post" id="salesform" class="stock-issues-form">';
 echo '<input type="hidden" name="FormID" value="'. $_SESSION['FormID'] .'" />';
 
 ?>
 
 <style>
+.stock-issues-page {
+    width: 100%;
+    padding: 12px 15px;
+    text-align: left;
+}
+.stock-issues-form {
+    width: 100%;
+    margin: 0;
+}
+.stock-issues-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+    align-items: start;
+    gap: 18px;
+    width: 100%;
+}
+.stock-issues-main,
+.stock-issues-sidebar {
+    min-width: 0;
+    align-self: start;
+}
+.stock-issues-grid-wrap {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: visible;
+}
+.stock-issues-grid {
+    width: 100%;
+    min-width: 1050px;
+    margin: 0;
+}
+.stock-issues-sidebar table {
+    width: 100%;
+    margin-bottom: 18px;
+}
+.stock-issues-sidebar input,
+.stock-issues-sidebar select {
+    max-width: 100%;
+}
+.stock-issues-sidebar .posfinder {
+    max-height: 420px;
+    overflow: auto;
+}
+.stock-issues-sidebar #myStockTable {
+    width: 100%;
+}
 .serial-badge {
     display: inline-block;
     padding: 2px 8px;
@@ -98,13 +144,24 @@ echo '<input type="hidden" name="FormID" value="'. $_SESSION['FormID'] .'" />';
     color: #999;
     font-size: 11px;
 }
+@media (max-width: 1100px) {
+    .stock-issues-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
 </style>
-<table class="table-condensed table-responsive-small"><tr><td valign="top"><?php DisplayPOS($POSclass); ?></td><td valign="top" >
-            <table class="table-condensed table-responsive-small"><tr><td valign="top"><?php Entry(); ?></td></tr><tr><td valign="top"><?php getstocklist(); ?><td></tr></table>
-</td></tr></table>
+<div class="stock-issues-layout">
+    <div class="stock-issues-main">
+        <?php DisplayPOS($POSclass); ?>
+    </div>
+    <div class="stock-issues-sidebar">
+        <?php Entry(); ?>
+        <?php getstocklist(); ?>
+    </div>
+</div>
 
 <?php
-echo '</div></form>';
+echo '</form></div>';
  }
  
  
@@ -206,16 +263,19 @@ echo '<tr><td>Employee ID</td>'
    . '</table>';
 
 
-    echo '<table class="table table-bordered table-condensed table-responsive">'
+    echo '<div class="stock-issues-grid-wrap"><table class="table table-bordered table-condensed stock-issues-grid">'
         . '<thead><tr>'
         . '<th><label>Item code</label></th>'
-        . '<th><label>Description</label></th>'
+        . '<th><label>Barcode</label></th>'
+        . '<th><label>Description</label></th>
         . '<th><label>Serial No</label></th>'
         . '<th><label>No Units</label></th>'
         . '<th><label>STORE/TANK</label></th>'
         . '<th><label>BALANCE</label></th>'
         . '<th><label>Unit Descrip</label></th>'
         . '<th><label>Unit Cost</label></th>'
+        . '<th><label>Net Amount</label></th>'
+        . '<th><label>VAT Amount</label></th>'
         . '<th><label>Total Cost</label></th>'
         . '</tr>'
         . '</thead>';
@@ -223,7 +283,7 @@ echo '<tr><td>Employee ID</td>'
      
   echo $_SESSION['htmltable'];
         
-  echo '</table><table><tr><td>
+  echo '</table></div><table><tr><td>
 	<input type="submit" name="refresh" value="'. _('Re-Calculate').'" /></td><td>
  	<input type="'.$_SESSION['hideOrShow'].'" name="submit" value="'._('Save Item Request').'" /></td>
         </table>';  
