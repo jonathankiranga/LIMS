@@ -1,5 +1,5 @@
-DROP TABLE IF EXISTS `Accountsetup`;
-CREATE TABLE `Accountsetup` (
+DROP TABLE IF EXISTS `accountsetup`;
+CREATE TABLE `accountsetup` (
   `salesfrom` CHAR(10) NOT NULL,
   `salesto` CHAR(10) NOT NULL,
   `stockfrom` CHAR(10) NOT NULL,
@@ -54,8 +54,8 @@ CREATE TABLE `arpostinggroups` (
   PRIMARY KEY (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `AssetsHeader`;
-CREATE TABLE `AssetsHeader` (
+DROP TABLE IF EXISTS `assetsheader`;
+CREATE TABLE `assetsheader` (
   `documenttype` INT NOT NULL,
   `documentno` VARCHAR(20) NOT NULL,
   `docdate` DATETIME NULL,
@@ -89,8 +89,8 @@ CREATE TABLE `audittrail` (
   `querystring` LONGTEXT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `BankAccounts`;
-CREATE TABLE `BankAccounts` (
+DROP TABLE IF EXISTS `bankaccounts`;
+CREATE TABLE `bankaccounts` (
   `PKey` INT NOT NULL AUTO_INCREMENT,
   `accountcode` CHAR(10) NULL,
   `bankName` VARCHAR(50) NOT NULL,
@@ -111,8 +111,8 @@ CREATE TABLE `BankAccounts` (
   PRIMARY KEY (`PKey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `BankReconciliation`;
-CREATE TABLE `BankReconciliation` (
+DROP TABLE IF EXISTS `bankreconciliation`;
+CREATE TABLE `bankreconciliation` (
   `PKey` INT NOT NULL AUTO_INCREMENT,
   `StatementNo` CHAR(10) NULL,
   `bankcode` CHAR(10) NULL,
@@ -121,8 +121,8 @@ CREATE TABLE `BankReconciliation` (
   PRIMARY KEY (`PKey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `BankTransactions`;
-CREATE TABLE `BankTransactions` (
+DROP TABLE IF EXISTS `banktransactions`;
+CREATE TABLE `banktransactions` (
   `bankcode` CHAR(10) NOT NULL,
   `DocDate` DATE NOT NULL,
   `doctype` INT NULL,
@@ -148,8 +148,8 @@ CREATE TABLE `billofmaterial` (
   PRIMARY KEY (`parent_itemcode`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `BOM_items`;
-CREATE TABLE `BOM_items` (
+DROP TABLE IF EXISTS `bom_items`;
+CREATE TABLE `bom_items` (
   `parent_itemcode` CHAR(20) NOT NULL,
   `sequence` INT NULL,
   `itemcode` CHAR(20) NOT NULL,
@@ -158,8 +158,8 @@ CREATE TABLE `BOM_items` (
   `qty` DOUBLE NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `Budgets`;
-CREATE TABLE `Budgets` (
+DROP TABLE IF EXISTS `budgets`;
+CREATE TABLE `budgets` (
   `periodno` INT NOT NULL,
   `dimecode` CHAR(10) NOT NULL,
   `amount` DECIMAL(18,0) NOT NULL,
@@ -179,8 +179,8 @@ CREATE TABLE `buffertable` (
   `TABLE` LONGTEXT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `Commision`;
-CREATE TABLE `Commision` (
+DROP TABLE IF EXISTS `commision`;
+CREATE TABLE `commision` (
   `rownumber` INT NULL,
   `commisionabove` DOUBLE NULL,
   `commisionbelow` DOUBLE NULL,
@@ -222,8 +222,8 @@ CREATE TABLE `config` (
   PRIMARY KEY (`confname`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `Containers`;
-CREATE TABLE `Containers` (
+DROP TABLE IF EXISTS `containers`;
+CREATE TABLE `containers` (
   `itemcode` VARCHAR(20) NOT NULL,
   `ContainerCode` VARCHAR(10) NULL,
   `ContainerQTY` INT NULL
@@ -314,8 +314,8 @@ CREATE TABLE `currencies` (
   PRIMARY KEY (`currabrev`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `CustomerStatement`;
-CREATE TABLE `CustomerStatement` (
+DROP TABLE IF EXISTS `customerstatement`;
+CREATE TABLE `customerstatement` (
   `Date` DATE NOT NULL,
   `Documentno` CHAR(20) NOT NULL,
   `Documenttype` INT NOT NULL,
@@ -328,8 +328,8 @@ CREATE TABLE `CustomerStatement` (
   `Datewhenpaid` DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `CustomerVisits`;
-CREATE TABLE `CustomerVisits` (
+DROP TABLE IF EXISTS `customervisits`;
+CREATE TABLE `customervisits` (
   `itemcode` VARCHAR(20) NOT NULL,
   `lastcompleted` DATE NOT NULL,
   `today` DATE NOT NULL,
@@ -423,8 +423,8 @@ CREATE TABLE `debtorsledger` (
   PRIMARY KEY (`pkey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `Dimensions`;
-CREATE TABLE `Dimensions` (
+DROP TABLE IF EXISTS `dimensions`;
+CREATE TABLE `dimensions` (
   `id` INT NOT NULL,
   `Code` CHAR(10) NOT NULL,
   `Dimension` VARCHAR(100) NULL,
@@ -441,8 +441,8 @@ CREATE TABLE `dimensionsetup` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `Discouts`;
-CREATE TABLE `Discouts` (
+DROP TABLE IF EXISTS `discouts`;
+CREATE TABLE `discouts` (
   `Rate` FLOAT NOT NULL,
   `QTY` DOUBLE NOT NULL,
   `rowid` INT NOT NULL AUTO_INCREMENT,
@@ -463,16 +463,16 @@ CREATE TABLE `emailsettings` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `EmployeeProductionRates`;
-CREATE TABLE `EmployeeProductionRates` (
+DROP TABLE IF EXISTS `employeeproductionrates`;
+CREATE TABLE `employeeproductionrates` (
   `StaffID` VARCHAR(10) NOT NULL,
   `StockID` VARCHAR(50) NOT NULL,
   `Rate` DOUBLE NOT NULL,
   `UOM` VARCHAR(10) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `EnterbillHeaders`;
-CREATE TABLE `EnterbillHeaders` (
+DROP TABLE IF EXISTS `enterbillheaders`;
+CREATE TABLE `enterbillheaders` (
   `date` DATE NULL,
   `documenttype` INT NULL,
   `documentno` CHAR(20) NULL,
@@ -482,8 +482,8 @@ CREATE TABLE `EnterbillHeaders` (
   `VendorID` VARCHAR(20) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `EnterbillsLines`;
-CREATE TABLE `EnterbillsLines` (
+DROP TABLE IF EXISTS `enterbillslines`;
+CREATE TABLE `enterbillslines` (
   `documenttype` INT NULL,
   `documentno` CHAR(20) NULL,
   `journalno` CHAR(20) NULL,
@@ -499,8 +499,8 @@ CREATE TABLE `fellowships` (
   PRIMARY KEY (`pkey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `FinancialPeriods`;
-CREATE TABLE `FinancialPeriods` (
+DROP TABLE IF EXISTS `financialperiods`;
+CREATE TABLE `financialperiods` (
   `start_date` DATE NOT NULL,
   `end_date` DATE NOT NULL,
   `Name` VARCHAR(20) NOT NULL,
@@ -553,8 +553,8 @@ CREATE TABLE `fixedassets` (
   PRIMARY KEY (`assetid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `FixedAssetsLine`;
-CREATE TABLE `FixedAssetsLine` (
+DROP TABLE IF EXISTS `fixedassetsline`;
+CREATE TABLE `fixedassetsline` (
   `entryno` BIGINT NOT NULL AUTO_INCREMENT,
   `documenttype` INT NOT NULL,
   `docdate` DATETIME NOT NULL,
@@ -610,8 +610,8 @@ CREATE TABLE `fixedassettrans` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `Generalledger`;
-CREATE TABLE `Generalledger` (
+DROP TABLE IF EXISTS `generalledger`;
+CREATE TABLE `generalledger` (
   `rowid` BIGINT NOT NULL AUTO_INCREMENT,
   `journalno` VARCHAR(20) NOT NULL,
   `Docdate` DATETIME NOT NULL,
@@ -648,8 +648,8 @@ CREATE TABLE `geocode_param` (
   PRIMARY KEY (`geocodeid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `GLpostinggroup`;
-CREATE TABLE `GLpostinggroup` (
+DROP TABLE IF EXISTS `glpostinggroup`;
+CREATE TABLE `glpostinggroup` (
   `code` CHAR(20) NOT NULL,
   `defaultgl_vat` CHAR(20) NULL,
   `vatcategory` CHAR(1) NULL,
@@ -672,8 +672,8 @@ CREATE TABLE `inventorypostinggroup` (
   PRIMARY KEY (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `JournalEntries`;
-CREATE TABLE `JournalEntries` (
+DROP TABLE IF EXISTS `journalentries`;
+CREATE TABLE `journalentries` (
   `Docdate` DATE NOT NULL,
   `JournalNo` CHAR(20) NOT NULL,
   `Account` CHAR(20) NOT NULL,
@@ -687,8 +687,8 @@ CREATE TABLE `JournalEntries` (
   `narration` VARCHAR(50) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `LaboratoryStandards`;
-CREATE TABLE `LaboratoryStandards` (
+DROP TABLE IF EXISTS `laboratorystandards`;
+CREATE TABLE `laboratorystandards` (
   `itemcode` CHAR(20) NOT NULL,
   `ParameterID` VARCHAR(10) NULL,
   `Parameter` VARCHAR(100) NULL,
@@ -701,8 +701,8 @@ CREATE TABLE `LaboratoryStandards` (
   `NoStandardlimit` TINYINT(1) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `LabPostingDetail`;
-CREATE TABLE `LabPostingDetail` (
+DROP TABLE IF EXISTS `labpostingdetail`;
+CREATE TABLE `labpostingdetail` (
   `DocumentNo` VARCHAR(20) NOT NULL,
   `SampleID` VARCHAR(20) NOT NULL,
   `SampleTypeID` VARCHAR(20) NOT NULL,
@@ -715,8 +715,8 @@ CREATE TABLE `LabPostingDetail` (
   `lastdatetime` DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `Member`;
-CREATE TABLE `Member` (
+DROP TABLE IF EXISTS `member`;
+CREATE TABLE `member` (
   `type` CHAR(1) NULL,
   `istaff` INT NULL,
   `cleared` TINYINT(1) NULL,
@@ -766,15 +766,15 @@ CREATE TABLE `Member` (
   PRIMARY KEY (`pkey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `naturalElements`;
-CREATE TABLE `naturalElements` (
+DROP TABLE IF EXISTS `naturalelements`;
+CREATE TABLE `naturalelements` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `name` CHAR(10) NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `NewActivity`;
-CREATE TABLE `NewActivity` (
+DROP TABLE IF EXISTS `newactivity`;
+CREATE TABLE `newactivity` (
   `pkey` INT NOT NULL AUTO_INCREMENT,
   `ActivityOwner` VARCHAR(20) NULL,
   `Activityname` LONGTEXT NULL,
@@ -795,8 +795,8 @@ CREATE TABLE `NewActivity` (
   PRIMARY KEY (`pkey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `NewContacts`;
-CREATE TABLE `NewContacts` (
+DROP TABLE IF EXISTS `newcontacts`;
+CREATE TABLE `newcontacts` (
   `company` LONGTEXT NULL,
   `postcode` LONGTEXT NULL,
   `city` CHAR(20) NULL,
@@ -821,8 +821,8 @@ CREATE TABLE `NewContacts` (
   PRIMARY KEY (`pkey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `PaymentsAllocation`;
-CREATE TABLE `PaymentsAllocation` (
+DROP TABLE IF EXISTS `paymentsallocation`;
+CREATE TABLE `paymentsallocation` (
   `itemcode` VARCHAR(20) NOT NULL,
   `date` DATE NOT NULL,
   `invoiceno` CHAR(20) NOT NULL,
@@ -898,8 +898,8 @@ CREATE TABLE `postinggroups` (
   PRIMARY KEY (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `PriceList`;
-CREATE TABLE `PriceList` (
+DROP TABLE IF EXISTS `pricelist`;
+CREATE TABLE `pricelist` (
   `customerCode` VARCHAR(20) NOT NULL,
   `stockcode` VARCHAR(20) NULL,
   `approved` TINYINT(1) NULL,
@@ -913,8 +913,8 @@ CREATE TABLE `PriceList` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `ProdcutionMasterLine`;
-CREATE TABLE `ProdcutionMasterLine` (
+DROP TABLE IF EXISTS `prodcutionmasterline`;
+CREATE TABLE `prodcutionmasterline` (
   `Batchno` VARCHAR(20) NOT NULL,
   `itemcode` VARCHAR(10) NOT NULL,
   `qty` DOUBLE NOT NULL,
@@ -929,8 +929,8 @@ CREATE TABLE `productionconfig` (
   `rawmatid` VARCHAR(5) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `productionEmployee`;
-CREATE TABLE `productionEmployee` (
+DROP TABLE IF EXISTS `productionemployee`;
+CREATE TABLE `productionemployee` (
   `istaff` INT NULL,
   `pinno` CHAR(20) NULL,
   `code` VARCHAR(10) NULL,
@@ -958,8 +958,8 @@ CREATE TABLE `productionEmployee` (
   PRIMARY KEY (`pkey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `productionManager`;
-CREATE TABLE `productionManager` (
+DROP TABLE IF EXISTS `productionmanager`;
+CREATE TABLE `productionmanager` (
   `istaff` INT NULL,
   `pinno` CHAR(20) NULL,
   `code` VARCHAR(10) NULL,
@@ -987,8 +987,8 @@ CREATE TABLE `productionManager` (
   PRIMARY KEY (`pkey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `ProductionMaster`;
-CREATE TABLE `ProductionMaster` (
+DROP TABLE IF EXISTS `productionmaster`;
+CREATE TABLE `productionmaster` (
   `Batchno` VARCHAR(20) NULL,
   `date` DATETIME NULL,
   `userid` VARCHAR(50) NULL,
@@ -1005,15 +1005,15 @@ CREATE TABLE `ProductionMaster` (
   `SalesHeader` VARCHAR(20) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `ProductionRates`;
-CREATE TABLE `ProductionRates` (
+DROP TABLE IF EXISTS `productionrates`;
+CREATE TABLE `productionrates` (
   `LabourID` VARCHAR(10) NOT NULL,
   `LabourDescription` VARCHAR(50) NOT NULL,
   `Rate` DOUBLE NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `ProductionUnit`;
-CREATE TABLE `ProductionUnit` (
+DROP TABLE IF EXISTS `productionunit`;
+CREATE TABLE `productionunit` (
   `itemcode` CHAR(20) NOT NULL,
   `capacity` DOUBLE NOT NULL,
   `tankname` CHAR(30) NOT NULL,
@@ -1025,8 +1025,8 @@ CREATE TABLE `ProductionUnit` (
   PRIMARY KEY (`tankname`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `PurchaseHeader`;
-CREATE TABLE `PurchaseHeader` (
+DROP TABLE IF EXISTS `purchaseheader`;
+CREATE TABLE `purchaseheader` (
   `documenttype` INT NOT NULL,
   `documentno` VARCHAR(20) NOT NULL,
   `docdate` DATETIME NULL,
@@ -1054,8 +1054,8 @@ CREATE TABLE `PurchaseHeader` (
   PRIMARY KEY (`entryno`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `PurchaseLine`;
-CREATE TABLE `PurchaseLine` (
+DROP TABLE IF EXISTS `purchaseline`;
+CREATE TABLE `purchaseline` (
   `entryno` BIGINT NOT NULL AUTO_INCREMENT,
   `documenttype` INT NOT NULL,
   `docdate` DATETIME NOT NULL,
@@ -1103,8 +1103,8 @@ CREATE TABLE `receiptheader` (
   `currency` CHAR(10) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `ReceiptsAllocation`;
-CREATE TABLE `ReceiptsAllocation` (
+DROP TABLE IF EXISTS `receiptsallocation`;
+CREATE TABLE `receiptsallocation` (
   `itemcode` VARCHAR(20) NOT NULL,
   `date` DATE NOT NULL,
   `invoiceno` CHAR(20) NOT NULL,
@@ -1119,8 +1119,8 @@ CREATE TABLE `ReceiptsAllocation` (
 
 
 
-DROP TABLE IF EXISTS `SalesHeader`;
-CREATE TABLE `SalesHeader` (
+DROP TABLE IF EXISTS `salesheader`;
+CREATE TABLE `salesheader` (
   `documenttype` INT NOT NULL,
   `documentno` VARCHAR(20) NOT NULL,
   `docdate` DATETIME NULL,
@@ -1152,8 +1152,8 @@ CREATE TABLE `SalesHeader` (
   PRIMARY KEY (`entryno`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `SalesLine`;
-CREATE TABLE `SalesLine` (
+DROP TABLE IF EXISTS `salesline`;
+CREATE TABLE `salesline` (
   `entryno` BIGINT NOT NULL AUTO_INCREMENT,
   `documenttype` INT NOT NULL,
   `docdate` DATETIME NOT NULL,
@@ -1334,8 +1334,8 @@ CREATE TABLE `stockmaster` (
   PRIMARY KEY (`pkey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `StockRegister`;
-CREATE TABLE `StockRegister` (
+DROP TABLE IF EXISTS `stockregister`;
+CREATE TABLE `stockregister` (
   `itemcode` CHAR(20) NULL,
   `StockIn` DOUBLE NULL,
   `cost` DOUBLE NULL,
@@ -1348,15 +1348,15 @@ CREATE TABLE `StockRegister` (
   PRIMARY KEY (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `Stores`;
-CREATE TABLE `Stores` (
+DROP TABLE IF EXISTS `stores`;
+CREATE TABLE `stores` (
   `code` CHAR(10) NOT NULL,
   `Storename` VARCHAR(50) NULL,
   PRIMARY KEY (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `SupplierStatement`;
-CREATE TABLE `SupplierStatement` (
+DROP TABLE IF EXISTS `supplierstatement`;
+CREATE TABLE `supplierstatement` (
   `Date` DATE NOT NULL,
   `Documentno` CHAR(20) NOT NULL,
   `Documenttype` INT NOT NULL,
@@ -1410,8 +1410,8 @@ CREATE TABLE `tanktrans` (
   PRIMARY KEY (`index`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `Tasks`;
-CREATE TABLE `Tasks` (
+DROP TABLE IF EXISTS `tasks`;
+CREATE TABLE `tasks` (
   `pkey` INT NOT NULL AUTO_INCREMENT,
   `userid` VARCHAR(20) NULL,
   `datecreated` DATETIME NULL,
@@ -1478,20 +1478,20 @@ CREATE TABLE `www_users` (
 
 -- Unique indexes
 ALTER TABLE `acct` ADD UNIQUE KEY `IX_acct` (`accno`);
-ALTER TABLE `Dimensions` ADD UNIQUE KEY `IX_Dimensions` (`id`, `Code`);
-ALTER TABLE `ProductionMaster` ADD UNIQUE KEY `IX_ProductionMaster` (`Batchno`);
-ALTER TABLE `AssetsHeader` ADD INDEX(`documentno`);
-ALTER TABLE `FixedAssetsLine` ADD INDEX(`documentno`);
+ALTER TABLE `dimensions` ADD UNIQUE KEY `IX_Dimensions` (`id`, `Code`);
+ALTER TABLE `productionmaster` ADD UNIQUE KEY `IX_ProductionMaster` (`Batchno`);
+ALTER TABLE `assetsheader` ADD INDEX(`documentno`);
+ALTER TABLE `fixedassetsline` ADD INDEX(`documentno`);
 
 -- Foreign keys
 ALTER TABLE `audittrail` ADD CONSTRAINT `audittrail_ibfk_1` FOREIGN KEY (`userid`) REFERENCES `www_users` (`userid`);
-ALTER TABLE `Dimensions` ADD CONSTRAINT `FK_Dimensions_DimensionSetUp` FOREIGN KEY (`id`) REFERENCES `dimensionsetup` (`id`);
-ALTER TABLE `FixedAssetsLine` ADD CONSTRAINT `FK_FixedAssetsLine_AssetsHeader` FOREIGN KEY (`documentno`) REFERENCES `AssetsHeader` (`documentno`);
-ALTER TABLE `Generalledger` ADD CONSTRAINT `FK_Generalledger_acct` FOREIGN KEY (`accountcode`) REFERENCES `acct` (`accno`);
-ALTER TABLE `Generalledger` ADD CONSTRAINT `FK_Generalledger_acct1` FOREIGN KEY (`balaccountcode`) REFERENCES `acct` (`accno`);
-ALTER TABLE `Generalledger` ADD CONSTRAINT `FK_Generalledger_currencies` FOREIGN KEY (`currencycode`) REFERENCES `currencies` (`currabrev`);
-ALTER TABLE `ProdcutionMasterLine` ADD CONSTRAINT `FK_ProdcutionMasterLine_ProductionMaster` FOREIGN KEY (`Batchno`) REFERENCES `ProductionMaster` (`Batchno`);
-ALTER TABLE `PurchaseLine` ADD CONSTRAINT `FK_PurchaseLine_PurchaseHeader` FOREIGN KEY (`documentno`) REFERENCES `PurchaseHeader` (`documentno`);
+ALTER TABLE `dimensions` ADD CONSTRAINT `FK_Dimensions_DimensionSetUp` FOREIGN KEY (`id`) REFERENCES `dimensionsetup` (`id`);
+ALTER TABLE `fixedassetsline` ADD CONSTRAINT `FK_FixedAssetsLine_AssetsHeader` FOREIGN KEY (`documentno`) REFERENCES `assetsheader` (`documentno`);
+ALTER TABLE `generalledger` ADD CONSTRAINT `FK_Generalledger_acct` FOREIGN KEY (`accountcode`) REFERENCES `acct` (`accno`);
+ALTER TABLE `generalledger` ADD CONSTRAINT `FK_Generalledger_acct1` FOREIGN KEY (`balaccountcode`) REFERENCES `acct` (`accno`);
+ALTER TABLE `generalledger` ADD CONSTRAINT `FK_Generalledger_currencies` FOREIGN KEY (`currencycode`) REFERENCES `currencies` (`currabrev`);
+ALTER TABLE `prodcutionmasterline` ADD CONSTRAINT `FK_ProdcutionMasterLine_ProductionMaster` FOREIGN KEY (`Batchno`) REFERENCES `productionmaster` (`Batchno`);
+ALTER TABLE `purchaseline` ADD CONSTRAINT `FK_PurchaseLine_PurchaseHeader` FOREIGN KEY (`documentno`) REFERENCES `purchaseheader` (`documentno`);
 ALTER TABLE `reportcolumns` ADD CONSTRAINT `reportcolumns_ibfk_1` FOREIGN KEY (`reportid`) REFERENCES `reportheaders` (`reportid`);
 ALTER TABLE `securitygroups` ADD CONSTRAINT `securitygroups_secroleid_fk` FOREIGN KEY (`secroleid`) REFERENCES `securityroles` (`secroleid`);
 ALTER TABLE `securitygroups` ADD CONSTRAINT `securitygroups_tokenid_fk` FOREIGN KEY (`tokenid`) REFERENCES `securitytokens` (`tokenid`);
