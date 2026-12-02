@@ -66,3 +66,14 @@ CREATE TABLE IF NOT EXISTS inventoryrequestline (
         AND part_per_unit > 0
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Reuse the existing page-security tokens rather than granting broad access.
+-- Requesters inherit the current stock-issue page permission.
+-- Approvers inherit the current stock-issue approval page permission.
+INSERT IGNORE INTO scripts (script, pagesecurity, description)
+SELECT 'InventoryRequest.php', pagesecurity, 'Submit reagent and inventory requests'
+FROM scripts WHERE script='StockConsuptionIssues.php';
+
+INSERT IGNORE INTO scripts (script, pagesecurity, description)
+SELECT 'ApproveInventoryRequests.php', pagesecurity, 'Approve reagent and inventory requests'
+FROM scripts WHERE script='ApproveStcokissues.php';
