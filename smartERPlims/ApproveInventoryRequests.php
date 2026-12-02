@@ -42,16 +42,26 @@ if (isset($_POST['approve_request']) || isset($_POST['reject_request'])) {
                 $message = 'Request ' . $header['request_no'] . ' rejected.';
             }
         } else {
-            $lines = DB_query("SELECT line_id, itemcode, requested_qty FROM inventoryrequestline
+            $lines = DB_query("SELECT line_id, itemcode, location_code, requested_qty FROM inventoryrequestline
                 WHERE request_id=" . $requestId . " ORDER BY line_no FOR UPDATE", $db);
             $failed = false;
             while ($line = DB_fetch_array($lines)) {
                 // Availability is a snapshot only. Stock is checked again at issue posting.
-                $balanceResult = DB_query("SELECT
-                    COALESCE(SUM(fulqty * partperunit),0) + COALESCE(SUM(loosqty),0) AS balance
-                    FROM stockledger
-                    WHERE itemcode='" . ira_escape($line['itemcode']) . "'
-                      AND store='" . ira_escape($header['store_code']) . "'", $db);
+                $tankCheck = DB_query("SELECT COUNT(*) FROM productionunit
+                    WHERE itemcode='" . ira_escape($line['itemcode']) . "'", $db);
+                $tankCountRow = DB_fetch_row($tankCheck);
+                if ((int)$tankCountRow[0] > 0) {
+                    $balanceResult = DB_query("SELECT COALESCE(SUM(units),0) AS balance
+                        FROM tanktrans
+                        WHERE itemcode='" . ira_escape($line['itemcode']) . "'
+                          AND tankname='" . ira_escape($line['location_code']) . "'", $db);
+                } else {
+                    $balanceResult = DB_query("SELECT
+                        COALESCE(SUM(fulqty * partperunit),0) + COALESCE(SUM(loosqty),0) AS balance
+                        FROM stockledger
+                        WHERE itemcode='" . ira_escape($line['itemcode']) . "'
+                          AND store='" . ira_escape($line['location_code']) . "'", $db);
+                }
                 $balanceRow = DB_fetch_array($balanceResult);
                 $available = max(0, (float)$balanceRow['balance']);
                 $requested = (float)$line['requested_qty'];
@@ -108,12 +118,12 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
             ' &nbsp; <strong>Department:</strong> ' . ira_h($header['department']) .
             ' &nbsp; <strong>Store:</strong> ' . ira_h($header['store_code']) . '</p>';
         echo '<p><strong>Purpose:</strong> ' . nl2br(ira_h($header['purpose'])) . '</p>';
-        echo '<table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Requested</th><th>Available snapshot</th><th>Planned issue</th><th>Purchase shortage</th></tr></thead><tbody>';
-        $lines = DB_query("SELECT itemcode, item_description, requested_qty, available_qty, issue_qty, purchase_qty
+        echo '<table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Store / tank</th><th>Requested</th><th>Available snapshot</th><th>Planned issue</th><th>Purchase shortage</th></tr></thead><tbody>';
+        $lines = DB_query("SELECT itemcode, item_description, location_code, requested_qty, available_qty, issue_qty, purchase_qty
             FROM inventoryrequestline WHERE request_id=" . $requestId . " ORDER BY line_no", $db);
         while ($line = DB_fetch_array($lines)) {
             echo '<tr><td>' . ira_h($line['itemcode']) . '</td><td>' . ira_h($line['item_description']) .
-                '</td><td>' . ira_h($line['requested_qty']) . '</td><td>' . ira_h($line['available_qty']) .
+                '</td><td>' . ira_h($line['location_code']) . '</td><td>' . ira_h($line['requested_qty']) . '</td><td>' . ira_h($line['available_qty']) .
                 '</td><td>' . ira_h($line['issue_qty']) . '</td><td>' . ira_h($line['purchase_qty']) . '</td></tr>';
         }
         echo '</tbody></table>';
