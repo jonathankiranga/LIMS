@@ -2167,13 +2167,13 @@ CREATE TABLE `www_users` (
 
 -- Dump completed on 2026-03-24 11:54:59
 
-ALTER TABLE `Tasks`
+ALTER TABLE `tasks`
   ADD COLUMN `lastalert` DATETIME NULL DEFAULT NULL
   COMMENT 'Timestamp of last follow-up alert sent';
 
 CREATE INDEX idx_tasks_lastalert ON `Tasks` (`lastalert`);
 
-CREATE TABLE RecurringActivities (
+CREATE TABLE recurringactivities (
   id INT AUTO_INCREMENT PRIMARY KEY,
   task_id INT NOT NULL,
   every_n INT NOT NULL DEFAULT 1,          -- interval size
@@ -2183,7 +2183,7 @@ CREATE TABLE RecurringActivities (
   next_run DATETIME NOT NULL,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_rec_task FOREIGN KEY (task_id) REFERENCES Tasks(pkey)
+  CONSTRAINT fk_rec_task FOREIGN KEY (task_id) REFERENCES tasks(pkey)
 );
 
 --
