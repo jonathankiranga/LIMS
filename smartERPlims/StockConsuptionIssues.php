@@ -267,7 +267,7 @@ echo '<tr><td>Employee ID</td>'
         . '<thead><tr>'
         . '<th><label>Item code</label></th>'
         . '<th><label>Barcode</label></th>'
-        . '<th><label>Description</label></th>
+        . '<th><label>Description</label></th>'
         . '<th><label>Serial No</label></th>'
         . '<th><label>No Units</label></th>'
         . '<th><label>STORE/TANK</label></th>'
