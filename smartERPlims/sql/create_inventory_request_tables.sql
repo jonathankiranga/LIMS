@@ -12,15 +12,8 @@ CREATE TABLE IF NOT EXISTS inventoryrequestheader (
     store_code VARCHAR(20) NOT NULL,
     purpose TEXT NOT NULL,
     required_date DATE NULL,
-    status ENUM(
-        'draft',
-        'pending',
-        'approved',
-        'rejected',
-        'partially_fulfilled',
-        'fulfilled',
-        'cancelled'
-    ) NOT NULL DEFAULT 'draft',
+    status ENUM('draft','pending','approved','rejected','partially_fulfilled','fulfilled','cancelled')
+        NOT NULL DEFAULT 'draft',
     approved_by VARCHAR(50) NULL,
     approved_at DATETIME NULL,
     rejected_by VARCHAR(50) NULL,
@@ -46,20 +39,15 @@ CREATE TABLE IF NOT EXISTS inventoryrequestline (
     requested_qty DECIMAL(18,4) NOT NULL,
     available_qty DECIMAL(18,4) NOT NULL DEFAULT 0,
     approved_qty DECIMAL(18,4) NOT NULL DEFAULT 0,
+    issue_qty DECIMAL(18,4) NOT NULL DEFAULT 0,
     issued_qty DECIMAL(18,4) NOT NULL DEFAULT 0,
     purchase_qty DECIMAL(18,4) NOT NULL DEFAULT 0,
     received_qty DECIMAL(18,4) NOT NULL DEFAULT 0,
     issue_documentno VARCHAR(30) NULL,
     rfq_id BIGINT UNSIGNED NULL,
     purchase_documentno VARCHAR(30) NULL,
-    fulfilment_status ENUM(
-        'pending',
-        'ready_to_issue',
-        'ready_to_purchase',
-        'partially_fulfilled',
-        'fulfilled',
-        'cancelled'
-    ) NOT NULL DEFAULT 'pending',
+    fulfilment_status ENUM('pending','ready_to_issue','ready_to_purchase','partially_fulfilled','fulfilled','cancelled')
+        NOT NULL DEFAULT 'pending',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (line_id),
@@ -69,17 +57,12 @@ CREATE TABLE IF NOT EXISTS inventoryrequestline (
     KEY idx_inventoryrequestline_issue_document (issue_documentno),
     KEY idx_inventoryrequestline_rfq (rfq_id),
     KEY idx_inventoryrequestline_purchase_document (purchase_documentno),
-    CONSTRAINT fk_inventoryrequestline_header
-        FOREIGN KEY (request_id)
-        REFERENCES inventoryrequestheader (request_id)
-        ON DELETE CASCADE,
+    CONSTRAINT fk_inventoryrequestline_header FOREIGN KEY (request_id)
+        REFERENCES inventoryrequestheader (request_id) ON DELETE CASCADE,
     CONSTRAINT chk_inventoryrequestline_requested_qty CHECK (requested_qty > 0),
     CONSTRAINT chk_inventoryrequestline_quantities CHECK (
-        available_qty >= 0
-        AND approved_qty >= 0
-        AND issued_qty >= 0
-        AND purchase_qty >= 0
-        AND received_qty >= 0
+        available_qty >= 0 AND approved_qty >= 0 AND issue_qty >= 0
+        AND issued_qty >= 0 AND purchase_qty >= 0 AND received_qty >= 0
         AND part_per_unit > 0
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
