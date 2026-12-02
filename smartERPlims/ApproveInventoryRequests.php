@@ -13,7 +13,9 @@ function ira_h($value) {
 }
 
 $message = '';
-if (isset($_POST['approve_request']) || isset($_POST['reject_request'])) {
+if ((isset($_POST['approve_request']) || isset($_POST['reject_request'])) && (!isset($_POST['FormID']) || !hash_equals((string)$_SESSION['FormID'], (string)$_POST['FormID']))) {
+    $message = 'Your session validation has expired. Reload the page and try again.';
+} elseif (isset($_POST['approve_request']) || isset($_POST['reject_request'])) {
     $requestId = isset($_POST['request_id']) ? (int)$_POST['request_id'] : 0;
     if ($requestId <= 0) {
         $message = 'Invalid request selected.';
