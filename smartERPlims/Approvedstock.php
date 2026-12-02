@@ -116,20 +116,20 @@ echo '</div></div></form>';
  
 
 
-$SQL="Select  
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` 
-      from `salesheader` 
-      where `SalesHeader`.`documenttype`='40' and 
-      (`SalesHeader`.`released` is null or `SalesHeader`.`released`=0)
-     order by `SalesHeader`.`docdate` desc";
+$SQL = "SELECT
+        `salesheader`.`documentno`,
+        `salesheader`.`docdate`,
+        `salesheader`.`oderdate`,
+        `salesheader`.`duedate`,
+        `salesheader`.`customercode`,
+        `salesheader`.`customername`,
+        `salesheader`.`currencycode`,
+        `salesheader`.`status`,
+        `salesheader`.`userid`
+    FROM `salesheader`
+    WHERE `salesheader`.`documenttype` = '40'
+      AND (`salesheader`.`released` IS NULL OR `salesheader`.`released` = 0)
+    ORDER BY `salesheader`.`docdate` DESC";
     $Result=DB_query($SQL,$db);
            
     Echo '<BR/><DIV class="table-responsive">'
