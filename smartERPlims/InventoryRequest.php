@@ -99,13 +99,14 @@ if (isset($_POST['submit_request']) && (!isset($_POST['FormID']) || !hash_equals
                     '" . ir_escape($purpose) . "', " .
                     ($requiredDate === '' ? "NULL" : "'" . ir_escape($requiredDate) . "'") . ", 'pending')";
                 DB_query($headerSql, $db);
-                $requestIdResult = DB_query(
+                $insertFailed = DB_error_no($db) > 0;
+                $requestIdResult = $insertFailed ? false : DB_query(
                     "SELECT request_id FROM inventoryrequestheader WHERE request_no='" . ir_escape($requestNo) . "'",
                     $db
                 );
-                $requestIdRow = DB_fetch_row($requestIdResult);
+                $requestIdRow = $requestIdResult ? DB_fetch_row($requestIdResult) : false;
                 $requestId = isset($requestIdRow[0]) ? (int)$requestIdRow[0] : 0;
-                if ($requestId > 0) {
+                if ($requestId > 0 && !$insertFailed) {
                     $lineNo = 0;
                     foreach ($cleanLines as $line) {
                         $lineNo++;
@@ -116,9 +117,13 @@ if (isset($_POST['submit_request']) && (!isset($_POST['FormID']) || !hash_equals
                             '" . ir_escape($line['unit_code']) . "', " . (float)$line['part_per_unit'] . ",
                             " . (float)$line['quantity'] . ")";
                         DB_query($lineSql, $db);
+                        if (DB_error_no($db) > 0) {
+                            $insertFailed = true;
+                            break;
+                        }
                     }
                 }
-                if ($requestId <= 0 || DB_error_no($db) > 0) {
+                if ($requestId <= 0 || $insertFailed || DB_error_no($db) > 0) {
                     DB_Txn_Rollback($db);
                     $message = 'The request could not be saved. No stock has been moved.';
                 } else {
