@@ -54,7 +54,7 @@ if($somedetails==0 AND $_SESSION['DocumentPicking']==false and $invoicerrors==0)
     $journal         = GetNextTransNo(0,$db);
     
     $sql=array();
-    $sql[]="INSERT INTO `salesheader``
+    $sql[]="INSERT INTO `salesheader`
            (documenttype
            ,documentno
            ,docdate

@@ -21,7 +21,7 @@ $PeriodNo = GetPeriod($_POST['date'],$db,true);
 
 $sql=array();
 
-$sql[]="INSERT INTO `salesheader``
+$sql[]="INSERT INTO `salesheader`
            (documenttype
            ,documentno
            ,docdate

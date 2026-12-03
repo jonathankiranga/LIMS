@@ -35,7 +35,7 @@ $SQL="select
       ,`salesheader`.`status`
       ,`salesheader`.`userid` ,
       sum(salesline.`invoiceamount`) as OrderValue
-      from `salesheader`` join `salesline` on `salesheader`.`documentno`=salesline.`documentno` 
+      from `salesheader` join `salesline` on `salesheader`.`documentno`=salesline.`documentno` 
       where `salesheader`.`documenttype`='10'  ".    
         (isset($_POST['CustomerID'])?" and `salesheader`.`customercode`='".$_POST['CustomerID']."'":'')."
       group by 

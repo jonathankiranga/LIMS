@@ -62,7 +62,7 @@ $discount     = (float)($_POST['DiscountPercent'] ?? 0);
 
 // build SQL
 $sql[] = sprintf(
-    "INSERT INTO `salesheader`` (
+    "INSERT INTO `salesheader` (
         documenttype, documentno, docdate, oderdate, duedate,
         customercode, customername, yourreference, coa_documentno,
         postinggroup, currencycode, salespersoncode, status,

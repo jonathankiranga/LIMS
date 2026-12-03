@@ -23,7 +23,7 @@ $SQL="select
       ,`debtors`.phone
       ,`debtors`.contact
       ,`salesheader`.`yourreference`
-      from `salesheader`` join `salesline` on 
+      from `salesheader` join `salesline` on 
       `salesheader`.`documentno`=salesline.`documentno` 
       join debtors on `salesheader`.`customercode`=debtors.itemcode
       where `salesheader`.`documenttype`='32' 
@@ -68,7 +68,7 @@ $SQL="select
       ,salesheader.`documenttype`
       ,salesline.vatrate
       ,salesline.`totalchargedcontainers`
-  FROM `salesheader`` join `salesline` 
+  FROM `salesheader` join `salesline` 
         on salesheader.documentno=salesline.documentno 
         and salesheader.documenttype=salesline.documenttype and salesheader.documenttype=32
         join stockmaster on stockmaster.itemcode=salesline.code
@@ -138,7 +138,7 @@ $SQL="select
       ,`salesheader`.`status`
       ,`salesheader`.`userid` ,
       sum(salesline.`invoiceamount`) as OrderValue
-      from `salesheader`` join `salesline` on 
+      from `salesheader` join `salesline` on 
       `salesheader`.`documentno`=salesline.`documentno` 
       where `salesheader`.`documenttype`='32' 
        group by 

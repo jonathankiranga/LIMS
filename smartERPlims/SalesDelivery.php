@@ -34,7 +34,7 @@ $SQL="SELECT
       ,`salesheader`.`status`
       ,`salesheader`.`userid` 
       ,sum(salesline.`invoiceamount`) as OrderValue
-      from `salesheader`` 
+      from `salesheader` 
       join `salesline` on `salesheader`.`documentno`=salesline.`documentno` 
       where `salesheader`.`documenttype`='1' ". (isset($_POST['CustomerID'])?" "
         . " and `salesheader`.`customercode`='".$_POST['CustomerID']."'":' and `salesheader`.`released`=1')."

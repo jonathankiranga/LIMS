@@ -22,7 +22,7 @@ $SQL="select
       ,`salesheader`.`status`
       ,`salesheader`.`userid` ,
       sum(salesline.`invoiceamount`) as OrderValue
-      from `salesheader`` 
+      from `salesheader` 
       join `salesline` on `salesheader`.`documentno`=salesline.`documentno` 
       where `salesheader`.`documenttype`='1' 
       and `salesheader`.`released`=1 and `salesheader`.`status`=2

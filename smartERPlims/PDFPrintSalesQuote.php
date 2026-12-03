@@ -269,7 +269,7 @@ if(isset($_GET['No'])){
            ,salesheader.`locationcode` as BankCode
            ,salesheader.paymentterms
            ,`picture`
-        from `salesheader`` 
+        from `salesheader` 
         left join `salesline` on `salesheader`.`documentno`=salesline.`documentno` 
         left join debtors on `salesheader`.`customercode`=debtors.itemcode
         left join `salesrepsinfo` on `salesrepsinfo`.code=`salesheader`.`salespersoncode`
@@ -303,7 +303,7 @@ if(isset($_GET['No'])){
     // Get line items and calculate maxTAT, including discount
     // Note: LineDiscountPercent column should be added to SalesLine table:
     // ALTER TABLE `salesline`` ADD COLUMN LineDiscountPercent DECIMAL(5,2) DEFAULT 0 AFTER TAT;
-    // ALTER TABLE `salesheader`` ADD COLUMN QtyDiscount DECIMAL(5,2) DEFAULT 0;
+    // ALTER TABLE `salesheader` ADD COLUMN QtyDiscount DECIMAL(5,2) DEFAULT 0;
     $SQL=Sprintf("SELECT 
         salesline.code as barcode
        ,salesheader.docdate
@@ -327,7 +327,7 @@ if(isset($_GET['No'])){
        ,IFNULL(salesheader.QtyDiscount, 0) as headerdiscount
        ,IFNULL(salesheader.pricingmode, '{}') as pricingmode
        ,IFNULL(salesline.category, '') as stdgroup
-    FROM `salesheader`` join `salesline` 
+    FROM `salesheader` join `salesline` 
         on salesheader.documentno=salesline.documentno 
         and salesheader.documenttype=salesline.documenttype 
         and salesheader.documenttype=54  
@@ -704,7 +704,7 @@ $SQL="select
       ,`salesheader`.`status`
       ,`salesheader`.`userid` ,
       sum(salesline.`invoiceamount`) as OrderValue
-    from `salesheader`` join `salesline` on 
+    from `salesheader` join `salesline` on 
     `salesheader`.`documentno`=salesline.`documentno` 
     where `salesheader`.`documenttype`='54' 
     group by 

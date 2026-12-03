@@ -161,7 +161,7 @@ function PostDebtors($period,$journal,$doc){
       ,salesheader.documenttype
       ,salesheader.postinggroup
       ,'%s'
-  FROM `salesheader`` join `salesline` 
+  FROM `salesheader` join `salesline` 
         on salesheader.documentno=salesline.documentno 
         and salesheader.documenttype=salesline.documenttype 
         where salesline.documentno='%s' and salesline.documenttype =13

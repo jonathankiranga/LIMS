@@ -29,7 +29,7 @@ $sql=array();
  $imagesArray = json_decode($decodedString);
  $imagesArray2 = json_encode($imagesArray);
  
-$sql[]="INSERT INTO `salesheader``
+$sql[]="INSERT INTO `salesheader`
            (documenttype
            ,documentno
            ,docdate
