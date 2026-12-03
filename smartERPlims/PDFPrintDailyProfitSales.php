@@ -25,13 +25,13 @@ if(isset($_POST['salesreport'])){
      
     $R1=0; $R2=0; $R3=0; $Visa=0; $ledger=0; $mpesa=0; $cash=0;
      
-     salesHeader();
+     salesheader();
     
      $SQL=Sprintf("SELECT 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`customercode`
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`status`
+      ,`salesheader`.`customercode`
       ,sum(`SalesLine`.`Quantity`) as Quantity
       ,`stockmaster`.`descrip`
       ,sum(`SalesLine`.`invoiceamount`) as Sales
@@ -47,11 +47,11 @@ if(isset($_POST['salesreport'])){
         where salesheader.`docdate` 
         between cast('%s 00:00:00' as smalldatetime) 
         and cast('%s 23:59:59' as smalldatetime) 
-        group by `SalesHeader`.`documentno`
+        group by `salesheader`.`documentno`
       ,`stockmaster`.`descrip`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`customercode`",$castdate,$Tcastdate);
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`status`
+      ,`salesheader`.`customercode`",$castdate,$Tcastdate);
      
      $FontSize =10; $YPos = $firstrowpos; 
      
@@ -73,7 +73,7 @@ if(isset($_POST['salesreport'])){
          $YPos -= $line_height ;
          if($YPos < $Bottom_Margin){
              $PageNumber++;
-             salesHeader();
+             salesheader();
              $YPos = $firstrowpos;
          }
        
@@ -82,7 +82,7 @@ if(isset($_POST['salesreport'])){
       $YPos -= $line_height * 2 ;
         if($YPos < $Bottom_Margin){
              $PageNumber++;
-             salesHeader();
+             salesheader();
              $YPos = $firstrowpos;
          }
          
@@ -130,7 +130,7 @@ include('includes/footer.inc');
 
 
 
-function salesHeader(){
+function salesheader(){
     Global $YPos,$Page_Height,$Top_Margin,$pdf,$Left_Margin,$Right_Margin,$firstrowpos;
     Global $line_height,$Bottom_Margin,$FontSize,$XPos,$R1,$R2,$R3,$PageNumber,$castdate,$Tcastdate;
     

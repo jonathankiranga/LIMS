@@ -7,28 +7,28 @@ $SELFPAGE = htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8');
 if(isset($_GET['No'])){
     
 $SQL="select 
-       `SalesHeader`.`yourreference`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid`
+       `salesheader`.`yourreference`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid`
       ,`debtors`.email
       ,`debtors`.city
       ,`debtors`.postcode
       ,`debtors`.country
       ,`debtors`.phone
       ,`debtors`.contact
-      ,`SalesHeader`.`documentno` as jobcard
-      ,`SalesHeader`.`picture` 
+      ,`salesheader`.`documentno` as jobcard
+      ,`salesheader`.`picture` 
       from `salesheader`
-      join `salesline` on `SalesHeader`.`documentno`=`SalesLine`.`documentno`
-      join `debtors` on `SalesHeader`.`customercode`=`debtors`.`itemcode`
-      where `SalesHeader`.`documentno`='".$_GET['No']."' GROUP BY salesline.documentno, salesline.SampleID";
+      join `salesline` on `salesheader`.`documentno`=`SalesLine`.`documentno`
+      join `debtors` on `salesheader`.`customercode`=`debtors`.`itemcode`
+      where `salesheader`.`documentno`='".$_GET['No']."' GROUP BY salesline.documentno, salesline.SampleID";
     $Result=DB_query($SQL,$db);
     $myrow=DB_fetch_row($Result);
     $urlString=$myrow[17];
@@ -216,20 +216,20 @@ echo '<div>';
 echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />';
 
 $SQL="SELECT 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`yourreference`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` 
-      ,`SalesHeader`.`picture` 
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`yourreference`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` 
+      ,`salesheader`.`picture` 
       from `salesheader` 
-      where `SalesHeader`.`documenttype`='19' 
-      order by `SalesHeader`.`documentno` desc limit 50";
+      where `salesheader`.`documenttype`='19' 
+      order by `salesheader`.`documentno` desc limit 50";
     $Result=DB_query($SQL,$db);
        
     Echo '<table class="table-condensed table-responsive-small table-bordered"><tr>'

@@ -1460,7 +1460,7 @@ CREATE TABLE `productionmaster` (
   `Status` int DEFAULT NULL,
   `modified` double DEFAULT NULL,
   `bitumenph` double DEFAULT NULL,
-  `SalesHeader` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `salesheader` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   UNIQUE KEY `IX_ProductionMaster` (`Batchno`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;

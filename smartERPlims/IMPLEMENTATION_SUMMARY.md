@@ -7,7 +7,7 @@
 **Changes Made:**
 - Updated SQL query to retrieve discount columns from database:
   - `IFNULL(SalesLine.LineDiscountPercent, 0) as discountpercent`
-  - `IFNULL(SalesHeader.QtyDiscount, 0) as headerdiscount`
+  - `IFNULL(salesheader.QtyDiscount, 0) as headerdiscount`
   - Added comment with ALTER TABLE migration instructions
 
 - Enhanced discount calculation logic in line item processing:
@@ -48,7 +48,7 @@
 
 **Key Features:**
 - Saves line discount percentage to SalesLine.LineDiscountPercent
-- Header discount is saved by SalesQuotation.php to SalesHeader.QtyDiscount
+- Header discount is saved by SalesQuotation.php to salesheader.QtyDiscount
 - Gracefully handles missing discount columns with proper error handling
 
 ---
@@ -57,7 +57,7 @@
 
 **Created migration script containing:**
 - ADD COLUMN for SalesLine.LineDiscountPercent
-- ADD COLUMN for SalesHeader.QtyDiscount
+- ADD COLUMN for salesheader.QtyDiscount
 - CREATE INDEX statements for performance optimization
 - Alternative syntax for older MySQL versions
 - Verification commands (DESCRIBE)
@@ -113,7 +113,7 @@ Final Total = (Final Net + VAT Amount)
 
 ### Database Storage:
 - Line discounts → `SalesLine.LineDiscountPercent`
-- Header discount → `SalesHeader.QtyDiscount`
+- Header discount → `salesheader.QtyDiscount`
 
 ### PDF Display:
 - Retrieves both discount values from database
@@ -167,7 +167,7 @@ Final Total = (Final Net + VAT Amount)
 2. **Verify database columns were added:**
    ```sql
    DESCRIBE SalesLine;  -- Should show LineDiscountPercent column
-   DESCRIBE SalesHeader; -- Should show QtyDiscount column
+   DESCRIBE salesheader; -- Should show QtyDiscount column
    ```
 
 3. **Test the feature with sample quotes**

@@ -7,14 +7,14 @@ $Title = _('Print Sales Stcok Replacement List');
 if(isset($_GET['No'])){
     
 $SQL="select 
-       `SalesHeader`.`documentno` 
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid`
+       `salesheader`.`documentno` 
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid`
       ,`salesrepsinfo`.`salesman`
       ,`salesrepsinfo`.`phone`
       ,`debtors`.email
@@ -23,11 +23,11 @@ $SQL="select
       ,`debtors`.country
       ,`debtors`.phone
       ,`debtors`.contact
-      from `SalesHeader` 
-      join `debtors` on `SalesHeader`.`customercode`=`debtors`.`itemcode`
+      from `salesheader` 
+      join `debtors` on `salesheader`.`customercode`=`debtors`.`itemcode`
       join `SalesLine` on `SalesLine`.`documentno`=`SalesLine`.`documentno`
-      left join `salesrepsinfo` on `salesrepsinfo`.`code`=`SalesHeader`.`salespersoncode`
-      where `SalesHeader`.`documentno`='".$_GET['No']."'";
+      left join `salesrepsinfo` on `salesrepsinfo`.`code`=`salesheader`.`salespersoncode`
+      where `salesheader`.`documentno`='".$_GET['No']."'";
     $Result=DB_query($SQL,$db);
     $myrow=DB_fetch_row($Result);
         
@@ -54,7 +54,7 @@ $SQL="select
         salesline.documentno,
         salesheader.customercode ,
         salesheader.documenttype 
-        FROM `SalesHeader` 
+        FROM `salesheader` 
         join SalesLine on salesheader.documentno=salesline.documentno and salesheader.documenttype=salesline.documenttype  
         join stockmaster on stockmaster.itemcode=salesline.code 
         where salesline.documentno='%s' ",$_GET['No']);
@@ -103,20 +103,20 @@ echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />'
 
 
 $SQL="SELECT 
-      `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` 
-      from `SalesHeader`
-      join `SalesLine` on `SalesHeader`.documentno=salesline.`documentno` 
-      where `SalesHeader`.`documenttype`='19' 
-      order by `SalesHeader`.`docdate` desc limit 50";
+      `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` 
+      from `salesheader`
+      join `SalesLine` on `salesheader`.documentno=salesline.`documentno` 
+      where `salesheader`.`documenttype`='19' 
+      order by `salesheader`.`docdate` desc limit 50";
     $Result=DB_query($SQL,$db);
        
     Echo '<table class="table table-bordered"><tr>'

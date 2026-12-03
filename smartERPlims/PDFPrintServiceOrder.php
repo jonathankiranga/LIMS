@@ -6,28 +6,28 @@ $Title = _('Print Sales Order');
 if(isset($_GET['No'])){
     
 $SQL="select 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid`
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid`
       ,`debtors`.email
       ,`debtors`.city
       ,`debtors`.postcode
       ,`debtors`.country
       ,`debtors`.phone
       ,`debtors`.contact
-      ,`SalesHeader`.`yourreference`
+      ,`salesheader`.`yourreference`
       from `salesheader`` join `salesline` on 
-      `SalesHeader`.`documentno`=salesline.`documentno` 
-      join debtors on `SalesHeader`.`customercode`=debtors.itemcode
-      where `SalesHeader`.`documenttype`='32' 
-      and `SalesHeader`.`documentno`='".$_GET['No']."'";
+      `salesheader`.`documentno`=salesline.`documentno` 
+      join debtors on `salesheader`.`customercode`=debtors.itemcode
+      where `salesheader`.`documenttype`='32' 
+      and `salesheader`.`documentno`='".$_GET['No']."'";
     $Result=DB_query($SQL,$db);
     $myrow=DB_fetch_row($Result);
     
@@ -127,33 +127,33 @@ echo '<form autocomplete="off"action="'.htmlspecialchars($_SERVER['PHP_SELF'],EN
 echo '<div>';
 echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />';
 $SQL="select 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` ,
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` ,
       sum(salesline.`invoiceamount`) as OrderValue
       from `salesheader`` join `salesline` on 
-      `SalesHeader`.`documentno`=salesline.`documentno` 
-      where `SalesHeader`.`documenttype`='32' 
+      `salesheader`.`documentno`=salesline.`documentno` 
+      where `salesheader`.`documenttype`='32' 
        group by 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid`  
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid`  
       order by 
-       `SalesHeader`.`docdate` desc
+       `salesheader`.`docdate` desc
        limit ". $_SESSION['DefaultDisplayRecordsMax'] ."
       ";
     $Result=DB_query($SQL,$db);

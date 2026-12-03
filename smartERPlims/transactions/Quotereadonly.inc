@@ -172,7 +172,7 @@ if($_SESSION['savedsuccessfuly']==true){
       ,status
       ,userid 
       from `salesheader` 
-      join `bankaccounts` on BankAccounts.accountcode=SalesHeader.locationcode 
+      join `bankaccounts` on BankAccounts.accountcode=salesheader.locationcode 
       where documenttype='54' and  documentno='".$_POST['documentno']."'";
     $Result=DB_query($SQL,$db);
     $row=DB_fetch_row($Result);

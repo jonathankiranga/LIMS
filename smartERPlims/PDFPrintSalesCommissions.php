@@ -100,12 +100,12 @@ if(isset($_POST['Financial_Periods'])){
      $invoiceamount=0;
      
      $y=0;
-     $SalesHeaderdocumentno=array();
+     $salesheaderdocumentno=array();
      $Dataset=array();
      $Results=DB_query($SQL,$db);
       while($rows = DB_fetch_array($Results)){
           $Dataset[]=$rows;
-          $SalesHeaderdocumentno[$y]=$rows['documentno'];
+          $salesheaderdocumentno[$y]=$rows['documentno'];
           $y++;
       }
      
@@ -121,7 +121,7 @@ if(isset($_POST['Financial_Periods'])){
           $amount = CalCulateCommision($rows['Sp']/$rows['partperunit'],$rows['PriceInPricelist']/$rows['partperunit'],$rows['Quantity']);
           $TotalCommission += $amount;
           
-         if(($SalesHeaderdocumentno[$before]!=$rows['documentno']) ){
+         if(($salesheaderdocumentno[$before]!=$rows['documentno']) ){
           $ID = trim($rows['documentno']).' '.trim($rows['customername']); 
           
           $pdf->addTextWrap($Left_Margin, $YPos,58, $FontSize, _('Invoice'),'left');
@@ -144,7 +144,7 @@ if(isset($_POST['Financial_Periods'])){
             
             
         $invoiceamount += $rows['invoiceamount'];
-         if(($SalesHeaderdocumentno[$after]!=$rows['documentno']) ){
+         if(($salesheaderdocumentno[$after]!=$rows['documentno']) ){
               $YPos -= $line_height*2;
               $pdf->addTextWrap($Left_Margin+100,$YPos,100,$FontSize,"Total Sales Invoice",'Left');
               $pdf->addTextWrap($Left_Margin+200,$YPos,90,$FontSize,number_format($invoiceamount,0),'right');

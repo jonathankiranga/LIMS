@@ -141,7 +141,7 @@ class LimsSalesApi{
             return;
         }
 
-        $headerResult = $this->insertSalesHeader($data);
+        $headerResult = $this->insertsalesheader($data);
         if (!$headerResult) {
             $this->jsonResponse(['success' => false, 'message' => 'Failed to insert sales header'], 500);
             return;
@@ -367,7 +367,7 @@ class LimsSalesApi{
             }
 
             $step = 'upsert_sales_header';
-            $headerResult = $this->insertSalesHeader($headerData);
+            $headerResult = $this->insertsalesheader($headerData);
             $log($step, [
                 'success' => (bool)$headerResult,
                 'documentno' => $headerResult['documentno'] ?? null,
@@ -831,7 +831,7 @@ class LimsSalesApi{
         ]);
     }
 
-    private function insertSalesHeader($data)
+    private function insertsalesheader($data)
     {
         $fields = [];
         $values = [];

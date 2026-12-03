@@ -8,9 +8,9 @@ ALTER TABLE SalesLine
 ADD COLUMN IF NOT EXISTS LineDiscountPercent DECIMAL(5,2) DEFAULT 0 
 AFTER TAT;
 
--- Add QtyDiscount column to SalesHeader table (if it doesn't exist)  
+-- Add QtyDiscount column to salesheader table (if it doesn't exist)  
 -- This stores the header-level discount percentage applied to the entire quote
-ALTER TABLE SalesHeader
+ALTER TABLE salesheader
 ADD COLUMN IF NOT EXISTS QtyDiscount DECIMAL(5,2) DEFAULT 0;
 
 -- Create index on LineDiscountPercent for better query performance
@@ -18,7 +18,7 @@ ALTER TABLE SalesLine
 ADD INDEX idx_line_discount (documentno, LineDiscountPercent);
 
 -- Create index on QtyDiscount for better query performance
-ALTER TABLE SalesHeader
+ALTER TABLE salesheader
 ADD INDEX idx_qty_discount (documentno, QtyDiscount);
 
 -- Note: If the above commands fail due to MySQL version compatibility,
@@ -26,8 +26,8 @@ ADD INDEX idx_qty_discount (documentno, QtyDiscount);
 
 -- For older MySQL versions (without IF NOT EXISTS):
 -- ALTER TABLE SalesLine ADD COLUMN LineDiscountPercent DECIMAL(5,2) DEFAULT 0 AFTER TAT;
--- ALTER TABLE SalesHeader ADD COLUMN QtyDiscount DECIMAL(5,2) DEFAULT 0;
+-- ALTER TABLE salesheader ADD COLUMN QtyDiscount DECIMAL(5,2) DEFAULT 0;
 
 -- Verify the columns were added:
 -- DESCRIBE SalesLine;
--- DESCRIBE SalesHeader;
+-- DESCRIBE salesheader;

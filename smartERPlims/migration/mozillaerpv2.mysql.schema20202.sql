@@ -1002,7 +1002,7 @@ CREATE TABLE `productionmaster` (
   `Status` INT NULL,
   `modified` DOUBLE NULL,
   `bitumenph` DOUBLE NULL,
-  `SalesHeader` VARCHAR(20) NULL
+  `salesheader` VARCHAR(20) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `productionrates`;

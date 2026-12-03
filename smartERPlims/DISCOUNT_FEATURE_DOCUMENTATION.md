@@ -15,7 +15,7 @@ Two new columns have been added to support discounts:
    - Default value: 0
    - Applied to the net amount (before VAT) for each line
 
-2. **SalesHeader.QtyDiscount** (DECIMAL(5,2))
+2. **salesheader.QtyDiscount** (DECIMAL(5,2))
    - Stores the header-level discount percentage
    - Default value: 0
    - Applied to the subtotal after all line discounts
@@ -34,7 +34,7 @@ ALTER TABLE SalesLine
 ADD COLUMN LineDiscountPercent DECIMAL(5,2) DEFAULT 0 
 AFTER TAT;
 
-ALTER TABLE SalesHeader
+ALTER TABLE salesheader
 ADD COLUMN QtyDiscount DECIMAL(5,2) DEFAULT 0;
 ```
 
@@ -82,12 +82,12 @@ After All Lines:
 ### 3. transactions/Quotereadonly.inc
 - Modified INSERT statement to save `LineDiscountPercent` to SalesLine table
 - Reads discount value from `$_SESSION['sales_orders'][$lineno]['discountpercent']`
-- Header-level discount is saved to SalesHeader.QtyDiscount by SalesQuotation.php (line 87)
+- Header-level discount is saved to salesheader.QtyDiscount by SalesQuotation.php (line 87)
 
 ### 4. PDFPrintSalesQuote.php
 - Modified SQL query to retrieve discount percentages from database:
   - `LineDiscountPercent` from SalesLine
-  - `QtyDiscount` from SalesHeader
+  - `QtyDiscount` from salesheader
 - Updated line items display to show discount column
 - Enhanced totals calculation:
   - Shows subtotal before discounts
@@ -100,7 +100,7 @@ After All Lines:
 All discount values are dynamically sourced from:
 - **User Input**: Discount percentages entered in the quote entry form
 - **Session Storage**: Temporary storage in `$_SESSION['sales_orders']`
-- **Database**: Persisted in SalesLine.LineDiscountPercent and SalesHeader.QtyDiscount
+- **Database**: Persisted in SalesLine.LineDiscountPercent and salesheader.QtyDiscount
 - **PDF Display**: Values retrieved from the database for PDF generation
 
 ## Example Calculation

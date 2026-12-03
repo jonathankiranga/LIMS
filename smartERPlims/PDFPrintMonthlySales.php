@@ -319,10 +319,10 @@ function GetQtyForPeriod($itemcode=""){
         
         $SQL = "select sum(salesline.`invoiceamount`) as OrderValue
       ,sum(salesline.`Quantity` * salesline.`PartPerUnit`) as `Quantity`
-      from `SalesHeader` 
-      join SalesLine on `SalesHeader`.`documentno`=salesline.`documentno` 
-      where `SalesHeader`.`documenttype`='10' and `SalesLine`.`code`='".$itemcode."' 
-      and `SalesHeader`.`period` ='".$periodno."'";
+      from `salesheader` 
+      join SalesLine on `salesheader`.`documentno`=salesline.`documentno` 
+      where `salesheader`.`documenttype`='10' and `SalesLine`.`code`='".$itemcode."' 
+      and `salesheader`.`period` ='".$periodno."'";
          $ResultIndex = DB_query($SQL,$db);
         $row = DB_fetch_row($ResultIndex);
         $_SESSION['StockArray'][$itemcode]['Q'.$month] = $row[1] ;
@@ -346,10 +346,10 @@ function GetValueForPeriod($itemcode=""){
          $SQL = "select 
              sum(salesline.`invoiceamount`) as OrderValue
              ,sum(salesline.`Quantity` * salesline.`PartPerUnit`) as `Quantity`
-      from `SalesHeader` 
-      join SalesLine on `SalesHeader`.`documentno`=salesline.`documentno` 
-      where `SalesHeader`.`documenttype`='10' and `SalesLine`.`code`='".$itemcode."' 
-      and `SalesHeader`.`period` ='".$periodno."'";
+      from `salesheader` 
+      join SalesLine on `salesheader`.`documentno`=salesline.`documentno` 
+      where `salesheader`.`documenttype`='10' and `SalesLine`.`code`='".$itemcode."' 
+      and `salesheader`.`period` ='".$periodno."'";
          $ResultIndex = DB_query($SQL,$db);
         $row = DB_fetch_row($ResultIndex);
         $_SESSION['StockArray'][$itemcode]['V'.$month] = $row[0] ;

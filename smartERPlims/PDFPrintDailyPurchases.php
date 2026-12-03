@@ -28,7 +28,7 @@ if(isset($_POST['salesreport'])){
      
     $R1=0; $R2=0; $R3=0; $Visa=0; $ledger=0; $mpesa=0; $cash=0;
      
-     salesHeader();
+     salesheader();
     $PurchaseHeader=Array();
      $SQL=Sprintf("SELECT 
        `PurchaseHeader`.`documentno`
@@ -98,7 +98,7 @@ if(isset($_POST['salesreport'])){
          $YPos -= $line_height * 2;
          if($YPos < $Bottom_Margin){
              $PageNumber++;
-             salesHeader();
+             salesheader();
              $YPos = $firstrowpos;
          }
        
@@ -109,7 +109,7 @@ if(isset($_POST['salesreport'])){
      $YPos -= $line_height ;
      if($YPos < ($Bottom_Margin + ($line_height * 4))){
         $PageNumber++;
-        salesHeader();
+        salesheader();
         $YPos = $firstrowpos;
      }
      
@@ -256,7 +256,7 @@ include('includes/footer.inc');
 
 
 
-function salesHeader(){
+function salesheader(){
     Global $YPos,$Page_Height,$Top_Margin,$pdf,$Left_Margin,$Right_Margin,$firstrowpos,$PageNumber;
     Global $line_height,$Bottom_Margin,$FontSize,$XPos,$R1,$R2,$R3,$PageNumber,$castdate,$Tcastdate;
     

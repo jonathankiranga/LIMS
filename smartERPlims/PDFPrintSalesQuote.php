@@ -248,33 +248,33 @@ function getFooter($DOC){
 if(isset($_GET['No'])){
     
     $SQL="select 
-            `SalesHeader`.`documentno`
-           ,`SalesHeader`.`docdate`
-           ,`SalesHeader`.`oderdate`
-           ,`SalesHeader`.`duedate`
-           ,`SalesHeader`.`customercode`
-           ,`SalesHeader`.`customername`
-           ,`SalesHeader`.`currencycode`
+            `salesheader`.`documentno`
+           ,`salesheader`.`docdate`
+           ,`salesheader`.`oderdate`
+           ,`salesheader`.`duedate`
+           ,`salesheader`.`customercode`
+           ,`salesheader`.`customername`
+           ,`salesheader`.`currencycode`
            ,CONCAT(IFNULL(rtrim(`salesrepsinfo`.`salesman`),''),
                IF(`salesrepsinfo`.`phone` IS NOT NULL,
                   CONCAT(', Tel:', `salesrepsinfo`.`phone`), '')) as salesrep ,IFNULL(rtrim(`salesrepsinfo`.`email`),'') as salesrepemail
-           ,`SalesHeader`.`userid`
+           ,`salesheader`.`userid`
            ,`debtors`.`email` as customeremail
            ,`debtors`.`city`
            ,`debtors`.`postcode`
            ,`debtors`.`country`
            ,`debtors`.`phone`
            ,`debtors`.`contact`
-           ,`SalesHeader`.`externaldocumentno` as BankCode2
+           ,`salesheader`.`externaldocumentno` as BankCode2
            ,salesheader.`locationcode` as BankCode
            ,salesheader.paymentterms
            ,`picture`
         from `salesheader`` 
-        left join `salesline` on `SalesHeader`.`documentno`=salesline.`documentno` 
-        left join debtors on `SalesHeader`.`customercode`=debtors.itemcode
-        left join `salesrepsinfo` on `salesrepsinfo`.code=`SalesHeader`.`salespersoncode`
-        where `SalesHeader`.`documenttype`='54' 
-        and `SalesHeader`.`documentno`='".$_GET['No']."'";
+        left join `salesline` on `salesheader`.`documentno`=salesline.`documentno` 
+        left join debtors on `salesheader`.`customercode`=debtors.itemcode
+        left join `salesrepsinfo` on `salesrepsinfo`.code=`salesheader`.`salespersoncode`
+        where `salesheader`.`documenttype`='54' 
+        and `salesheader`.`documentno`='".$_GET['No']."'";
 
     $Result = DB_query($SQL,$db);
     $myrow  = DB_fetch_row($Result);
@@ -693,33 +693,33 @@ echo '<div>';
 echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />';
 
 $SQL="select 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` ,
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` ,
       sum(salesline.`invoiceamount`) as OrderValue
     from `salesheader`` join `salesline` on 
-    `SalesHeader`.`documentno`=salesline.`documentno` 
-    where `SalesHeader`.`documenttype`='54' 
+    `salesheader`.`documentno`=salesline.`documentno` 
+    where `salesheader`.`documenttype`='54' 
     group by 
-    `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid`  
+    `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid`  
     order by 
-    `SalesHeader`.`docdate` desc
+    `salesheader`.`docdate` desc
     limit  ". $_SESSION['DefaultDisplayRecordsMax'] ."";
     $Result=DB_query($SQL,$db);
     

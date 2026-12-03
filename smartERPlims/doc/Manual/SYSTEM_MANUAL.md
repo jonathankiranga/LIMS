@@ -204,7 +204,7 @@ The system supports:
 
 On confirmation, system:
 
-1. Creates invoice header (`SalesHeader` type 10)
+1. Creates invoice header (`salesheader` type 10)
 2. Creates invoice lines (`SalesLine`)
 3. Posts debtor ledger (`debtorsledger`)
 4. Posts GL entries (`Generalledger`) for sales and VAT legs
@@ -709,7 +709,7 @@ Configurable controls include:
 
 Frequently touched tables in current flows:
 
-- `SalesHeader`, `SalesLine`
+- `salesheader`, `SalesLine`
 - `PurchaseHeader`, `PurchaseLine`
 - `customerstatement`, `SupplierStatement`
 - `ReceiptsAllocation`, `PaymentsAllocation`

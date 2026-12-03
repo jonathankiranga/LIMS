@@ -1033,7 +1033,7 @@ switch ($action) {
             );
         } else {
             // Pre-migration fallback: column not yet added.
-            labLog('SalesHeader.pricingmode column missing - saving without per-standard pricing modes. Run sql/migration_add_pricingmode_column.sql');
+            labLog('salesheader.pricingmode column missing - saving without per-standard pricing modes. Run sql/migration_add_pricingmode_column.sql');
             $sql[] = sprintf(
                 "INSERT INTO `salesheader` (
                     documenttype, documentno, docdate, oderdate, duedate,

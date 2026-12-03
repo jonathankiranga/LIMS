@@ -28,7 +28,7 @@ $TransBuffer = DB_Txn_Begin($db);
 $sql=array();
     
 
-$sql[]="INSERT INTO SalesHeader
+$sql[]="INSERT INTO salesheader
            (documenttype
            ,documentno
            ,docdate

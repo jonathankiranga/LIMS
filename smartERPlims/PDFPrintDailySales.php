@@ -25,15 +25,15 @@ if(isset($_POST['salesreport'])){
      
     $R1=0; $R2=0; $R3=0; $Visa=0; $ledger=0; $mpesa=0; $cash=0;
      
-     salesHeader();
+     salesheader();
     
      $SQL=Sprintf("SELECT 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`userid`
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`status`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`userid`
       ,sum(salesline.invoiceamount) as invoiceamount
       ,sum(salesline.vatamount) as vatamount
       ,sum(salesline.invoiceamount-salesline.vatamount) as netamt
@@ -43,12 +43,12 @@ if(isset($_POST['salesreport'])){
         and salesheader.documenttype=10
         where salesheader.`docdate` between '%s' and '%s' 
         group by 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`userid`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`",$castdate,$Tcastdate);
+       `salesheader`.`documentno`
+      ,`salesheader`.`userid`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`status`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`",$castdate,$Tcastdate);
      
      $FontSize =10; $YPos = $firstrowpos; 
      
@@ -74,7 +74,7 @@ if(isset($_POST['salesreport'])){
          $YPos -= $line_height ;
          if($YPos < $Bottom_Margin){
              $PageNumber++;
-             salesHeader();
+             salesheader();
              $YPos = $firstrowpos;
          }
        
@@ -83,7 +83,7 @@ if(isset($_POST['salesreport'])){
      $YPos -= $line_height ;
      if($YPos < ($Bottom_Margin + ($line_height * 2))){
         $PageNumber++;
-        salesHeader();
+        salesheader();
         $YPos = $firstrowpos;
      }
      
@@ -129,7 +129,7 @@ include('includes/footer.inc');
 
 
 
-function salesHeader(){
+function salesheader(){
     Global $YPos,$Page_Height,$Top_Margin,$pdf,$Left_Margin,$Right_Margin,$firstrowpos,$PageNumber;
     Global $line_height,$Bottom_Margin,$FontSize,$XPos,$R1,$R2,$R3,$PageNumber,$castdate,$Tcastdate;
     

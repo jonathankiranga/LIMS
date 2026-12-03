@@ -45,7 +45,7 @@ $filter="SELECT
            ,`currencycode`
            ,`salespersoncode`
            ,`vatinclusive`
-       FROM `SalesHeader` 
+       FROM `salesheader` 
        where `documentno`='".$_POST['documentno']."'";
 $ResultIndex= DB_query($filter, $db);
 $rowresults = DB_fetch_row($ResultIndex);

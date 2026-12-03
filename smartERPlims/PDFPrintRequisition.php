@@ -7,16 +7,16 @@ $Title = _('Print Picking List');
 if(isset($_GET['No'])){
     
 $SQL="select 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid`
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid`
       ,`productionEmployee`.email
       ,`productionEmployee`.city
       ,`productionEmployee`.postcode
@@ -25,8 +25,8 @@ $SQL="select
       ,`productionEmployee`.`pinno` 
       from `salesheader` 
       join `salesline` on salesline.`documentno` =`SalesLine`.`documentno`
-      join `productionemployee` on `SalesHeader`.`customercode`=`productionEmployee`.`code`
-      where `SalesHeader`.`documentno`='".$_GET['No']."'";
+      join `productionemployee` on `salesheader`.`customercode`=`productionEmployee`.`code`
+      where `salesheader`.`documentno`='".$_GET['No']."'";
     $Result=DB_query($SQL,$db);
     $myrow=DB_fetch_row($Result);
         
@@ -108,20 +108,20 @@ echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />'
 
 
 $SQL="SELECT 
-      `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` 
+      `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` 
       from `salesheader`
-      join `salesline` on `SalesHeader`.documentno=salesline.`documentno` 
-      where `SalesHeader`.`documenttype`='40' and `SalesHeader`.`status`=2
-      order by `SalesHeader`.`documentno` desc limit 50";
+      join `salesline` on `salesheader`.documentno=salesline.`documentno` 
+      where `salesheader`.`documenttype`='40' and `salesheader`.`status`=2
+      order by `salesheader`.`documentno` desc limit 50";
     $Result=DB_query($SQL,$db);
        
     Echo '<Table class="table table-bordered"><tr>'

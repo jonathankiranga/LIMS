@@ -68,9 +68,9 @@ $Saleslineinex=0;
         
         $sql = array();
         foreach ($_POST['allocate'] as $salesref => $batchno) {
-           $sql[] = "Update `productionmaster`  set `SalesHeader`=NULL  where `SalesHeader`= '".$salesref."'";
+           $sql[] = "Update `productionmaster`  set `salesheader`=NULL  where `salesheader`= '".$salesref."'";
            foreach ($batchno as $key => $value) {
-                           $sql[] = "Update `productionmaster`  set `SalesHeader`= '".$salesref."'  where `batchno`='".$key."'";
+                           $sql[] = "Update `productionmaster`  set `salesheader`= '".$salesref."'  where `batchno`='".$key."'";
             }
         }
 
@@ -491,7 +491,7 @@ Function Sumlinedata($CustomerCode){
         stockmaster.descrip as description,
         `ProdcutionMasterLine`.`itemcode` as code ,
         `ProdcutionMasterLine`.`qty` as Quantity,
-        `ProductionMaster`.`SalesHeader` ,
+        `ProductionMaster`.`salesheader` ,
         `ProdcutionMasterLine`.`Batchno` 
         from `prodcutionmasterline`
         join `productionmaster` on `ProdcutionMasterLine`.`Batchno`=`ProductionMaster`.`Batchno` 
@@ -681,7 +681,7 @@ function getbachno($itemcode,$docref,$transdate){
           ,`ProductionMaster`.`itemcode`  
           ,stockmaster.descrip
           ,`ProductionMaster`.`date`
-          ,`ProductionMaster`.`SalesHeader`
+          ,`ProductionMaster`.`salesheader`
       FROM `productionmaster` 
       join stockmaster on stockmaster.itemcode=`ProductionMaster`.`itemcode`
       where `ProductionMaster`.`itemcode`='%s' and (`ProductionMaster`.`date`
@@ -691,10 +691,10 @@ function getbachno($itemcode,$docref,$transdate){
      $ResultIndex=DB_query($SQL,$db);
     while($HeaderRow = DB_fetch_array($ResultIndex)){
          $code = trim($HeaderRow['Batchno']);
-         $SalesHeader = trim($HeaderRow['SalesHeader']);
+         $salesheader = trim($HeaderRow['salesheader']);
          $selected = $selectedobject[$code];
       
-         if($docref==$SalesHeader){
+         if($docref==$salesheader){
              $selected ='checked="checked"';
          }
          $Objid=$docref.$code;

@@ -30,7 +30,7 @@ if(isset($_POST['delete']) and $_POST['delete']=='Delete Document for ever'){
      DB_query($sql, $db);
 
      $sql=sprintf("delete from `salesheader` where `documentno`='%s' "
-             . " and `SalesHeader`.`documenttype`='1' ",$_POST['documentno']);
+             . " and `salesheader`.`documenttype`='1' ",$_POST['documentno']);
      DB_query($sql, $db);
    }else{
        prnMsg(_('Items on this order have been delivered, so it cannot be deleted.'),'warn');

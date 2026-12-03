@@ -112,33 +112,33 @@ $pge = htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8');
     
 
 $SQL="select 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` 
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` 
       ,sum(SalesLine.`invoiceamount`) as OrderValue
-      ,`SalesHeader`.printed
+      ,`salesheader`.printed
       from `salesheader` 
-      join `salesline` on `SalesHeader`.`documentno`=SalesLine.`documentno` 
-      where `SalesHeader`.`documenttype`='10' and `SalesLine`.`code`='".$StockID."' 
-      and `SalesHeader`.`docdate` between  dateadd(m,-24,NOW()) and (NOW() +24)
+      join `salesline` on `salesheader`.`documentno`=SalesLine.`documentno` 
+      where `salesheader`.`documenttype`='10' and `SalesLine`.`code`='".$StockID."' 
+      and `salesheader`.`docdate` between  dateadd(m,-24,NOW()) and (NOW() +24)
      group by 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-     ,`SalesHeader`.`oderdate`
-     ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-     ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid`
-      ,`SalesHeader`.printed  
-      order by `SalesHeader`.`docdate` desc";
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+     ,`salesheader`.`oderdate`
+     ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+     ,`salesheader`.`currencycode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid`
+      ,`salesheader`.printed  
+      order by `salesheader`.`docdate` desc";
     $Result=DB_query($SQL,$db);
    
        

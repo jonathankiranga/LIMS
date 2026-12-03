@@ -6,29 +6,29 @@ $Title = _('Print Sales Invoice');
 if(isset($_GET['No'])){
     
 $SQL="select
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid`
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid`
       ,`debtors`.email
       ,`debtors`.city
       ,`debtors`.postcode
       ,`debtors`.country
       ,`debtors`.phone
       ,`debtors`.contact
-      ,`SalesHeader`.`yourreference`
-      ,`SalesHeader`.`printed`
+      ,`salesheader`.`yourreference`
+      ,`salesheader`.`printed`
       from `salesheader` join `salesline` on 
-      `SalesHeader`.`documentno`=salesline.`documentno` 
-      join debtors on `SalesHeader`.`customercode`=debtors.itemcode
-      where `SalesHeader`.`documenttype`='13' 
-      and `SalesHeader`.`documentno`='".$_GET['No']."'";
+      `salesheader`.`documentno`=salesline.`documentno` 
+      join debtors on `salesheader`.`customercode`=debtors.itemcode
+      where `salesheader`.`documenttype`='13' 
+      and `salesheader`.`documentno`='".$_GET['No']."'";
     $Result=DB_query($SQL,$db);
     $myrow=DB_fetch_row($Result);
     
@@ -69,7 +69,7 @@ $SQL="select
   FROM `salesheader` join `salesline`  
         on salesheader.documentno=salesline.documentno 
         and salesheader.documenttype=salesline.documenttype 
-        and `SalesHeader`.`documenttype`='13'
+        and `salesheader`.`documenttype`='13'
         join stockmaster on stockmaster.itemcode=salesline.code
         left join stockmaster Container on Container.itemcode=salesline.containercode
         where salesheader.documentno='%s' ",$_GET['No']);
@@ -131,33 +131,33 @@ echo '<form autocomplete="off"action="'.htmlspecialchars($_SERVER['PHP_SELF'],EN
 echo '<div>';
 echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />';
 $SQL="select 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` ,
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` ,
       sum(salesline.`invoiceamount`) as OrderValue
-      ,`SalesHeader`.`entryno`
+      ,`salesheader`.`entryno`
       from `salesheader` join `salesline` on 
-      `SalesHeader`.`documentno`=salesline.`documentno` 
-      where `SalesHeader`.`documenttype`='13' 
+      `salesheader`.`documentno`=salesline.`documentno` 
+      where `salesheader`.`documenttype`='13' 
        group by 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` ,`SalesHeader`.`entryno`
-      order by `SalesHeader`.`entryno` desc
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` ,`salesheader`.`entryno`
+      order by `salesheader`.`entryno` desc
       ";
     $Result=DB_query($SQL,$db);
        

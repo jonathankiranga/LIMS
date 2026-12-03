@@ -1,7 +1,7 @@
 INSERT INTO `scripts` (`script`, `pagesecurity`, `description`) VALUES
 ('LaboratoryOder.php', 0, 'Sales Order Lab');
 
-ALTER TABLE SalesHeader 
+ALTER TABLE salesheader 
 ADD COLUMN coa_documentno VARCHAR(20) DEFAULT NULL;
 
 ALTER TABLE SalesLine 

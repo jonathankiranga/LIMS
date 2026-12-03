@@ -133,18 +133,18 @@ echo '<input type="hidden" name="documentno" value="'. $documentno.'" />'
     echo '</select></td><td><input type="submit" name="refresh" value="'._('Refresh').'"/></td></tr></table>';
      
 $SQL="Select  
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` 
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` 
       from `salesheader` 
-      where `SalesHeader`.`documenttype`='".$_POST['documenttype']."' 
-        and `SalesHeader`.`status`=1 order by `SalesHeader`.`docdate` desc";
+      where `salesheader`.`documenttype`='".$_POST['documenttype']."' 
+        and `salesheader`.`status`=1 order by `salesheader`.`docdate` desc";
     $Result=DB_query($SQL,$db);
            
     Echo '<DIV class="container">'

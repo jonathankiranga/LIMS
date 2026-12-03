@@ -81,7 +81,7 @@ $ResultIndex = DB_query("SELECT
     } else {
         DB_Txn_Commit($db);
       
-        DB_query("update SalesHeader set released=1  where documenttype='15' and documentno='".$_POST['documentno']."'",$db);
+        DB_query("update salesheader set released=1  where documenttype='15' and documentno='".$_POST['documentno']."'",$db);
         prnMsg(sprintf('<a href="PDFPrintSampleRequisition.php?No=%s">Print Document:%s</a>',$_POST['documentno'],$_POST['documentno']),'info');
         
          unset($_SESSION['sales_orders']);

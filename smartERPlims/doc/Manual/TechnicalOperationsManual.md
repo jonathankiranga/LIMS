@@ -101,7 +101,7 @@ On each request:
 
 ## 5.1 Sales / AR
 
-- `SalesHeader`: sales order/invoice headers
+- `salesheader`: sales order/invoice headers
 - `SalesLine`: line details
 - `debtorsledger`: debtor postings
 - `customerstatement`: customer statement entries
@@ -148,7 +148,7 @@ Triggered from `SalesInvoicefromorders.php` via `transactions/Saveinvoice.inc`.
 
 ### Writes
 
-1. Insert invoice header (`SalesHeader`, type 10)
+1. Insert invoice header (`salesheader`, type 10)
 2. Insert invoice lines (`SalesLine`)
 3. Insert debtor ledger (`debtorsledger`)
 4. Insert GL sales leg (`Generalledger`)

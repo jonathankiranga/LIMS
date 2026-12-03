@@ -269,35 +269,35 @@ echo '<div class="container">'
 
 
 $SQL="select 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` ,
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` ,
       sum(salesline.`invoiceamount`) as OrderValue
       from `salesheader` join `salesline` on 
-      `SalesHeader`.`documentno`=salesline.`documentno` 
-      where `SalesHeader`.`documenttype`='10' ".    
-      ((mb_strlen($_POST['CustomerID'])>0)?" and `SalesHeader`.`customercode`='".$_POST['CustomerID']."'":'').
-      ((mb_strlen($_POST['documentno'])>0)?" and `SalesHeader`.`documentno` like '%".$_POST['documentno']."%'":'')."
+      `salesheader`.`documentno`=salesline.`documentno` 
+      where `salesheader`.`documenttype`='10' ".    
+      ((mb_strlen($_POST['CustomerID'])>0)?" and `salesheader`.`customercode`='".$_POST['CustomerID']."'":'').
+      ((mb_strlen($_POST['documentno'])>0)?" and `salesheader`.`documentno` like '%".$_POST['documentno']."%'":'')."
        group by 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid`    
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid`    
       order by 
-      `SalesHeader`.`docdate` desc 
+      `salesheader`.`docdate` desc 
       limit ". $_SESSION['DefaultDisplayRecordsMax'] ."";
     $Result=DB_query($SQL,$db);
        
@@ -351,18 +351,18 @@ Function GetDeliveries($INVOICEno){
     //`externaldocumentno`//10
     
     $SQL="SELECT 
-        `SalesHeader`.`externaldocumentno` as salesorder
-      from `salesheader` where `SalesHeader`.`documenttype`='10'
-      and `SalesHeader`.`documentno`='".$INVOICEno."' limit 1";
+        `salesheader`.`externaldocumentno` as salesorder
+      from `salesheader` where `salesheader`.`documenttype`='10'
+      and `salesheader`.`documentno`='".$INVOICEno."' limit 1";
     $Result=DB_query($SQL,$db);
     $myrow=DB_fetch_row($Result);
     $ref=$myrow[0];
     
     $array=array();
     $SQL="select
-        `SalesHeader`.`documentno` as deleiveries
-      from `salesheader` where `SalesHeader`.`documenttype`='19' 
-      and `SalesHeader`.`yourreference`='".$ref."'";
+        `salesheader`.`documentno` as deleiveries
+      from `salesheader` where `salesheader`.`documenttype`='19' 
+      and `salesheader`.`yourreference`='".$ref."'";
     $Result=DB_query($SQL,$db);
     while($myrow= DB_fetch_array($Result)){
         $array[]=$myrow['deleiveries'];

@@ -23,34 +23,34 @@ echo '<div class="container">'
     . '</table></div>';
 
 $SQL="SELECT 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` 
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` 
       ,sum(salesline.`invoiceamount`) as OrderValue
       from `salesheader`` 
-      join `salesline` on `SalesHeader`.`documentno`=salesline.`documentno` 
-      where `SalesHeader`.`documenttype`='1' ". (isset($_POST['CustomerID'])?" "
-        . " and `SalesHeader`.`customercode`='".$_POST['CustomerID']."'":' and `SalesHeader`.`released`=1')."
+      join `salesline` on `salesheader`.`documentno`=salesline.`documentno` 
+      where `salesheader`.`documenttype`='1' ". (isset($_POST['CustomerID'])?" "
+        . " and `salesheader`.`customercode`='".$_POST['CustomerID']."'":' and `salesheader`.`released`=1')."
       group by 
-       `SalesHeader`.`documentno`
-      ,`SalesHeader`.`docdate`
-      ,`SalesHeader`.`oderdate`
-      ,`SalesHeader`.`duedate`
-      ,`SalesHeader`.`customercode`
-      ,`SalesHeader`.`customername`
-      ,`SalesHeader`.`currencycode`
-      ,`SalesHeader`.`salespersoncode`
-      ,`SalesHeader`.`status`
-      ,`SalesHeader`.`userid` 
+       `salesheader`.`documentno`
+      ,`salesheader`.`docdate`
+      ,`salesheader`.`oderdate`
+      ,`salesheader`.`duedate`
+      ,`salesheader`.`customercode`
+      ,`salesheader`.`customername`
+      ,`salesheader`.`currencycode`
+      ,`salesheader`.`salespersoncode`
+      ,`salesheader`.`status`
+      ,`salesheader`.`userid` 
       order by 
-      `SalesHeader`.`docdate` Desc limit 100";
+      `salesheader`.`docdate` Desc limit 100";
     $Result=DB_query($SQL,$db);
        
     Echo '<table class="table-condensed table-responsive-small table-bordered"><tr>'
