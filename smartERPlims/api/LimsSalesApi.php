@@ -1345,7 +1345,9 @@ class LimsSalesApi{
 
         $stage = 'header_prepare';
         try {
-            $stmt = $this->db->prepare("SELECT documentno, docdate, customercode, customername, currencycode, IFNULL(yourreference, '') AS yourreference
+            // Retrieve the quotation header.
+            $stmt = $this->db->prepare("SELECT documentno, docdate, customercode, customername, currencycode,
+                    IFNULL(yourreference, '') AS yourreference
                 FROM salesheader
                 WHERE documenttype = 54 AND documentno = ?
                 LIMIT 1");
@@ -1358,7 +1360,6 @@ class LimsSalesApi{
                 throw new RuntimeException('salesheader execute failed: ' . $stmt->error);
             }
 
-            $stage = 'header_fetch';
             $headerResult = $stmt->get_result();
             if (!$headerResult) {
                 throw new RuntimeException('salesheader result failed: ' . $stmt->error);
@@ -1371,15 +1372,12 @@ class LimsSalesApi{
                 return;
             }
 
+            // Read the actual ERP stock item for each quotation line.
+            // Reverse mapping:
+            //   stockmaster.itemcode = TS0076 -> teststandards.StandardID = 76
+            //   stockmaster.labid = 123       -> testparameters.BaseID = 123
             $stage = 'lines_prepare';
-            $stmt = $this->db->prepare("SELECT sl.code, sm.labid, sm.category AS stock_category,
-                    (SELECT dt.categoryid
-                     FROM discounttable dt
-                     WHERE dt.itemcode = sl.code
-                       AND dt.is_active = 1
-                       AND dt.categoryid LIKE 'TS____'
-                     ORDER BY dt.categoryid
-                     LIMIT 1) AS category,
+            $stmt = $this->db->prepare("SELECT sl.code, sm.itemcode AS stock_itemcode, sm.labid,
                     sl.description, sl.Quantity, sl.UnitPrice,
                     IFNULL(sl.unitofmeasure, 'PCS') AS unitofmeasure,
                     IFNULL(sl.PartPerUnit, 1) AS PartPerUnit
@@ -1396,7 +1394,6 @@ class LimsSalesApi{
                 throw new RuntimeException('salesline execute failed: ' . $stmt->error);
             }
 
-            $stage = 'lines_fetch';
             $result = $stmt->get_result();
             if (!$result) {
                 throw new RuntimeException('salesline result failed: ' . $stmt->error);
@@ -1405,67 +1402,136 @@ class LimsSalesApi{
             $rawLines = [];
             $quotedStandards = [];
             while ($row = $result->fetch_assoc()) {
-                $code = strtoupper(trim((string)($row['code'] ?? '')));
-                $stockCategory = strtoupper(trim((string)($row['stock_category'] ?? '')));
-                $category = strtoupper(trim((string)($row['category'] ?? '')));
+                $itemCode = strtoupper(trim((string)($row['stock_itemcode'] ?? $row['code'] ?? '')));
 
-                // TS#### is the accounting item code for a quoted standard bundle.
-                // Treat that code as authoritative: stockmaster.category and the
-                // discounttable category link may be blank or different (for example,
-                // LAB), but that must not prevent parameter lines in a single-standard
-                // quotation from being associated with this standard.
-                if (preg_match('/^TS(\d{4})$/', $code, $m)) {
-                    $quotedStandards[$code] = (int)$m[1];
+                // A standard is identified only by its synchronized ERP bundle itemcode.
+                if (preg_match('/^TS(\d{4})$/', $itemCode, $match)) {
+                    $standardId = (int)$match[1];
+                    if ($standardId > 0) {
+                        $quotedStandards[$itemCode] = $standardId;
+                    }
                 }
 
-                $row['_code'] = $code;
-                $row['_category'] = $category;
+                $row['_itemcode'] = $itemCode;
                 $rawLines[] = $row;
             }
             $stmt->close();
 
-            $singleQuotedStandardCode = count($quotedStandards) === 1
-                ? (string)array_key_first($quotedStandards)
-                : '';
-
+            // The reverse parameter relationship is stockmaster.labid -> testparameters.BaseID.
+            // Resolve each parameter's standard only through its active discounttable links,
+            // and only retain links to standard bundles actually present in this quotation.
             $lines = [];
+            $quotedCategoryIds = array_keys($quotedStandards);
+            $linkStmt = null;
+            if (!empty($quotedCategoryIds)) {
+                $placeholders = implode(',', array_fill(0, count($quotedCategoryIds), '?'));
+                $linkSql = "SELECT DISTINCT categoryid
+                    FROM discounttable
+                    WHERE itemcode = ? AND is_active = 1
+                      AND categoryid IN ($placeholders)
+                    ORDER BY categoryid";
+                $linkStmt = $this->db->prepare($linkSql);
+                if (!$linkStmt) {
+                    throw new RuntimeException('parameter-standard link prepare failed: ' . $this->db->error);
+                }
+            }
+
             foreach ($rawLines as $row) {
-                $code = $row['_code'];
-                $category = $row['_category'];
-                $standardId = 0;
+                $code = trim((string)$row['code']);
+                $itemCode = $row['_itemcode'];
+                $labId = (int)($row['labid'] ?? 0);
 
-                if (isset($quotedStandards[$code])) {
-                    // The standard bundle line is authoritative, even if no
-                    // discounttable row exists for the bundle itself.
-                    $category = $code;
-                    $standardId = $quotedStandards[$code];
-                } else {
-                    // A parameter may be linked in discounttable to its parent
-                    // standard while the quotation contains one specific TS bundle.
-                    // In a single-standard quote, associate its quoted parameter
-                    // lines with that quoted bundle. For multi-standard quotes,
-                    // only accept a direct category match to avoid guessing.
-                    if ($singleQuotedStandardCode !== ''
-                        && ($category === '' || !isset($quotedStandards[$category]))) {
-                        $category = $singleQuotedStandardCode;
-                    }
-
-                    if (preg_match('/^TS(\d{1,6})$/', $category, $m)) {
-                        $standardId = (int)$m[1];
-                    }
+                // Standard bundle row: ERP itemcode is the StandardID identity.
+                if (isset($quotedStandards[$itemCode])) {
+                    $standardId = $quotedStandards[$itemCode];
+                    $lines[] = [
+                        'code' => $code,
+                        'labid' => $labId,
+                        'standard_id' => $standardId,
+                        'category' => $itemCode,
+                        'description' => trim((string)$row['description']),
+                        'Quantity' => (float)($row['Quantity'] ?? 0),
+                        'UnitPrice' => (float)($row['UnitPrice'] ?? 0),
+                        'unitofmeasure' => trim((string)$row['unitofmeasure']),
+                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1)
+                    ];
+                    continue;
                 }
 
-                $lines[] = [
-                    'code' => trim((string)$row['code']),
-                    'labid' => (int)($row['labid'] ?? 0),
-                    'standard_id' => $standardId,
-                    'category' => $category,
-                    'description' => trim((string)$row['description']),
-                    'Quantity' => (float)($row['Quantity'] ?? 0),
-                    'UnitPrice' => (float)($row['UnitPrice'] ?? 0),
-                    'unitofmeasure' => trim((string)$row['unitofmeasure']),
-                    'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1)
-                ];
+                // Parameter row: stockmaster.labid is the Blockchain BaseID.
+                // No description/category guessing and no single-standard fallback.
+                if ($labId <= 0 || !$linkStmt) {
+                    $lines[] = [
+                        'code' => $code,
+                        'labid' => $labId,
+                        'standard_id' => 0,
+                        'category' => '',
+                        'description' => trim((string)$row['description']),
+                        'Quantity' => (float)($row['Quantity'] ?? 0),
+                        'UnitPrice' => (float)($row['UnitPrice'] ?? 0),
+                        'unitofmeasure' => trim((string)$row['unitofmeasure']),
+                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1)
+                    ];
+                    continue;
+                }
+
+                $bindTypes = 's' . str_repeat('s', count($quotedCategoryIds));
+                $bindValues = array_merge([$code], $quotedCategoryIds);
+                $bindArgs = [$bindTypes];
+                foreach ($bindValues as $key => $value) {
+                    $bindArgs[] = &$bindValues[$key];
+                }
+                if (!call_user_func_array([$linkStmt, 'bind_param'], $bindArgs)) {
+                    throw new RuntimeException('parameter-standard link bind failed: ' . $linkStmt->error);
+                }
+                if (!$linkStmt->execute()) {
+                    throw new RuntimeException('parameter-standard link execute failed: ' . $linkStmt->error);
+                }
+                $linkResult = $linkStmt->get_result();
+                if (!$linkResult) {
+                    throw new RuntimeException('parameter-standard link result failed: ' . $linkStmt->error);
+                }
+
+                $matched = false;
+                while ($link = $linkResult->fetch_assoc()) {
+                    $categoryId = strtoupper(trim((string)$link['categoryid']));
+                    if (!isset($quotedStandards[$categoryId])) {
+                        continue;
+                    }
+                    $matched = true;
+                    $lines[] = [
+                        'code' => $code,
+                        'labid' => $labId,
+                        'standard_id' => $quotedStandards[$categoryId],
+                        'category' => $categoryId,
+                        'description' => trim((string)$row['description']),
+                        'Quantity' => (float)($row['Quantity'] ?? 0),
+                        'UnitPrice' => (float)($row['UnitPrice'] ?? 0),
+                        'unitofmeasure' => trim((string)$row['unitofmeasure']),
+                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1)
+                    ];
+                }
+                $linkResult->free();
+
+                if (!$matched) {
+                    // Keep the ERP line visible in the response for diagnostics,
+                    // but it will not be selected as a laboratory parameter.
+                    $lines[] = [
+                        'code' => $code,
+                        'labid' => $labId,
+                        'standard_id' => 0,
+                        'category' => '',
+                        'description' => trim((string)$row['description']),
+                        'Quantity' => (float)($row['Quantity'] ?? 0),
+                        'UnitPrice' => (float)($row['UnitPrice'] ?? 0),
+                        'unitofmeasure' => trim((string)$row['unitofmeasure']),
+                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1)
+                    ];
+                }
+            }
+
+            if ($linkStmt) {
+                $linkStmt->close();
             }
 
             $this->jsonResponse([
