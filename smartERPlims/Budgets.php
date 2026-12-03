@@ -10,7 +10,7 @@ include('includes/chartbalancing.inc'); // To get the currency name from the cur
 
 $thispage=htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8');
 
-$FR = new FinancialPeriods();
+$FR = new financialperiods();
  
 echo '<p class="page_title_text">'
 . '<img src="'.$RootPath.'/css/'.$Theme.'/images/maintenance.png" title="' . _('Dimension Budgets') .'" alt="" />'
@@ -67,11 +67,11 @@ echo '</select></td></tr>' ;
  if(mb_strlen($_POST['projectcode'])>0){
      $Result = DB_query("select distinct
 	Budgets.periodno,
-	max(FinancialPeriods.`end_date`) as ENDDATE,
-	min(FinancialPeriods.`start_date`) as STARTDATE,
+	max(financialperiods.`end_date`) as ENDDATE,
+	min(financialperiods.`start_date`) as STARTDATE,
 	(select sum(B.amount) from `budgets` B where B.periodno=Budgets.periodno) as BUDGET
 	from `budgets` 
-        join `financialperiods` on Budgets.periodno=FinancialPeriods.`periodno`
+        join `financialperiods` on Budgets.periodno=financialperiods.`periodno`
         where Budgets.`dimecode2`='".$_POST['projectcode']."'
 	group by Budgets.periodno,
 	Budgets.amount 
@@ -79,11 +79,11 @@ echo '</select></td></tr>' ;
  }else{
      $Result = DB_query("select distinct
 	Budgets.periodno,
-	max(FinancialPeriods.`end_date`) as ENDDATE,
-	min(FinancialPeriods.`start_date`) as STARTDATE,
+	max(financialperiods.`end_date`) as ENDDATE,
+	min(financialperiods.`start_date`) as STARTDATE,
 	(select sum(B.amount) from `budgets` B where B.periodno=Budgets.periodno) as BUDGET
 	from `budgets` 
-        join `financialperiods` on Budgets.periodno=FinancialPeriods.`periodno`
+        join `financialperiods` on Budgets.periodno=financialperiods.`periodno`
 	group by Budgets.periodno,
 	Budgets.amount 
         order by Budgets.periodno",$db);

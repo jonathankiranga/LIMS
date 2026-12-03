@@ -191,7 +191,7 @@ DIV.space{
 
 if(isset($_POST['CreateIncomeReport'])){
         
-       $sql= sprintf("UPDATE Accountsetup SET "
+       $sql= sprintf("UPDATE accountsetup SET "
                . " fixedassetsFrom='%s' , fixedassetsTo='%s' ,
                    inventoryFrom='%s' , inventoryTo='%s' ,
                    DebtorsFrom='%s' , DebtorsTo='%s' ,
@@ -219,7 +219,7 @@ $SQL='Select
    CurLiabFrom , CurLiabTo ,
    LongLiabFrom , LongLiabTo ,
    CapitalFrom , CapitalTo 
-   from Accountsetup';
+   from accountsetup';
 $ResultIndex=DB_query($SQL, $db);
 while($row=DB_fetch_array($ResultIndex)){
         $_POST['fixedassetsFrom']=trim($row['fixedassetsFrom']);

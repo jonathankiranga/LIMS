@@ -9,10 +9,10 @@ include('includes/SQL_CommonFunctions.inc');
 include('includes/AccountBalance.inc');
 
 $REsults = DB_query('Select periodno from `financialperiods` B where B.closed=0 Group by periodno',$db);
-$financialPeriods = DB_fetch_row($REsults);
-$YearPeriod = is_null($financialPeriods[0])?0:$financialPeriods[0];
+$financialperiods = DB_fetch_row($REsults);
+$YearPeriod = is_null($financialperiods[0])?0:$financialperiods[0];
 
-if(is_null($financialPeriods[0])){
+if(is_null($financialperiods[0])){
    CreateNewFinancialPeriod();
 }
 
@@ -28,7 +28,7 @@ if(isset($_POST['submit'])){
     DB_query("Update `config` set `confvalue`='".FormatDateForSQL($_POST['FinancialYearBegins'])."'  where `confname`='FinancialYearBegins'", $db);
     
     if(Is_date($_POST['FinancialYearBegins'])){
-        RollOverFinancialPeriods();
+        RollOverfinancialperiods();
         CreateNewFinancialPeriod();
     }
     

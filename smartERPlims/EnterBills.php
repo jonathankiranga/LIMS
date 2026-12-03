@@ -254,8 +254,8 @@ class journalentries {
         $array= array();
         
         $sql="SELECT `accno`,`accdesc`,`defaultgl_vat`,`VAT` FROM `acct` 
-              left join `glpostinggroup` on acct.postinggroup=GLpostinggroup.code 
-              left join vatcategory on GLpostinggroup.vatcategory=vatcategory.vatc 
+              left join `glpostinggroup` on acct.postinggroup=glpostinggroup.code 
+              left join vatcategory on glpostinggroup.vatcategory=vatcategory.vatc 
               where `accno`='".$account."'";
         
         $ResultIndex = DB_query($sql,$db);

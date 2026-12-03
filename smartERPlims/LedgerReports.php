@@ -21,11 +21,11 @@ if(isset($_GET['Drill'])){
         $AccountName = $row[0];
         
         $REsults = DB_query('Select  min(B.`start_date`), max(B.End_date), periodno 
-        from `FinancialPeriods` B  where B.closed=0  Group by periodno',$db);
+        from `financialperiods` B  where B.closed=0  Group by periodno',$db);
         
-       $financialPeriods = DB_fetch_row($REsults);
-       $StartDate = $financialPeriods[0];
-       $Enddate = $financialPeriods[1];
+       $financialperiods = DB_fetch_row($REsults);
+       $StartDate = $financialperiods[0];
+       $Enddate = $financialperiods[1];
        $_POST['fromdate'] = ConvertSQLDate($StartDate);
        $_POST['Todate'] = ConvertSQLDate($Enddate);
                 

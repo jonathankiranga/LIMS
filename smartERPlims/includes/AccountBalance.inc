@@ -10,7 +10,7 @@
  *  - Stored-procedure overhead removed; queries run directly via DB_query().
  *  - Temporary tables replaced with derived tables / inline SELECT.
  *  - Period date ranges fetched once into PHP variables to avoid
- *    repeated correlated subqueries on FinancialPeriods.
+ *    repeated correlated subqueries on financialperiods.
  *  - Cursor-based loops (DB_House_cost, DB_FixedAssets, DB_FixedAssetsRegister)
  *    replaced with set-based JOINs and conditional aggregation.
  *  - All user input sanitised through mysqli_real_escape_string / intval.
@@ -54,7 +54,7 @@ function _getPeriodDates($yearPeriod)
 
 /**
  * Build the four correlated GL CASE blocks shared by most reports.
- * Dates are embedded as literals so MySQL does not re-scan FinancialPeriods
+ * Dates are embedded as literals so MySQL does not re-scan financialperiods
  * on every row of acct.
  *
  * @param  array  $dates  Result from _getPeriodDates()

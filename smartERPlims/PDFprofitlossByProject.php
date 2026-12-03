@@ -19,7 +19,7 @@ if(isset($_POST['trailbalance'])){
 } else {
     
  include('includes/header.inc');
- $FR = new FinancialPeriods();
+ $FR = new financialperiods();
  
   echo '<p class="page_title_text">'
       . '<img src="'.$RootPath.'/css/'.$Theme.'/images/reports.png" title="' . _('By Project') .'" alt="" />' . _('Annual Profit and Loss By Project') . '</p>';
@@ -67,7 +67,7 @@ Function Custom(){
     $line_height = 10;
            
     $Result=DB_query("Select min(B.`start_date`),max(B.End_date)
-    from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);  
      
     include('includes/PDFpandlheader.inc');
@@ -148,7 +148,7 @@ function original(){
     include('includes/PDFStarter.php');
       
     $Result=DB_query("Select min(B.`start_date`),max(B.End_date)
-    from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates = DB_fetch_row($Result);   
        
     $pdf->addInfo('Title',_('Financial Reports'));
@@ -224,7 +224,7 @@ Function Customhtml(){
     $YearPeriod = $_POST['Financial_Periods'];
     $ProjectSelected = $_POST['DimensionTwo'];
    
-    $Result=DB_query("Select min(B.`start_date`),max(B.End_date)  from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    $Result=DB_query("Select min(B.`start_date`),max(B.End_date)  from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);  
      $headerName = 'Trading Profit and Loss for Project '.$_SESSION['Dimesion_two'][$ProjectSelected];
   
@@ -283,7 +283,7 @@ function originalhtml(){
      $ProjectSelected = $_POST['DimensionTwo'];
    
     $headerName = 'Income Statement for Project '.$_SESSION['Dimesion_two'][$ProjectSelected];
-    $Result=DB_query("Select min(B.`start_date`),max(B.End_date) from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    $Result=DB_query("Select min(B.`start_date`),max(B.End_date) from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates = DB_fetch_row($Result);  
     
        include('includes/header.inc');

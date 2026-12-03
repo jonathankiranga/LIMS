@@ -55,8 +55,8 @@ if(isset($_POST['Financial_Periods'])){
       ,salesline.`partperunit`
   FROM `salesheader` 
         join `salesline` on salesheader.documentno=salesline.documentno and salesheader.documenttype=salesline.documenttype 
-        join `customerstatement` on `CustomerStatement`.`Documentno`=salesheader.`documentno` 
-  where `CustomerStatement`.`Datewhenpaid` between '%s' and '%s' 
+        join `customerstatement` on `customerstatement`.`Documentno`=salesheader.`documentno` 
+  where `customerstatement`.`Datewhenpaid` between '%s' and '%s' 
   and salesheader.`salespersoncode`='%s' 
   and salesheader.documenttype=10  order by salesheader.`documentno`  asc ",$FromDate,$ToDate,$_POST['salespersoncode']);
     
@@ -82,11 +82,11 @@ if(isset($_POST['Financial_Periods'])){
       ,salesline.`PriceInPricelist`
       ,salesline.`Increase`
       ,salesline.`partperunit`
-      ,CustomerStatement.JournalNo
+      ,customerstatement.JournalNo
   FROM `salesheader` 
         join `salesline` on salesheader.documentno=salesline.documentno and salesheader.documenttype=salesline.documenttype 
-        join `customerstatement` on `CustomerStatement`.`Documentno`=salesheader.`documentno` 
-  where `CustomerStatement`.`Datewhenpaid` is null
+        join `customerstatement` on `customerstatement`.`Documentno`=salesheader.`documentno` 
+  where `customerstatement`.`Datewhenpaid` is null
   and salesheader.`salespersoncode`='%s' 
   and salesheader.documenttype=10  order by salesheader.docdate  DESC limit 500",$_POST['salespersoncode']);
          

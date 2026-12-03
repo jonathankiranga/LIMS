@@ -55,10 +55,10 @@ if (isset($_SESSION['Customeritemcode'])) {
     $customerData = [];
     $results = DB_query("SELECT
                             itemcode, customer, creditlimit,
-                            SUM(`CustomerStatement`.`Grossamount`) as Totsales,
+                            SUM(`customerstatement`.`Grossamount`) as Totsales,
                             phone, email, salesman, customerposting
                          FROM debtors
-                         LEFT JOIN `CustomerStatement` ON itemcode=`Accountno` AND (Documenttype=10 OR Documenttype=13) AND (`CustomerStatement`.`Date` BETWEEN DATE_SUB(NOW(), INTERVAL 12 MONTH) AND NOW())
+                         LEFT JOIN `customerstatement` ON itemcode=`Accountno` AND (Documenttype=10 OR Documenttype=13) AND (`customerstatement`.`Date` BETWEEN DATE_SUB(NOW(), INTERVAL 12 MONTH) AND NOW())
                          GROUP BY itemcode, customer, creditlimit, phone, email, salesman, customerposting
                          ORDER BY Totsales DESC", $db);
 
@@ -214,7 +214,7 @@ include('includes/footer.inc');
 
 Function GetUnpaid($itemcode){
     global $db;
-    $results = DB_query("SELECT SUM(`Grossamount`) FROM CustomerStatement WHERE `Accountno`='" . $itemcode . "'", $db);
+    $results = DB_query("SELECT SUM(`Grossamount`) FROM customerstatement WHERE `Accountno`='" . $itemcode . "'", $db);
     $rows = DB_fetch_row($results);
     return (int)$rows[0];
 }

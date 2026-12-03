@@ -30,14 +30,14 @@ echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />'
         min(B.`start_date`),
         max(B.End_date),
         periodno 
-        from `FinancialPeriods` B  
+        from `financialperiods` B  
         where B.closed=0 
         Group by periodno',$db);
     
-       $financialPeriods = DB_fetch_row($REsults);
-       $StartDate = $financialPeriods[0];
-       $Enddate = $financialPeriods[1];
-       $YearPeriod = $financialPeriods[2];
+       $financialperiods = DB_fetch_row($REsults);
+       $StartDate = $financialperiods[0];
+       $Enddate = $financialperiods[1];
+       $YearPeriod = $financialperiods[2];
        
        
     echo '<table class="table-striped table-bordered"><tr><td>PERIOD REPORTING <div> From :<b>'.

@@ -646,7 +646,7 @@ function EmployeeNamefind($offset, $height, $value)
 }
 
 // ---------------------------------------------------------------------------
-// Checkwhenpaid â€” run checkInvoiceWhenpaid for all CustomerStatement rows
+// Checkwhenpaid â€” run checkInvoiceWhenpaid for all customerstatement rows
 // The original called a MS-SQL stored procedure; replaced with a MySQL CALL.
 // ---------------------------------------------------------------------------
 if (isset($_GET['Checkwhenpaid']) || isset($_POST['Checkwhenpaid'])) {
@@ -654,7 +654,7 @@ if (isset($_GET['Checkwhenpaid']) || isset($_POST['Checkwhenpaid'])) {
 }
 
 /**
- * Iterate every row in CustomerStatement and mark each invoice
+ * Iterate every row in customerstatement and mark each invoice
  * with the date it was fully paid via checkInvoiceWhenpaid().
  */
 function Checkwhenpaid()
@@ -674,17 +674,17 @@ function Checkwhenpaid()
 }
 
 /**
- * Mark an invoice as paid (sets CustomerStatement.Datewhenpaid) once
+ * Mark an invoice as paid (sets customerstatement.Datewhenpaid) once
  * the sum of all receipt allocations covers the gross invoice amount.
  *
  * Logic ported from MS-SQL stored procedure dbo.CheckInvoiceWhenpaid:
  *
  *  1. Sum all ReceiptsAllocation.amount for this account + journal  â†’ $balance
- *  2. Sum all CustomerStatement.grossamount for this account + journal â†’ $grossAmount
+ *  2. Sum all customerstatement.grossamount for this account + journal â†’ $grossAmount
  *  3. If ($grossAmount + $balance) <= 1  (i.e. fully settled within rounding):
  *       - Find the latest receipt date for this journal
  *       - Update `customerstatement`.Datewhenpaid to whichever is later:
- *           the invoice date (CustomerStatement.Date) or the receipt date
+ *           the invoice date (customerstatement.Date) or the receipt date
  *
  * @param  string $accountno   Debtor account code
  * @param  string $journalno   Journal / invoice reference

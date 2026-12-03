@@ -105,7 +105,7 @@ while ($raw = DB_fetch_array($result)) {
 
 // Load posting groups for modal dropdown
 $postingGroupOpts = [];
-$pgResult = DB_query("SELECT code FROM GLpostinggroup", $db);
+$pgResult = DB_query("SELECT code FROM glpostinggroup", $db);
 while ($pgRow = DB_fetch_array($pgResult)) {
     $postingGroupOpts[] = trim($pgRow['code']);
 }

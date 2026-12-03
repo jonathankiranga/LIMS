@@ -4,7 +4,7 @@ $Title = _('Customer Receipts Allocation');
 include('includes/header.inc');  
 include('includes/chartbalancing.inc'); // To get the currency name from the currency code.
 
-    $FR = new FinancialPeriods();
+    $FR = new financialperiods();
     
     if(isset($_POST['cancel'])){
         unset($_POST);
@@ -32,16 +32,16 @@ include('includes/chartbalancing.inc'); // To get the currency name from the cur
         
       $sql="SELECT `Date`
       ,`Documentno`
-      ,(select systypes_1.typename from systypes_1 where systypes_1.typeid=CustomerStatement.Documenttype)  as doctypes
+      ,(select systypes_1.typename from systypes_1 where systypes_1.typeid=customerstatement.Documenttype)  as doctypes
       ,`Accountno`
       ,`Grossamount`
       ,`JournalNo`
       ,(`Grossamount`+ IFNULL((SELECT sum(`amount`) FROM `receiptsallocation` 
-         where `itemcode`=`CustomerStatement`.`Accountno` 
-          and `invoiceno`=`CustomerStatement`.`Documentno` 
-          and `journalno`=`CustomerStatement`.`JournalNo`),0)) as Pamount
+         where `itemcode`=`customerstatement`.`Accountno` 
+          and `invoiceno`=`customerstatement`.`Documentno` 
+          and `journalno`=`customerstatement`.`JournalNo`),0)) as Pamount
       FROM `customerstatement` 
-      where `CustomerStatement`.`Accountno`='".$_POST['CustomerID']."'";
+      where `customerstatement`.`Accountno`='".$_POST['CustomerID']."'";
 
       $ResultIndex=DB_query($sql,$db);
       while($row=DB_fetch_array($ResultIndex)){

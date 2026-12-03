@@ -64,7 +64,7 @@ foreach ($_POST['grossamount'] as $itemcode => $value ) {
            FROM fixedassets 
            left join fixedassetcategories on fixedassets.assetcategoryid=fixedassetcategories.categoryid
            left join acct on fixedassetcategories.costact=acct.accno
-           left join `glpostinggroup` on acct.postinggroup=GLpostinggroup.code 
+           left join `glpostinggroup` on acct.postinggroup=glpostinggroup.code 
            left join vatcategory on fixedassetcategories.vatcategorycode=vatcategory.vatc
            where fixedassets.assetid='".$itemcode."'", $db);
      

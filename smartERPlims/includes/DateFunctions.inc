@@ -1284,7 +1284,7 @@ Function CreateNewFinancialPeriod(){
             $monthName = date('F', strtotime($startDate));
             $newYear   = ($index==0)?1:0;
 
-            $SQLDATE[] = "INSERT INTO `FinancialPeriods` (`start_date`,`end_date`,`Name`,`newyear`,`closed`,`periodno`)
+            $SQLDATE[] = "INSERT INTO `financialperiods` (`start_date`,`end_date`,`Name`,`newyear`,`closed`,`periodno`)
                VALUES ('".$startDate."','".$endDate."','".$monthName."',".$newYear.",0,".$YearPeriod.")";
 
             if($index>0){
@@ -1303,7 +1303,7 @@ Function CreateNewFinancialPeriod(){
     }
 }
 
-Function RollOverFinancialPeriods(){
+Function RollOverfinancialperiods(){
     Global $db;
     
     $sql="SELECT `confvalue` FROM `config` WHERE `confname`='FinancialYearBegins'";
@@ -1312,7 +1312,7 @@ Function RollOverFinancialPeriods(){
     $SQLDATE=array();
     
     if(Is_date(ConvertSQLDate($Datevaluerow[0]))){
-    DB_System("UPDATE `FinancialPeriods` SET `closed`=1 ",$db);
+    DB_System("UPDATE `financialperiods` SET `closed`=1 ",$db);
     }
 }
 

@@ -23,7 +23,7 @@ if(isset($_POST['trailbalance'])){
 } else {
     
  include('includes/header.inc');
-  $FR = new FinancialPeriods();
+  $FR = new financialperiods();
   echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/reports.png" title="' . _('Balance Sheet') .'" alt="" />' . _('Balance Sheet') . '</p>';
   echo '<form autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div>';
   echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '"/>';
@@ -72,7 +72,7 @@ Function RawBalancesheet(){
     
     
     $Result=DB_query("Select min(B.`start_date`),max(B.End_date)
-    from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);   
     
     $pdf->addInfo('Title',_('Financial Reports'));
@@ -145,7 +145,7 @@ Function CustomizedBalanceSheet(){
     $PaperSize='A4';
     include('includes/PDFStarter.php');
       
-    $Result=DB_query("Select min(B.`start_date`),max(B.End_date)  from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    $Result=DB_query("Select min(B.`start_date`),max(B.End_date)  from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);   
     
     $pdf->addInfo('Title',_('Financial Reports'));
@@ -223,7 +223,7 @@ Function Showhtml(){
     
     include('includes/header.inc');
         
-    $Result=DB_query("Select min(B.`start_date`),max(B.End_date)  from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    $Result=DB_query("Select min(B.`start_date`),max(B.End_date)  from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);   
     
     echo '<Div class="centre">Balance Sheet</DIV>'

@@ -22,7 +22,7 @@ if(isset($_POST['submit'])){
     }
     
     if($errors==0 and $_POST['submit']=='New Posting group'){
-        $SQL="INSERT INTO `GLpostinggroup`
+        $SQL="INSERT INTO `glpostinggroup`
            (`code`
            ,`defaultgl_vat`
            ,`vatcategory`)
@@ -39,7 +39,7 @@ if(isset($_POST['submit'])){
     
     
     if($errors==0 and $_POST['submit']=='Edit Posting group'){
-        $SQL="UPDATE `GLpostinggroup`
+        $SQL="UPDATE `glpostinggroup`
                 SET `defaultgl_vat` = '".$_POST['vataccount']."'
                     ,`vatcategory` ='".$_POST['VATinclusive']."'
                 WHERE `code` ='".$_POST['codeedit']."'";
@@ -57,7 +57,7 @@ if(isset($_POST['delete'])){
     
    $result= DB_query("Select `postinggroup` from acct where `postinggroup`='".$_POST['codeedit']."'", $db);
    if(DB_num_rows($result)==0){
-       DB_query("Delete from `GLpostinggroup` where code='". $_POST['codeedit'] . "'", $db);
+       DB_query("Delete from `glpostinggroup` where code='". $_POST['codeedit'] . "'", $db);
    } else {
        prnMsg('This posting group is in use, so it cannot be deleted');
    }
@@ -67,7 +67,7 @@ if(isset($_POST['delete'])){
 
 if(isset($_GET['EDIT'])){
       $result=DB_query("SELECT `code`,`defaultgl_vat`,`vatcategory`
-      FROM `GLpostinggroup`  where code='".$_GET['EDIT']."'",$db);
+      FROM `glpostinggroup`  where code='".$_GET['EDIT']."'",$db);
       
       $rows =DB_fetch_array($result);
       $_POST['code']=$rows['code'];
@@ -129,7 +129,7 @@ echo '</div></form>';
 
 echo '</td></tr><tr><td valign="top"></td></tr><table class="table table-bordered">';
 
-      $result=DB_query('SELECT `code`,`defaultgl_vat`,`vatcategory` FROM `GLpostinggroup`', $db);
+      $result=DB_query('SELECT `code`,`defaultgl_vat`,`vatcategory` FROM `glpostinggroup`', $db);
 
 echo '<TR><TH>CODE</TH><TH>VAT<br/> Account</TH><TH>VAT Rate<br/> Category(%)</TH></TR>';
 

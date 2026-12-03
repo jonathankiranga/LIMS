@@ -8,7 +8,7 @@ include('includes/SQL_CommonFunctions.inc');
 include('includes/chartbalancing.inc');
 include('includes/AccountBalance.inc');
 include('includes/GetBalance_withfilter.inc');
- $FR = new FinancialPeriods();
+ $FR = new financialperiods();
  
  $_SESSION['cflowrunning']=array();
  $_SESSION['cflowrunning']['monthAr']=array();
@@ -86,7 +86,7 @@ while ($row = DB_fetch_array($ResultIndex)) {
  } else {
      
   include('includes/header.inc');
-  $FR = new FinancialPeriods();
+  $FR = new financialperiods();
   echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/reports.png" title="' .$Title .'" alt="" />' .$Title . '</p>';
   echo '<form autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div>';
   echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '"/>';

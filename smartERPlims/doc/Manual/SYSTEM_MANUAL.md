@@ -208,7 +208,7 @@ On confirmation, system:
 2. Creates invoice lines (`SalesLine`)
 3. Posts debtor ledger (`debtorsledger`)
 4. Posts GL entries (`Generalledger`) for sales and VAT legs
-5. Posts customer statement (`CustomerStatement`)
+5. Posts customer statement (`customerstatement`)
 6. Marks source order as released/posted state
 
 ### Reports
@@ -534,7 +534,7 @@ Operational checks:
 - Journal number generation and posting transaction
 - Duplicate submit guard via session journal ID
 
-### Financial Period Capability (`FinancialPeriods.php`)
+### Financial Period Capability (`financialperiods.php`)
 
 - Shows current and recent periods
 - Close month action updates rollover and marks closed periods
@@ -711,7 +711,7 @@ Frequently touched tables in current flows:
 
 - `SalesHeader`, `SalesLine`
 - `PurchaseHeader`, `PurchaseLine`
-- `CustomerStatement`, `SupplierStatement`
+- `customerstatement`, `SupplierStatement`
 - `ReceiptsAllocation`, `PaymentsAllocation`
 - `debtorsledger`, `creditorsledger`
 - `Generalledger`
@@ -720,7 +720,7 @@ Frequently touched tables in current flows:
 - `ProductionMaster`, `LabPostingDetail`, `LaboratoryStandards`
 - `fixedassets`, `fixedassettrans`, `fixedassetcategories`
 - `www_users`, `securityroles`, `securitytokens`, `securitygroups`, `scripts`
-- `audittrail`, `config`, `FinancialPeriods`, `systypes_1`
+- `audittrail`, `config`, `financialperiods`, `systypes_1`
 
 ---
 
@@ -811,7 +811,7 @@ Primary files used to produce this manual:
 - `receipts.php`
 - `ReceitsAllocation.php`
 - `Journal.php`
-- `FinancialPeriods.php`
+- `financialperiods.php`
 - `includes/AccountBalance.inc`
 - `Stocktransfer.php`
 - `Production.php`

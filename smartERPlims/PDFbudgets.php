@@ -10,7 +10,7 @@ if(isset($_POST['trailbalance'])){
     $Result=DB_query("Select 
         min(B.`start_date`),
         max(B.End_date)
-    from `FinancialPeriods` B 
+    from `financialperiods` B 
     where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);   
     
@@ -85,7 +85,7 @@ if(isset($_POST['trailbalance'])){
   $Title = _('Print Budgets');
 
   include('includes/header.inc');
-  $FR = new FinancialPeriods();
+  $FR = new financialperiods();
   echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/maintenance.png" title="' . _('Budget Report') .'" alt="" />' . _('Budget Report') . '</p>';
   echo '<form autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div>';
   echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '"/>';

@@ -15,7 +15,7 @@
     $_POST['currencycode']=$row[2];
     
     $ResultIndex=DB_query("Select `periodno`"
-    . "from `FinancialPeriods` ", $db);
+    . "from `financialperiods` ", $db);
     $row=DB_fetch_row($ResultIndex);
     $_POST['Financial_Periods']=$row[0];
        
@@ -31,7 +31,7 @@
 }  else  {
     include('includes/chartbalancing.inc'); // To get the currency name from the currency code.
    
-    $FR = new FinancialPeriods();
+    $FR = new financialperiods();
  
     $Title = _('Vendor Statements');
     include('includes/header.inc');   
@@ -184,7 +184,7 @@ Function ShowPDF(){
     $firstrowpos = 0;
     $lastrow = 0;
         
-    $Result=DB_query("Select min(B.`start_date`),NOW() from `FinancialPeriods` B  where B.`periodno`='".$_POST['Financial_Periods']."'",$db);
+    $Result=DB_query("Select min(B.`start_date`),NOW() from `financialperiods` B  where B.`periodno`='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);   
     $AccountName = htmlspecialcharsLocal_decode($_POST['VendorName']);
     
@@ -238,7 +238,7 @@ Function Showhtml(){
     include('includes/header.inc');
         
     $Result=DB_query("Select min(B.`start_date`),max(B.End_date)
-    from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);   
     
     echo '<Div class="centre">Debtors Statemet '.$_POST['VendorName'].'</DIV>'

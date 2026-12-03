@@ -560,7 +560,7 @@ function AutoAllocateALLsuppliers()
 //
 // Sums ReceiptsAllocation.amount WHERE journalno = $journalno (invoice journal).
 // If grossamount + balance <= 1 (fully settled within rounding tolerance):
-//   Find latest receipt date → update CustomerStatement.Datewhenpaid
+//   Find latest receipt date → update customerstatement.Datewhenpaid
 //   to GREATEST(invoice Date, receipt date).
 // ===========================================================================
 

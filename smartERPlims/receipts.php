@@ -114,10 +114,10 @@ $sql="SELECT `Date`
       ,`Dimension_One`
       ,`Dimension_Two`
       ,IFNULL((SELECT sum(`amount`) FROM `receiptsallocation` 
-         where `itemcode`=`CustomerStatement`.`Accountno` 
-          and `invoiceno`=`CustomerStatement`.`Documentno` 
-          and `journalno`=`CustomerStatement`.`JournalNo`),0) as Pamount
-      FROM `customerstatement` where `CustomerStatement`.`Accountno`='".$SelectedCustomer."'";
+         where `itemcode`=`customerstatement`.`Accountno` 
+          and `invoiceno`=`customerstatement`.`Documentno` 
+          and `journalno`=`customerstatement`.`JournalNo`),0) as Pamount
+      FROM `customerstatement` where `customerstatement`.`Accountno`='".$SelectedCustomer."'";
 
 
 Echo '<tr><td colspan="4">'

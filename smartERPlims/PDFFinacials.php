@@ -14,7 +14,7 @@ if(isset($_POST['trailbalance'])){
     if($_POST['reportoutput']=='2'){
     $headerName = $reportnames['1'];
     
-    $Result=DB_query("Select min(B.`start_date`),max(B.End_date) from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    $Result=DB_query("Select min(B.`start_date`),max(B.End_date) from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);   
     
     $PaperSize='A4';
@@ -87,10 +87,10 @@ if(isset($_POST['trailbalance'])){
     }else{
         
         include('includes/header.inc');
-       $Result=DB_query("Select min(B.`start_date`),max(B.End_date) from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
-       $financialPeriods=DB_fetch_row($Result);   
-       $StartDate = $financialPeriods[0];
-       $Enddate = $financialPeriods[1];
+       $Result=DB_query("Select min(B.`start_date`),max(B.End_date) from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+       $financialperiods=DB_fetch_row($Result);   
+       $StartDate = $financialperiods[0];
+       $Enddate = $financialperiods[1];
        $YearPeriod = $_POST['Financial_Periods'];
        $REsults = DB_TBalance();
          
@@ -157,7 +157,7 @@ include('includes/footer.inc');
 }else{
     
   include('includes/header.inc');
-  $FR = new FinancialPeriods();
+  $FR = new financialperiods();
   
   echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/maintenance.png" title="' . _('General ledger') .'" alt="" />' . _('General ledger') . '</p>';
   echo '<form autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div>';
@@ -175,14 +175,14 @@ include('includes/footer.inc');
         min(B.`start_date`),
         max(B.End_date),
         periodno 
-        from `FinancialPeriods` B  
+        from `financialperiods` B  
         where B.closed=0 
         Group by periodno',$db);
     
-       $financialPeriods = DB_fetch_row($REsults);
-       $StartDate = $financialPeriods[0];
-       $Enddate = $financialPeriods[1];
-       $YearPeriod = $financialPeriods[2];
+       $financialperiods = DB_fetch_row($REsults);
+       $StartDate = $financialperiods[0];
+       $Enddate = $financialperiods[1];
+       $YearPeriod = $financialperiods[2];
        
        
     echo '<table class="table-striped table-bordered"><tr><td>PERIOD REPORTING <div> From :<b>'.

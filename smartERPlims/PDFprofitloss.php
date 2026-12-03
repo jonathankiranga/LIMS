@@ -26,7 +26,7 @@ if(isset($_POST['trailbalance'])){
 }else{
     
  include('includes/header.inc');
- $FR = new FinancialPeriods();
+ $FR = new financialperiods();
  
   echo '<p class="page_title_text">'
       . '<img src="'.$RootPath.'/css/'.$Theme.'/images/reports.png" title="' . _('P & L') .'" alt="" />' . _('Annual Profit and Loss') . '</p>';
@@ -71,7 +71,7 @@ Function Custom(){
     $line_height = 10;
            
     $Result=DB_query("Select min(B.`start_date`),max(B.End_date)
-    from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);  
      
     include('includes/PDFpandlheader.inc');
@@ -150,7 +150,7 @@ function original(){
     include('includes/PDFStarter.php');
       
     $Result=DB_query("Select min(B.`start_date`),max(B.End_date)
-    from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);   
        
     $pdf->addInfo('Title',_('Financial Reports'));
@@ -231,7 +231,7 @@ Function Showhtml(){
     include('includes/header.inc');
         
     $Result=DB_query("Select min(B.`start_date`),max(B.End_date)
-    from `FinancialPeriods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
+    from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);   
     
     echo '<Div class="centre">Consolidated Profit and Loss </DIV>'

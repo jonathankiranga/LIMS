@@ -107,11 +107,11 @@ class Petteycash{
               accno,
               accdesc,
               postinggroup,
-              GLpostinggroup.defaultgl_vat,
+              glpostinggroup.defaultgl_vat,
               vatcategory.vat
             FROM acct 
-            join `glpostinggroup` on acct.postinggroup=GLpostinggroup.code
-            left join vatcategory on GLpostinggroup.vatcategory=vatcategory.vatc
+            join `glpostinggroup` on acct.postinggroup=glpostinggroup.code
+            left join vatcategory on glpostinggroup.vatcategory=vatcategory.vatc
             where acct.accno='".$this->Form['acctno']."'";
           
             $results = DB_query($SQL, $db);
@@ -134,11 +134,11 @@ class Petteycash{
               accno,
               accdesc,
               postinggroup,
-              GLpostinggroup.defaultgl_vat,
+              glpostinggroup.defaultgl_vat,
               vatcategory.vat
             FROM acct 
-            join `glpostinggroup` on acct.postinggroup=GLpostinggroup.code
-            left join vatcategory on GLpostinggroup.vatcategory=vatcategory.vatc
+            join `glpostinggroup` on acct.postinggroup=glpostinggroup.code
+            left join vatcategory on glpostinggroup.vatcategory=vatcategory.vatc
             where acct.accno='".$this->Form['acctno']."'";
           
             $results = DB_query($SQL, $db);

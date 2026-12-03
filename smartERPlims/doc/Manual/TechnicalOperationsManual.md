@@ -104,7 +104,7 @@ On each request:
 - `SalesHeader`: sales order/invoice headers
 - `SalesLine`: line details
 - `debtorsledger`: debtor postings
-- `CustomerStatement`: customer statement entries
+- `customerstatement`: customer statement entries
 - `ReceiptsAllocation`: receipt allocations
 
 ## 5.2 Purchases / AP
@@ -120,7 +120,7 @@ On each request:
 - `Generalledger`: GL postings
 - `BankTransactions`: cash/bank movements
 - `BankAccounts`: bank master and reconciliation metadata
-- `FinancialPeriods`: open/close period control
+- `financialperiods`: open/close period control
 - `config`: system parameters
 
 ## 5.4 Inventory / Production
@@ -153,7 +153,7 @@ Triggered from `SalesInvoicefromorders.php` via `transactions/Saveinvoice.inc`.
 3. Insert debtor ledger (`debtorsledger`)
 4. Insert GL sales leg (`Generalledger`)
 5. Insert GL VAT leg (`Generalledger`)
-6. Insert customer statement (`CustomerStatement`)
+6. Insert customer statement (`customerstatement`)
 7. Update source order release status
 
 ### Transaction Control
@@ -212,7 +212,7 @@ From `FixedAssetDepreciation.php`:
 
 ## 7.1 Month Close
 
-In `FinancialPeriods.php`:
+In `financialperiods.php`:
 
 - `companies.PeriodRollover` advanced by 1 month
 - periods with `end_date <= PeriodRollover` marked `closed = 1`
@@ -311,7 +311,7 @@ Collect:
 - `Production.php`
 - `LaboratoryDataEntry.php`
 - `Journal.php`
-- `FinancialPeriods.php`
+- `financialperiods.php`
 - `FixedAssetDepreciation.php`
 - `WWW_Users.php`
 - `WWW_Access.php`

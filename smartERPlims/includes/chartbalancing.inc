@@ -10,7 +10,7 @@
  *   _acctGroupOrder()             – GROUP BY / ORDER BY tail
  *
  * Account-range boundaries (e.g. salesfrom/salesto) are fetched once from
- * Accountsetup per method and embedded as literals, eliminating the
+ * accountsetup per method and embedded as literals, eliminating the
  * @codefrom/@codeto variable pattern from the MSSQL procedures.
  *
  * Compatible: PHP 7.0+, MySQL 5.7+
@@ -205,7 +205,7 @@ class TradingAccountbyMonth
     }
 
     /**
-     * Run a monthly query for a given Accountsetup range prefix.
+     * Run a monthly query for a given accountsetup range prefix.
      * Returns a DB result resource or false.
      */
     private function _monthlyQuery($rangePrefix, $extraWhere = '')
@@ -565,7 +565,7 @@ class TradingAccountForYear
     // ------------------------------------------------------------------
 
     /**
-     * Run a yearly query for the given Accountsetup range prefix.
+     * Run a yearly query for the given accountsetup range prefix.
      *
      * @param  string $rangePrefix   e.g. 'sales', 'stock', 'purchases', 'expense'
      * @param  int    $currentPeriod periodno to use as "current year"
@@ -822,7 +822,7 @@ class TradingAccountForYear
 }
 
 // ---------------------------------------------------------------------------
-// ShowBankAccounts, Calculator, FinancialPeriods, MonthlyReports,
+// ShowBankAccounts, Calculator, financialperiods, MonthlyReports,
 // MonthlyPeriods, SaveReceipt, SavePrepaymentReceipt, CalculateExchange
 // — these classes contain no stored-procedure calls and are UNCHANGED.
 // ---------------------------------------------------------------------------
@@ -995,7 +995,7 @@ class Calculator
     }
 }
 
-class FinancialPeriods
+class financialperiods
 {
     var $SelectObject = '';
 

@@ -444,7 +444,7 @@ $MenuItems['GeneralLedger']['Maintenance']['URL'] = array('/CompanyPreferences.p
                                                            '/SystemParameters.php',
                                                            '/ChartofAccounts.php',
                                                            '/DimensionTypes.php',
-                                                           '/FinancialPeriods.php?new=1',
+                                                           '/financialperiods.php?new=1',
                                                            '/GLPostingGroups.php',
                                                            '/vatcategory.php',
                                                            '/Setupincomestatement.php',

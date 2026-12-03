@@ -161,7 +161,7 @@ Roles covered:
 3. Run project and budget reports as required.
 4. Investigate variances before period close.
 
-## 6.3 Period Close (`FinancialPeriods.php`)
+## 6.3 Period Close (`financialperiods.php`)
 
 1. Confirm all subledgers reconciled.
 2. Confirm approvals and postings complete.

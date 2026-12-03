@@ -16,7 +16,7 @@ if(isset($_POST['trailbalance'])){
 } else {
     
   include('includes/header.inc');
-  $FR = new FinancialPeriods();
+  $FR = new financialperiods();
   echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/reports.png" title="' 
           . _('Cash Flow Report') .'" alt="" />' . _('Cash Flow Report') . '</p>';
   
@@ -540,7 +540,7 @@ class FundsFlowForYear {
 
 }
 
-class FinancialPeriods {
+class financialperiods {
     
     var $SelectObject='';
     
