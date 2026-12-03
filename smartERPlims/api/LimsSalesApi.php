@@ -1409,11 +1409,12 @@ class LimsSalesApi{
                 $stockCategory = strtoupper(trim((string)($row['stock_category'] ?? '')));
                 $category = strtoupper(trim((string)($row['category'] ?? '')));
 
-                // A quoted TS#### stock item identifies the standard being purchased.
-                // Use stockmaster as the item record; do not infer a relationship
-                // from unrelated tables or choose an arbitrary parameter category.
-                if (preg_match('/^TS(\d{4})$/', $code, $m)
-                    && ($stockCategory === $code || $category === $code || $stockCategory === '')) {
+                // TS#### is the accounting item code for a quoted standard bundle.
+                // Treat that code as authoritative: stockmaster.category and the
+                // discounttable category link may be blank or different (for example,
+                // LAB), but that must not prevent parameter lines in a single-standard
+                // quotation from being associated with this standard.
+                if (preg_match('/^TS(\d{4})$/', $code, $m)) {
                     $quotedStandards[$code] = (int)$m[1];
                 }
 
