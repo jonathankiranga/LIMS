@@ -82,11 +82,18 @@ if (!window.__quoteAutocompleteDismissBound) {
   document.addEventListener('focusout', function (e) {
     var open = document.querySelector('.dropdown');
     if (!open) return;
-    if (e.relatedTarget && open.contains(e.relatedTarget)) return;
-    setTimeout(function () {
-      var still = document.querySelector('.dropdown');
-      if (still) still.remove();
-    }, 180);
+    // A suggestion is selected by pointer/click. Do not destroy the list
+    // merely because the text input momentarily loses focus during that click.
+    if (e.target === open._owner && !e.relatedTarget) return;
+    if (e.relatedTarget && (open.contains(e.relatedTarget) || e.relatedTarget === open._owner)) return;
+    if (e.relatedTarget) {
+      setTimeout(function () {
+        var still = document.querySelector('.dropdown');
+        if (still === open && !still.contains(document.activeElement) && document.activeElement !== still._owner) {
+          still.remove();
+        }
+      }, 0);
+    }
   });
 }
 
@@ -444,14 +451,23 @@ function attachQuoteDropdown(inputEl) {
   dropdown.id = 'dropdown_' + inputEl.id;
   dropdown.classList.add('dropdown');
   dropdown._owner = inputEl;
+  // The list is appended to <body>, so position it independently of form
+  // stacking/overflow contexts and do not rely on inherited dropdown styles.
+  dropdown.style.position = 'absolute';
+  dropdown.style.display = 'none';
+  dropdown.style.boxSizing = 'border-box';
+  dropdown.style.zIndex = '20000';
+  dropdown.style.background = '#fff';
+  dropdown.style.maxHeight = '240px';
+  dropdown.style.overflowY = 'auto';
   dropdown.style.width = 'max-content';
   dropdown.style.minWidth = inputEl.offsetWidth + 'px';
-  dropdown.style.maxWidth = (window.innerWidth - Math.round(rect.left) - 10) + 'px';
+  dropdown.style.maxWidth = Math.max(160, window.innerWidth - Math.round(rect.left) - 10) + 'px';
   document.body.appendChild(dropdown);
   var scrollY = window.scrollY || document.documentElement.scrollTop;
   var scrollX = window.scrollX || document.documentElement.scrollLeft;
-  dropdown.style.left = rect.left + scrollX + 'px';
-  dropdown.style.top = rect.bottom + scrollY + 'px';
+  dropdown.style.left = (rect.left + scrollX) + 'px';
+  dropdown.style.top = (rect.bottom + scrollY) + 'px';
   dropdown.innerHTML = '';
   return dropdown;
 }
@@ -637,6 +653,12 @@ async function handleCustomerNameInput(event) {
       results.forEach(function (c) {
         var div = document.createElement('div');
         div.textContent = c.label + ' (' + c.value + ')';
+        div.setAttribute('role', 'option');
+        div.style.padding = '8px 10px';
+        div.style.cursor = 'pointer';
+        // Keep focus on the input while the click is being delivered. This
+        // prevents blur/focusout handlers from removing the option first.
+        div.addEventListener('mousedown', function (e) { e.preventDefault(); });
         div.addEventListener('click', function () {
           applyPickedCustomer(c, dropdown);
         });
