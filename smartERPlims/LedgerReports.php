@@ -26,8 +26,8 @@ if(isset($_GET['Drill'])){
        $financialperiods = DB_fetch_row($REsults);
        $StartDate = $financialperiods[0];
        $Enddate = $financialperiods[1];
-       $_POST['fromdate'] = ConvertSQLDate($StartDate);
-       $_POST['Todate'] = ConvertSQLDate($Enddate);
+       $_POST['fromdate'] = (isset($_GET['fromdate']) && Is_date($_GET['fromdate'])) ? $_GET['fromdate'] : ConvertSQLDate($StartDate);
+       $_POST['Todate'] = (isset($_GET['Todate']) && Is_date($_GET['Todate'])) ? $_GET['Todate'] : ConvertSQLDate($Enddate);
                 
         $Title = _('Ledger Reports :').$AccountName;
         include('includes/header.inc');
