@@ -319,6 +319,18 @@ function DB_RetainedEarningsProfit($yearPeriod)
         return false;
     }
 
+    if (!_getPeriodDates($YearPeriod)) {
+        return false;
+    }
+
+    // TradingAccountForYear uses these configured account ranges. Do not
+    // silently return a partial profit when any required section is missing.
+    foreach (array('sales', 'stock', 'purchases', 'expense') as $rangeName) {
+        if (!_getAccountRange($rangeName)) {
+            return false;
+        }
+    }
+
     $calculator = new TradingAccountForYear();
     $calculator->CalYearlydata();
 
