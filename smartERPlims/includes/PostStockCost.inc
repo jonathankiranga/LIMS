@@ -314,7 +314,7 @@ function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumen
  * @param int    $key          salesline.entryno
  * @param int    $batchrowid   Optional specific batch rowid to deplete (0 = auto FIFO)
  */
-function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchrowid = 0)
+function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchrowid = 0, $storeCode = '')
 {
     global $db;
 
@@ -325,6 +325,8 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
     $qty        = (float)$qty;
     $key        = (int)$key;
     $batchrowid = (int)$batchrowid;
+    $storeCode = trim((string)$storeCode);
+    $storeSql = ($storeCode !== '') ? " AND sr.store_code = '" . mysqli_real_escape_string($db, $storeCode) . "'" : '';
     $funcCurrency = mysqli_real_escape_string($db, $_SESSION['CompanyRecord']['currencydefault']);
 
     // Fetch UOM for this sales line
@@ -357,7 +359,8 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
              FROM `stockregister` sr
              JOIN   stockmaster sm ON sm.itemcode = sr.itemcode
              WHERE  sr.rowid     = $batchrowid
-               AND  sr.itemcode = '$stcode'",
+               AND  sr.itemcode = '$stcode'
+               $storeSql",
             $db
         );
     } else {
@@ -455,6 +458,7 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
 
     DB_free_result($srResult);
     GetStockRegister();
+    return ($remaining <= 0.000001);
 }
 
 // ---------------------------------------------------------------------------
@@ -472,7 +476,7 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
  * @param array  $mypost   (ignored, kept for backward compatibility)
  * @param int    $batchrowid
  */
-function GetFIFOissues($journal, $PeriodNo, $salesoderno, $stcode, $qty, $mypost = array(), $batchrowid = 0)
+function GetFIFOissues($journal, $PeriodNo, $salesoderno, $stcode, $qty, $mypost = array(), $batchrowid = 0, $storeCode = '')
 {
     global $db;
     
@@ -486,8 +490,9 @@ function GetFIFOissues($journal, $PeriodNo, $salesoderno, $stcode, $qty, $mypost
     $key = isset($keyRow[0]) ? (int)$keyRow[0] : 0;
     
     if ($key > 0) {
-        GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchrowid);
+        return GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchrowid, $storeCode);
     }
+    return false;
 }
 
 // ---------------------------------------------------------------------------
