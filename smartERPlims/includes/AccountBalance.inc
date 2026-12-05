@@ -70,30 +70,30 @@ function _buildGLColumns($dates)
     return "
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$ce')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
         END AS debit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
         END AS credit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$le')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
         END AS debit_Last,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$le')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
         END AS credit_Last";
 }
 
@@ -209,28 +209,28 @@ function DB_AccountBalance_withfilter($filter = '')
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.accountcode = acct.accno AND gl.Docdate < '$ce')
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
         END AS debit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
         END AS credit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
         END AS debit_Last,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
         END AS credit_Last";
 
     $sql = "SELECT " . _acctColumns() . "
@@ -595,19 +595,19 @@ function DB_Profit_loss_Project()
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$ce')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
         END AS debit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
         END AS credit,
 
         CASE acct.balance_income
@@ -616,7 +616,7 @@ function DB_Profit_loss_Project()
                          WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
         END AS debit_Last,
 
         CASE acct.balance_income
@@ -625,7 +625,7 @@ function DB_Profit_loss_Project()
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
         END AS credit_Last";
 
     $sql = "WITH RECURSIVE ProjectDimensions AS (
