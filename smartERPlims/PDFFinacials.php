@@ -6,6 +6,9 @@ include('includes/AccountBalance.inc');
 
 $Title = _('Print Trial Balance');
 
+$BalanceSheet = array(0 => 'Balance Sheet', 1 => 'Profit and Loss', 2 => 'Control');
+$AccountType = array(0 => 'Posting', 1 => 'Heading', 2 => 'Total', 3 => 'Begin-Total', 4 => 'End-Total');
+
 $reportnames = array();
 $reportnames['1']="Trial Balance";
  
