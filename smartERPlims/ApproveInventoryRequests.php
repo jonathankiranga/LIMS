@@ -2,9 +2,6 @@
 include('includes/session.inc');
 include('includes/SQL_CommonFunctions.inc');
 
-$Title = _('Approve Reagent / Inventory Requests');
-include('includes/header.inc');
-
 function ira_escape($value) {
     return DB_escape_string((string)$value);
 }
@@ -68,6 +65,10 @@ if (isset($_POST['ajax_stock_balance'])) {
     echo json_encode($response);
     exit;
 }
+
+$Title = _('Approve Reagent / Inventory Requests');
+include('includes/header.inc');
+
 function ira_is_valid_allocation($itemCode, $locationCode, $db) {
     $tankCheck = DB_query("SELECT COUNT(*) FROM productionunit WHERE itemcode='" . ira_escape($itemCode) . "'", $db);
     $tankCountRow = DB_fetch_row($tankCheck);
