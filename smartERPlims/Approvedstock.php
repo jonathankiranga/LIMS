@@ -79,6 +79,8 @@ if (isset($_POST['issue_request'])) {
                     JOIN stockmaster sm ON sm.itemcode=l.itemcode
                     LEFT JOIN unit baseunit ON baseunit.code=l.base_unit_code
                     WHERE l.request_id=$requestId AND l.line_id IN (" . implode(',', $lineIds) . ")
+                      AND (COALESCE(sm.isstock_2,0)=1 OR COALESCE(sm.requireserial,0)=1)
+                      AND COALESCE(sm.isstock_3,0)=0 AND COALESCE(sm.inactive,0)=0
                     ORDER BY l.line_no FOR UPDATE", $db);
                 $requestLines = array();
                 while ($line = DB_fetch_array($lineResult)) $requestLines[(int)$line['line_id']] = $line;
@@ -299,12 +301,15 @@ $requests = DB_query("SELECT h.request_id,h.request_no,h.request_date,h.requeste
     SUM(GREATEST(0,l.issue_qty-l.issued_qty)) AS outstanding_lines
     FROM inventoryrequestheader h
     JOIN inventoryrequestline l ON l.request_id=h.request_id
+    JOIN stockmaster sm ON sm.itemcode=l.itemcode
     WHERE h.status IN ('approved','partially_fulfilled')
     GROUP BY h.request_id,h.request_no,h.request_date,h.requested_by,h.department,h.purpose,h.status
     HAVING outstanding_lines>0
        AND SUM(CASE WHEN NOT EXISTS (
             SELECT 1 FROM productionunit pu WHERE pu.itemcode=l.itemcode
-       ) THEN GREATEST(0,l.issue_qty-l.issued_qty) ELSE 0 END)>0
+       ) AND (COALESCE(sm.isstock_2,0)=1 OR COALESCE(sm.requireserial,0)=1)
+         AND COALESCE(sm.isstock_3,0)=0 AND COALESCE(sm.inactive,0)=0
+       THEN GREATEST(0,l.issue_qty-l.issued_qty) ELSE 0 END)>0
     ORDER BY h.request_date ASC", $db);
 echo '<div class="table-responsive"><table class="table table-bordered table-striped"><thead><tr>
     <th>Request</th><th>Date</th><th>Requester</th><th>Department</th><th>Purpose</th><th>Status</th><th>Action</th>
@@ -346,6 +351,8 @@ if ($selectedRequestId > 0) {
             LEFT JOIN unit baseunit ON baseunit.code=l.base_unit_code
             WHERE l.request_id=$selectedRequestId
               AND l.issue_qty>l.issued_qty+0.000001
+              AND (COALESCE(sm.isstock_2,0)=1 OR COALESCE(sm.requireserial,0)=1)
+              AND COALESCE(sm.isstock_3,0)=0 AND COALESCE(sm.inactive,0)=0
             ORDER BY l.line_no", $db);
         $storeResult = DB_query("SELECT code,Storename FROM stores ORDER BY Storename", $db);
         $stores = array();
