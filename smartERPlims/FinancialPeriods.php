@@ -42,7 +42,9 @@ if (isset($_POST['submit'])) {
     } else {
         $nextYearStart = FormatDateForSQL($_POST['FinancialYearBegins']);
         $yearEnd = date('Y-m-d', strtotime($nextYearStart . ' -1 day'));
+        $yearStart = date('Y-m-d', strtotime($nextYearStart . ' -12 months'));
         $escapedYearEnd = mysqli_real_escape_string($db, $yearEnd);
+        $escapedYearStart = mysqli_real_escape_string($db, $yearStart);
 
         $yearResult = DB_query("SELECT periodno, MIN(start_date) AS year_start,
                                        MAX(end_date) AS year_end,
@@ -52,6 +54,7 @@ if (isset($_POST['submit'])) {
                                 GROUP BY periodno
                                 HAVING COUNT(*) = 12
                                    AND SUM(CASE WHEN COALESCE(closed, 0) = 1 THEN 1 ELSE 0 END) = 12
+                                   AND MIN(start_date) = '$escapedYearStart'
                                    AND MAX(end_date) = '$escapedYearEnd'
                                 ORDER BY MAX(end_date) DESC
                                 LIMIT 1", $db);
@@ -67,15 +70,30 @@ if (isset($_POST['submit'])) {
             // Lock all 12 month rows before checking the close marker. This
             // serialises simultaneous close requests for the same year.
             DB_Txn_Begin($db);
-            $lockedMonths = DB_query("SELECT start_date
+            $lockedMonths = DB_query("SELECT start_date, end_date, closed
                                       FROM financialperiods
                                       WHERE periodno = " . $yearPeriod . "
                                       ORDER BY start_date
                                       FOR UPDATE", $db);
 
-            if (!$lockedMonths || DB_num_rows($lockedMonths) !== 12 || DB_error_no($db) > 0) {
+            $monthsValid = $lockedMonths && DB_num_rows($lockedMonths) === 12 && DB_error_no($db) === 0;
+            $expectedMonthStart = $yearStart;
+            if ($monthsValid) {
+                while ($monthRow = DB_fetch_array($lockedMonths)) {
+                    if ((int)$monthRow['closed'] !== 1 || $monthRow['start_date'] !== $expectedMonthStart) {
+                        $monthsValid = false;
+                        break;
+                    }
+                    $expectedMonthStart = date('Y-m-d', strtotime($monthRow['end_date'] . ' +1 day'));
+                }
+                if ($expectedMonthStart !== $nextYearStart) {
+                    $monthsValid = false;
+                }
+            }
+
+            if (!$monthsValid) {
                 DB_Txn_Rollback($db);
-                prnMsg('Year-end close blocked. The 12 financial month records could not be locked and verified.', 'error');
+                prnMsg('Year-end close blocked. The 12 financial month records must be consecutive, complete and closed.', 'error');
             } else {
                 $alreadyClosed = DB_query("SELECT transactiondate FROM audittrail
                                            WHERE querystring = '$escapedMarker'
