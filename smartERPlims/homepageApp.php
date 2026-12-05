@@ -19,14 +19,56 @@ $companyName = isset($_SESSION['CompanyRecord']['coyname']) ? $_SESSION['Company
 $versionNumber = isset($_SESSION['VersionNumber']) ? $_SESSION['VersionNumber'] : '';
 
 $module = $_GET['module'] ?? $_SESSION['currentModule'] ?? '';
-if (empty($module) || !in_array($module, $ModuleLink)) {
+$isStockRequestApp = ($module === 'StockRequest');
+if (empty($module) || (!$isStockRequestApp && !in_array($module, $ModuleLink))) {
     header('Location: homepage.php');
     exit;
 }
 $_SESSION['currentModule'] = $module;
 
 $moduleIndex = array_search($module, $ModuleLink);
-$moduleLabel = ($moduleIndex !== false && isset($ModuleList[$moduleIndex])) ? $ModuleList[$moduleIndex] : $module;
+$moduleLabel = $isStockRequestApp ? 'Stock Request' :
+    (($moduleIndex !== false && isset($ModuleList[$moduleIndex])) ? $ModuleList[$moduleIndex] : $module);
+
+if ($isStockRequestApp) {
+    // A focused workspace: request processing, all stock-issue screens, and Inventory reports.
+    $MenuItems['StockRequest'] = array(
+        'Transactions' => array(
+            'Caption' => array(
+                _('Reagent / Inventory Request'),
+                _('Approve Reagent / Inventory Requests'),
+                _('Issue Consumable Items'),
+                _('Approved Stock Requests'),
+                _('Approve Stock Issues')
+            ),
+            'URL' => array(
+                '/InventoryRequest.php',
+                '/ApproveInventoryRequests.php',
+                '/StockConsuptionIssues.php',
+                '/Approvedstock.php',
+                '/ApproveStcokissues.php'
+            )
+        ),
+        'Reports' => array(
+            'Caption' => array(
+                _('Print Price List'),
+                _('Stock Summary'),
+                _('Closing stock Summary'),
+                _('Bin Card Summary'),
+                _('Inventory Spreadsheet'),
+                _('Stock Expiry Report')
+            ),
+            'URL' => array(
+                '/PDFPricelist.php',
+                '/PDFstockbalance.php',
+                '/PDFstockValue.php',
+                '/StockMovements.php',
+                '/InventorySpreadsheet.php',
+                '/ExpiryReport.php'
+            )
+        )
+    );
+}
 
 $legacyMenuAdditions = array(
     'Sales' => array(
@@ -77,7 +119,7 @@ function homepageBuildMenuItems($moduleLinks, $moduleNames, $menuItems) {
     for ($i = 0; $i < count($moduleLinks); $i++) {
         $moduleKey = $moduleLinks[$i];
         $moduleEnabled = true;
-        if (isset($_SESSION['ModulesEnabled']) && is_array($_SESSION['ModulesEnabled'])) {
+        if ($moduleKey !== 'StockRequest' && isset($_SESSION['ModulesEnabled']) && is_array($_SESSION['ModulesEnabled'])) {
             if (isset($_SESSION['ModulesEnabled'][$moduleKey])) {
                 $moduleEnabled = ($_SESSION['ModulesEnabled'][$moduleKey] == 1);
             } elseif (isset($_SESSION['ModulesEnabled'][$i])) {
@@ -121,9 +163,13 @@ function homepageBuildMenuItems($moduleLinks, $moduleNames, $menuItems) {
     return $builtItems;
 }
 
-$homepageMenuItems = homepageBuildMenuItems(array($module), array($moduleLabel), $MenuItems);
+$homepageMenuItems = homepageBuildMenuItems(
+    array($module),
+    array($moduleLabel),
+    $MenuItems
+);
 
-if (empty($homepageMenuItems)) {
+if (empty($homepageMenuItems) && !$isStockRequestApp) {
     $fallbackEntries = array(
         array('text' => trim(strip_tags($moduleLabel)), 'url' => '')
     );
@@ -140,6 +186,16 @@ if (empty($homepageMenuItems)) {
     }
     if (count($fallbackEntries) > 1) {
         $homepageMenuItems = $fallbackEntries;
+    }
+}
+
+$initialAppPage = 'dashboard.php?module=' . urlencode($module);
+if ($isStockRequestApp) {
+    foreach ($homepageMenuItems as $menuItem) {
+        if (!empty($menuItem['url'])) {
+            $initialAppPage = ltrim($menuItem['url'], '/');
+            break;
+        }
     }
 }
 
@@ -413,7 +469,7 @@ dm_init();
             </div>
         </div>
         <div class="app-iframe-wrap">
-            <iframe id="mainContentIFrame" name="mainContentIFrame" src="<?php echo $RootPath; ?>/dashboard.php?module=<?php echo urlencode($module); ?>" title="Content"></iframe>
+            <iframe id="mainContentIFrame" name="mainContentIFrame" src="<?php echo $RootPath; ?>/<?php echo htmlspecialchars($initialAppPage, ENT_QUOTES); ?>" title="Content"></iframe>
         </div>
     </div>
     <footer class="footer">

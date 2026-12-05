@@ -136,6 +136,41 @@ $moduleColors = array(
                     <span><?php echo htmlspecialchars($label); ?></span>
                 </a>
             <?php } ?>
+
+            <?php
+            // Show the workspace when the user can access at least one
+            // request, stock-issue or stock-report page within it.
+            $stockRequestScripts = array(
+                'InventoryRequest.php',
+                'ApproveInventoryRequests.php',
+                'StockConsuptionIssues.php',
+                'Approvedstock.php',
+                'ApproveStcokissues.php',
+                'PDFPricelist.php',
+                'PDFstockbalance.php',
+                'PDFstockValue.php',
+                'StockMovements.php',
+                'InventorySpreadsheet.php',
+                'ExpiryReport.php'
+            );
+            $canOpenStockRequest = false;
+            foreach ($stockRequestScripts as $stockRequestScript) {
+                $stockRequestSecurity = isset($_SESSION['PageSecurityArray'][$stockRequestScript])
+                    ? $_SESSION['PageSecurityArray'][$stockRequestScript]
+                    : null;
+                if ($stockRequestSecurity === null ||
+                    in_array($stockRequestSecurity, $_SESSION['AllowedPageSecurityTokens'])) {
+                    $canOpenStockRequest = true;
+                    break;
+                }
+            }
+            if ($canOpenStockRequest) :
+            ?>
+                <a href="homepageApp.php?module=StockRequest" class="module-tile" style="--tile-color: #0f766e">
+                    <i class="fas fa-file-circle-plus"></i>
+                    <span>Stock Request</span>
+                </a>
+            <?php endif; ?>
         </div>
         <footer class="footer">
             <span><?php echo htmlspecialchars($companyName); ?> &copy; <?php echo date('Y'); ?></span>

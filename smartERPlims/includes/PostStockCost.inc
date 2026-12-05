@@ -117,10 +117,8 @@ function FindJournal($invref)
 // ---------------------------------------------------------------------------
 
 /**
- * Update stockmaster.averagestock with the cost from the earliest open
- * StockRegister row (StockBalance > 0) for each item.
- *
- * Replaces the MS-SQL cursor that iterated every stockmaster row.
+ * Recalculate stockmaster.averagestock from the remaining value and quantity
+ * across all open StockRegister batches for each item.
  */
 function GetStockRegister()
 {
@@ -134,11 +132,11 @@ function GetStockRegister()
                     sr.itemcode,
                     SUM(sr.StockIn * sr.cost) AS total_cost_in,
                     SUM(sr.StockIn) AS total_qty_in,
-                    SUM(sr.StockOut * sr.cost) AS total_cost_out,
-                    SUM(sr.StockOut) AS total_qty_out,
-                    (SUM(sr.StockIn * sr.cost) - SUM(sr.StockOut * sr.cost)) / 
-                        NULLIF(SUM(sr.StockIn) - SUM(sr.StockOut), 0) AS weighted_avg_cost,
-                    SUM(sr.StockIn) - SUM(sr.StockOut) AS current_balance
+                    SUM(IFNULL(sr.StockOut,0) * sr.cost) AS total_cost_out,
+                    SUM(IFNULL(sr.StockOut,0)) AS total_qty_out,
+                    (SUM(sr.StockIn * sr.cost) - SUM(IFNULL(sr.StockOut,0) * sr.cost)) / 
+                        NULLIF(SUM(sr.StockIn) - SUM(IFNULL(sr.StockOut,0)), 0) AS weighted_avg_cost,
+                    SUM(sr.StockIn) - SUM(IFNULL(sr.StockOut,0)) AS current_balance
                 FROM `stockregister` sr
                 GROUP BY sr.itemcode
                 HAVING current_balance > 0
@@ -190,7 +188,8 @@ function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumen
                      WHERE  PLi.entryno = $key
                  )
                  AND SM.isstock =2 ) AS Totunits,
-                PurchaseLine.QuantityToReceive
+                PurchaseLine.QuantityToReceive,
+                PurchaseHeader.locationcode
             FROM `purchaseheader`
             JOIN `purchaseline` ON PurchaseLine.documentno = PurchaseHeader.documentno AND PurchaseLine.documenttype=18
             JOIN currencies   ON currencies.currabrev    = PurchaseHeader.currencycode
@@ -209,6 +208,7 @@ function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumen
     }
 
     $GRN            = mysqli_real_escape_string($db, ($receiptDocumentNo !== null) ? trim($receiptDocumentNo) : trim($rows[0]));
+    $storeCode      = mysqli_real_escape_string($db, trim((string)$rows[12]));
     $Price          = (float)$rows[4];
     $itemcode       = mysqli_real_escape_string($db, trim($rows[3]));
     $UOM            = trim($rows[5]);
@@ -241,15 +241,15 @@ function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumen
         for ($index = 1; $index <= $looseQty; $index++) {
             $serialNo = GenerateSerialNumbers($itemcode);
             DB_query(
-                "INSERT INTO `stockregister` (itemcode, StockIn, cost, StockOut, journal, GRN, `serial`)
-                 VALUES ('$itemcode', 1, $unitPrice, 0, '$journal', '$GRN', '$serialNo')",
+                "INSERT INTO `stockregister` (itemcode, StockIn, cost, StockOut, journal, GRN, store_code, `serial`)
+                 VALUES ('$itemcode', 1, $unitPrice, 0, '$journal', '$GRN', '$storeCode', '$serialNo')",
                 $db
             );
         }
     } else {
         DB_query(
-            "INSERT INTO `stockregister` (itemcode, StockIn, cost, StockOut, journal, GRN)
-             VALUES ('$itemcode', $looseQty, $unitPrice, 0, '$journal', '$GRN')",
+            "INSERT INTO `stockregister` (itemcode, StockIn, cost, StockOut, journal, GRN, store_code)
+             VALUES ('$itemcode', $looseQty, $unitPrice, 0, '$journal', '$GRN', '$storeCode')",
             $db
         );
     }
@@ -314,7 +314,7 @@ function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumen
  * @param int    $key          salesline.entryno
  * @param int    $batchrowid   Optional specific batch rowid to deplete (0 = auto FIFO)
  */
-function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchrowid = 0)
+function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchrowid = 0, $storeCode = '', &$actualCost = null)
 {
     global $db;
 
@@ -325,7 +325,10 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
     $qty        = (float)$qty;
     $key        = (int)$key;
     $batchrowid = (int)$batchrowid;
+    $storeCode = trim((string)$storeCode);
+    $storeSql = ($storeCode !== '') ? " AND sr.store_code = '" . mysqli_real_escape_string($db, $storeCode) . "'" : '';
     $funcCurrency = mysqli_real_escape_string($db, $_SESSION['CompanyRecord']['currencydefault']);
+    $totalFifoCost = 0;
 
     // Fetch UOM for this sales line
     $uomResult  = DB_query(
@@ -353,22 +356,24 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
         $srResult = DB_query(
             "SELECT sr.rowid,
                     (sr.StockIn - IFNULL(sr.StockOut,0)) AS StockBalance,
-                    sr.serial, sm.averagestock
+                    sr.serial, COALESCE(NULLIF(sr.cost,0), sm.averagestock) AS batchcost
              FROM `stockregister` sr
              JOIN   stockmaster sm ON sm.itemcode = sr.itemcode
              WHERE  sr.rowid     = $batchrowid
-               AND  sr.itemcode = '$stcode'",
+               AND  sr.itemcode = '$stcode'
+               $storeSql",
             $db
         );
     } else {
         $srResult = DB_query(
             "SELECT sr.rowid,
                     (sr.StockIn - IFNULL(sr.StockOut,0)) AS StockBalance,
-                    sr.serial, sm.averagestock
+                    sr.serial, COALESCE(NULLIF(sr.cost,0), sm.averagestock) AS batchcost
              FROM `stockregister` sr
              JOIN   stockmaster sm ON sm.itemcode = sr.itemcode
              WHERE  sr.itemcode   = '$stcode'
                AND  (sr.StockIn - IFNULL(sr.StockOut,0)) > 0
+               $storeSql
              ORDER  BY COALESCE(sr.expiry_date, '2099-12-31') ASC, sr.rowid ASC",
             $db
         );
@@ -377,7 +382,7 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
     while ($remaining > 0 && ($srRow = DB_fetch_array($srResult))) {
         $rowid        = (int)$srRow['rowid'];
         $stockBalance = (float)$srRow['StockBalance'];
-        $avecost      = (float)$srRow['averagestock'];
+        $avecost      = (float)$srRow['batchcost'];
         $serial       = trim($srRow['serial']);
 
         if ($remaining > $stockBalance) {
@@ -390,9 +395,20 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
 
         // Update StockOut
         DB_query(
-            "UPDATE `stockregister` SET StockOut = StockOut + $useQty WHERE rowid = $rowid",
+            "UPDATE `stockregister`
+             SET StockOut = IFNULL(StockOut,0) + $useQty
+             WHERE rowid = $rowid
+               AND IFNULL(StockOut,0) + $useQty <= StockIn + 0.000001",
             $db
         );
+        if (mysqli_affected_rows($db) !== 1) {
+            // A concurrent issue may have consumed this batch after it was read.
+            // Do not post a GL entry for stock that was not actually depleted.
+            $remaining += $useQty;
+            break;
+        }
+
+        $totalFifoCost += ($avecost * $useQty);
 
         // Track and clear serial numbers when a serialised unit is fully consumed
         if ($serial !== '' && $useQty >= $stockBalance) {
@@ -401,6 +417,10 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
                 "UPDATE `stockregister` SET serial = '' WHERE rowid = $rowid",
                 $db
             );
+            if (DB_error_no($db) > 0) {
+                $remaining += $useQty;
+                break;
+            }
         }
 
         // Convert back for reporting
@@ -432,12 +452,18 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
                             CAST($reportQty  AS CHAR),
                             CASE salesline.UOM
                                 WHEN 'fulqty'
-                                THEN (SELECT RTRIM(u.descrip) FROM unit u
-                                      JOIN stockmaster sm2 ON sm2.units    = u.code
-                                      AND  sm2.itemcode = salesline.code)
-                                ELSE (SELECT RTRIM(u.descrip) FROM unit u
-                                      JOIN stockmaster sm2 ON sm2.subunits = u.code
-                                      AND  sm2.itemcode = salesline.code)
+                                THEN COALESCE(
+                                    (SELECT RTRIM(u.descrip) FROM unit u
+                                     JOIN stockmaster sm2 ON sm2.units = u.code
+                                     AND sm2.itemcode = salesline.code),
+                                    RTRIM(salesline.unitofmeasure)
+                                )
+                                ELSE COALESCE(
+                                    (SELECT RTRIM(u.descrip) FROM unit u
+                                     JOIN stockmaster sm2 ON sm2.subunits = u.code
+                                     AND sm2.itemcode = salesline.code),
+                                    RTRIM(salesline.unitofmeasure)
+                                )
                             END
                         ) AS narration
                       FROM `salesheader`
@@ -450,11 +476,20 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
                         AND salesline.entryno      = $key";
 
             DB_query($glSQL, $db);
+            if (DB_error_no($db) > 0) {
+                $remaining += $useQty;
+                break;
+            }
         }
     }
 
     DB_free_result($srResult);
     GetStockRegister();
+    $fifoSucceeded = ($remaining <= 0.000001 && DB_error_no($db) <= 0);
+    if ($fifoSucceeded && $actualCost !== null) {
+        $actualCost = $totalFifoCost;
+    }
+    return $fifoSucceeded;
 }
 
 // ---------------------------------------------------------------------------
@@ -472,7 +507,7 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
  * @param array  $mypost   (ignored, kept for backward compatibility)
  * @param int    $batchrowid
  */
-function GetFIFOissues($journal, $PeriodNo, $salesoderno, $stcode, $qty, $mypost = array(), $batchrowid = 0)
+function GetFIFOissues($journal, $PeriodNo, $salesoderno, $stcode, $qty, $mypost = array(), $batchrowid = 0, $storeCode = '')
 {
     global $db;
     
@@ -486,8 +521,9 @@ function GetFIFOissues($journal, $PeriodNo, $salesoderno, $stcode, $qty, $mypost
     $key = isset($keyRow[0]) ? (int)$keyRow[0] : 0;
     
     if ($key > 0) {
-        GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchrowid);
+        return GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchrowid, $storeCode);
     }
+    return false;
 }
 
 // ---------------------------------------------------------------------------
