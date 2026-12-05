@@ -145,7 +145,7 @@ if ((isset($_POST['approve_request']) || isset($_POST['reject_request'])) &&
                         fulfilment_status='" . $lineStatus . "'
                         WHERE line_id=" . $lineId . " AND request_id=" . $requestId,
                         $db, $failureReason);
-                    if (!$updated || DB_affected_rows($updated) !== 1) {
+                    if (!$updated) {
                         throw new Exception('Could not save the approval quantities for item ' . $itemCode . '.');
                     }
                 }
