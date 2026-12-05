@@ -203,7 +203,7 @@ if (isset($_POST['issue_request'])) {
                                 $unitPrice = ($qty > 0) ? ($amount / $qty) : 0;
                                 DB_query("UPDATE salesline SET UnitPrice=$unitPrice, invoiceamount=$amount
                                     WHERE entryno=$salesLineId AND documentno='$doc'", $db);
-                                if (DB_error_no($db) > 0 || mysqli_affected_rows($db) !== 1) {
+                                if (DB_error_no($db) > 0) {
                                     $postingFailed = true;
                                     break 2;
                                 }
