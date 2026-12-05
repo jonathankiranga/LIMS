@@ -30,14 +30,16 @@ $leftEdge = $Left_Margin;
 $companyY = $Page_Height - $Top_Margin - 12;
 
 if (isset($_SESSION['LogoFile']) && $_SESSION['LogoFile'] !== '' && is_file($_SESSION['LogoFile'])) {
-    $pdf->addJpegFromFile($_SESSION['LogoFile'], $leftEdge, $companyY - 42, 0, 38);
-    $textLeft = $leftEdge + 100;
+    // Use a bounded logo box. A zero width asks the PDF library to preserve
+    // the source image's full width and can make it overlap the company name.
+    $pdf->addJpegFromFile($_SESSION['LogoFile'], $leftEdge, $companyY - 34, 132, 32);
+    $textLeft = $leftEdge + 148;
 } else {
     $textLeft = $leftEdge;
 }
 
-$pdf->addTextWrap($textLeft, $companyY, $rightEdge - $textLeft - 100, 14, $companyName, 'left');
-$pdf->addTextWrap($rightEdge - 100, $companyY, 100, 8, _('Page') . ' ' . $PageNumber, 'right');
+$pdf->addTextWrap($textLeft, $companyY, $rightEdge - $textLeft - 82, 14, $companyName, 'left');
+$pdf->addTextWrap($rightEdge - 82, $companyY, 82, 8, _('Page') . ' ' . $PageNumber, 'right');
 
 $metaY = $companyY - 14;
 foreach ($companyAddress as $addressLine) {
