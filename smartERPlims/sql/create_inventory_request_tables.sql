@@ -100,3 +100,16 @@ CREATE TABLE IF NOT EXISTS inventoryrequestissueallocation (
     UNIQUE KEY uq_iria_salesline (salesline_entryno),
     CONSTRAINT chk_iria_quantity CHECK (quantity_base > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Idempotency records for individual stock issue submissions.
+CREATE TABLE IF NOT EXISTS inventoryrequestissuebatch (
+    issue_batch_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    request_id BIGINT UNSIGNED NOT NULL,
+    submission_token CHAR(64) NOT NULL,
+    issue_documentno VARCHAR(30) NOT NULL,
+    created_by VARCHAR(50) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (issue_batch_id),
+    UNIQUE KEY uq_irib_request_token (request_id, submission_token),
+    UNIQUE KEY uq_irib_document (issue_documentno)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
