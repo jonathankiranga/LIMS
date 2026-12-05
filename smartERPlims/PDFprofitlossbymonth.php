@@ -147,7 +147,7 @@ include('includes/footer.inc');
          }
      }
                          
-   $pdf->OutputD($_SESSION['DatabaseName'] . '_' ._('P&L'). '_' . date('Y-m-d').'.pdf');
+   $pdf->OutputI($_SESSION['DatabaseName'] . '_' ._('P&L'). '_' . date('Y-m-d').'.pdf');
    $pdf->__destruct();
   
    
@@ -242,7 +242,7 @@ include('includes/footer.inc');
          }
      }
                          
-   $pdf->OutputD($_SESSION['DatabaseName'] . '_' ._('P&L'). '_' . date('Y-m-d').'.pdf');
+   $pdf->OutputI($_SESSION['DatabaseName'] . '_' ._('P&L'). '_' . date('Y-m-d').'.pdf');
    $pdf->__destruct();
   
    
