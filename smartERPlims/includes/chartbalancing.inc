@@ -2301,3 +2301,15 @@ class BalancesheetForYear
         $AccountCode = $this->GetID();
         $this->ResultDataSet[$AccountCode]['ReportCode']      = _('AccFund');
         $this->ResultDataSet[$AccountCode]['accdesc']         = _('Retained Earnings B/F');
+        $this->ResultDataSet[$AccountCode]['ReportStyle']     = 2;
+        $this->ResultDataSet[$AccountCode]['amount']          = $this->Profit;
+        $this->ResultDataSet[$AccountCode]['Amount_lastyear'] = $this->Profit_last;
+
+        $AccountCode = $this->GetID();
+        $this->ResultDataSet[$AccountCode]['ReportCode']      = _('Capital');
+        $this->ResultDataSet[$AccountCode]['accdesc']         = _('Capital Employed');
+        $this->ResultDataSet[$AccountCode]['ReportStyle']     = 2;
+        $this->ResultDataSet[$AccountCode]['amount']          = ($this->CreditSide - $this->Profit) * -1;
+        $this->ResultDataSet[$AccountCode]['Amount_lastyear'] = ($this->CreditSide_Last - $this->Profit_last) * -1;
+    }
+}
