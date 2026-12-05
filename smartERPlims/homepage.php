@@ -148,7 +148,7 @@ $moduleColors = array(
                 || in_array($stockRequestSecurity, $_SESSION['AllowedPageSecurityTokens']);
             if ($canOpenStockRequest) :
             ?>
-                <a href="InventoryRequest.php" class="module-tile" style="--tile-color: #0f766e">
+                <a href="homepageApp.php?module=StockRequest" class="module-tile" style="--tile-color: #0f766e">
                     <i class="fas fa-file-circle-plus"></i>
                     <span>Stock Request</span>
                 </a>
