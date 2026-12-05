@@ -15,11 +15,7 @@ foreach (array('regoffice1', 'regoffice2', 'regoffice3', 'regoffice4', 'regoffic
 $leftEdge = $Left_Margin;
 $rightEdge = $Page_Width - $Right_Margin;
 $companyY = $Page_Height - $Top_Margin - 12;
-$textLeft = $leftEdge;
-if (isset($_SESSION['LogoFile']) && $_SESSION['LogoFile'] !== '' && is_file($_SESSION['LogoFile'])) {
-    $pdf->addJpegFromFile($_SESSION['LogoFile'], $leftEdge, $companyY - 42, 0, 38);
-    $textLeft += 100;
-}
+// Company identity is printed as a text-only, left-aligned block.\n$textLeft = $leftEdge;
 $pdf->addTextWrap($textLeft, $companyY, $rightEdge - $textLeft - 100, 14, $companyName, 'left');
 $pdf->addTextWrap($rightEdge - 100, $companyY, 100, 8, _('Page') . ' ' . $PageNumber, 'right');
 $metaY = $companyY - 14;
@@ -33,6 +29,11 @@ if (!empty($company['telephone'])) {
 }
 if (!empty($company['email'])) {
     $pdf->addTextWrap($textLeft, $metaY, $rightEdge - $textLeft, 8, $company['email'], 'left');
+    $metaY -= 10;
+}
+$vatNumber = isset($company['vat']) ? trim($company['vat']) : '';
+if ($vatNumber !== '' && $vatNumber !== '.' && $vatNumber !== '-') {
+    $pdf->addTextWrap($textLeft, $metaY, $rightEdge - $textLeft, 8, _('VAT') . ': ' . $vatNumber, 'left');
     $metaY -= 10;
 }
 $titleY = $metaY - 20;
