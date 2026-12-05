@@ -471,7 +471,6 @@ Operational checks:
 
 ### Reports
 
-- QC lab test reports
 - Production summary
 
 ### Set Up
