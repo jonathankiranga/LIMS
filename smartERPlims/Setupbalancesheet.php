@@ -190,6 +190,70 @@ DIV.space{
 </script>
 <?php
 
+if (isset($_POST['SaveAccountLayout']) && isset($_POST['AccountLayout']) && is_array($_POST['AccountLayout'])) {
+    $layoutErrors = array();
+    $layoutRows = $_POST['AccountLayout'];
+    foreach ($layoutRows as $accno => $values) {
+        $accno = trim($accno);
+        $reportCode = trim(isset($values['ReportCode']) ? $values['ReportCode'] : '');
+        $accdesc = trim(isset($values['accdesc']) ? $values['accdesc'] : '');
+        $balanceIncome = isset($values['balance_income']) ? (int)$values['balance_income'] : -1;
+        $reportStyle = isset($values['ReportStyle']) ? (int)$values['ReportStyle'] : -1;
+        $calculation = trim(isset($values['Calculation']) ? $values['Calculation'] : '');
+        if ($accno === '' || $reportCode === '' || $accdesc === '') {
+            $layoutErrors[] = 'Account code and account name are required for every row.';
+            continue;
+        }
+        if (!in_array($balanceIncome, array(0, 1), true) || !in_array($reportStyle, array(0, 1, 2, 3, 4, 5), true)) {
+            $layoutErrors[] = 'Invalid statement classification or account type for ' . htmlspecialchars($reportCode, ENT_QUOTES, 'UTF-8');
+            continue;
+        }
+        $escapedAccno = mysqli_real_escape_string($db, $accno);
+        $escapedCode = mysqli_real_escape_string($db, $reportCode);
+        $duplicate = DB_query("SELECT accno FROM acct WHERE ReportCode='" . $escapedCode . "' AND accno<>'" . $escapedAccno . "'", $db);
+        if (DB_num_rows($duplicate) > 0) {
+            $layoutErrors[] = 'Account code already exists: ' . htmlspecialchars($reportCode, ENT_QUOTES, 'UTF-8');
+        }
+        if ($calculation !== '') {
+            foreach (preg_split('/[+-]/', $calculation) as $reference) {
+                $reference = trim($reference);
+                if ($reference === '') continue;
+                $validReference = DB_query("SELECT accno FROM acct WHERE ReportCode='" . mysqli_real_escape_string($db, $reference) . "'", $db);
+                if (DB_num_rows($validReference) === 0) {
+                    $layoutErrors[] = 'Invalid formula account reference "' . htmlspecialchars($reference, ENT_QUOTES, 'UTF-8') . '" in ' . htmlspecialchars($reportCode, ENT_QUOTES, 'UTF-8');
+                }
+            }
+        }
+    }
+    if (count($layoutErrors) === 0) {
+        mysqli_begin_transaction($db);
+        $saveFailed = false;
+        foreach ($layoutRows as $accno => $values) {
+            $escapedAccno = mysqli_real_escape_string($db, trim($accno));
+            $reportCode = mysqli_real_escape_string($db, trim($values['ReportCode']));
+            $accdesc = mysqli_real_escape_string($db, trim($values['accdesc']));
+            $balanceIncome = (int)$values['balance_income'];
+            $reportStyle = (int)$values['ReportStyle'];
+            $calculation = mysqli_real_escape_string($db, trim($values['Calculation']));
+            $saveResult = DB_query("UPDATE acct SET ReportCode='" . $reportCode . "', accdesc='" . $accdesc . "', balance_income=" . $balanceIncome . ", ReportStyle=" . $reportStyle . ", Calculation='" . $calculation . "' WHERE accno='" . $escapedAccno . "'", $db);
+            if ($saveResult === false || DB_error_no($db) > 0) {
+                $saveFailed = true;
+                break;
+            }
+        }
+        if ($saveFailed) {
+            mysqli_rollback($db);
+            prnMsg('The account layout could not be saved. No changes were committed. ' . DB_error_msg($db), 'error');
+        } else {
+            mysqli_commit($db);
+            prnMsg('Balance Sheet account layout saved successfully.', 'success');
+        }
+    } else {
+        foreach ($layoutErrors as $layoutError) prnMsg($layoutError, 'error');
+    }
+}
+
+
 if(isset($_POST['CreateIncomeReport'])){
         
        $sql= sprintf("UPDATE accountsetup SET "
@@ -366,44 +430,26 @@ echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/m
  }
  
  Function ShowChart(){
-     
      Global $db;
-     
-      echo '<DIV class="table-responsive" >'
-            . '<table class="table-bordered">'
-            . '<thead><tr>'
-            . '<th>ACCOUNT NO</th>'
-            . '<th>ACCOUNT NAME</th>'
-            . '<th>BALANCE/INCOME</th>'
-            . '<th>Formula</th>'
-            . '<th>TYPE</th>'
-            . '</thead></tr>';
-      
-    $BalanceSheet=array();
-    $BalanceSheet[0]="Balance Sheet";
-    $BalanceSheet[1]="Profit and Loss";
-    
-    $AccountType=array();
-    $AccountType[0]="Posting";
-    $AccountType[1]="Heading";
-    $AccountType[2]="Total";
-    $AccountType[3]="Begin-Total";
-    $AccountType[4]="End-Total";
-    $AccountType[5]="Posting (included in totals)";
-
-$REsults = DB_AccountBalance();
-while($rows=DB_fetch_array($REsults)){
- 
-    echo '<tr><td><label>'.$rows['ReportCode'].'</label></td>';
-    echo '<td>'.$rows['accdesc'].'</td>';
-    echo '<td>'.$BalanceSheet[$rows['balance_income']].'</td>';
-    echo '<td>'.trim($rows['Calculation']).'</td>';
-    echo '<td>'.$AccountType[$rows['ReportStyle']].'</td>';
-    echo '</tr>' ;
-
-}
-
-echo '</table></DIV>';
+     echo '<div class="table-responsive" style="height:10cm; overflow:auto"><table class="table table-bordered"><thead><tr><th>ACCOUNT NO</th><th>ACCOUNT NAME</th><th>STATEMENT</th><th>FORMULA</th><th>TYPE</th></tr></thead><tbody>';
+     $statementLabels = array(0 => 'Balance Sheet', 1 => 'Profit and Loss');
+     $accountTypeLabels = array(0 => 'Posting', 1 => 'Heading', 2 => 'Total', 3 => 'Begin-Total', 4 => 'End-Total', 5 => 'Posting (included in totals)');
+     $results = DB_query("SELECT accno, ReportCode, accdesc, balance_income, ReportStyle, Calculation FROM acct ORDER BY ReportCode", $db);
+     while ($row = DB_fetch_array($results)) {
+         $accno = htmlspecialchars(trim($row['accno']), ENT_QUOTES, 'UTF-8');
+         $reportCode = htmlspecialchars(trim($row['ReportCode']), ENT_QUOTES, 'UTF-8');
+         $accdesc = htmlspecialchars(trim($row['accdesc']), ENT_QUOTES, 'UTF-8');
+         $calculation = htmlspecialchars(trim($row['Calculation']), ENT_QUOTES, 'UTF-8');
+         $balanceIncome = (int)$row['balance_income'];
+         $reportStyle = (int)$row['ReportStyle'];
+         echo '<tr><td><input type="text" name="AccountLayout[' . $accno . '][ReportCode]" value="' . $reportCode . '" maxlength="10" size="8" required /></td>'
+            . '<td><input type="text" name="AccountLayout[' . $accno . '][accdesc]" value="' . $accdesc . '" size="22" required /></td><td><select name="AccountLayout[' . $accno . '][balance_income]">';
+         foreach ($statementLabels as $key => $label) echo '<option value="' . $key . '"' . ($balanceIncome === $key ? ' selected="selected"' : '') . '>' . $label . '</option>';
+         echo '</select></td><td><input type="text" name="AccountLayout[' . $accno . '][Calculation]" value="' . $calculation . '" size="18" /></td><td><select name="AccountLayout[' . $accno . '][ReportStyle]">';
+         foreach ($accountTypeLabels as $key => $label) echo '<option value="' . $key . '"' . ($reportStyle === $key ? ' selected="selected"' : '') . '>' . $label . '</option>';
+         echo '</select></td></tr>';
+     }
+     echo '</tbody></table></div><div style="margin:10px 0;"><button type="submit" name="SaveAccountLayout" value="1">Save Account Layout</button></div>';
  }
  
 ?>
