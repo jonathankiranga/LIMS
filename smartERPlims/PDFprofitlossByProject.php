@@ -50,7 +50,8 @@ function original(){
      $YearPeriod = $_POST['Financial_Periods'];
      $ProjectSelected = $_POST['DimensionTwo'];
    
-    $headerName = $reportnames['Profit_loss'];
+    $projectName = isset($_SESSION['Dimesion_two'][$ProjectSelected]) ? $_SESSION['Dimesion_two'][$ProjectSelected] : $ProjectSelected;
+    $headerName = $reportnames['Profit_loss'] . ': ' . $projectName;
     $PaperSize='A4';
     include('includes/PDFStarter.php');
       
