@@ -397,10 +397,7 @@ class TradingAccountbyMonth
 
 // ---------------------------------------------------------------------------
 // TradingAccountForYear  (full-year P&L with prior-year comparison)
-// ---------------------------------------------------------------------------
-
-class TradingAccountForYear
-{
+// ---------------------------------------------------------------------------class TradingAccountForYear{
     var $Calc                  = array();
     var $Calc_LastYear         = array();
     var $Resource;
@@ -588,16 +585,34 @@ class TradingAccountForYear
         $currentDates = _getPeriodDates($currentPeriod);
         $lastDates    = _getPeriodDates($lastPeriod);
 
-        if (!$currentDates || !$lastDates) {
+        // A missing prior-year period must not suppress the selected year's
+        // financial statement. Keep current-year figures and leave comparative
+        // figures blank when the prior period has not been configured.
+        if (!$currentDates) {
             return false;
         }
 
-        // Build current-year GL columns using _buildGLColumns helper
-        // then swap last_start/last_end to point at $lastPeriod dates
         $ccs = $currentDates['cur_start'];
         $cce = $currentDates['cur_end'];
-        $lls = $lastDates['cur_start'];   // last year's own start
-        $lle = $lastDates['cur_end'];     // last year's own end
+        $lls = ($lastDates && !empty($lastDates['cur_start'])) ? $lastDates['cur_start'] : null;
+        $lle = ($lastDates && !empty($lastDates['cur_end'])) ? $lastDates['cur_end'] : null;
+
+        $lastDebitAccount = $lls && $lle
+            ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
+                 WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle') "
+            : " NULL ";
+        $lastCreditAccount = $lls && $lle
+            ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
+                 WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle') "
+            : " NULL ";
+        $lastDebitBalance = $lle
+            ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
+                 WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$lle') "
+            : " NULL ";
+        $lastCreditBalance = $lle
+            ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
+                 WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$lle') "
+            : " NULL ";
 
         $glCurrent = "
             CASE acct.balance_income
@@ -615,17 +630,13 @@ class TradingAccountForYear
             END AS credit,
 
             CASE acct.balance_income
-                WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$lle')
-                WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle')
+                WHEN 0 THEN $lastDebitBalance
+                WHEN 1 THEN $lastDebitAccount
             END AS debit_Last,
 
             CASE acct.balance_income
-                WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$lle')
-                WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle')
+                WHEN 0 THEN $lastCreditBalance
+                WHEN 1 THEN $lastCreditAccount
             END AS credit_Last";
 
         $sql = "SELECT ReportCode, accdesc, balance_income, ReportStyle,
@@ -675,6 +686,21 @@ class TradingAccountForYear
         // Opening stock for last year    = balance at end of two years ago  (YearPeriod-24)
         $ResultsX = $this->_yearlyQuery('stock', (int)$YearPeriod - 12, (int)$YearPeriod - 24);
         if (!$ResultsX) {
+            // The first configured financial year has no brought-forward stock.
+            // Represent opening stock as zero instead of aborting the whole P&L.
+            if (!_getPeriodDates((int)$YearPeriod - 12)) {
+                $this->ResultDataSet['OS']['ReportCode'] = _('OS');
+                $this->ResultDataSet['OS']['accdesc'] = _('Opening Stock');
+                $this->ResultDataSet['OS']['ReportStyle'] = 2;
+                $this->ResultDataSet['OS']['amount'] = 0;
+                $this->ResultDataSet['OS']['Amount_lastyear'] = 0;
+
+                $this->ResultDataSet['OS_T']['ReportCode'] = _('OS');
+                $this->ResultDataSet['OS_T']['accdesc'] = _('Total Opening Stock');
+                $this->ResultDataSet['OS_T']['ReportStyle'] = 2;
+                $this->ResultDataSet['OS_T']['amount'] = 0;
+                $this->ResultDataSet['OS_T']['Amount_lastyear'] = 0;
+            }
             return;
         }
 
@@ -776,8 +802,7 @@ class TradingAccountForYear
 
         $this->ResultDataSet['CS_t']['ReportCode']      = _('CS');
         $this->ResultDataSet['CS_t']['accdesc']         = _('LESS Closing Stock');
-        $this->ResultDataSet['CS_t']['ReportStyle']     = 2;
-        $this->ResultDataSet['CS_t']['amount']          = $Closingstock;
+        $this->ResultDataSet['CS_t']['ReportStyle']     = 2;        $this->ResultDataSet['CS_t']['amount']          = $Closingstock;
         $this->ResultDataSet['CS_t']['Amount_lastyear'] = $Closingstock_last;
 
         $this->ResultDataSet['cos']['ReportCode']      = _('COS');
@@ -790,15 +815,13 @@ class TradingAccountForYear
         $this->Profit_last -= $this->COST_OF_SALES_last;
     }
 
-    function DB_Profit_loss_expenses()
-    {
+    function DB_Profit_loss_expenses()    {
         global $YearPeriod;
 
         $ResultsX = $this->_yearlyQuery('expense', (int)$YearPeriod, (int)$YearPeriod - 12);
         if (!$ResultsX) {
             return;
         }
-
         while ($Row = DB_fetch_array($ResultsX)) {
             $AMOUNT = ($Row['debit'] - $Row['credit']);
             $this->ResultDataSet[$Row['ReportCode']]['ReportCode']  = $Row['ReportCode'];
@@ -1178,8 +1201,7 @@ class SaveReceipt extends ShowBankAccounts{
         $ResultIndex = DB_query("select `postinggroups`.`debtorsaccount`,`customerposting` FROM "
                 . "`debtors` join `postinggroups` on `customerposting`=`postinggroups`.`code` "
                 . "where itemcode='".$itemcode."'", $db);
-        $rows = DB_fetch_row($ResultIndex);
-        $this->postingGroups = $rows[0];
+        $rows = DB_fetch_row($ResultIndex);        $this->postingGroups = $rows[0];
     }
     
     function PostToAccounts(){
@@ -1191,14 +1213,12 @@ class SaveReceipt extends ShowBankAccounts{
                                 ,`Documenttype`
                                 ,`Accountno`
                                 ,`Grossamount`
-                                ,`JournalNo`
-                                ,`Currency`)
+                                ,`JournalNo`                                ,`Currency`)
                               VALUES  
                                    ('%s'
                                     ,'%s'
                                     ,'%s'
-                                    ,'%s'
-                                    ,%f
+                                    ,'%s'                                    ,%f
                                     ,'%s'
                                     ,'%s'   
                                     ) "
@@ -1580,8 +1600,7 @@ class SavePrepaymentReceipt extends ShowBankAccounts {
                                     ,`ExchangeRate`
                                     ,`cutomercode`
                                     ,`narration`) 
-                                    values ('%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s') ",
-              $this->Receipt_Journal,$this->date,$this->periodNo,$this->documentno,12,
+                                    values ('%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s') ",              $this->Receipt_Journal,$this->date,$this->periodNo,$this->documentno,12,
               $this->BankArray['PostingGroup'],$this->postingGroups,"",
               $this->totalamount,0,$this->currencycode,$this->BankArray['rate'],
               $this->CustomerID,(trim($this->CustomerName).'  '.trim($this->reference)));
@@ -1592,13 +1611,11 @@ class SavePrepaymentReceipt extends ShowBankAccounts {
 }
 
 class CalculateExchange{
-    var $FunctionalCurrency;
-    Var $FromRate;
+    var $FunctionalCurrency;    Var $FromRate;
     var $Torate;
         
     function __construct() {
-       $this->FunctionalCurrency = $_SESSION['CompanyRecord']['currencydefault'];
-     }
+       $this->FunctionalCurrency = $_SESSION['CompanyRecord']['currencydefault'];     }
     
     function get($fromcurrency,$tocurrency){
         $this->FromRate =$this->ExtractRate($fromcurrency);
@@ -1983,7 +2000,6 @@ class BalancesheetForYear
         $_SESSION['chart_table_Last']['Amount'] += $_SESSION['chart_table_Last']['Calc'][$account];
         return $_SESSION['chart_table_Last']['Amount'];
     }
-
     function savetotal($reportcode, $amount = 0)
     {
         $_SESSION['chart_table']['Calc'][$reportcode] = $amount;
@@ -1993,11 +2009,9 @@ class BalancesheetForYear
     {
         $_SESSION['chart_table_Last']['Calc'][$reportcode] = $amount;
     }
-
     // ------------------------------------------------------------------
     // Main entry point
     // ------------------------------------------------------------------
-
     function CalYearlydata()
     {
         $this->Reset();
@@ -2285,15 +2299,3 @@ class BalancesheetForYear
         $AccountCode = $this->GetID();
         $this->ResultDataSet[$AccountCode]['ReportCode']      = _('AccFund');
         $this->ResultDataSet[$AccountCode]['accdesc']         = _('Retained Earnings B/F');
-        $this->ResultDataSet[$AccountCode]['ReportStyle']     = 2;
-        $this->ResultDataSet[$AccountCode]['amount']          = $this->Profit;
-        $this->ResultDataSet[$AccountCode]['Amount_lastyear'] = $this->Profit_last;
-
-        $AccountCode = $this->GetID();
-        $this->ResultDataSet[$AccountCode]['ReportCode']      = _('Capital');
-        $this->ResultDataSet[$AccountCode]['accdesc']         = _('Capital Employed');
-        $this->ResultDataSet[$AccountCode]['ReportStyle']     = 2;
-        $this->ResultDataSet[$AccountCode]['amount']          = ($this->CreditSide - $this->Profit) * -1;
-        $this->ResultDataSet[$AccountCode]['Amount_lastyear'] = ($this->CreditSide_Last - $this->Profit_last) * -1;
-    }
-}
