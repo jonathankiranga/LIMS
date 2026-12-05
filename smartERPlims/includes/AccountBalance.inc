@@ -84,14 +84,14 @@ function _buildGLColumns($dates)
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$cs')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$le')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
         END AS debit_Last,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$cs')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$le')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
         END AS credit_Last";
@@ -265,10 +265,10 @@ function DB_Balancesheet()
         return false;
     }
 
-    $sql = "SELECT " . _acctColumns() . "
+    $sql = "SELECT " . _acctColumns() . ", EquityRole
             FROM (
                 SELECT ReportCode, accdesc, balance_income, ReportStyle, direct,
-                       Sale_Purchase_Neither, accno, Calculation,
+                       Sale_Purchase_Neither, accno, Calculation, EquityRole,
                        " . _buildGLColumns($dates) . "
                 FROM acct
                 WHERE balance_income = 0
@@ -277,6 +277,56 @@ function DB_Balancesheet()
             ORDER BY ReportCode";
 
     return DB_query($sql, $db);
+}
+
+/**
+ * Calculate unclosed current-year and comparative net profit from all
+ * directly-postable Profit & Loss accounts. Closing journals naturally
+ * reduce this amount to zero when they have closed the P&L ledgers.
+ *
+ * Amounts are returned in credit-minus-debit convention so the caller can
+ * add them to the credit side of the retained-earnings ledger.
+ */
+function DB_RetainedEarningsProfit($yearPeriod)
+{
+    global $db;
+
+    $dates = _getPeriodDates((int)$yearPeriod);
+    if (!$dates) {
+        return array('current' => 0, 'last' => 0);
+    }
+
+    $calculate = function ($startDate, $endDate) use ($db) {
+        if (empty($startDate) || empty($endDate)) {
+            return 0;
+        }
+
+        $startDate = mysqli_real_escape_string($db, $startDate);
+        $endDate = mysqli_real_escape_string($db, $endDate);
+        $sql = "SELECT
+                    COALESCE(SUM(CASE WHEN gl.balaccountcode = a.accno
+                                      THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0)
+                    - COALESCE(SUM(CASE WHEN gl.accountcode = a.accno
+                                        THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS net_income
+                FROM acct a
+                INNER JOIN generalledger gl
+                    ON (gl.accountcode = a.accno OR gl.balaccountcode = a.accno)
+                   AND gl.Docdate BETWEEN '$startDate' AND '$endDate'
+                WHERE a.balance_income = 1
+                  AND a.direct = 1";
+
+        $result = DB_query($sql, $db);
+        if (!$result) {
+            return 0;
+        }
+        $row = DB_fetch_array($result);
+        return $row ? (float)$row['net_income'] : 0;
+    };
+
+    return array(
+        'current' => $calculate($dates['cur_start'], $dates['cur_end']),
+        'last' => $calculate($dates['last_start'], $dates['last_end'])
+    );
 }
 
 // ---------------------------------------------------------------------------
