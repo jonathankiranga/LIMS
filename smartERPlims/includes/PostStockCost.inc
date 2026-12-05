@@ -316,7 +316,7 @@ function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumen
  * @param int    $key          salesline.entryno
  * @param int    $batchrowid   Optional specific batch rowid to deplete (0 = auto FIFO)
  */
-function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchrowid = 0, $storeCode = '')
+function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchrowid = 0, $storeCode = '', &$actualCost = null)
 {
     global $db;
 
@@ -330,6 +330,7 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
     $storeCode = trim((string)$storeCode);
     $storeSql = ($storeCode !== '') ? " AND sr.store_code = '" . mysqli_real_escape_string($db, $storeCode) . "'" : '';
     $funcCurrency = mysqli_real_escape_string($db, $_SESSION['CompanyRecord']['currencydefault']);
+    $totalFifoCost = 0;
 
     // Fetch UOM for this sales line
     $uomResult  = DB_query(
@@ -409,6 +410,8 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
             break;
         }
 
+        $totalFifoCost += ($avecost * $useQty);
+
         // Track and clear serial numbers when a serialised unit is fully consumed
         if ($serial !== '' && $useQty >= $stockBalance) {
             $_SESSION['IssuedSerials'][] = $serial;
@@ -484,7 +487,11 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
 
     DB_free_result($srResult);
     GetStockRegister();
-    return ($remaining <= 0.000001 && DB_error_no($db) <= 0);
+    $fifoSucceeded = ($remaining <= 0.000001 && DB_error_no($db) <= 0);
+    if ($fifoSucceeded && $actualCost !== null) {
+        $actualCost = $totalFifoCost;
+    }
+    return $fifoSucceeded;
 }
 
 // ---------------------------------------------------------------------------
