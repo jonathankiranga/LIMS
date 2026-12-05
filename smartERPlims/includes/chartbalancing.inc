@@ -397,8 +397,7 @@ class TradingAccountbyMonth
 
 // ---------------------------------------------------------------------------
 // TradingAccountForYear  (full-year P&L with prior-year comparison)
-// ---------------------------------------------------------------------------
-class TradingAccountForYear
+// ---------------------------------------------------------------------------class TradingAccountForYear
 {
     var $Calc                  = array();
     var $Calc_LastYear         = array();
@@ -682,6 +681,21 @@ class TradingAccountForYear
         // Opening stock for last year    = balance at end of two years ago  (YearPeriod-24)
         $ResultsX = $this->_yearlyQuery('stock', (int)$YearPeriod - 12, (int)$YearPeriod - 24);
         if (!$ResultsX) {
+            // The first configured financial year has no brought-forward stock.
+            // Represent opening stock as zero instead of aborting the whole P&L.
+            if (!_getPeriodDates((int)$YearPeriod - 12)) {
+                $this->ResultDataSet['OS']['ReportCode'] = _('OS');
+                $this->ResultDataSet['OS']['accdesc'] = _('Opening Stock');
+                $this->ResultDataSet['OS']['ReportStyle'] = 2;
+                $this->ResultDataSet['OS']['amount'] = 0;
+                $this->ResultDataSet['OS']['Amount_lastyear'] = 0;
+
+                $this->ResultDataSet['OS_T']['ReportCode'] = _('OS');
+                $this->ResultDataSet['OS_T']['accdesc'] = _('Total Opening Stock');
+                $this->ResultDataSet['OS_T']['ReportStyle'] = 2;
+                $this->ResultDataSet['OS_T']['amount'] = 0;
+                $this->ResultDataSet['OS_T']['Amount_lastyear'] = 0;
+            }
             return;
         }
 
@@ -797,8 +811,7 @@ class TradingAccountForYear
         $this->Profit_last -= $this->COST_OF_SALES_last;
     }
 
-    function DB_Profit_loss_expenses()
-    {
+    function DB_Profit_loss_expenses()    {
         global $YearPeriod;
 
         $ResultsX = $this->_yearlyQuery('expense', (int)$YearPeriod, (int)$YearPeriod - 12);
@@ -1197,8 +1210,7 @@ class SaveReceipt extends ShowBankAccounts{
                                 ,`Documenttype`
                                 ,`Accountno`
                                 ,`Grossamount`
-                                ,`JournalNo`
-                                ,`Currency`)
+                                ,`JournalNo`                                ,`Currency`)
                               VALUES  
                                    ('%s'
                                     ,'%s'
@@ -1597,8 +1609,7 @@ class SavePrepaymentReceipt extends ShowBankAccounts {
 }
 
 class CalculateExchange{
-    var $FunctionalCurrency;
-    Var $FromRate;
+    var $FunctionalCurrency;    Var $FromRate;
     var $Torate;
         
     function __construct() {
@@ -1997,7 +2008,6 @@ class BalancesheetForYear
     {
         $_SESSION['chart_table_Last']['Calc'][$reportcode] = $amount;
     }
-
     // ------------------------------------------------------------------
     // Main entry point
     // ------------------------------------------------------------------
@@ -2298,5 +2308,3 @@ class BalancesheetForYear
         $this->ResultDataSet[$AccountCode]['ReportStyle']     = 2;
         $this->ResultDataSet[$AccountCode]['amount']          = ($this->CreditSide - $this->Profit) * -1;
         $this->ResultDataSet[$AccountCode]['Amount_lastyear'] = ($this->CreditSide_Last - $this->Profit_last) * -1;
-    }
-}
