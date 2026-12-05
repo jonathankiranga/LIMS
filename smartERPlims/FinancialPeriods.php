@@ -6,6 +6,7 @@ include('includes/CountriesArray.php');
 $Title = _('Financial Periods');
 include('includes/header.inc');
 include('includes/SQL_CommonFunctions.inc');
+include('includes/chartbalancing.inc');
 include('includes/AccountBalance.inc');
 
 $REsults = DB_query('Select periodno from `financialperiods` B where B.closed=0 Group by periodno',$db);
@@ -84,7 +85,7 @@ if (isset($_POST['submit'])) {
                             $_POST['currency'] = $currencyRow[0];
                             $_POST['DimensionOne'] = '';
                             $_POST['DimensionTwo'] = '';
-                            $_POST['comments'] = $closeMarker . ' - transfer verified annual profit to Retained Earnings';
+                            $_POST['comments'] = $closeMarker;
                             $_POST['Financial_Periods'] = $yearPeriod;
                             $_SESSION['JournalEntryDetails'] = $closingData['entries'];
                             $_SESSION['JournalEntryIndexNo'] = count($closingData['entries']) - 1;
