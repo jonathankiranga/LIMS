@@ -60,6 +60,7 @@ CREATE TABLE `acct` (
   `ReportCode` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `Sale_Purchase_Neither` int DEFAULT NULL,
   `Calculation` longtext COLLATE utf8mb4_unicode_ci,
+  `EquityRole` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `system` tinyint(1) DEFAULT NULL,
   `direct` tinyint(1) DEFAULT NULL,
   `balance_income` int DEFAULT NULL,

@@ -144,6 +144,15 @@ Function RawBalancesheet(){
 Function CustomizedBalanceSheet(){
     global $db,$YearPeriod,$reportnames;
     $YearPeriod = isset($_POST['Financial_Periods']) ? (int)$_POST['Financial_Periods'] : 0;
+    if (!DB_RetainedEarningsAccountConfigured()) {
+        prnMsg('Configure exactly one Retained Earnings posting account in Balance Sheet Setup before printing the customized Balance Sheet.', 'error');
+        return;
+    }
+    $retainedEarningsProfit = DB_RetainedEarningsProfit($YearPeriod);
+    if ($retainedEarningsProfit === false) {
+        prnMsg('Unable to calculate retained earnings because the selected financial period or General Ledger data could not be read.', 'error');
+        return;
+    }
 
     $headerName = $reportnames['1'];
     $PaperSize='A4';
@@ -168,6 +177,12 @@ Function CustomizedBalanceSheet(){
 
     if ($ResultsX) {
         while ($rowspl = DB_fetch_array($ResultsX)) {
+            if (isset($rowspl['EquityRole']) && $rowspl['EquityRole'] === 'retained_earnings') {
+                // The ledger balance already includes posted closing journals.
+                // Add only the remaining P&L balance, so a closed P&L is not counted twice.
+                $rowspl['credit'] = (float)$rowspl['credit'] + (float)$retainedEarningsProfit['current'];
+                $rowspl['credit_Last'] = (float)$rowspl['credit_Last'] + (float)$retainedEarningsProfit['last'];
+            }
             $AMOUNT = $ClassCalc->Get($rowspl);
             $AMOUNT_Last = $ClassCalc->Get_lastyear();
 
@@ -218,6 +233,11 @@ Function Showhtml(){
     FinancialReportStyles();
 
     $YearPeriod = isset($_POST['Financial_Periods']) ? (int)$_POST['Financial_Periods'] : 0;
+    if (!DB_RetainedEarningsAccountConfigured()) {
+        prnMsg('Configure exactly one Retained Earnings posting account in Balance Sheet Setup before viewing the customized Balance Sheet.', 'error');
+        include('includes/footer.inc');
+        return;
+    }
     $Result = DB_query("SELECT min(B.`start_date`),max(B.End_date) FROM `financialperiods` B WHERE B.periodno='" . (int)$YearPeriod . "'", $db);
     $finacialdates = DB_fetch_row($Result);
 
@@ -228,10 +248,20 @@ Function Showhtml(){
 
     $ClassCalc = new Calculator();
     $ClassCalc->Reset();
+    $retainedEarningsProfit = DB_RetainedEarningsProfit($YearPeriod);
+    if ($retainedEarningsProfit === false) {
+        prnMsg('Unable to calculate retained earnings because the selected financial period or General Ledger data could not be read.', 'error');
+        include('includes/footer.inc');
+        return;
+    }
     $ResultsX = DB_Balancesheet();
 
     if ($ResultsX) {
         while ($rowspl = DB_fetch_array($ResultsX)) {
+            if (isset($rowspl['EquityRole']) && $rowspl['EquityRole'] === 'retained_earnings') {
+                $rowspl['credit'] = (float)$rowspl['credit'] + (float)$retainedEarningsProfit['current'];
+                $rowspl['credit_Last'] = (float)$rowspl['credit_Last'] + (float)$retainedEarningsProfit['last'];
+            }
             $amount = $ClassCalc->Get($rowspl);
             $amountLast = $ClassCalc->Get_lastyear();
 

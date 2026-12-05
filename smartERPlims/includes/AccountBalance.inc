@@ -70,30 +70,34 @@ function _buildGLColumns($dates)
     return "
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$ce')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY)
+                           AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS debit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY)
+                           AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS credit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$cs')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY)
+                           AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS debit_Last,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$cs')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY)
+                           AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS credit_Last";
 }
 
@@ -117,7 +121,7 @@ function _acctColumns()
 function _acctGroupOrder()
 {
     return "GROUP BY ReportCode, accdesc, balance_income, ReportStyle,
-                     direct, Sale_Purchase_Neither, Calculation, accno
+                     direct, Sale_Purchase_Neither, Calculation, EquityRole, accno
             ORDER BY ReportCode";
 }
 
@@ -209,28 +213,32 @@ function DB_AccountBalance_withfilter($filter = '')
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.accountcode = acct.accno AND gl.Docdate < '$ce')
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY)
+                                    AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS debit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY)
+                                    AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS credit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY)
+                                    AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS debit_Last,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY)
+                                    AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS credit_Last";
 
     $sql = "SELECT " . _acctColumns() . "
@@ -265,10 +273,10 @@ function DB_Balancesheet()
         return false;
     }
 
-    $sql = "SELECT " . _acctColumns() . "
+    $sql = "SELECT " . _acctColumns() . ", EquityRole
             FROM (
                 SELECT ReportCode, accdesc, balance_income, ReportStyle, direct,
-                       Sale_Purchase_Neither, accno, Calculation,
+                       Sale_Purchase_Neither, accno, Calculation, EquityRole,
                        " . _buildGLColumns($dates) . "
                 FROM acct
                 WHERE balance_income = 0
@@ -277,6 +285,310 @@ function DB_Balancesheet()
             ORDER BY ReportCode";
 
     return DB_query($sql, $db);
+}
+
+/**
+ * A customized Balance Sheet requires exactly one configured retained
+ * earnings posting account so current-year earnings have an unambiguous
+ * destination in the equity section.
+ */
+function DB_RetainedEarningsAccountConfigured()
+{
+    global $db;
+    $result = DB_query("SELECT COUNT(*) AS account_count
+                        FROM acct
+                        WHERE EquityRole = 'retained_earnings'
+                          AND balance_income = 0
+                          AND direct = 1
+                          AND ReportStyle IN (0, 5)", $db);
+    if (!$result) {
+        return false;
+    }
+    $row = DB_fetch_array($result);
+    return $row && (int)$row['account_count'] === 1;
+}
+
+/**
+ * Use the same yearly Trading Profit & Loss calculator used by the
+ * customized financial report. This includes the configured sales,
+ * purchases, opening stock, closing stock and expense sections; a direct
+ * sum of P&L ledger balances would omit the stock adjustments.
+ *
+ * Year-end closing journals are dated on the first day of the next
+ * financial year and excluded from nominal P&L calculations. This preserves
+ * the completed year's historical Trading Account result while the closing
+ * journal increases the Retained Earnings ledger for the new year. The
+ * selected year's result is therefore still added to the Retained Earnings
+ * line when presenting that year's closing Balance Sheet.
+ */
+function DB_RetainedEarningsProfit($yearPeriod)
+{
+    global $YearPeriod;
+
+    $YearPeriod = (int)$yearPeriod;
+    if (!$YearPeriod || !isset($_POST['Financial_Periods'])) {
+        return false;
+    }
+
+    if (!_getPeriodDates($YearPeriod)) {
+        return false;
+    }
+
+    // TradingAccountForYear uses these configured account ranges. Do not
+    // silently return a partial profit when any required section is missing.
+    foreach (array('sales', 'stock', 'purchases', 'expense') as $rangeName) {
+        if (!_getAccountRange($rangeName)) {
+            return false;
+        }
+    }
+
+    $calculator = new TradingAccountForYear();
+    $calculator->CalYearlydata();
+
+    return array(
+        'current' => (float)$calculator->Profit,
+        'last' => (float)$calculator->Profit_last
+    );
+}
+
+
+/**
+ * Build a year-end journal that clears the configured nominal ledger accounts
+ * to the configured Retained Earnings account.
+ *
+ * Stock asset accounts are deliberately excluded: opening and closing stock
+ * are incorporated by TradingAccountForYear, while Stock Variance accounts
+ * are included through the configured expense range. The journal is allowed
+ * only when the nominal-ledger net result reconciles exactly to that report.
+ *
+ * @return array|bool Closing rows, or FALSE with $error populated.
+ */
+/**
+ * Full year-end reconciliation detail. Uses the same configured ranges and
+ * Trading Account calculator as the closing journal; never creates postings.
+ */
+function DB_YearEndReconciliation($yearPeriod, &$error = '')
+{
+    global $db, $YearPeriod;
+    $error = '';
+    $yearPeriod = (int)$yearPeriod;
+    $dates = _getPeriodDates($yearPeriod);
+    if ($yearPeriod <= 0 || !$dates || empty($dates['cur_start']) || empty($dates['cur_end'])) {
+        $error = 'The selected financial year dates could not be determined.';
+        return false;
+    }
+
+    $_POST['Financial_Periods'] = $yearPeriod;
+    $YearPeriod = $yearPeriod;
+    $trading = DB_RetainedEarningsProfit($yearPeriod);
+    if ($trading === false || !isset($trading['current'])) {
+        $error = 'The Trading Account cannot calculate a complete result. Check Sales, Stock, Purchases and Expenses ranges in Income Statement Setup.';
+        return false;
+    }
+
+    $start = mysqli_real_escape_string($db, $dates['cur_start']);
+    $end = mysqli_real_escape_string($db, $dates['cur_end']);
+    $sql = "SELECT a.accno, a.accdesc, a.ReportCode, a.direct,
+                   a.balance_income,
+                   CASE WHEN EXISTS (
+                       SELECT 1 FROM accountsetup s
+                       WHERE a.ReportCode BETWEEN s.salesfrom AND s.salesto
+                          OR a.ReportCode BETWEEN s.purchasesfrom AND s.purchasesto
+                          OR a.ReportCode BETWEEN s.expensefrom AND s.expenseto
+                   ) THEN 1 ELSE 0 END AS in_statement_range,
+                   COALESCE(SUM(CASE WHEN gl.accountcode = a.accno
+                                     THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS debit_total,
+                   COALESCE(SUM(CASE WHEN gl.balaccountcode = a.accno
+                                     THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS credit_total,
+                   COUNT(gl.Docdate) AS transaction_count
+            FROM acct a
+            LEFT JOIN generalledger gl
+              ON (gl.accountcode = a.accno OR gl.balaccountcode = a.accno)
+             AND gl.Docdate >= '$start'
+             AND gl.Docdate < DATE_ADD('$end', INTERVAL 1 DAY)
+             AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%')
+            WHERE a.balance_income = 1
+            GROUP BY a.accno, a.accdesc, a.ReportCode, a.direct, a.balance_income
+            ORDER BY a.ReportCode, a.accno";
+    $result = DB_query($sql, $db);
+    if (!$result) {
+        $error = 'The nominal ledger account balances could not be loaded.';
+        return false;
+    }
+
+    $accounts = array();
+    $nominalProfit = 0.0;
+    $includedCount = 0;
+    $excludedCount = 0;
+    while ($row = DB_fetch_array($result)) {
+        $debit = (float)$row['debit_total'];
+        $credit = (float)$row['credit_total'];
+        $net = $credit - $debit;
+        $inRange = (int)$row['in_statement_range'] === 1;
+        $postable = (int)$row['direct'] === 1;
+        $included = $inRange && $postable;
+        $reason = '';
+        if (!$postable) {
+            $reason = 'Header/group account — not directly postable';
+        } elseif (!$inRange) {
+            $reason = 'Outside configured Sales, Purchases and Expenses ranges';
+        }
+        if ($included) {
+            $nominalProfit += $net;
+            $includedCount++;
+        } else {
+            $excludedCount++;
+        }
+        if (abs($debit) > 0.004 || abs($credit) > 0.004 || !$included) {
+            $row['net_result'] = $net;
+            $row['included'] = $included;
+            $row['reason'] = $reason;
+            $accounts[] = $row;
+        }
+    }
+
+    $tradingProfit = (float)$trading['current'];
+    $variance = $tradingProfit - $nominalProfit;
+    return array(
+        'periodno' => $yearPeriod,
+        'start_date' => $dates['cur_start'],
+        'end_date' => $dates['cur_end'],
+        'trading_profit' => $tradingProfit,
+        'nominal_profit' => $nominalProfit,
+        'variance' => $variance,
+        'balanced' => abs($variance) <= 0.01,
+        'accounts' => $accounts,
+        'included_count' => $includedCount,
+        'excluded_count' => $excludedCount
+    );
+}
+
+function DB_BuildYearEndClosingEntries($yearPeriod, &$error = '')
+{
+    global $db, $YearPeriod;
+
+    $error = '';
+    $yearPeriod = (int)$yearPeriod;
+    if ($yearPeriod <= 0) {
+        $error = 'A valid financial year is required.';
+        return false;
+    }
+
+    $dates = _getPeriodDates($yearPeriod);
+    if (!$dates || empty($dates['cur_start']) || empty($dates['cur_end'])) {
+        $error = 'The financial year dates could not be determined.';
+        return false;
+    }
+
+    if (!DB_RetainedEarningsAccountConfigured()) {
+        $error = 'Configure exactly one directly-postable Retained Earnings account in Balance Sheet Setup before closing the year.';
+        return false;
+    }
+
+    $retainedResult = DB_query("SELECT accno, accdesc FROM acct
+                                WHERE EquityRole = 'retained_earnings'
+                                  AND balance_income = 0
+                                  AND direct = 1
+                                  AND ReportStyle IN (0, 5)", $db);
+    $retained = $retainedResult ? DB_fetch_array($retainedResult) : false;
+    if (!$retained) {
+        $error = 'The configured Retained Earnings account could not be loaded.';
+        return false;
+    }
+
+    $start = mysqli_real_escape_string($db, $dates['cur_start']);
+    $end = mysqli_real_escape_string($db, $dates['cur_end']);
+    $retainedAccount = trim($retained['accno']);
+
+    $sql = "SELECT a.accno, a.accdesc,
+                   COALESCE(SUM(CASE WHEN gl.accountcode = a.accno
+                                     THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS debit_total,
+                   COALESCE(SUM(CASE WHEN gl.balaccountcode = a.accno
+                                     THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS credit_total
+            FROM acct a
+            LEFT JOIN generalledger gl
+                   ON (gl.accountcode = a.accno OR gl.balaccountcode = a.accno)
+                  AND gl.Docdate >= '$start' AND gl.Docdate < DATE_ADD('$end', INTERVAL 1 DAY)
+                  AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%')
+            WHERE a.balance_income = 1
+              AND a.direct = 1
+              AND EXISTS (
+                  SELECT 1 FROM accountsetup s
+                  WHERE a.ReportCode BETWEEN s.salesfrom AND s.salesto
+                     OR a.ReportCode BETWEEN s.purchasesfrom AND s.purchasesto
+                     OR a.ReportCode BETWEEN s.expensefrom AND s.expenseto
+              )
+            GROUP BY a.accno, a.accdesc
+            ORDER BY a.accno";
+    $result = DB_query($sql, $db);
+    if (!$result) {
+        $error = 'The nominal ledger balances could not be read for year-end reconciliation.';
+        return false;
+    }
+
+    $entries = array();
+    $nominalProfit = 0.0;
+    while ($row = DB_fetch_array($result)) {
+        $debit = (float)$row['debit_total'];
+        $credit = (float)$row['credit_total'];
+        $netDebit = $debit - $credit;
+        $nominalProfit -= $netDebit;
+
+        if (abs($netDebit) < 0.005) {
+            continue;
+        }
+
+        if ($netDebit > 0) {
+            // Debit-balance nominal account: debit Retained Earnings,
+            // credit the nominal account to clear its balance.
+            $entries[] = array(
+                'account' => $retainedAccount,
+                'balaccount' => $row['accno'],
+                'acctype' => 'GL',
+                'itemcode' => '',
+                'amount' => abs($netDebit)
+            );
+        } else {
+            // Credit-balance nominal account: debit the nominal account,
+            // credit Retained Earnings.
+            $entries[] = array(
+                'account' => $row['accno'],
+                'balaccount' => $retainedAccount,
+                'acctype' => 'GL',
+                'itemcode' => '',
+                'amount' => abs($netDebit)
+            );
+        }
+    }
+
+    // The same calculator used by the Trading Account is the authority for
+    // annual profit, including opening stock, closing stock and expenses.
+    $YearPeriod = $yearPeriod;
+    $_POST['Financial_Periods'] = $yearPeriod;
+    $profit = DB_RetainedEarningsProfit($yearPeriod);
+    if ($profit === false || !isset($profit['current'])) {
+        $error = 'The Trading Account could not calculate a complete annual result. Check the configured sales, stock, purchases and expense ranges.';
+        return false;
+    }
+
+    $calculatedProfit = (float)$profit['current'];
+    if (abs($nominalProfit - $calculatedProfit) > 0.01) {
+        $error = 'Year-end close blocked: nominal ledger balances (' .
+                 number_format($nominalProfit, 2) .
+                 ') do not reconcile to Trading Account profit (' .
+                 number_format($calculatedProfit, 2) .
+                 '). Review stock variance postings and the Income Statement account ranges.';
+        return false;
+    }
+
+    return array(
+        'entries' => $entries,
+        'profit' => $calculatedProfit,
+        'nominal_profit' => $nominalProfit,
+        'start_date' => $dates['cur_start'],
+        'end_date' => $dates['cur_end'],
+        'retained_account' => $retainedAccount
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -347,13 +659,15 @@ function DB_Profit_loss_by_month()
                     WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                                  WHERE gl.accountcode = acct.accno AND gl.period <= '$escapedPeriod')
                     WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                                 WHERE gl.accountcode = acct.accno AND gl.period = '$escapedPeriod')
+                                 WHERE gl.accountcode = acct.accno AND gl.period = '$escapedPeriod'
+                                          AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
                 END AS debit,
                 CASE acct.balance_income
                     WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                                  WHERE gl.balaccountcode = acct.accno AND gl.period <= '$escapedPeriod')
                     WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                                 WHERE gl.balaccountcode = acct.accno AND gl.period = '$escapedPeriod')
+                                 WHERE gl.balaccountcode = acct.accno AND gl.period = '$escapedPeriod'
+                                          AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
                 END AS credit,
                 NULL AS debit_Last,
                 NULL AS credit_Last,
@@ -395,19 +709,19 @@ function DB_Profit_loss_Project()
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$ce')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
         END AS debit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
         END AS credit,
 
         CASE acct.balance_income
@@ -416,7 +730,7 @@ function DB_Profit_loss_Project()
                          WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
         END AS debit_Last,
 
         CASE acct.balance_income
@@ -425,7 +739,7 @@ function DB_Profit_loss_Project()
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
         END AS credit_Last";
 
     $sql = "WITH RECURSIVE ProjectDimensions AS (

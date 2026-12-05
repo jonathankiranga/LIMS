@@ -1186,6 +1186,19 @@ function GetPeriod ($TransDate, $db, $UseProhibit=false) {
           	if(($myrow[0] <= 0) and (RequestForAuthorisation()==0)){
                       die(prnMsg("You are not authorised to post a closed period"));
 		}
+
+            // Enforce the financial-period close flag as well as the legacy
+            // PeriodRollover date, so inconsistent controls cannot reopen a month.
+            $closedPeriodSQL = "SELECT start_date, end_date
+                                FROM `financialperiods`
+                                WHERE '$testdate' BETWEEN start_date AND end_date
+                                  AND COALESCE(closed, 0) = 1
+                                LIMIT 1";
+            $closedPeriodResult = DB_query($closedPeriodSQL, $db);
+            if ($closedPeriodResult && DB_num_rows($closedPeriodResult) > 0
+                && RequestForAuthorisation() == 0) {
+                die(prnMsg("You are not authorised to post to a closed financial month"));
+            }
 	}
 	/* Find the unix timestamp of the last period end date in periods table */
 	$sql = "SELECT MAX(lastdate_in_period), MAX(periodno) from periods";

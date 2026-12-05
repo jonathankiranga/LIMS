@@ -21,7 +21,7 @@ if($_SESSION['DocumentPosted']==true){
     $customerposting = $debtorsrow[8];
     $salesrep        = $debtorsrow[9];
     $VATinclusive    = $debtorsrow[10]?? 0;
-    $PeriodNo        = GetPeriod($_POST['date'],$db,false);
+    $PeriodNo        = GetPeriod($_POST['date'],$db,true);
     $TransBuffer     = DB_Txn_Begin($db);
     $journal         = GetNextTransNo(0,$db);
     if(($_SESSION['ManualNumber']==0)){

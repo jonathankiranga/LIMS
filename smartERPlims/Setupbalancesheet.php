@@ -200,6 +200,8 @@ if (isset($_POST['SaveAccountLayout']) && isset($_POST['AccountLayout']) && is_a
         $balanceIncome = isset($values['balance_income']) ? (int)$values['balance_income'] : -1;
         $reportStyle = isset($values['ReportStyle']) ? (int)$values['ReportStyle'] : -1;
         $calculation = trim(isset($values['Calculation']) ? $values['Calculation'] : '');
+        $equityRole = trim(isset($values['EquityRole']) ? $values['EquityRole'] : '');
+        $allowedEquityRoles = array('', 'retained_earnings', 'capital', 'dividends', 'drawings', 'prior_period_adjustment', 'other_reserves');
         if ($accno === '' || $reportCode === '' || $accdesc === '') {
             $layoutErrors[] = 'Account code and account name are required for every row.';
             continue;
@@ -207,6 +209,28 @@ if (isset($_POST['SaveAccountLayout']) && isset($_POST['AccountLayout']) && is_a
         if (!in_array($balanceIncome, array(0, 1), true) || !in_array($reportStyle, array(0, 1, 2, 3, 4, 5), true)) {
             $layoutErrors[] = 'Invalid statement classification or account type for ' . htmlspecialchars($reportCode, ENT_QUOTES, 'UTF-8');
             continue;
+        }
+        if (!in_array($equityRole, $allowedEquityRoles, true)) {
+            $layoutErrors[] = 'Invalid equity classification for ' . htmlspecialchars($reportCode, ENT_QUOTES, 'UTF-8');
+            continue;
+        }
+        if ($equityRole !== '') {
+            if ($balanceIncome !== 0 || !in_array($reportStyle, array(0, 5), true)) {
+                $layoutErrors[] = 'Equity roles can only be assigned to Balance Sheet posting accounts: ' . htmlspecialchars($reportCode, ENT_QUOTES, 'UTF-8');
+                continue;
+            }
+            $accountCheck = DB_query("SELECT direct FROM acct WHERE accno='" . mysqli_real_escape_string($db, $accno) . "'", $db);
+            $accountInfo = DB_fetch_array($accountCheck);
+            if (!$accountInfo || (int)$accountInfo['direct'] !== 1) {
+                $layoutErrors[] = 'Equity roles require a directly-postable ledger account: ' . htmlspecialchars($reportCode, ENT_QUOTES, 'UTF-8');
+                continue;
+            }
+        }
+        if ($equityRole === 'retained_earnings') {
+            $retainedEarningsCount = isset($retainedEarningsCount) ? $retainedEarningsCount + 1 : 1;
+            if ($retainedEarningsCount > 1) {
+                $layoutErrors[] = 'Only one account may be classified as Retained Earnings.';
+            }
         }
         $escapedAccno = mysqli_real_escape_string($db, $accno);
         $escapedCode = mysqli_real_escape_string($db, $reportCode);
@@ -235,7 +259,8 @@ if (isset($_POST['SaveAccountLayout']) && isset($_POST['AccountLayout']) && is_a
             $balanceIncome = (int)$values['balance_income'];
             $reportStyle = (int)$values['ReportStyle'];
             $calculation = mysqli_real_escape_string($db, trim($values['Calculation']));
-            $saveResult = DB_query("UPDATE acct SET ReportCode='" . $reportCode . "', accdesc='" . $accdesc . "', balance_income=" . $balanceIncome . ", ReportStyle=" . $reportStyle . ", Calculation='" . $calculation . "' WHERE accno='" . $escapedAccno . "'", $db);
+            $equityRole = mysqli_real_escape_string($db, trim(isset($values['EquityRole']) ? $values['EquityRole'] : ''));
+            $saveResult = DB_query("UPDATE acct SET ReportCode='" . $reportCode . "', accdesc='" . $accdesc . "', balance_income=" . $balanceIncome . ", ReportStyle=" . $reportStyle . ", Calculation='" . $calculation . "', EquityRole='" . $equityRole . "' WHERE accno='" . $escapedAccno . "'", $db);
             if ($saveResult === false || DB_error_no($db) > 0) {
                 $saveFailed = true;
                 break;
@@ -431,21 +456,34 @@ echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/m
  
  Function ShowChart(){
      Global $db;
-     echo '<div class="table-responsive" style="height:10cm; overflow:auto"><table class="table table-bordered"><thead><tr><th>ACCOUNT NO</th><th>ACCOUNT NAME</th><th>STATEMENT</th><th>FORMULA</th><th>TYPE</th></tr></thead><tbody>';
+     echo '<p class="centre">Assign equity roles to the relevant Balance Sheet posting accounts. The retained earnings account automatically includes current-year profit or loss remaining in the Profit & Loss ledgers. Dividends, drawings and prior-period adjustments remain visible in their own ledger lines and are not deducted a second time.</p>';
+     echo '<div class="table-responsive" style="height:10cm; overflow:auto"><table class="table table-bordered"><thead><tr><th>ACCOUNT NO</th><th>ACCOUNT NAME</th><th>STATEMENT</th><th>FORMULA</th><th>EQUITY ROLE</th><th>TYPE</th></tr></thead><tbody>';
      $statementLabels = array(0 => 'Balance Sheet', 1 => 'Profit and Loss');
      $accountTypeLabels = array(0 => 'Posting', 1 => 'Heading', 2 => 'Total', 3 => 'Begin-Total', 4 => 'End-Total', 5 => 'Posting (included in totals)');
-     $results = DB_query("SELECT accno, ReportCode, accdesc, balance_income, ReportStyle, Calculation FROM acct ORDER BY ReportCode", $db);
+     $equityRoleLabels = array(
+         '' => 'Not classified',
+         'retained_earnings' => 'Retained Earnings',
+         'capital' => 'Capital',
+         'dividends' => 'Dividends',
+         'drawings' => 'Drawings',
+         'prior_period_adjustment' => 'Prior Period Adjustments',
+         'other_reserves' => 'Other Reserves'
+     );
+     $results = DB_query("SELECT accno, ReportCode, accdesc, balance_income, ReportStyle, Calculation, EquityRole FROM acct ORDER BY ReportCode", $db);
      while ($row = DB_fetch_array($results)) {
          $accno = htmlspecialchars(trim($row['accno']), ENT_QUOTES, 'UTF-8');
          $reportCode = htmlspecialchars(trim($row['ReportCode']), ENT_QUOTES, 'UTF-8');
          $accdesc = htmlspecialchars(trim($row['accdesc']), ENT_QUOTES, 'UTF-8');
          $calculation = htmlspecialchars(trim($row['Calculation']), ENT_QUOTES, 'UTF-8');
+         $equityRole = trim($row['EquityRole']);
          $balanceIncome = (int)$row['balance_income'];
          $reportStyle = (int)$row['ReportStyle'];
          echo '<tr><td><input type="text" name="AccountLayout[' . $accno . '][ReportCode]" value="' . $reportCode . '" maxlength="10" size="8" required /></td>'
             . '<td><input type="text" name="AccountLayout[' . $accno . '][accdesc]" value="' . $accdesc . '" size="22" required /></td><td><select name="AccountLayout[' . $accno . '][balance_income]">';
          foreach ($statementLabels as $key => $label) echo '<option value="' . $key . '"' . ($balanceIncome === $key ? ' selected="selected"' : '') . '>' . $label . '</option>';
-         echo '</select></td><td><input type="text" name="AccountLayout[' . $accno . '][Calculation]" value="' . $calculation . '" size="18" /></td><td><select name="AccountLayout[' . $accno . '][ReportStyle]">';
+         echo '</select></td><td><input type="text" name="AccountLayout[' . $accno . '][Calculation]" value="' . $calculation . '" size="18" /></td><td><select name="AccountLayout[' . $accno . '][EquityRole]">';
+         foreach ($equityRoleLabels as $key => $label) echo '<option value="' . $key . '"' . ($equityRole === $key ? ' selected="selected"' : '') . '>' . $label . '</option>';
+         echo '</select></td><td><select name="AccountLayout[' . $accno . '][ReportStyle]">';
          foreach ($accountTypeLabels as $key => $label) echo '<option value="' . $key . '"' . ($reportStyle === $key ? ' selected="selected"' : '') . '>' . $label . '</option>';
          echo '</select></td></tr>';
      }

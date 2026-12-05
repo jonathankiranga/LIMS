@@ -26,8 +26,8 @@ if(isset($_GET['Drill'])){
        $financialperiods = DB_fetch_row($REsults);
        $StartDate = $financialperiods[0];
        $Enddate = $financialperiods[1];
-       $_POST['fromdate'] = ConvertSQLDate($StartDate);
-       $_POST['Todate'] = ConvertSQLDate($Enddate);
+       $_POST['fromdate'] = (isset($_GET['fromdate']) && Is_date($_GET['fromdate'])) ? $_GET['fromdate'] : ConvertSQLDate($StartDate);
+       $_POST['Todate'] = (isset($_GET['Todate']) && Is_date($_GET['Todate'])) ? $_GET['Todate'] : ConvertSQLDate($Enddate);
                 
         $Title = _('Ledger Reports :').$AccountName;
         include('includes/header.inc');
@@ -104,17 +104,13 @@ Function Showhtml(){
 echo '<Div class="centre">'.$AccountName.'</DIV>'
        . '<Div class="centre">'._('From :'). $_POST['fromdate']._(' To :'). $_POST['Todate'].'</DIV>'
        . '<table class="statement display" id="GL"><thead><tr>'
-       . '<th>Date</th><th>Doc No</th><th>Doc Type</th>'
+       . '<th>Date</th><th>GL Row</th><th>Journal No</th><th>Doc No</th><th>Doc Type</th>'
        . '<th>Narrative</th><th>Project</th><th>Debit</th>'
        . '<th>Credit</th><th>Balance</th></tr></thead><tbody>';
  
-               echo '<tr><td>'. $_POST['fromdate'] .'</td>';
-               echo '<td>Bal</td>';
-               echo '<td></td>';
-               echo '<td>Openning Balance</td>';
-               echo '<td></td>';
-               echo '<td class="number"></td>';
-               echo '<td class="number"></td>';
+               echo '<tr><td>'. htmlspecialchars($_POST['fromdate'], ENT_QUOTES, 'UTF-8') .'</td>';
+               echo '<td></td><td></td><td>Opening Balance</td><td></td><td></td><td></td>';
+               echo '<td class="number"></td><td class="number"></td>';
                echo '<td class="number">'.number_format($Balance,2) .'</td></tr>';
      
        while($row=DB_fetch_array($ResultDrill)){
@@ -130,8 +126,10 @@ echo '<Div class="centre">'.$AccountName.'</DIV>'
                 }
                 
                echo '<tr><td>'. ConvertSQLDate($row['Docdate']) .'</td>';
-               echo '<td>'.$row['DocumentNo'] .'</td>';
-               echo '<td>'.$Doctypes[$row['DocumentType']] .'</td>';
+               echo '<td>'.(int)$row['rowid'].'</td>';
+               echo '<td>'.htmlspecialchars($row['journalno'], ENT_QUOTES, 'UTF-8').'</td>';
+               echo '<td>'.htmlspecialchars($row['DocumentNo'], ENT_QUOTES, 'UTF-8').'</td>';
+               echo '<td>'.htmlspecialchars(isset($Doctypes[$row['DocumentType']]) ? $Doctypes[$row['DocumentType']] : ('Type '.$row['DocumentType']), ENT_QUOTES, 'UTF-8').'</td>';
                echo '<td>'.$namecontanct.':'.$row['narration'].'</td>';
                echo '<td>'.$row['dimension2'].'</td>';
                echo '<td class="number">'.number_format($debit,2) .'</td>';
@@ -140,7 +138,7 @@ echo '<Div class="centre">'.$AccountName.'</DIV>'
                 
            }
        }
-       echo '</tbody><tfoot><th>Date</th><th>Doc No</th><th>Doc Type</th>'
+       echo '</tbody><tfoot><th>Date</th><th>GL Row</th><th>Journal No</th><th>Doc No</th><th>Doc Type</th>'
        . '<th>Narrative</th><th>Project</th><th>Debit</th>'
        . '<th>Credit</th><th>Balance</th></tfoot></table>';
        
