@@ -128,7 +128,7 @@ if ((isset($_POST['approve_request']) || isset($_POST['reject_request'])) && (!i
                 }
                 // Recalculate again during approval; the live UI balance is only an estimate.
                 $available = ira_get_available_balance($line['itemcode'], $locationCode, $db);
-                $requested = (float)$line['requested_qty'];
+                $requested = (float)$line['requested_base_qty'];
                 $issueQty = min($available, $requested);
                 $purchaseQty = max(0, $requested - $issueQty);
                 if ($issueQty > 0 && $purchaseQty > 0) {
