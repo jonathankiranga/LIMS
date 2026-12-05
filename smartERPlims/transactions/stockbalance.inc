@@ -68,8 +68,6 @@
 function getbalance($stcode,$location,$UOM=''){
          global $db;
       
-       $tankClass=new tankClass() ;
-       $tankClass->update_tank_balance();
        
        $sql="SELECT IFNULL(sum(fulqty * partperunit),0) as fulqty,IFNULL(sum(loosqty),0) as loosqty  from stockledger 
              where stockledger.itemcode='".$stcode."' and stockledger.store='".$location."'"; 
@@ -87,8 +85,6 @@ function getbalance($stcode,$location,$UOM=''){
     function getbalanceByTypes($stcode, $location, $fromDate = '', $toDate = '', $doctyp = '') {
         global $db;
         
-        $tankClass = new tankClass();
-        $tankClass->update_tank_balance();
         
         $conditions = array();
         $conditions[] = "itemcode='" . $stcode . "'";
@@ -136,22 +132,6 @@ function getbalance($stcode,$location,$UOM=''){
        return $list;
    }
      
-   Function GetwoTank(){
-    global $db;
-    
-    $ResultIndex=DB_query("select tankname, stockmaster.descrip from `productionunit` "
-            . "join stockmaster on ProductionUnit.itemcode=stockmaster.itemcode  ", $db);
-    while($value=DB_fetch_array($ResultIndex)){
-        if($_POST['wotank']==trim($value['tankname'])){
-            echo '<option value="'.trim($value['tankname']).'"  selected="selected">'.$value['tankname'].'-'. $value['descrip'].'</option>';
-        }else{
-           echo '<option value="'.trim($value['tankname']).'" >'.$value['tankname'].'-'. $value['descrip'].'</option>';
-       
-        }
-        
-    }
-}
-
    function CreatepageUnits($stockcode,$pkey){
        Global $db;
        
