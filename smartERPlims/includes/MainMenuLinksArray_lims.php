@@ -290,7 +290,7 @@ $MenuItems['Inventory']['Transactions']['Caption'] = array(_('Purchase Order'),
                                                            _('Record Expiry Dates'),
                                                            _('Inventory store Transfer'),
                                                            _('Issue Consumable Items'),
-                                                           _('Approved Items Requests'),
+                                                           _('Issue of Stock — Multi-store Allocation'),
                                                            _('Reagent / Inventory Request'),
                                                            _('Approve Reagent / Inventory Requests'));
 
