@@ -138,14 +138,32 @@ $moduleColors = array(
             <?php } ?>
 
             <?php
-            // Expose Stock Request as a standalone homepage app only to users
-            // who have permission to open InventoryRequest.php.
-            $stockRequestScript = 'InventoryRequest.php';
-            $stockRequestSecurity = isset($_SESSION['PageSecurityArray'][$stockRequestScript])
-                ? $_SESSION['PageSecurityArray'][$stockRequestScript]
-                : null;
-            $canOpenStockRequest = ($stockRequestSecurity === null)
-                || in_array($stockRequestSecurity, $_SESSION['AllowedPageSecurityTokens']);
+            // Show the workspace when the user can access at least one
+            // request, stock-issue or stock-report page within it.
+            $stockRequestScripts = array(
+                'InventoryRequest.php',
+                'ApproveInventoryRequests.php',
+                'StockConsuptionIssues.php',
+                'Approvedstock.php',
+                'ApproveStcokissues.php',
+                'PDFPricelist.php',
+                'PDFstockbalance.php',
+                'PDFstockValue.php',
+                'StockMovements.php',
+                'InventorySpreadsheet.php',
+                'ExpiryReport.php'
+            );
+            $canOpenStockRequest = false;
+            foreach ($stockRequestScripts as $stockRequestScript) {
+                $stockRequestSecurity = isset($_SESSION['PageSecurityArray'][$stockRequestScript])
+                    ? $_SESSION['PageSecurityArray'][$stockRequestScript]
+                    : null;
+                if ($stockRequestSecurity === null ||
+                    in_array($stockRequestSecurity, $_SESSION['AllowedPageSecurityTokens'])) {
+                    $canOpenStockRequest = true;
+                    break;
+                }
+            }
             if ($canOpenStockRequest) :
             ?>
                 <a href="homepageApp.php?module=StockRequest" class="module-tile" style="--tile-color: #0f766e">
