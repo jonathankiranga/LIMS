@@ -398,7 +398,6 @@ class TradingAccountbyMonth
 // ---------------------------------------------------------------------------
 // TradingAccountForYear  (full-year P&L with prior-year comparison)
 // ---------------------------------------------------------------------------
-
 class TradingAccountForYear
 {
     var $Calc                  = array();
@@ -588,16 +587,26 @@ class TradingAccountForYear
         $currentDates = _getPeriodDates($currentPeriod);
         $lastDates    = _getPeriodDates($lastPeriod);
 
-        if (!$currentDates || !$lastDates) {
+        // A missing prior-year period must not suppress the selected year's
+        // financial statement. Keep current-year figures and leave comparative
+        // figures blank when the prior period has not been configured.
+        if (!$currentDates) {
             return false;
         }
 
-        // Build current-year GL columns using _buildGLColumns helper
-        // then swap last_start/last_end to point at $lastPeriod dates
         $ccs = $currentDates['cur_start'];
         $cce = $currentDates['cur_end'];
-        $lls = $lastDates['cur_start'];   // last year's own start
-        $lle = $lastDates['cur_end'];     // last year's own end
+        $lls = ($lastDates && !empty($lastDates['cur_start'])) ? $lastDates['cur_start'] : null;
+        $lle = ($lastDates && !empty($lastDates['cur_end'])) ? $lastDates['cur_end'] : null;
+
+        $lastDebitAccount = $lls && $lle
+            ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
+                 WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle') "
+            : " NULL ";
+        $lastCreditAccount = $lls && $lle
+            ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
+                 WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle') "
+            : " NULL ";
 
         $glCurrent = "
             CASE acct.balance_income
@@ -617,15 +626,13 @@ class TradingAccountForYear
             CASE acct.balance_income
                 WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                              WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$lle')
-                WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle')
+                WHEN 1 THEN $lastDebitAccount
             END AS debit_Last,
 
             CASE acct.balance_income
                 WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                              WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$lle')
-                WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle')
+                WHEN 1 THEN $lastCreditAccount
             END AS credit_Last";
 
         $sql = "SELECT ReportCode, accdesc, balance_income, ReportStyle,
@@ -798,7 +805,6 @@ class TradingAccountForYear
         if (!$ResultsX) {
             return;
         }
-
         while ($Row = DB_fetch_array($ResultsX)) {
             $AMOUNT = ($Row['debit'] - $Row['credit']);
             $this->ResultDataSet[$Row['ReportCode']]['ReportCode']  = $Row['ReportCode'];
@@ -1197,8 +1203,7 @@ class SaveReceipt extends ShowBankAccounts{
                                    ('%s'
                                     ,'%s'
                                     ,'%s'
-                                    ,'%s'
-                                    ,%f
+                                    ,'%s'                                    ,%f
                                     ,'%s'
                                     ,'%s'   
                                     ) "
@@ -1597,8 +1602,7 @@ class CalculateExchange{
     var $Torate;
         
     function __construct() {
-       $this->FunctionalCurrency = $_SESSION['CompanyRecord']['currencydefault'];
-     }
+       $this->FunctionalCurrency = $_SESSION['CompanyRecord']['currencydefault'];     }
     
     function get($fromcurrency,$tocurrency){
         $this->FromRate =$this->ExtractRate($fromcurrency);
@@ -1997,7 +2001,6 @@ class BalancesheetForYear
     // ------------------------------------------------------------------
     // Main entry point
     // ------------------------------------------------------------------
-
     function CalYearlydata()
     {
         $this->Reset();
