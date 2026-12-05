@@ -145,7 +145,7 @@ class TradingAccountbyMonth
 
     function AddTotals($account)
     {
-        $_SESSION['chart_table']['Amount'] += $_SESSION['chart_table']['Calc'][$account];
+        $_SESSION['chart_table']['Amount'] += isset($_SESSION['chart_table']['Calc'][$account]) ? (float)$_SESSION['chart_table']['Calc'][$account] : 0;
         return $_SESSION['chart_table']['Amount'];
     }
 
@@ -468,7 +468,7 @@ class TradingAccountForYear
             $this->Amount2_lastyear = isset($rows['Amount_lastyear']) ? (float)$rows['Amount_lastyear'] : 0;
         }
 
-        $this->savetotal_last($rows['ReportCode'], $this->Amount2);
+        $this->savetotal_last($rows['ReportCode'], $this->Amount2_lastyear);
 
         if ((isset($rows['Calculation']) && mb_strlen($rows['Calculation']) > 0) && ($rows['ReportStyle'] == 2)) {
             $this->Amount2_lastyear = $this->GetTotal_last($rows['Calculation']);
@@ -514,13 +514,13 @@ class TradingAccountForYear
 
     function AddTotals($account)
     {
-        $_SESSION['chart_table']['Amount'] += $_SESSION['chart_table']['Calc'][$account];
+        $_SESSION['chart_table']['Amount'] += isset($_SESSION['chart_table']['Calc'][$account]) ? (float)$_SESSION['chart_table']['Calc'][$account] : 0;
         return $_SESSION['chart_table']['Amount'];
     }
 
     function AddTotals_last($account)
     {
-        $_SESSION['chart_table_Last']['Amount'] += $_SESSION['chart_table_Last']['Calc'][$account];
+        $_SESSION['chart_table_Last']['Amount'] += isset($_SESSION['chart_table_Last']['Calc'][$account]) ? (float)$_SESSION['chart_table_Last']['Calc'][$account] : 0;
         return $_SESSION['chart_table_Last']['Amount'];
     }
 
@@ -1945,7 +1945,7 @@ class BalancesheetForYear
             $this->Amount2_lastyear = ($rows['Amount_lastyear']);
         }
 
-        $this->savetotal_last($rows['ReportCode'], $this->Amount2);
+        $this->savetotal_last($rows['ReportCode'], $this->Amount2_lastyear);
 
         if ((mb_strlen($rows['Calculation']) > 0) && ($rows['ReportStyle'] == 2)) {
             $this->Amount2_lastyear = $this->GetTotal_last($rows['Calculation']);
@@ -1999,7 +1999,7 @@ class BalancesheetForYear
 
     function AddTotals_last($account)
     {
-        $_SESSION['chart_table_Last']['Amount'] += $_SESSION['chart_table_Last']['Calc'][$account];
+        $_SESSION['chart_table_Last']['Amount'] += isset($_SESSION['chart_table_Last']['Calc'][$account]) ? (float)$_SESSION['chart_table_Last']['Calc'][$account] : 0;
         return $_SESSION['chart_table_Last']['Amount'];
     }
     function savetotal($reportcode, $amount = 0)
