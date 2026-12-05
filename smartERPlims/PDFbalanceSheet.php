@@ -164,10 +164,17 @@ Function CustomizedBalanceSheet(){
     $YPos = $firstrowpos;
     $ClassCalc = new Calculator();
     $ClassCalc->Reset();
+    $retainedEarningsProfit = DB_RetainedEarningsProfit($YearPeriod);
     $ResultsX = DB_Balancesheet();
 
     if ($ResultsX) {
         while ($rowspl = DB_fetch_array($ResultsX)) {
+            if (isset($rowspl['EquityRole']) && $rowspl['EquityRole'] === 'retained_earnings') {
+                // The ledger balance already includes posted closing journals.
+                // Add only the remaining P&L balance, so a closed P&L is not counted twice.
+                $rowspl['credit'] = (float)$rowspl['credit'] + (float)$retainedEarningsProfit['current'];
+                $rowspl['credit_Last'] = (float)$rowspl['credit_Last'] + (float)$retainedEarningsProfit['last'];
+            }
             $AMOUNT = $ClassCalc->Get($rowspl);
             $AMOUNT_Last = $ClassCalc->Get_lastyear();
 
@@ -232,6 +239,10 @@ Function Showhtml(){
 
     if ($ResultsX) {
         while ($rowspl = DB_fetch_array($ResultsX)) {
+            if (isset($rowspl['EquityRole']) && $rowspl['EquityRole'] === 'retained_earnings') {
+                $rowspl['credit'] = (float)$rowspl['credit'] + (float)$retainedEarningsProfit['current'];
+                $rowspl['credit_Last'] = (float)$rowspl['credit_Last'] + (float)$retainedEarningsProfit['last'];
+            }
             $amount = $ClassCalc->Get($rowspl);
             $amountLast = $ClassCalc->Get_lastyear();
 
