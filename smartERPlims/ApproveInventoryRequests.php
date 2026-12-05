@@ -223,7 +223,8 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
         if ($header['status'] === 'pending') {
             echo '<script>
 (function () {
-    var form = document.querySelector("form");
+    var firstAllocation = document.querySelector(".allocation-location");
+    var form = firstAllocation ? firstAllocation.closest("form") : null;
     if (!form) { return; }
     form.addEventListener("change", function (event) {
         var select = event.target;
@@ -242,6 +243,7 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
         availableCell.textContent = "Calculating...";
         issueCell.textContent = "...";
         shortageCell.textContent = "...";
+        var selectedLocation = select.value;
         var data = new FormData();
         data.append("ajax_stock_balance", "1");
         data.append("FormID", ' . json_encode((string)$_SESSION['FormID']) . ');
@@ -257,11 +259,13 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
             if (!response.ok) { throw new Error("HTTP " + response.status); }
             return response.json();
         }).then(function (result) {
+            if (select.value !== selectedLocation) { return; }
             if (!result.success) { throw new Error(result.message || "Balance lookup failed"); }
             availableCell.textContent = result.available;
             issueCell.textContent = result.issue;
             shortageCell.textContent = result.shortage;
         }).catch(function (error) {
+            if (select.value !== selectedLocation) { return; }
             availableCell.textContent = "Balance unavailable";
             issueCell.textContent = "—";
             shortageCell.textContent = "—";
