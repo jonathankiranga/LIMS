@@ -35,7 +35,7 @@ if(isset($_POST['trailbalance'])){
   echo '<form class="financial-report-form" autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div class="centre">';
   echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '"/>';
   
-  echo '<table class="table table-bordered"><tr><td colspan="2">Reporting Period</td></tr>';
+  echo '<table class="financial-report-table table table-bordered"><tr><td colspan="2">Reporting Period</td></tr>';
   $FR->Get();
   echo '<tr><td>Select Report Format</td><td><select name="format">'
          . '<option value="1">Trading Profit and Loss</option>'
