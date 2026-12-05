@@ -77,7 +77,7 @@ if(isset($_POST['trailbalance'])){
      $YPos -= $line_height;
      $pdf->line($Page_Width-$Right_Margin,$YPos,$Left_Margin,$YPos);
     
-    $pdf->OutputD($_SESSION['DatabaseName'] . '_' ._('Budgets'). '_' . date('Y-m-d').'.pdf');
+    $pdf->OutputI($_SESSION['DatabaseName'] . '_' ._('Budgets'). '_' . date('Y-m-d').'.pdf');
     $pdf->__destruct();
     
 } else {
