@@ -397,7 +397,7 @@ function DB_BuildYearEndClosingEntries($yearPeriod, &$error = '')
             FROM acct a
             LEFT JOIN generalledger gl
                    ON (gl.accountcode = a.accno OR gl.balaccountcode = a.accno)
-                  AND gl.Docdate BETWEEN '$start' AND '$end'
+                  AND gl.Docdate >= '$start' AND gl.Docdate < DATE_ADD('$end', INTERVAL 1 DAY)
             WHERE a.balance_income = 1
               AND a.direct = 1
               AND EXISTS (
