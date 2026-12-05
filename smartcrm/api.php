@@ -1009,29 +1009,6 @@ if ($action === 'saveLead') {
             $data[$f] = DB_escape_string($val);
         }
     }
-    // Keep the recorded closed amount aligned with the expected amount when
-    // an opportunity is already in a Won stage and its expected value changes.
-    $stageIdForSave = isset($_POST['pipeline_stage_id']) ? (int)$_POST['pipeline_stage_id'] : 0;
-    if ($stageIdForSave > 0) {
-        $stageCheck = DB_query("SELECT stage_name FROM crm_pipeline_stages WHERE id=" . $stageIdForSave . " LIMIT 1", $db, '', '', false, false);
-        if ($stageCheck !== false && DB_num_rows($stageCheck) > 0) {
-            $stageRow = DB_fetch_array($stageCheck);
-            if (stripos($stageRow['stage_name'], 'won') !== false) {
-                if (isset($data['expected_value']) && $data['expected_value'] !== 'NULL' &&
-                    (!isset($data['closed_value']) || $data['closed_value'] === 'NULL')) {
-                    $data['closed_value'] = $data['expected_value'];
-                }
-                if (!isset($data['actual_close_date']) || $data['actual_close_date'] === 'NULL') {
-                    $data['actual_close_date'] = DB_escape_string(date('Y-m-d'));
-                }
-            } elseif (stripos($stageRow['stage_name'], 'lost') !== false) {
-                if (!isset($data['actual_close_date']) || $data['actual_close_date'] === 'NULL') {
-                    $data['actual_close_date'] = DB_escape_string(date('Y-m-d'));
-                }
-            }
-        }
-    }
-
     $user = $_SESSION['UserID'] ?? '';
     $now = date('Y-m-d H:i:s');
     
@@ -1653,43 +1630,176 @@ if ($action === 'getPipelineStats') {
     while ($row = DB_fetch_array($Result)) {
         $stats[] = $row;
     }
-    // Aggregate summary figures in SQL so the header reflects every visible
-    // opportunity, not only the first 200 records returned for the Kanban board.
-    $summaryWhere = crm_scope_where(array(crm_scope_owner_clause('o.assigned_to')));
-    $summarySQL = "SELECT
-        COUNT(*) AS total_deals,
-        COALESCE(SUM(o.expected_value), 0) AS pipeline_value,
-        COALESCE(SUM(COALESCE(o.expected_value, 0) * COALESCE(o.probability, 0) / 100), 0) AS expected_value,
-        COALESCE(AVG(o.probability), 0) AS avg_probability,
-        COALESCE(SUM(CASE WHEN LOWER(s.stage_name) LIKE '%won%'
-            THEN COALESCE(o.closed_value, o.expected_value, 0) ELSE 0 END), 0) AS won_business_value
-        FROM crm_opportunities o
-        LEFT JOIN crm_pipeline_stages s ON s.id = o.pipeline_stage_id
-        $summaryWhere";
-    $summaryResult = DB_query($summarySQL, $db, '', '', false, false);
-    $summary = array(
-        'total_deals' => 0,
-        'pipeline_value' => 0,
-        'expected_value' => 0,
-        'avg_probability' => 0,
-        'won_business_value' => 0
-    );
-    if ($summaryResult !== false && ($summaryRow = DB_fetch_array($summaryResult))) {
-        $summary = array(
-            'total_deals' => (int)$summaryRow['total_deals'],
-            'pipeline_value' => (float)$summaryRow['pipeline_value'],
-            'expected_value' => (float)$summaryRow['expected_value'],
-            'avg_probability' => (float)$summaryRow['avg_probability'],
-            'won_business_value' => (float)$summaryRow['won_business_value']
-        );
+
+    // Closed-won value is based on the recorded closed_value. Fall back to
+    // expected_value for older Won opportunities whose closed_value is NULL.
+    $wonWhere = crm_scope_where(array("LOWER(s.stage_name) LIKE '%won%'", crm_scope_owner_clause('o.assigned_to')));
+    $wonSQL = "SELECT COALESCE(SUM(COALESCE(o.closed_value, o.expected_value, 0)), 0) AS won_business_value
+               FROM crm_opportunities o
+               INNER JOIN crm_pipeline_stages s ON s.id = o.pipeline_stage_id
+               $wonWhere";
+    $wonResult = DB_query($wonSQL, $db, '', '', false, false);
+    $wonBusinessValue = 0;
+    if ($wonResult !== false && ($wonRow = DB_fetch_array($wonResult))) {
+        $wonBusinessValue = (float)$wonRow['won_business_value'];
     }
-    echo json_encode(array('data' => $stats, 'summary' => $summary));
+
+    echo json_encode(array('data' => $stats, 'won_business_value' => $wonBusinessValue));
     exit;
+}
+
+function crm_communications_report_query($db, $fromDate, $toDate)
+{
+    $conditions = array();
+    if ($fromDate !== '') {
+        $conditions[] = "c.created_at >= '" . DB_escape_string($fromDate) . " 00:00:00'";
+    }
+    if ($toDate !== '') {
+        $conditions[] = "c.created_at < DATE_ADD('" . DB_escape_string($toDate) . "', INTERVAL 1 DAY)";
+    }
+    $scopeClause = crm_scope_owner_clause('c.created_by');
+    if ($scopeClause !== '') {
+        $conditions[] = $scopeClause;
+    }
+    $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
+    $sql = "SELECT
+                c.id, c.created_at, c.communication_type, c.direction, c.subject, c.content,
+                c.from_email, c.to_email, c.from_phone, c.to_phone, c.duration_seconds,
+                c.outcome, c.result, c.next_action, c.next_followup,
+                c.expected_business_value, c.created_by,
+                c.lead_id, l.company_name AS lead_company, l.contact_name AS lead_contact,
+                l.email AS lead_email, l.phone AS lead_phone, l.industry AS lead_industry,
+                c.opportunity_id, o.opportunity_name,
+                o.expected_value AS opportunity_expected_value,
+                comm_stage.stage_name AS logged_pipeline_stage,
+                current_stage.stage_name AS current_opportunity_stage,
+                c.contact_id, nc.Company AS linked_contact_company,
+                c.task_id, c.attachments, c.metadata
+            FROM crm_communications c
+            LEFT JOIN crm_leads l ON l.id = c.lead_id
+            LEFT JOIN crm_opportunities o ON o.id = c.opportunity_id
+            LEFT JOIN crm_pipeline_stages comm_stage ON comm_stage.id = c.pipeline_stage_id
+            LEFT JOIN crm_pipeline_stages current_stage ON current_stage.id = o.pipeline_stage_id
+            LEFT JOIN newcontacts nc ON nc.pkey = c.contact_id
+            " . $where . "
+            ORDER BY c.created_at DESC, c.id DESC";
+    return DB_query($sql, $db, '', '', false, false);
+}
+
+function crm_valid_report_date($value)
+{
+    if ($value === '') {
+        return true;
+    }
+    $date = DateTime::createFromFormat('!Y-m-d', $value);
+    return $date && $date->format('Y-m-d') === $value;
 }
 
 // ============================================
 // COMMUNICATIONS API
 // ============================================
+
+if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel') {
+    $fromDate = isset($_GET['from_date']) ? trim($_GET['from_date']) : '';
+    $toDate = isset($_GET['to_date']) ? trim($_GET['to_date']) : '';
+    if (!crm_valid_report_date($fromDate) || !crm_valid_report_date($toDate)) {
+        echo json_encode(array('error' => 'Dates must use YYYY-MM-DD format'));
+        exit;
+    }
+    if ($fromDate !== '' && $toDate !== '' && $fromDate > $toDate) {
+        echo json_encode(array('error' => 'The start date cannot be after the end date'));
+        exit;
+    }
+
+    $reportResult = crm_communications_report_query($db, $fromDate, $toDate);
+    if ($reportResult === false) {
+        log_api_error('communications report query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
+        echo json_encode(array('error' => 'Unable to retrieve communication records'));
+        exit;
+    }
+
+    if ($action === 'communicationsReport') {
+        $rows = array();
+        while ($row = DB_fetch_array($reportResult)) {
+            $rows[] = $row;
+        }
+        echo json_encode(array('data' => $rows, 'count' => count($rows)));
+        exit;
+    }
+
+    $autoload = __DIR__ . '/vendor/autoload.php';
+    if (!file_exists($autoload)) {
+        echo json_encode(array('error' => 'Excel export unavailable: PhpSpreadsheet autoloader was not found'));
+        exit;
+    }
+    require_once $autoload;
+    if (!class_exists('PhpOffice\PhpSpreadsheet\Spreadsheet')) {
+        echo json_encode(array('error' => 'Excel export unavailable: PhpSpreadsheet is not installed'));
+        exit;
+    }
+
+    $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+    $sheet = $spreadsheet->getActiveSheet();
+    $sheet->setTitle('Communications');
+    $headers = array(
+        'Log ID', 'Date & Time', 'Communication Type', 'Direction', 'Subject', 'Full Details',
+        'Lead ID', 'Lead / Company', 'Lead Contact', 'Lead Email', 'Lead Phone', 'Industry',
+        'Opportunity ID', 'Opportunity', 'Expected Business Value (Log)', 'Opportunity Expected Value',
+        'Stage at Time of Log', 'Current Opportunity Stage',
+        'Contact ID', 'Linked Contact / Company', 'Task ID',
+        'From Email', 'To Email', 'From Phone', 'To Phone',
+        'Duration (Seconds)', 'Outcome', 'Result', 'Next Action', 'Next Follow-up',
+        'Logged By', 'Attachments (JSON)', 'Metadata (JSON)'
+    );
+    foreach ($headers as $column => $heading) {
+        $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column + 1) . '1';
+        $sheet->setCellValue($cell, $heading);
+    }
+    $rowNumber = 2;
+    while ($row = DB_fetch_array($reportResult)) {
+        $values = array(
+            $row['id'], $row['created_at'], $row['communication_type'], $row['direction'],
+            $row['subject'], $row['content'], $row['lead_id'], $row['lead_company'],
+            $row['lead_contact'], $row['lead_email'], $row['lead_phone'], $row['lead_industry'],
+            $row['opportunity_id'], $row['opportunity_name'], $row['expected_business_value'],
+            $row['opportunity_expected_value'], $row['logged_pipeline_stage'],
+            $row['current_opportunity_stage'], $row['contact_id'], $row['linked_contact_company'],
+            $row['task_id'], $row['from_email'], $row['to_email'], $row['from_phone'],
+            $row['to_phone'], $row['duration_seconds'], $row['outcome'], $row['result'],
+            $row['next_action'], $row['next_followup'], $row['created_by'],
+            $row['attachments'], $row['metadata']
+        );
+        foreach ($values as $column => $value) {
+            $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column + 1) . $rowNumber;
+            $textValue = ($value === null) ? '' : (string)$value;
+            if ($textValue !== '' && preg_match('/^[=+@\-]/', $textValue)) {
+                $textValue = "'" . $textValue;
+            }
+            $sheet->setCellValueExplicit($cell, $textValue, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        }
+        $rowNumber++;
+    }
+    $lastRow = max(1, $rowNumber - 1);
+    $lastColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
+    $sheet->getStyle('A1:' . $lastColumn . '1')->getFont()->setBold(true);
+    $sheet->getStyle('A1:' . $lastColumn . '1')->getAlignment()->setWrapText(true);
+    $sheet->freezePane('A2');
+    $sheet->setAutoFilter('A1:' . $lastColumn . $lastRow);
+    foreach (range(1, count($headers)) as $column) {
+        $sheet->getColumnDimension(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column))->setAutoSize(true);
+    }
+    $sheet->getColumnDimension('F')->setWidth(60);
+    $sheet->getColumnDimension('AD')->setWidth(45);
+    $sheet->getColumnDimension('AF')->setWidth(45);
+    $filename = 'communications_report_' . date('Ymd_His') . '.xlsx';
+    while (ob_get_level()) { ob_end_clean(); }
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Cache-Control: max-age=0');
+    $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+    $writer->save('php://output');
+    exit;
+}
 
 if ($action === 'listCommunications') {
     $leadId = isset($_GET['lead_id']) ? (int)$_GET['lead_id'] : 0;
@@ -1703,13 +1813,15 @@ if ($action === 'listCommunications') {
         exit;
     }
     
-    $whereParts = array();
-    if ($leadId > 0) $whereParts[] = "lead_id=" . $leadId;
-    if ($oppId > 0) $whereParts[] = "opportunity_id=" . $oppId;
-    if ($contactId > 0) $whereParts[] = "contact_id=" . $contactId;
-    if ($type !== '') $whereParts[] = "communication_type='" . DB_escape_string($type) . "'";
-    
-    $SQL = "SELECT * FROM crm_communications WHERE " . implode(' OR ', $whereParts) . " ORDER BY created_at DESC LIMIT 100";
+    $entityParts = array();
+    if ($leadId > 0) $entityParts[] = "c.lead_id=" . $leadId;
+    if ($oppId > 0) $entityParts[] = "c.opportunity_id=" . $oppId;
+    if ($contactId > 0) $entityParts[] = "c.contact_id=" . $contactId;
+    $where = '(' . implode(' OR ', $entityParts) . ')';
+    if ($type !== '') $where .= " AND c.communication_type='" . DB_escape_string($type) . "'";
+    $SQL = "SELECT c.*, s.stage_name AS pipeline_stage_name FROM crm_communications c
+            LEFT JOIN crm_pipeline_stages s ON s.id=c.pipeline_stage_id
+            WHERE " . $where . " ORDER BY c.created_at DESC LIMIT 100";
     $Result = DB_query($SQL, $db, '', '', false, false);
     $comms = array();
     while ($row = DB_fetch_array($Result)) {
@@ -1720,54 +1832,109 @@ if ($action === 'listCommunications') {
 }
 
 if ($action === 'saveCommunication') {
-    $fields = array(
-        'lead_id', 'opportunity_id', 'contact_id', 'task_id', 'communication_type',
-        'subject', 'content', 'direction', 'from_email', 'to_email',
-        'from_phone', 'to_phone', 'duration_seconds', 'outcome', 'result',
-        'next_action', 'next_followup'
-    );
-    // Numeric FK / date columns must be NULL, not '' - MySQL strict mode
-    // rejects an empty string for int/date columns (and the FK columns
-    // lead_id/opportunity_id are constrained).
-    $nullIfBlank = array('lead_id', 'opportunity_id', 'contact_id', 'task_id',
-                         'duration_seconds', 'next_followup');
-    // ENUM columns reject '' - supply a valid member instead.
-    $enumDefaults = array('direction' => 'outbound', 'communication_type' => 'note');
+    $fields = array('lead_id','opportunity_id','contact_id','task_id','communication_type','subject','content','direction','from_email','to_email','from_phone','to_phone','duration_seconds','outcome','result','next_action','next_followup','expected_business_value','pipeline_stage_id');
+    $nullIfBlank = array('lead_id','opportunity_id','contact_id','task_id','duration_seconds','next_followup','expected_business_value','pipeline_stage_id');
+    $enumDefaults = array('direction'=>'outbound','communication_type'=>'note');
     $data = array();
     foreach ($fields as $f) {
         $val = trim($_POST[$f] ?? '');
-        if ($val === '' && in_array($f, $nullIfBlank, true)) {
-            $data[$f] = 'NULL';
-        } elseif ($val === '' && isset($enumDefaults[$f])) {
-            $data[$f] = DB_escape_string($enumDefaults[$f]);
-        } else {
-            $data[$f] = DB_escape_string($val);
-        }
+        if ($val === '' && in_array($f,$nullIfBlank,true)) $data[$f] = 'NULL';
+        elseif ($val === '' && isset($enumDefaults[$f])) $data[$f] = DB_escape_string($enumDefaults[$f]);
+        else $data[$f] = DB_escape_string($val);
     }
+
+    $opportunityId = isset($_POST['opportunity_id']) ? (int)$_POST['opportunity_id'] : 0;
+    $expectedSupplied = isset($_POST['expected_business_value']) && trim((string)$_POST['expected_business_value']) !== '';
+    $stageSupplied = isset($_POST['pipeline_stage_id']) && trim((string)$_POST['pipeline_stage_id']) !== '';
+    $expectedValue = $expectedSupplied ? trim((string)$_POST['expected_business_value']) : '';
+    $stageId = $stageSupplied ? (int)$_POST['pipeline_stage_id'] : 0;
+    if ($expectedSupplied && (!is_numeric($expectedValue) || (float)$expectedValue < 0)) {
+        echo json_encode(array('error'=>'Expected Business Value must be a valid non-negative amount')); exit;
+    }
+    if (($expectedSupplied || $stageSupplied) && $opportunityId <= 0) {
+        echo json_encode(array('error'=>'Pipeline value and stage require an associated opportunity')); exit;
+    }
+    if ($stageSupplied && $stageId <= 0) {
+        echo json_encode(array('error'=>'Please select a valid pipeline stage')); exit;
+    }
+
     $user = $_SESSION['UserID'] ?? '';
     $now = date('Y-m-d H:i:s');
-    
-    $quoted = array();
-    foreach ($data as $f => $v) {
-        $quoted[] = ($v === 'NULL') ? 'NULL' : "'" . $v . "'";
+    $stage = null;
+    $oldStageId = 0;
+    if (!$db->begin_transaction()) {
+        echo json_encode(array('error'=>'Unable to start transaction; communication was not saved')); exit;
     }
-    $cols = implode(',', array_keys($data)) . ", created_by, created_at";
-    $vals = implode(',', $quoted) . ", '" . DB_escape_string($user) . "', '" . DB_escape_string($now) . "'";
+    if ($opportunityId > 0) {
+        $scopeClause = crm_scope_owner_clause('o.assigned_to');
+        $checkSQL = "SELECT o.id,o.pipeline_stage_id FROM crm_opportunities o WHERE o.id=".$opportunityId
+            . ($scopeClause !== '' ? " AND ".$scopeClause : "") . " FOR UPDATE";
+        $check = DB_query($checkSQL,$db,'','',false,false);
+        if ($check === false || DB_num_rows($check) === 0) {
+            $db->rollback();
+            echo json_encode(array('error'=>'Opportunity not found or you do not have access to update it')); exit;
+        }
+        $opp = DB_fetch_array($check);
+        $oldStageId = (int)$opp['pipeline_stage_id'];
+    }
+    if ($stageSupplied) {
+        $stageResult = DB_query("SELECT id,stage_name,probability FROM crm_pipeline_stages WHERE id=".$stageId." LIMIT 1",$db,'','',false,false);
+        if ($stageResult === false || DB_num_rows($stageResult) === 0) {
+            $db->rollback();
+            echo json_encode(array('error'=>'Selected pipeline stage does not exist')); exit;
+        }
+        $stage = DB_fetch_array($stageResult);
+    }
+
+    $quoted = array();
+    foreach ($data as $f=>$v) $quoted[] = ($v === 'NULL') ? 'NULL' : "'".$v."'";
+    $cols = implode(',',array_keys($data)).", created_by, created_at";
+    $vals = implode(',',$quoted).", '".DB_escape_string($user)."', '".DB_escape_string($now)."'";
     $SQL = "INSERT INTO crm_communications ($cols) VALUES ($vals)";
-    $Result = DB_query($SQL, $db, '', '', false, false);
-    if ($Result === false) {
-        log_api_error('saveCommunication insert failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db), 'sql' => $SQL));
-        http_response_code(200);
-        echo json_encode(array('error' => 'Failed to save communication: ' . DB_error_msg($db)));
-        exit;
+    $insert = DB_query($SQL,$db,'','',false,false);
+    if ($insert === false) {
+        $db->rollback();
+        log_api_error('saveCommunication insert failed',array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$SQL));
+        echo json_encode(array('error'=>'Failed to save communication: '.DB_error_msg($db))); exit;
     }
     $newId = crm_last_insert_id($db);
-    
-    if (!empty($data['lead_id'])) {
-        DB_query("UPDATE crm_leads SET last_activity_at=NOW() WHERE id=" . (int)$data['lead_id'], $db, '', '', false, false);
+
+    if ($opportunityId > 0 && ($expectedSupplied || $stageSupplied)) {
+        $set = array("updated_at=NOW()");
+        if ($expectedSupplied) $set[] = "expected_value='".DB_escape_string($expectedValue)."'";
+        if ($stageSupplied) {
+            $set[] = "pipeline_stage_id=".$stageId;
+            $set[] = "probability=".(int)$stage['probability'];
+            if (stripos($stage['stage_name'],'Won') !== false) {
+                $set[] = "actual_close_date=CURDATE()";
+                $set[] = "closed_value=".($expectedSupplied ? "'".DB_escape_string($expectedValue)."'" : "expected_value");
+            } elseif (stripos($stage['stage_name'],'Lost') !== false) {
+                $set[] = "actual_close_date=CURDATE()";
+            }
+        }
+        $updateSQL = "UPDATE crm_opportunities SET ".implode(',',$set)." WHERE id=".$opportunityId;
+        if (DB_query($updateSQL,$db,'','',false,false) === false) {
+            $db->rollback();
+            log_api_error('saveCommunication opportunity update failed',array('opportunity_id'=>$opportunityId,'errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$updateSQL));
+            echo json_encode(array('error'=>'Communication and opportunity update failed; transaction rolled back')); exit;
+        }
     }
-    
-    echo json_encode(array('ok' => true, 'id' => (int)$newId));
+    if (!empty($data['lead_id']) && $data['lead_id'] !== 'NULL') {
+        if (DB_query("UPDATE crm_leads SET last_activity_at=NOW() WHERE id=".(int)$data['lead_id'],$db,'','',false,false) === false) {
+            $db->rollback();
+            echo json_encode(array('error'=>'Communication could not be completed because lead activity update failed')); exit;
+        }
+    }
+    if (!$db->commit()) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to commit communication and opportunity changes')); exit;
+    }
+    if ($stageSupplied && $stage && $oldStageId !== $stageId) {
+        if (stripos($stage['stage_name'],'Won') !== false) triggerAutomation($db,'opportunity_won','opportunity',$opportunityId);
+        elseif (stripos($stage['stage_name'],'Lost') !== false) triggerAutomation($db,'opportunity_lost','opportunity',$opportunityId);
+        else triggerAutomation($db,'opportunity_stage_changed','opportunity',$opportunityId);
+    }
+    echo json_encode(array('ok'=>true,'id'=>(int)$newId));
     exit;
 }
 

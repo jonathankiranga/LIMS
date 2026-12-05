@@ -93,6 +93,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
                 <th>Contact</th>
                 <th>Email</th>
                 <th>Phone</th>
+                <th>Industry</th>
                 <th>Source</th>
                 <th>Status</th>
                 <th>Assigned To</th>
@@ -101,7 +102,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
             </tr>
         </thead>
         <tbody id="leadsBody">
-            <tr><td colspan="9" style="text-align:center;">Loading leads...</td></tr>
+            <tr><td colspan="10" style="text-align:center;">Loading leads...</td></tr>
         </tbody>
     </table>
 </div>
@@ -293,7 +294,7 @@ function loadLeads() {
     .then(res => {
         const tbody = document.getElementById('leadsBody');
         if (!res.data || res.data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">No leads found</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;">No leads found</td></tr>';
             return;
         }
         tbody.innerHTML = res.data.map(lead => `
@@ -302,6 +303,7 @@ function loadLeads() {
                 <td>${lead.contact_name || '-'}</td>
                 <td>${lead.email || '-'}</td>
                 <td>${lead.phone || '-'}</td>
+                <td>${lead.industry || '-'}</td>
                 <td>${lead.source || '-'}</td>
                 <td><span class="status-badge status-${lead.status}">${lead.status || 'new'}</span></td>
                 <td>${lead.assigned_to || '-'}</td>

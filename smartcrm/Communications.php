@@ -122,6 +122,14 @@ unset($extraCrumb);
                 <label>Content</label>
                 <textarea id="content" name="content" rows="4"></textarea>
             </div>
+            <div id="opportunityFields" style="display:none; border:1px solid #dce3e8; border-radius:6px; padding:14px; margin:15px 0;">
+                <h4>Opportunity Pipeline Update</h4>
+                <div class="form-row">
+                    <div class="form-group"><label>Expected Business Value</label><input type="number" id="expected_business_value" name="expected_business_value" min="0" step="0.01"></div>
+                    <div class="form-group"><label>Pipeline Stage</label><select id="pipeline_stage_id" name="pipeline_stage_id"><option value="">Keep current stage</option></select></div>
+                </div>
+                <small>Saving updates the associated opportunity with the value and stage supplied.</small>
+            </div>
             <div class="form-row">
                 <div class="form-group">
                     <label>From Email/Phone</label>
@@ -223,6 +231,8 @@ function loadCommunications() {
                     <span>${c.created_at || ''}</span>
                     ${c.duration_seconds ? '<span>Duration: ' + c.duration_seconds + 's</span>' : ''}
                     ${c.outcome ? '<span>Outcome: ' + c.outcome + '</span>' : ''}
+                    ${c.expected_business_value !== null && c.expected_business_value !== '' ? '<span>Expected Business Value: ' + c.expected_business_value + '</span>' : ''}
+                    ${c.pipeline_stage_name ? '<span>Pipeline Stage: ' + c.pipeline_stage_name + '</span>' : ''}
                 </div>
             </div>
         `).join('');
@@ -238,23 +248,24 @@ function openCommModal(type) {
             return;
         }
     
+    document.getElementById('commForm').reset();
     document.getElementById('commModal').classList.add('show');
     document.getElementById('commModalTitle').textContent = 'Log ' + type.charAt(0).toUpperCase() + type.slice(1);
-    document.getElementById('commForm').reset();
     document.getElementById('communication_type').value = type;
-    
-    const typeField = document.createElement('input');
-    typeField.type = 'hidden';
-    typeField.id = 'entity_' + entityType + '_id';
-    typeField.name = entityType + '_id';
-    typeField.value = entityId;
-    document.getElementById('commForm').appendChild(typeField);
+    document.getElementById('opportunityFields').style.display = entityType === 'opportunity' ? 'block' : 'none';
+    document.getElementById('expected_business_value').value = '';
+    document.getElementById('pipeline_stage_id').value = '';
+    if (entityType === 'opportunity') {
+        fetch('api.php?action=getOpportunity&id=' + encodeURIComponent(entityId)).then(r => r.json()).then(res => {
+            if (!res.data) { toastError(res.error || 'Unable to load opportunity details'); return; }
+            document.getElementById('expected_business_value').value = res.data.expected_value === null ? '' : res.data.expected_value;
+            document.getElementById('pipeline_stage_id').value = res.data.pipeline_stage_id || '';
+        }).catch(() => toastError('Unable to load opportunity details'));
+    }
 }
 
 function closeCommModal() {
     document.getElementById('commModal').classList.remove('show');
-    const hiddenInputs = document.getElementById('commForm').querySelectorAll('input[type="hidden"]');
-    hiddenInputs.forEach(i => i.remove());
 }
 
 document.getElementById('commForm').addEventListener('submit', function(e) {
@@ -277,8 +288,20 @@ document.getElementById('commForm').addEventListener('submit', function(e) {
     });
 });
 
+function loadCommunicationPipelineStages() {
+    fetch('api.php?action=listPipelineStages').then(r => r.json()).then(res => {
+        const select = document.getElementById('pipeline_stage_id');
+        (res.data || []).forEach(stage => {
+            const option = document.createElement('option');
+            option.value = stage.id;
+            option.textContent = stage.stage_name;
+            select.appendChild(option);
+        });
+    }).catch(() => toastError('Unable to load pipeline stages'));
+}
 document.addEventListener('DOMContentLoaded', function() {
     loadEntityList();
+    loadCommunicationPipelineStages();
 });
 </script>
 

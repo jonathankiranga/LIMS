@@ -171,23 +171,23 @@ function loadPipeline() {
         stages = stagesRes.data || [];
         opportunities = oppsRes.data || [];
         
-        renderFunnelSummary(statsRes.data || [], statsRes.summary || {});
+        window.pipelineWonBusinessValue = Number(statsRes.won_business_value || 0);
+        renderFunnelSummary(statsRes.data || []);
         renderPipelineBoard();
         renderStats(statsRes.data || []);
     });
 }
 
-function renderFunnelSummary(stats, summary) {
-    summary = summary || {};
-    const totalDeals = Number(summary.total_deals || 0);
-    const pipelineValue = Number(summary.pipeline_value || 0);
-    const expectedValue = Number(summary.expected_value || 0);
-    const wonBusinessValue = Number(summary.won_business_value || 0);
-    const avgProb = Number(summary.avg_probability || 0);
-
+function renderFunnelSummary(stats) {
+    const totalDeals = opportunities.length;
+    const pipelineValue = opportunities.reduce((sum, o) => sum + parseFloat(o.expected_value || 0), 0);
+    const expectedValue = opportunities.reduce((sum, o) => sum + (parseFloat(o.expected_value || 0) * (o.probability || 50) / 100), 0);
+    const avgProb = totalDeals > 0 ? Math.round(opportunities.reduce((sum, o) => sum + parseInt(o.probability || 0), 0) / totalDeals) : 0;
+    
     document.getElementById('totalDeals').textContent = totalDeals;
     document.getElementById('pipelineValue').textContent = CRM_CURRENCY_SYMBOL + pipelineValue.toLocaleString();
     document.getElementById('expectedValue').textContent = CRM_CURRENCY_SYMBOL + expectedValue.toLocaleString();
+    const wonBusinessValue = Number(window.pipelineWonBusinessValue || 0);
     document.getElementById('wonBusinessValue').textContent = CRM_CURRENCY_SYMBOL + wonBusinessValue.toLocaleString();
     document.getElementById('avgProb').textContent = avgProb + '%';
 }
