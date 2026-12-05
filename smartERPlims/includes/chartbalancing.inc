@@ -601,34 +601,34 @@ class TradingAccountForYear
 
         $lastDebitAccount = $lls && $lle
             ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                 WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle') "
+                 WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$lls' AND gl.Docdate < DATE_ADD('$lle', INTERVAL 1 DAY)) "
             : " NULL ";
         $lastCreditAccount = $lls && $lle
             ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                 WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle') "
+                 WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$lls' AND gl.Docdate < DATE_ADD('$lle', INTERVAL 1 DAY)) "
             : " NULL ";
         $lastDebitBalance = $lle
             ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                 WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$lle') "
+                 WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$lle', INTERVAL 1 DAY)) "
             : " NULL ";
         $lastCreditBalance = $lle
             ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                 WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$lle') "
+                 WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$lle', INTERVAL 1 DAY)) "
             : " NULL ";
 
         $glCurrent = "
             CASE acct.balance_income
                 WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$cce')
+                             WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
                 WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$ccs' AND '$cce')
+                             WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ccs' AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
             END AS debit,
 
             CASE acct.balance_income
                 WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$cce')
+                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
                 WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$ccs' AND '$cce')
+                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ccs' AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
             END AS credit,
 
             CASE acct.balance_income
@@ -2091,11 +2091,11 @@ class BalancesheetForYear
 
         $lastDebit = $lle
             ? "(SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-               WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$lle')"
+               WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$lle', INTERVAL 1 DAY))"
             : "NULL";
         $lastCredit = $lle
             ? "(SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-               WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$lle')"
+               WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$lle', INTERVAL 1 DAY))"
             : "NULL";
 
         // Use configured Balance Sheet ranges and preserve the current year
@@ -2103,16 +2103,16 @@ class BalancesheetForYear
         $glCols = "
             CASE acct.balance_income
                 WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$cce')
+                             WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
                 WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$ccs' AND '$cce')
+                             WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ccs' AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
             END AS debit,
 
             CASE acct.balance_income
                 WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$cce')
+                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
                 WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$ccs' AND '$cce')
+                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ccs' AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
             END AS credit,
 
             CASE acct.balance_income
