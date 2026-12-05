@@ -1,5 +1,6 @@
 <?php
 include('includes/session.inc');
+include('includes/AccountBalance.inc'); // Provides DB_AccountBalance() for the account structure.
 $Title = _('Income Statement Setup');
 include('includes/header.inc');?>
 <style type="text/css">
