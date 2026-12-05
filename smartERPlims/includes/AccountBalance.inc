@@ -365,25 +365,97 @@ function DB_RetainedEarningsAccountConfigured()
  * selected year's result is therefore still added to the Retained Earnings
  * line when presenting that year's closing Balance Sheet.
  */
-function DB_RetainedEarningsProfit($yearPeriod)
+/**
+ * Validate the four account ranges used by the Trading Account.
+ * Returns true only when every range is configured and resolves to at least
+ * one directly postable account in the chart of accounts.
+ *
+ * @param array $issues Receives user-readable configuration diagnostics.
+ * @return bool
+ */
+function _validateTradingAccountRanges(&$issues)
+{
+    global $db;
+    $issues = array();
+    $rangeLabels = array(
+        'sales' => 'Sales',
+        'stock' => 'Stock (opening and closing)',
+        'purchases' => 'Purchases',
+        'expense' => 'Expenses'
+    );
+
+    $setupResult = DB_query("SELECT * FROM accountsetup LIMIT 1", $db);
+    if (!$setupResult) {
+        $issues[] = 'The account setup could not be read: ' . mysqli_error($db);
+        return false;
+    }
+    $setup = DB_fetch_array($setupResult);
+    if (!$setup) {
+        $issues[] = 'No Income Statement Setup record exists. Save the four account ranges first.';
+        return false;
+    }
+
+    $valid = true;
+    foreach ($rangeLabels as $prefix => $label) {
+        $fromKey = $prefix . 'from';
+        $toKey = $prefix . 'to';
+        $from = isset($setup[$fromKey]) ? trim($setup[$fromKey]) : '';
+        $to = isset($setup[$toKey]) ? trim($setup[$toKey]) : '';
+
+        if ($from === '' || $to === '') {
+            $issues[] = $label . ': both the From and To account codes must be configured.';
+            $valid = false;
+            continue;
+        }
+
+        $escapedFrom = mysqli_real_escape_string($db, $from);
+        $escapedTo = mysqli_real_escape_string($db, $to);
+        $rangeResult = DB_query(
+            "SELECT COUNT(*) AS account_count,
+                    COALESCE(SUM(CASE WHEN direct = 1 THEN 1 ELSE 0 END), 0) AS posting_count
+             FROM acct
+             WHERE ReportCode BETWEEN '$escapedFrom' AND '$escapedTo'",
+            $db
+        );
+        if (!$rangeResult) {
+            $issues[] = $label . ': account-range lookup failed: ' . mysqli_error($db);
+            $valid = false;
+            continue;
+        }
+
+        $rangeRow = DB_fetch_array($rangeResult);
+        if (!$rangeRow || (int)$rangeRow['account_count'] === 0) {
+            $issues[] = $label . ': range ' . $from . ' to ' . $to . ' does not include any chart-of-account entries. Check the ReportCode boundaries.';
+            $valid = false;
+            continue;
+        }
+        if ((int)$rangeRow['posting_count'] === 0) {
+            $issues[] = $label . ': range ' . $from . ' to ' . $to . ' contains no directly postable ledger accounts; it may contain headings or totals only.';
+            $valid = false;
+        }
+    }
+
+    return $valid;
+}
+
+function DB_RetainedEarningsProfit($yearPeriod, &$error = '')
 {
     global $YearPeriod;
 
+    $error = '';
     $YearPeriod = (int)$yearPeriod;
-    if (!isset($_POST['Financial_Periods'])) {
+    $_POST['Financial_Periods'] = $YearPeriod;
+
+    $dateError = '';
+    if (!_getPeriodDates($YearPeriod, $dateError)) {
+        $error = $dateError !== '' ? $dateError : 'The selected financial year has no valid date boundaries.';
         return false;
     }
 
-    if (!_getPeriodDates($YearPeriod)) {
+    $rangeIssues = array();
+    if (!_validateTradingAccountRanges($rangeIssues)) {
+        $error = implode("\n", $rangeIssues);
         return false;
-    }
-
-    // TradingAccountForYear uses these configured account ranges. Do not
-    // silently return a partial profit when any required section is missing.
-    foreach (array('sales', 'stock', 'purchases', 'expense') as $rangeName) {
-        if (!_getAccountRange($rangeName)) {
-            return false;
-        }
     }
 
     $calculator = new TradingAccountForYear();
@@ -425,9 +497,13 @@ function DB_YearEndReconciliation($yearPeriod, &$error = '')
 
     $_POST['Financial_Periods'] = $yearPeriod;
     $YearPeriod = $yearPeriod;
-    $trading = DB_RetainedEarningsProfit($yearPeriod);
+    $tradingError = '';
+    $trading = DB_RetainedEarningsProfit($yearPeriod, $tradingError);
     if ($trading === false || !isset($trading['current'])) {
-        $error = 'The Trading Account cannot calculate a complete result. Check Sales, Stock, Purchases and Expenses ranges in Income Statement Setup.';
+        $error = "The Trading Account cannot calculate a complete result.\n";
+        $error .= $tradingError !== ''
+            ? $tradingError
+            : 'The account ranges passed basic validation, but the Trading Account calculation did not return a result. Check the server/database error log and the account-range queries.';
         return false;
     }
 
