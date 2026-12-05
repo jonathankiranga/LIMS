@@ -139,7 +139,8 @@ Function RawBalancesheet(){
 }
        
 Function CustomizedBalanceSheet(){
-    global $db,$YearPeriod,$reportnames;   
+    global $db,$YearPeriod,$reportnames;
+    $YearPeriod = isset($_POST['Financial_Periods']) ? (int)$_POST['Financial_Periods'] : 0;   
          
     $headerName = $reportnames['1'];
     $PaperSize='A4';
