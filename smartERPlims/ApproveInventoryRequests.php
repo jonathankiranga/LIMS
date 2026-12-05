@@ -110,7 +110,7 @@ if ((isset($_POST['approve_request']) || isset($_POST['reject_request'])) && (!i
             }
             if ($failed) {
                 DB_Txn_Rollback($db);
-                $message = ($allocationError !== '') ? $allocationError : 'Approval failed. No stock has been issued and no purchase order has been created.';
+                $message = 'Approval failed. No stock has been issued and no purchase order has been created.';
             } else {
                 DB_Txn_Commit($db);
                 $message = 'Request ' . $header['request_no'] . ' approved. The displayed stock balance is only a snapshot; issue posting must recheck it.';
@@ -139,7 +139,8 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
         echo '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Requested quantity</th><th>Conversion to stock unit</th><th>Total available across stores / tanks (stock units)</th><th>Planned issue (stock units)</th><th>Purchase shortage (stock units)</th></tr></thead><tbody>';
         $lines = DB_query("SELECT l.line_id, l.itemcode, l.item_description, l.location_code, l.requested_qty,
                    l.requested_base_qty, l.unit_code, l.base_unit_code, l.part_per_unit,
-                   mainunit.descrip AS main_unit_name, COALESCE(baseunit.descrip, mainunit.descrip) AS base_unit_name,
+                   COALESCE(mainunit.descrip, l.unit_code) AS main_unit_name,
+                   COALESCE(baseunit.descrip, mainunit.descrip, l.unit_code) AS base_unit_name,
                    l.available_qty, l.issue_qty, l.purchase_qty
             FROM inventoryrequestline l
             LEFT JOIN unit mainunit ON mainunit.code=l.unit_code
@@ -152,7 +153,7 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
                 ira_h($line['part_per_unit']) . ' ' . ira_h($line['base_unit_name']) .
                 '<br><small>Total: ' . ira_h($line['requested_base_qty']) . ' ' .
                 ira_h($line['base_unit_name']) . '</small></td>';
-            echo '<td class="balance-available" data-value="' . ira_h($line['available_qty']) . '">' . ($line['available_qty'] === null ? 'Select a location' : ira_h($line['available_qty'])) . '</td><td class="balance-issue">' . ira_h($line['issue_qty']) . '</td><td class="balance-shortage">' . ira_h($line['purchase_qty']) . '</td></tr>';
+            echo '<td class="balance-available" data-value="' . ira_h($line['available_qty']) . '">' . ($line['available_qty'] === null ? 'Awaiting approval' : ira_h($line['available_qty'])) . '</td><td class="balance-issue">' . ira_h($line['issue_qty']) . '</td><td class="balance-shortage">' . ira_h($line['purchase_qty']) . '</td></tr>';
         }
         echo '</tbody></table></div>';
         if ($header['status'] === 'pending') {
