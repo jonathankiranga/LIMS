@@ -403,7 +403,7 @@ function DB_BuildYearEndClosingEntries($yearPeriod, &$error = '')
               AND EXISTS (
                   SELECT 1 FROM accountsetup s
                   WHERE a.ReportCode BETWEEN s.salesfrom AND s.salesto
-                     OR a.ReportCode BETWEEN s.purchasesfrom AND s.purchaseto
+                     OR a.ReportCode BETWEEN s.purchasesfrom AND s.purchasesto
                      OR a.ReportCode BETWEEN s.expensefrom AND s.expenseto
               )
             GROUP BY a.accno, a.accdesc
