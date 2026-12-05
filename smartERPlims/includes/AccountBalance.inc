@@ -400,7 +400,7 @@ function DB_YearEndReconciliation($yearPeriod, &$error = '')
                                      THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS debit_total,
                    COALESCE(SUM(CASE WHEN gl.balaccountcode = a.accno
                                      THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS credit_total,
-                   COUNT(gl.counterindex) AS transaction_count
+                   COUNT(gl.Docdate) AS transaction_count
             FROM acct a
             LEFT JOIN generalledger gl
               ON (gl.accountcode = a.accno OR gl.balaccountcode = a.accno)
