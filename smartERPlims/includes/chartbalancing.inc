@@ -949,13 +949,14 @@ class Calculator
             $this->Amount2_lastyear = ((float)(isset($rows['debit_Last']) ? $rows['debit_Last'] : 0) - (float)(isset($rows['credit_Last']) ? $rows['credit_Last'] : 0));
         }
 
-        $this->savetotal($rows['ReportCode'], $this->Amount2);
-        $this->savetotal_lastyear($rows['ReportCode'], $this->Amount2_lastyear);
-
-        if ((mb_strlen($rows['Calculation']) > 0) && ($rows['ReportStyle'] == 2)) {
+        if (isset($rows['Calculation']) && trim($rows['Calculation']) !== '' && (int)$rows['ReportStyle'] == 2) {
             $this->Amount2          = $this->GetTotal($rows['Calculation']);
             $this->Amount2_lastyear = $this->GetTotal_lastyear($rows['Calculation']);
         }
+
+        // Store the final calculated value so later totals can reference this row.
+        $this->savetotal($rows['ReportCode'], $this->Amount2);
+        $this->savetotal_lastyear($rows['ReportCode'], $this->Amount2_lastyear);
 
         return $this->Amount2;
     }
@@ -975,20 +976,40 @@ class Calculator
     function GetTotal($formular)
     {
         $this->Amount = 0;
-        $accounts = explode('+', $formular);
-        foreach ($accounts as $code) {
-            $this->Amount = $this->AddTotals($code);
+        $operator = '+';
+        $parts = preg_split('/([+-])/', (string)$formular, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
+        foreach ($parts as $part) {
+            $part = trim($part);
+            if ($part === '+' || $part === '-') {
+                $operator = $part;
+                continue;
+            }
+            $value = isset($_SESSION['chart_table']['Calc'][$part])
+                ? (float)$_SESSION['chart_table']['Calc'][$part] : 0;
+            $this->Amount += ($operator === '-') ? -$value : $value;
+            $operator = '+';
         }
+        $_SESSION['chart_table']['Amount'] = $this->Amount;
         return $this->Amount;
     }
 
     function GetTotal_lastyear($formular)
     {
         $this->Amount_lastyear = 0;
-        $accounts = explode('+', $formular);
-        foreach ($accounts as $code) {
-            $this->Amount_lastyear = $this->AddTotals_lastyear($code);
+        $operator = '+';
+        $parts = preg_split('/([+-])/', (string)$formular, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
+        foreach ($parts as $part) {
+            $part = trim($part);
+            if ($part === '+' || $part === '-') {
+                $operator = $part;
+                continue;
+            }
+            $value = isset($_SESSION['chart_table']['Calc_LastYear'][$part])
+                ? (float)$_SESSION['chart_table']['Calc_LastYear'][$part] : 0;
+            $this->Amount_lastyear += ($operator === '-') ? -$value : $value;
+            $operator = '+';
         }
+        $_SESSION['chart_table']['Amount_lastyear'] = $this->Amount_lastyear;
         return $this->Amount_lastyear;
     }
 
