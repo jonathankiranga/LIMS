@@ -23,11 +23,13 @@ if(isset($_POST['trailbalance'])){
 } else {
     
  include('includes/header.inc');
+ include_once('includes/FinancialReportLayout.inc');
+ FinancialReportStyles();
   $FR = new financialperiods();
   echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/reports.png" title="' . _('Balance Sheet') .'" alt="" />' . _('Balance Sheet') . '</p>';
-  echo '<form autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div>';
+  echo '<form class="financial-report-form" autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div>';
   echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '"/>';
-  echo '<table  class="table table-bordered"><tr><td>Reporting Period</td></tr>';
+  echo '<table  class="financial-report-table table table-bordered"><tr><td>Reporting Period</td></tr>';
   $FR->Get();
   echo '<tr><td>Select Report Format</td><td><select name="format">'
        . '<option value="1">Customized</option>'
@@ -223,13 +225,15 @@ Function Showhtml(){
     Global $db,$YearPeriod;
     
     include('includes/header.inc');
+ include_once('includes/FinancialReportLayout.inc');
+ FinancialReportStyles();
         
     $Result=DB_query("Select min(B.`start_date`),max(B.End_date)  from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);   
     
     echo '<Div class="centre">Balance Sheet</DIV>'
        . '<Div class="centre">'._('From :'). ConvertSQLDate($finacialdates[0])._(' To :'). ConvertSQLDate($finacialdates[1]) .'</DIV>'
-       . '<div class="container"><table class="table-striped table-bordered" id="GL">'
+       . '<div class="container"><table class="financial-report-table table-striped table-bordered" id="GL">'
             . '<tr><th>ACCOUNT</th><th class="number">This Year</th><th class="number">Last Year</th></tr>';
 
     $YearPeriod=$_POST['Financial_Periods'];

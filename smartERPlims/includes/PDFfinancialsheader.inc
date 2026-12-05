@@ -1,50 +1,74 @@
 <?php
-/* $Id: PDFQuotationPageHeader.inc 6540 2014-01-15 02:18:07Z rchacon $*/
-/* pdf-php by R&OS code to set up a new sales order page */
-
-// The $PageNumber variable is initialised in 0 by PDFStarter.php
-// This page header increments variable $PageNumber before printing it.
+/* Consistent financial-statement PDF header for SmarterPLIMS. */
 $PageNumber++;
-// Inserts a page break if it is not the first page
-if ($PageNumber>1) {
+if ($PageNumber > 1) {
     $pdf->newPage();
 }
-// Print 'Quotation' title
-// $XPos = 361; 
-$XPos=46;
-$pdf->addTextWrap($Page_Width-$Right_Margin-220, $Page_Height-$Top_Margin-$FontSize * 1, 200, $FontSize, _('Page').': '.$PageNumber, 'right');
 
-// Print company info
-$XPos = 60;
-$YPos = ($Page_Height-$Top_Margin-$FontSize*2)-30;
-$FontSize=12;
-$pdf->addText($XPos, $YPos, $FontSize, htmlspecialcharsLocal_decode($_SESSION['CompanyRecord']['coyname']));
-$FontSize =10;
-$pdf->addText($XPos, $YPos-12, $FontSize, $_SESSION['CompanyRecord']['regoffice1']);
-$pdf->addText($XPos, $YPos-21, $FontSize, $_SESSION['CompanyRecord']['regoffice2']);
-$pdf->addText($XPos, $YPos-30, $FontSize, $_SESSION['CompanyRecord']['regoffice3'] . ' ' . $_SESSION['CompanyRecord']['regoffice4'] . ' ' . $_SESSION['CompanyRecord']['regoffice5']);
-$pdf->addText($XPos, $YPos-39, $FontSize, _('Ph') . ': ' . $_SESSION['CompanyRecord']['telephone'] . ' ' . _('Fax'). ': ' . $_SESSION['CompanyRecord']['fax']);
-$pdf->addText($XPos, $YPos-48, $FontSize, $_SESSION['CompanyRecord']['email']);
-$pdf->addText($XPos, $YPos-57, $FontSize, _('VAT') . ': ' .$_SESSION['CompanyRecord']['vat']);
+$company = isset($_SESSION['CompanyRecord']) && is_array($_SESSION['CompanyRecord'])
+    ? $_SESSION['CompanyRecord'] : array();
+$companyName = isset($company['coyname']) ? htmlspecialcharsLocal_decode($company['coyname']) : '';
+$companyAddress = array();
+foreach (array('regoffice1', 'regoffice2', 'regoffice3', 'regoffice4', 'regoffice5') as $addressKey) {
+    if (isset($company[$addressKey]) && trim($company[$addressKey]) !== '') {
+        $companyAddress[] = trim($company[$addressKey]);
+    }
+}
+$companyContact = array();
+if (!empty($company['telephone'])) {
+    $companyContact[] = _('Phone') . ': ' . $company['telephone'];
+}
+if (!empty($company['email'])) {
+    $companyContact[] = $company['email'];
+}
+if (!empty($company['vat'])) {
+    $companyContact[] = _('VAT') . ': ' . $company['vat'];
+}
 
-$pdf->addText(($Page_Width/2)- $Right_Margin ,$YPos-70,12, $headerName );
-$pdf->addText(($Page_Width/2)- $Right_Margin ,$YPos-90,8,_('From :'). ConvertSQLDate($finacialdates[0])._(' To :'). ConvertSQLDate($finacialdates[1]) );
-$pdf->line($Page_Width-$Right_Margin,$YPos-100,$Left_Margin,$YPos-100);
+$rightEdge = $Page_Width - $Right_Margin;
+$leftEdge = $Left_Margin;
+$companyY = $Page_Height - $Top_Margin - 12;
 
-// Print 'Delivery To' info
-$XPos = 46;
-$YPos -= 120;
-$FontSize=12;
-// Draw a rectangle with rounded corners around 'Delivery To' info
-$FontSize=10;
-$LeftOvers = $pdf->addTextWrap(42, $YPos,103, $FontSize, _('Account'),'left');
-$LeftOvers = $pdf->addTextWrap(360, $YPos, 85, $FontSize, _('Debit'),'right');
-$LeftOvers = $pdf->addTextWrap(420, $YPos, 85, $FontSize, _('Credit'),'right');
-$pdf->line($Page_Width-$Right_Margin,($YPos - $line_height),$Left_Margin,($YPos - $line_height) );
+$pdf->addTextWrap($leftEdge, $companyY, $rightEdge - $leftEdge - 100, 14, $companyName, 'left');
+$pdf->addTextWrap($rightEdge - 100, $companyY, 100, 8, _('Page') . ' ' . $PageNumber, 'right');
 
-$firstrowpos = ($YPos - $line_height) -20 ;
+$metaY = $companyY - 14;
+foreach ($companyAddress as $addressLine) {
+    $pdf->addTextWrap($leftEdge, $metaY, $rightEdge - $leftEdge, 8, $addressLine, 'left');
+    $metaY -= 10;
+}
+foreach ($companyContact as $contactLine) {
+    $pdf->addTextWrap($leftEdge, $metaY, $rightEdge - $leftEdge, 8, $contactLine, 'left');
+    $metaY -= 10;
+}
+
+$titleY = $metaY - 20;
+$pdf->addTextWrap($leftEdge, $titleY, $rightEdge - $leftEdge, 15, $headerName, 'center');
+$pdf->addTextWrap(
+    $leftEdge,
+    $titleY - 17,
+    $rightEdge - $leftEdge,
+    9,
+    _('Reporting period') . ': ' . ConvertSQLDate($finacialdates[0]) . ' - ' . ConvertSQLDate($finacialdates[1]),
+    'center'
+);
+$pdf->addTextWrap(
+    $leftEdge,
+    $titleY - 31,
+    $rightEdge - $leftEdge,
+    8,
+    _('Generated') . ': ' . date('d M Y'),
+    'right'
+);
+$pdf->line($leftEdge, $titleY - 39, $rightEdge, $titleY - 39);
+
+$YPos = $titleY - 57;
+$pdf->addTextWrap($leftEdge + 2, $YPos, 250, 9, _('Account'), 'left');
+$pdf->addTextWrap(350, $YPos, 75, 9, _('Debit'), 'right');
+$pdf->addTextWrap(430, $YPos, 75, 9, _('Credit'), 'right');
+$pdf->line($leftEdge, $YPos - 7, $rightEdge, $YPos - 7);
+
+$firstrowpos = $YPos - 25;
 $lastrow = $Bottom_Margin + ($line_height * 2);
-$YPos -= (2 * $line_height);
-
-
+$YPos = $firstrowpos;
 ?>
