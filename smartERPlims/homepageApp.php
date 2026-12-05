@@ -119,7 +119,7 @@ function homepageBuildMenuItems($moduleLinks, $moduleNames, $menuItems) {
     for ($i = 0; $i < count($moduleLinks); $i++) {
         $moduleKey = $moduleLinks[$i];
         $moduleEnabled = true;
-        if (isset($_SESSION['ModulesEnabled']) && is_array($_SESSION['ModulesEnabled'])) {
+        if ($moduleKey !== 'StockRequest' && isset($_SESSION['ModulesEnabled']) && is_array($_SESSION['ModulesEnabled'])) {
             if (isset($_SESSION['ModulesEnabled'][$moduleKey])) {
                 $moduleEnabled = ($_SESSION['ModulesEnabled'][$moduleKey] == 1);
             } elseif (isset($_SESSION['ModulesEnabled'][$i])) {
