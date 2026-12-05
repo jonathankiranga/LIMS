@@ -108,13 +108,9 @@ echo '<Div class="centre">'.$AccountName.'</DIV>'
        . '<th>Narrative</th><th>Project</th><th>Debit</th>'
        . '<th>Credit</th><th>Balance</th></tr></thead><tbody>';
  
-               echo '<tr><td>'. $_POST['fromdate'] .'</td>';
-               echo '<td>Bal</td>';
-               echo '<td></td>';
-               echo '<td>Openning Balance</td>';
-               echo '<td></td>';
-               echo '<td class="number"></td>';
-               echo '<td class="number"></td>';
+               echo '<tr><td>'. htmlspecialchars($_POST['fromdate'], ENT_QUOTES, 'UTF-8') .'</td>';
+               echo '<td></td><td></td><td>Opening Balance</td><td></td><td></td><td></td>';
+               echo '<td class="number"></td><td class="number"></td>';
                echo '<td class="number">'.number_format($Balance,2) .'</td></tr>';
      
        while($row=DB_fetch_array($ResultDrill)){
