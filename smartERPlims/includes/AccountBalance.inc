@@ -363,6 +363,106 @@ function DB_RetainedEarningsProfit($yearPeriod)
  *
  * @return array|bool Closing rows, or FALSE with $error populated.
  */
+/**
+ * Full year-end reconciliation detail. Uses the same configured ranges and
+ * Trading Account calculator as the closing journal; never creates postings.
+ */
+function DB_YearEndReconciliation($yearPeriod, &$error = '')
+{
+    global $db, $YearPeriod;
+    $error = '';
+    $yearPeriod = (int)$yearPeriod;
+    $dates = _getPeriodDates($yearPeriod);
+    if ($yearPeriod <= 0 || !$dates || empty($dates['cur_start']) || empty($dates['cur_end'])) {
+        $error = 'The selected financial year dates could not be determined.';
+        return false;
+    }
+
+    $_POST['Financial_Periods'] = $yearPeriod;
+    $YearPeriod = $yearPeriod;
+    $trading = DB_RetainedEarningsProfit($yearPeriod);
+    if ($trading === false || !isset($trading['current'])) {
+        $error = 'The Trading Account cannot calculate a complete result. Check Sales, Stock, Purchases and Expenses ranges in Income Statement Setup.';
+        return false;
+    }
+
+    $start = mysqli_real_escape_string($db, $dates['cur_start']);
+    $end = mysqli_real_escape_string($db, $dates['cur_end']);
+    $sql = "SELECT a.accno, a.accdesc, a.ReportCode, a.direct,
+                   a.balance_income,
+                   CASE WHEN EXISTS (
+                       SELECT 1 FROM accountsetup s
+                       WHERE a.ReportCode BETWEEN s.salesfrom AND s.salesto
+                          OR a.ReportCode BETWEEN s.purchasesfrom AND s.purchasesto
+                          OR a.ReportCode BETWEEN s.expensefrom AND s.expenseto
+                   ) THEN 1 ELSE 0 END AS in_statement_range,
+                   COALESCE(SUM(CASE WHEN gl.accountcode = a.accno
+                                     THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS debit_total,
+                   COALESCE(SUM(CASE WHEN gl.balaccountcode = a.accno
+                                     THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS credit_total,
+                   COUNT(gl.counterindex) AS transaction_count
+            FROM acct a
+            LEFT JOIN generalledger gl
+              ON (gl.accountcode = a.accno OR gl.balaccountcode = a.accno)
+             AND gl.Docdate >= '$start'
+             AND gl.Docdate < DATE_ADD('$end', INTERVAL 1 DAY)
+             AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%')
+            WHERE a.balance_income = 1
+            GROUP BY a.accno, a.accdesc, a.ReportCode, a.direct, a.balance_income
+            ORDER BY a.ReportCode, a.accno";
+    $result = DB_query($sql, $db);
+    if (!$result) {
+        $error = 'The nominal ledger account balances could not be loaded.';
+        return false;
+    }
+
+    $accounts = array();
+    $nominalProfit = 0.0;
+    $includedCount = 0;
+    $excludedCount = 0;
+    while ($row = DB_fetch_array($result)) {
+        $debit = (float)$row['debit_total'];
+        $credit = (float)$row['credit_total'];
+        $net = $credit - $debit;
+        $inRange = (int)$row['in_statement_range'] === 1;
+        $postable = (int)$row['direct'] === 1;
+        $included = $inRange && $postable;
+        $reason = '';
+        if (!$postable) {
+            $reason = 'Header/group account — not directly postable';
+        } elseif (!$inRange) {
+            $reason = 'Outside configured Sales, Purchases and Expenses ranges';
+        }
+        if ($included) {
+            $nominalProfit += $net;
+            $includedCount++;
+        } else {
+            $excludedCount++;
+        }
+        if (abs($debit) > 0.004 || abs($credit) > 0.004 || !$included) {
+            $row['net_result'] = $net;
+            $row['included'] = $included;
+            $row['reason'] = $reason;
+            $accounts[] = $row;
+        }
+    }
+
+    $tradingProfit = (float)$trading['current'];
+    $variance = $tradingProfit - $nominalProfit;
+    return array(
+        'periodno' => $yearPeriod,
+        'start_date' => $dates['cur_start'],
+        'end_date' => $dates['cur_end'],
+        'trading_profit' => $tradingProfit,
+        'nominal_profit' => $nominalProfit,
+        'variance' => $variance,
+        'balanced' => abs($variance) <= 0.01,
+        'accounts' => $accounts,
+        'included_count' => $includedCount,
+        'excluded_count' => $excludedCount
+    );
+}
+
 function DB_BuildYearEndClosingEntries($yearPeriod, &$error = '')
 {
     global $db, $YearPeriod;
