@@ -337,12 +337,24 @@ if ($selectedRequestId > 0) {
             $lineId = (int)$line['line_id'];
             $outstanding = max(0, (float)$line['issue_qty'] - (float)$line['issued_qty']);
             $tankItem = ais_is_tank_item($line['itemcode'], $db);
+            $historyResult = DB_query("SELECT a.store_code, s.Storename, SUM(a.quantity_base) AS issued_from_store
+                FROM inventoryrequestissueallocation a
+                LEFT JOIN stores s ON s.code=a.store_code
+                WHERE a.request_line_id=$lineId
+                GROUP BY a.store_code,s.Storename ORDER BY s.Storename,a.store_code", $db);
+            $issuedStoreHistory = array();
+            while ($historyRow = DB_fetch_array($historyResult)) {
+                $issuedStoreHistory[] = ais_h($historyRow['Storename'] ? $historyRow['Storename'] : $historyRow['store_code']) .
+                    ': ' . number_format((float)$historyRow['issued_from_store'], 4);
+            }
             echo '<tr><td>' . ais_h($line['itemcode']) . '</td><td>' . ais_h($line['item_description']) .
                 '</td><td>' . number_format((float)$line['issue_qty'], 4) . ' ' . ais_h($line['base_unit_name']) .
                 '</td><td>1 ' . ais_h($line['main_unit_name']) . ' = ' . number_format((float)$line['part_per_unit'], 4) .
                 ' ' . ais_h($line['base_unit_name']) . '<br><small>Requested: ' . number_format((float)$line['requested_qty'], 4) .
                 ' ' . ais_h($line['main_unit_name']) . '</small></td><td>' . number_format((float)$line['issued_qty'], 4) .
-                ' ' . ais_h($line['base_unit_name']) . '</td><td><strong>' . number_format($outstanding, 4) .
+                ' ' . ais_h($line['base_unit_name']) .
+                (empty($issuedStoreHistory) ? '' : '<br><small>Previously issued: ' . implode('; ', $issuedStoreHistory) . '</small>') .
+                '</td><td><strong>' . number_format($outstanding, 4) .
                 ' ' . ais_h($line['base_unit_name']) . '</strong></td><td>';
             if ($tankItem) {
                 echo '<span class="text-warning">Tank-managed item: not supported by store FIFO issue.</span>';
@@ -366,7 +378,7 @@ if ($selectedRequestId > 0) {
         }
         echo '</tbody></table></div>';
         if ($renderedLines > 0) {
-            echo '<p class="help-block">Enter quantities in the base stock unit. You may split one item across several stores. The total allocation for each item cannot exceed its approved outstanding quantity. Purchase shortages are not issuable.</p>';
+            echo '<p class="help-block">Enter quantities in the base stock unit. You may split one item across several stores. The total allocation for each item cannot exceed its approved outstanding quantity. Purchase shortages are not issuable. FIFO is automatic within each selected store: earliest expiry first, then receipt row order.</p>';
             echo '<button type="submit" name="issue_request" value="1" class="btn btn-primary" onclick="return confirmIssueAllocations();">Post Stock Issue</button>';
         } else {
             echo '<p>There are no outstanding stock quantities to issue on this request.</p>';
