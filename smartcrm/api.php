@@ -1743,8 +1743,8 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
     $sheet->setTitle('Communications');
     $headers = array(
         'Log ID', 'Date & Time', 'Communication Type', 'Direction', 'Subject', 'Full Details',
-        'Lead ID', 'Lead / Company', 'Lead Contact', 'Lead Email', 'Lead Phone', 'Industry',
-        'Opportunity ID', 'Opportunity', 'Expected Business Value (Log)', 'Opportunity Expected Value',
+        'Lead / Company', 'Lead Contact', 'Lead Email', 'Lead Phone', 'Industry',
+        'Opportunity', 'Expected Business Value (Log)', 'Opportunity Expected Value',
         'Stage at Time of Log', 'Current Opportunity Stage',
         'Contact ID', 'Linked Contact / Company', 'Task ID',
         'From Email', 'To Email', 'From Phone', 'To Phone',
@@ -1759,9 +1759,9 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
     while ($row = DB_fetch_array($reportResult)) {
         $values = array(
             $row['id'], $row['created_at'], $row['communication_type'], $row['direction'],
-            $row['subject'], $row['content'], $row['lead_id'], $row['lead_company'],
+            $row['subject'], $row['content'], $row['lead_company'],
             $row['lead_contact'], $row['lead_email'], $row['lead_phone'], $row['lead_industry'],
-            $row['opportunity_id'], $row['opportunity_name'], $row['expected_business_value'],
+            $row['opportunity_name'], $row['expected_business_value'],
             $row['opportunity_expected_value'], $row['logged_pipeline_stage'],
             $row['current_opportunity_stage'], $row['contact_id'], $row['linked_contact_company'],
             $row['task_id'], $row['from_email'], $row['to_email'], $row['from_phone'],

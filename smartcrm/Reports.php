@@ -44,12 +44,12 @@ unset($extraCrumb);
         <table class="report-table">
             <thead><tr>
                 <th>Date / Time</th><th>Type</th><th>Direction</th><th>Subject</th><th>Full Details</th>
-                <th>Lead ID</th><th>Lead / Company</th><th>Contact Person</th><th>Email</th><th>Phone</th><th>Industry</th>
-                <th>Opportunity ID</th><th>Opportunity</th><th>Expected Business Value (Log)</th><th>Opportunity Expected Value</th><th>Stage at Log</th><th>Current Stage</th>
+                <th>Lead / Company</th><th>Contact Person</th><th>Email</th><th>Phone</th><th>Industry</th>
+                <th>Opportunity</th><th>Expected Business Value (Log)</th><th>Opportunity Expected Value</th><th>Stage at Log</th><th>Current Stage</th>
                 <th>Contact ID</th><th>Linked Contact</th><th>Task ID</th><th>From Email</th><th>To Email</th><th>From Phone</th><th>To Phone</th>
                 <th>Duration</th><th>Outcome</th><th>Result</th><th>Next Action</th><th>Next Follow-up</th><th>Logged By</th><th>Attachments (JSON)</th><th>Metadata (JSON)</th><th>Log ID</th>
             </tr></thead>
-            <tbody id="reportRows"><tr><td colspan="33" class="report-muted">Loading…</td></tr></tbody>
+            <tbody id="reportRows"><tr><td colspan="31" class="report-muted">Loading…</td></tr></tbody>
         </table>
     </div>
 </div>
@@ -89,8 +89,8 @@ function loadCommunicationsReport() {
         body.innerHTML = rows.map(function(row) {
             var values = [
                 row.created_at, row.communication_type, row.direction, row.subject, row.content,
-                row.lead_id, row.lead_company, row.lead_contact, row.lead_email, row.lead_phone, row.lead_industry,
-                row.opportunity_id, row.opportunity_name, row.expected_business_value, row.opportunity_expected_value,
+                row.lead_company, row.lead_contact, row.lead_email, row.lead_phone, row.lead_industry,
+                row.opportunity_name, row.expected_business_value, row.opportunity_expected_value,
                 row.logged_pipeline_stage, row.current_opportunity_stage, row.contact_id, row.linked_contact_company,
                 row.task_id, row.from_email, row.to_email, row.from_phone, row.to_phone,
                 row.duration_seconds ? row.duration_seconds + ' sec' : '',
