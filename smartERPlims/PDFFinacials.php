@@ -85,7 +85,7 @@ if(isset($_POST['trailbalance'])){
      $LeftOvers = $pdf->addTextWrap(420, $YPos, 85,8, number_format($credit,0),'right');
     
              
-    $pdf->OutputD($_SESSION['DatabaseName'] . '_' ._('TrailBalance'). '_' . date('Y-m-d').'.pdf');
+    $pdf->OutputI($_SESSION['DatabaseName'] . '_' ._('TrailBalance'). '_' . date('Y-m-d').'.pdf');
     $pdf->__destruct();
     }else{
         

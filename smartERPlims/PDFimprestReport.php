@@ -74,7 +74,7 @@ PetteyHeader();
         }
      }
                          
-   $pdf->OutputD($_SESSION['DatabaseName'] . '_' ._('PetteyCash'). '_' . date('Y-m-d').'.pdf');
+   $pdf->OutputI($_SESSION['DatabaseName'] . '_' ._('PetteyCash'). '_' . date('Y-m-d').'.pdf');
    $pdf->__destruct();
     
 } else {

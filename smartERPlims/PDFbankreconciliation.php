@@ -41,7 +41,7 @@ PaymentHeader();
         }
     }
 
-$pdf->OutputD($_SESSION['DatabaseName']. '_'._('BankReconciliation').'_'. date('Y-m-d').'.pdf');
+$pdf->OutputI($_SESSION['DatabaseName']. '_'._('BankReconciliation').'_'. date('Y-m-d').'.pdf');
 $pdf->__destruct();
      
 } else {

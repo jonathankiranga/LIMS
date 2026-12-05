@@ -123,7 +123,7 @@ function original(){
          }
      }
                          
-   $pdf->OutputD($_SESSION['DatabaseName'] . '_' ._('ProjectIncomeStatement_Year'). '_' . date('Y-m-d').'.pdf');
+   $pdf->OutputI($_SESSION['DatabaseName'] . '_' ._('ProjectIncomeStatement_Year'). '_' . date('Y-m-d').'.pdf');
    $pdf->__destruct();
     }
 

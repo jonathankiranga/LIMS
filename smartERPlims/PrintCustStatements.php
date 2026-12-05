@@ -226,7 +226,7 @@ Function ShowPDF(){
     }
 
     Ageing();
-    $pdf->OutputD($_SESSION['DatabaseName'].'_' ._('CustStatements').'_'.$_POST['CustomerID'].'_'. date('Y-m-d').'.pdf');
+    $pdf->OutputI($_SESSION['DatabaseName'].'_' ._('CustStatements').'_'.$_POST['CustomerID'].'_'. date('Y-m-d').'.pdf');
     $pdf->__destruct();
         
 }

@@ -138,7 +138,7 @@ Function Custom(){
          }
      }
                          
-   $pdf->OutputD($_SESSION['DatabaseName'] . '_' ._('P&L_Year'). '_' . date('Y-m-d').'.pdf');
+   $pdf->OutputI($_SESSION['DatabaseName'] . '_' ._('P&L_Year'). '_' . date('Y-m-d').'.pdf');
    $pdf->__destruct();
   
    
@@ -223,7 +223,7 @@ function original(){
          }
      }
                          
-   $pdf->OutputD($_SESSION['DatabaseName'] . '_' ._('P&L_Year'). '_' . date('Y-m-d').'.pdf');
+   $pdf->OutputI($_SESSION['DatabaseName'] . '_' ._('P&L_Year'). '_' . date('Y-m-d').'.pdf');
    $pdf->__destruct();
     }
 
