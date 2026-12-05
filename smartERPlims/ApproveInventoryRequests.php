@@ -16,9 +16,22 @@ function ira_get_total_available_balance($itemCode, $db) {
         $balanceResult = DB_query("SELECT COALESCE(SUM(units),0) AS balance
             FROM tanktrans WHERE itemcode='" . ira_escape($itemCode) . "'", $db);
     } else {
-        $balanceResult = DB_query("SELECT
+        $ledgerResult = DB_query("SELECT
             COALESCE(SUM(fulqty * partperunit),0) + COALESCE(SUM(loosqty),0) AS balance
             FROM stockledger WHERE itemcode='" . ira_escape($itemCode) . "'", $db);
+        $ledgerRow = DB_fetch_array($ledgerResult);
+        $ledgerBalance = $ledgerRow ? max(0, (float)$ledgerRow['balance']) : 0;
+
+        // Only stockregister batches assigned to a real store are eligible for
+        // store-specific FIFO issue. Unmapped legacy batches are deliberately excluded.
+        $fifoResult = DB_query("SELECT COALESCE(SUM(StockIn - IFNULL(StockOut,0)),0) AS balance
+            FROM stockregister
+            WHERE itemcode='" . ira_escape($itemCode) . "'
+              AND store_code IS NOT NULL AND store_code <> ''
+              AND (StockIn - IFNULL(StockOut,0)) > 0", $db);
+        $fifoRow = DB_fetch_array($fifoResult);
+        $fifoBalance = $fifoRow ? max(0, (float)$fifoRow['balance']) : 0;
+        return min($ledgerBalance, $fifoBalance);
     }
     $balanceRow = DB_fetch_array($balanceResult);
     return $balanceRow ? max(0, (float)$balanceRow['balance']) : 0;
@@ -113,7 +126,7 @@ if ((isset($_POST['approve_request']) || isset($_POST['reject_request'])) && (!i
                 $message = 'Approval failed. No stock has been issued and no purchase order has been created.';
             } else {
                 DB_Txn_Commit($db);
-                $message = 'Request ' . $header['request_no'] . ' approved. The displayed stock balance is only a snapshot; issue posting must recheck it.';
+                $message = 'Request ' . $header['request_no'] . ' approved. The approved quantity is based on both store ledger balances and store-mapped FIFO batches. Store staff select one or more stores when issuing.';
             }
         }
     }
@@ -136,7 +149,7 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
         echo '<form method="post" action="' . ira_h($_SERVER['PHP_SELF']) . '">';
         echo '<input type="hidden" name="FormID" value="' . ira_h($_SESSION['FormID']) . '">';
         echo '<input type="hidden" name="request_id" value="' . $requestId . '">';
-        echo '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Requested quantity</th><th>Conversion to stock unit</th><th>Total available across stores / tanks (stock units)</th><th>Planned issue (stock units)</th><th>Purchase shortage (stock units)</th></tr></thead><tbody>';
+        echo '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Requested quantity</th><th>Conversion to stock unit</th><th>Available across stores / tanks (stock units; mapped FIFO stock only)</th><th>Planned issue (stock units)</th><th>Purchase shortage (stock units)</th></tr></thead><tbody>';
         $lines = DB_query("SELECT l.line_id, l.itemcode, l.item_description, l.location_code, l.requested_qty,
                    l.requested_base_qty, l.unit_code, l.base_unit_code, l.part_per_unit,
                    COALESCE(mainunit.descrip, l.unit_code) AS main_unit_name,
