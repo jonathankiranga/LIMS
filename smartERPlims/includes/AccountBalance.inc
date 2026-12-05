@@ -387,37 +387,37 @@ function DB_Profit_loss_Project()
     $glColumnsProject = "
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         JOIN `projectdimensions` pd ON pd.Code = gl.dimension2
+                         JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
                          WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$ce')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         JOIN `projectdimensions` pd ON pd.Code = gl.dimension2
+                         JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
                          WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
         END AS debit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         JOIN `projectdimensions` pd ON pd.Code = gl.dimension2
+                         JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$ce')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         JOIN `projectdimensions` pd ON pd.Code = gl.dimension2
+                         JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$cs' AND '$ce')
         END AS credit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         JOIN `projectdimensions` pd ON pd.Code = gl.dimension2
+                         JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
                          WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         JOIN `projectdimensions` pd ON pd.Code = gl.dimension2
+                         JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
                          WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
         END AS debit_Last,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         JOIN `projectdimensions` pd ON pd.Code = gl.dimension2
+                         JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         JOIN `projectdimensions` pd ON pd.Code = gl.dimension2
+                         JOIN `ProjectDimensions` pd ON pd.Code = gl.dimension2
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$ls' AND '$le')
         END AS credit_Last";
 
