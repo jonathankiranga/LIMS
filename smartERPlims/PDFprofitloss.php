@@ -19,7 +19,7 @@ if(isset($_POST['trailbalance'])){
             Showhtml();
         }
     } else {
-       orgininal();
+       original();
     }
 
     
