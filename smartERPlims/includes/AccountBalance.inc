@@ -402,9 +402,9 @@ function DB_BuildYearEndClosingEntries($yearPeriod, &$error = '')
 
     $sql = "SELECT a.accno, a.accdesc,
                    COALESCE(SUM(CASE WHEN gl.accountcode = a.accno
-                                     THEN gl.amount * COALESCE(gl.ExchangeRate, 1) ELSE 0 END), 0) AS debit_total,
+                                     THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS debit_total,
                    COALESCE(SUM(CASE WHEN gl.balaccountcode = a.accno
-                                     THEN gl.amount * COALESCE(gl.ExchangeRate, 1) ELSE 0 END), 0) AS credit_total
+                                     THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS credit_total
             FROM acct a
             LEFT JOIN generalledger gl
                    ON (gl.accountcode = a.accno OR gl.balaccountcode = a.accno)
