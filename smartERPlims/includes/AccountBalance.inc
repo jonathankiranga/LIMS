@@ -314,9 +314,12 @@ function DB_RetainedEarningsAccountConfigured()
  * purchases, opening stock, closing stock and expense sections; a direct
  * sum of P&L ledger balances would omit the stock adjustments.
  *
- * The calculator returns only the unclosed P&L result. When closing
- * journals have transferred the result to equity, the P&L result naturally
- * reduces to zero and is not added to retained earnings a second time.
+ * Year-end closing journals are dated on the first day of the next
+ * financial year and excluded from nominal P&L calculations. This preserves
+ * the completed year's historical Trading Account result while the closing
+ * journal increases the Retained Earnings ledger for the new year. The
+ * selected year's result is therefore still added to the Retained Earnings
+ * line when presenting that year's closing Balance Sheet.
  */
 function DB_RetainedEarningsProfit($yearPeriod)
 {
