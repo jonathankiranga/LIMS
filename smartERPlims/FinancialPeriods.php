@@ -9,15 +9,28 @@ include('includes/SQL_CommonFunctions.inc');
 include('includes/chartbalancing.inc');
 include('includes/AccountBalance.inc');
 
-$REsults = DB_query('Select periodno from `financialperiods` B where B.closed=0 Group by periodno',$db);
+$REsults = DB_query('Select periodno from `financialperiods` B where COALESCE(B.closed,0)=0 Group by periodno',$db);
 $financialperiods = DB_fetch_row($REsults);
-$YearPeriod = is_null($financialperiods[0])?0:$financialperiods[0];
+$YearPeriod = is_null($financialperiods[0]) ? 0 : (int)$financialperiods[0];
 
-if(is_null($financialperiods[0])){
-   CreateNewFinancialPeriod();
+if (is_null($financialperiods[0])) {
+    $existingPeriodsResult = DB_query("SELECT COUNT(*) AS period_count FROM financialperiods", $db);
+    $existingPeriodsRow = $existingPeriodsResult ? DB_fetch_array($existingPeriodsResult) : false;
+
+    // Only initialise a financial year for a new database. When all existing
+    // months are closed, leave the year-end close action in control of creating
+    // the next year; otherwise page loading would pre-create duplicate months.
+    if ($existingPeriodsRow && (int)$existingPeriodsRow['period_count'] === 0) {
+        CreateNewFinancialPeriod();
+        $REsults = DB_query('SELECT periodno FROM `financialperiods` WHERE COALESCE(closed,0)=0 GROUP BY periodno', $db);
+        $financialperiods = DB_fetch_row($REsults);
+        $YearPeriod = is_null($financialperiods[0]) ? 0 : (int)$financialperiods[0];
+    }
 }
 
-DB_Profit_loss();
+if ($YearPeriod > 0) {
+    DB_Profit_loss();
+}
      
 $_SESSION['p&lbalancecfwdclosing'] = 0;
  
