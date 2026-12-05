@@ -130,6 +130,7 @@ $itemsResult = DB_query("SELECT itemcode, descrip FROM stockmaster WHERE COALESC
 while ($stockRow = DB_fetch_array($itemsResult)) {
     $label = $stockRow['descrip'] . ' (' . $stockRow['itemcode'] . ')';
     $catalogueOptions .= '<option value="' . ir_h($label) . '" data-code="' . ir_h($stockRow['itemcode']) . '"></option>';
+    $catalogueOptions .= '<option value="' . ir_h($stockRow['itemcode']) . ' - ' . ir_h($stockRow['descrip']) . '" data-code="' . ir_h($stockRow['itemcode']) . '"></option>';
 }
 $postedItems = (isset($_POST['itemcode']) && is_array($_POST['itemcode'])) ? $_POST['itemcode'] : array();
 $postedQty = (isset($_POST['quantity']) && is_array($_POST['quantity'])) ? $_POST['quantity'] : array();
