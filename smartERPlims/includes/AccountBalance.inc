@@ -32,24 +32,66 @@ function _getPeriodDates($yearPeriod)
 {
     global $db;
     $yearPeriod = (int)$yearPeriod;
-    $lastPeriod = $yearPeriod - 12;
 
-    $sql = "SELECT
-                (SELECT MIN(start_date) FROM `financialperiods` WHERE periodno = $yearPeriod) AS cur_start,
-                (SELECT MAX(end_date)   FROM `financialperiods` WHERE periodno = $yearPeriod) AS cur_end,
-                (SELECT MIN(start_date) FROM `financialperiods` WHERE periodno = $lastPeriod) AS last_start,
-                (SELECT MAX(end_date)   FROM `financialperiods` WHERE periodno = $lastPeriod) AS last_end";
-
-    $result = DB_query($sql, $db);
-    $row    = DB_fetch_array($result);
-
-    // GUARD: If no dates are returned, the period hasn't been set up
-    if (!$row || is_null($row['cur_start'])) {
-        return false; 
+    if ($yearPeriod <= 0) {
+        return false;
     }
 
-    // Continue with fetching last year's dates...
-    return $row;
+    // Resolve the selected year directly from its financial-period rows.
+    // Do not rely on periodno arithmetic: period numbers are identifiers,
+    // not a guarantee that the previous year is exactly 12 numbers earlier.
+    $currentSql = "SELECT MIN(start_date) AS cur_start,
+                          MAX(end_date) AS cur_end
+                   FROM `financialperiods`
+                   WHERE periodno = $yearPeriod";
+    $currentResult = DB_query($currentSql, $db);
+    if (!$currentResult) {
+        return false;
+    }
+
+    $current = DB_fetch_array($currentResult);
+    if (!$current || empty($current['cur_start']) || empty($current['cur_end'])) {
+        return false;
+    }
+
+    $currentStart = mysqli_real_escape_string($db, $current['cur_start']);
+    $previousSql = "SELECT
+                        (SELECT MIN(start_date)
+                         FROM `financialperiods`
+                         WHERE periodno = (
+                             SELECT periodno
+                             FROM `financialperiods`
+                             WHERE end_date < '$currentStart'
+                             GROUP BY periodno
+                             ORDER BY MAX(end_date) DESC
+                             LIMIT 1
+                         )) AS last_start,
+                        (SELECT MAX(end_date)
+                         FROM `financialperiods`
+                         WHERE periodno = (
+                             SELECT periodno
+                             FROM `financialperiods`
+                             WHERE end_date < '$currentStart'
+                             GROUP BY periodno
+                             ORDER BY MAX(end_date) DESC
+                             LIMIT 1
+                         )) AS last_end";
+    $previousResult = DB_query($previousSql, $db);
+    if (!$previousResult) {
+        return false;
+    }
+
+    $previous = DB_fetch_array($previousResult);
+    if (!$previous) {
+        return false;
+    }
+
+    return array(
+        'cur_start' => $current['cur_start'],
+        'cur_end' => $current['cur_end'],
+        'last_start' => $previous['last_start'],
+        'last_end' => $previous['last_end']
+    );
 }
 
 /**
