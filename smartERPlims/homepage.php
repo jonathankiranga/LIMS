@@ -143,7 +143,6 @@ $moduleColors = array(
             $stockRequestScripts = array(
                 'InventoryRequest.php',
                 'ApproveInventoryRequests.php',
-                'StockConsuptionIssues.php',
                 'Approvedstock.php',
                 'ApproveStcokissues.php',
                 'PDFPricelist.php',

@@ -289,7 +289,6 @@ $MenuItems['Inventory']['Transactions']['Caption'] = array(_('Purchase Order'),
                                                            _('Goods Received Note'),
                                                            _('Record Expiry Dates'),
                                                            _('Inventory store Transfer'),
-                                                           _('Issue Consumable Items'),
                                                            _('Issue of Stock — Multi-store Allocation'),
                                                            _('Reagent / Inventory Request'),
                                                            _('Approve Reagent / Inventory Requests'));
@@ -298,7 +297,6 @@ $MenuItems['Inventory']['Transactions']['URL'] = array('/PurchaseOder.php?new=YE
                                                        '/PurchaseOrderList.php',
                                                       '/stockExpiryTracker.php',
                                                        '/Stocktransfer.php',
-                                                       '/StockConsuptionIssues.php',
                                                        '/Approvedstock.php',
                                                        '/InventoryRequest.php',
                                                        '/ApproveInventoryRequests.php');
