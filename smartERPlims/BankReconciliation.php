@@ -46,9 +46,45 @@ if(isset($_POST['SaveRecon'])){
 
 }
 
-echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/customer.png" title="' . _('Bank Reconciliation') .'" alt="" />'. _('Bank Reconciliation') . '</p>';
-echo '<form autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8') .'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><input autocomplete="false" name="hidden" type="text" style="display:none;">';
-echo '<div class="container">';
+echo '<style>
+.bank-recon-page{max-width:1500px;margin:0 auto;padding:8px 4px 30px;color:#1f2937}
+.bank-recon-page .br-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:8px 0 22px;padding:24px 28px;border:1px solid #e5eaf2;border-radius:16px;background:linear-gradient(120deg,#fff 0%,#f4f8ff 100%);box-shadow:0 8px 26px rgba(15,35,65,.06)}
+.bank-recon-page .br-kicker{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#54739b;margin-bottom:7px}
+.bank-recon-page .br-hero h1{font-size:25px;line-height:1.2;font-weight:700;margin:0;color:#152b49}
+.bank-recon-page .br-hero p{margin:7px 0 0;color:#68778b;font-size:13px}
+.bank-recon-page .br-hero-icon{width:52px;height:52px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:#e7efff;color:#2459a6;font-size:24px}
+.bank-recon-page .br-panel{background:#fff;border:1px solid #e4eaf1;border-radius:14px;padding:20px 22px;margin:0 0 18px;box-shadow:0 4px 18px rgba(20,39,65,.045)}
+.bank-recon-page .br-panel-title{font-size:15px;font-weight:700;color:#203653;margin:0 0 15px}
+.bank-recon-page table.table-bordered{width:100%;border-collapse:separate;border-spacing:0;border:0;margin:0}
+.bank-recon-page table.table-bordered td{padding:10px 12px;border:0;border-bottom:1px solid #edf1f6;vertical-align:middle}
+.bank-recon-page table.table-bordered tr:last-child td{border-bottom:0}
+.bank-recon-page table.table-bordered td:first-child{font-weight:600;color:#53657b}
+.bank-recon-page input[type=text],.bank-recon-page select{min-height:38px;border:1px solid #d5deea;border-radius:7px;padding:7px 10px;max-width:100%;background:#fff;color:#23364d}
+.bank-recon-page input[readonly]{background:#f5f7fa;color:#53657b}
+.bank-recon-page input[type=submit],.bank-recon-page input[type=button]{border:0;border-radius:7px;padding:9px 15px;background:#2459a6;color:#fff;font-weight:600;cursor:pointer}
+.bank-recon-page input[type=submit]:hover,.bank-recon-page input[type=button]:hover{background:#194783}
+.bank-recon-page .br-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.bank-recon-page .br-metric{padding:14px 16px;border:1px solid #e5ebf3;border-radius:10px;background:#f8faff}
+.bank-recon-page .br-metric label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#718198;margin-bottom:7px}
+.bank-recon-page .br-metric input{width:100%;font-size:17px;font-weight:700;border:0!important;background:transparent!important;padding:0!important;color:#1f3552}
+.bank-recon-page #loadbankdata{display:block}
+.bank-recon-page #loadbankdata #filtereddata{background:#fff;border:1px solid #e4eaf1;border-radius:14px;padding:18px;margin-top:18px;box-shadow:0 4px 18px rgba(20,39,65,.045)}
+.bank-recon-page #filtereddata .br-actions{display:flex;justify-content:flex-end;gap:9px;margin-bottom:16px}
+.bank-recon-page #filtereddata .br-ledgers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.bank-recon-page #filtereddata .br-ledger{min-width:0;border:1px solid #e6ebf2;border-radius:10px;overflow:hidden}
+.bank-recon-page #filtereddata .br-ledger h3{font-size:14px;font-weight:700;margin:0;padding:13px 15px;background:#f5f8fc;color:#243c5b;border-bottom:1px solid #e6ebf2}
+.bank-recon-page #filtereddata table.dataTable{width:100%!important;margin:0!important;border-collapse:collapse}
+.bank-recon-page #filtereddata table.dataTable thead th{background:#f8fafc;color:#5b6c81;font-size:11px;text-transform:uppercase;letter-spacing:.45px;padding:11px 9px;border-bottom:1px solid #e5eaf1}
+.bank-recon-page #filtereddata table.dataTable tbody td{padding:10px 9px;border-bottom:1px solid #edf1f5;font-size:12px}
+.bank-recon-page #filtereddata table.dataTable tbody tr:hover{background:#f5f9ff}
+.bank-recon-page #filtereddata input[type=checkbox]{width:17px;height:17px;accent-color:#2459a6}
+.bank-recon-page a.br-print{display:inline-flex;margin:0 0 14px;padding:9px 13px;border-radius:7px;background:#edf4ff;color:#2459a6;font-weight:700;text-decoration:none}
+@media(max-width:900px){.bank-recon-page .br-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.bank-recon-page #filtereddata .br-ledgers{grid-template-columns:1fr}}
+@media(max-width:600px){.bank-recon-page .br-hero{padding:18px}.bank-recon-page .br-panel{padding:13px}.bank-recon-page .br-metrics{grid-template-columns:1fr 1fr}.bank-recon-page table.table-bordered td{display:block;width:auto}.bank-recon-page table.table-bordered td:first-child{padding-bottom:3px}.bank-recon-page table.table-bordered td+td{padding-top:3px}}
+</style>';
+echo '<div class="bank-recon-page"><div class="br-hero"><div><div class="br-kicker">Cash management / Control centre</div><h1>Bank Reconciliation</h1><p>Match cashbook movements against the bank statement and confirm the closing balance.</p></div><div class="br-hero-icon">&#8644;</div></div>';
+echo '<form class="br-form" autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8') .'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><input autocomplete="false" name="hidden" type="text" style="display:none;">';
+echo '<div class="container br-panel"><h2 class="br-panel-title">Statement details &amp; reconciliation control</h2>';
 echo '<input type="hidden" name="FormID" value="'.$_SESSION['FormID'].'"/>';
 
 if(isset($_GET['new'])){
@@ -57,11 +93,11 @@ if(isset($_GET['new'])){
 }
 
 if(isset($_POST['bankstno']) and isset($_POST['Bank_Code'])){
-    echo '<a href="PDFbankreconciliation.php?id='.trim($_POST['bankstno']).'&bankcode='.$_POST['Bank_Code'].'">PRINT RECONCILIATION</a>';
+    echo '<a class="br-print" href="PDFbankreconciliation.php?id='.rawurlencode(trim($_POST['bankstno'])).'&bankcode='.rawurlencode($_POST['Bank_Code']).'">&#128196; Print reconciliation</a>';
 }
    
 echo '<input type="hidden" name="newreconciliation" value="'.$_SESSION['newreconciliation'].'"/>';
-echo '<table class="table-bordered">';
+echo '<table class="table-bordered br-details">';
 echo  constructBanks(); 
 
 if(isset($_POST['Bank_Code'])){
@@ -96,17 +132,11 @@ Echo '<tr><td colspan="2"><input type="hidden" class="number" name="Cashbookstar
 echo '<tr><td>Statement End Date</td><td><input tabindex="3" type="text" class="date" id="bankrecondate" alt="'.$_SESSION['DefaultDateFormat'].'" name="date" size="11" maxlength="10"  required="required" value="' .$_POST['date']. '" onchange="isDate(this, this.value, '."'".$_SESSION['DefaultDateFormat']."'".')"/></td></tr>';
 echo '<tr><td>Statement End Balance</td><td><input tabindex="4" type="text" class="number"  id="bankendbalance" name="bankendbalance" size="11" maxlength="10"  value="' .$_POST['bankendbalance']. '"   onchange="GetAllCleared(this.value)"/></td></tr>';
 
-echo '<tr><td><B>Cleared Debit Balance:</B></td>'
-     . '<td><input type="text" class="number" id="clearedDB" name="TotalDebit" value=""  readonly="readonly"/></td>';
-
-echo '<td><B>Cleared Total Balance:</B></td>'
-      . '<td><input type="text" class="number" id="cleared" name="Totalcleared" value=""  readonly="readonly"/>'
-      . '</td></tr>';
-
-echo '<tr><td><B>Cleared Credit Balance:</B></td>'
-     . '<td><input type="text" class="number" id="clearedCR" name="TotalCredit" value="" readonly="readonly"/></td>'
-     . '<td><B>Diff(end balance-cleared):</B></td>'
-     . '<td><input type="text" class="number" id="Uncleared" name="Uncleared" value="" readonly="readonly"/></td>';
+echo '</table><div class="br-metrics">'
+     . '<div class="br-metric"><label>Cleared debit</label><input type="text" class="number" id="clearedDB" name="TotalDebit" value="" readonly="readonly"/></div>'
+     . '<div class="br-metric"><label>Cleared net balance</label><input type="text" class="number" id="cleared" name="Totalcleared" value="" readonly="readonly"/></div>'
+     . '<div class="br-metric"><label>Cleared credit</label><input type="text" class="number" id="clearedCR" name="TotalCredit" value="" readonly="readonly"/></div>'
+     . '<div class="br-metric"><label>Difference to statement</label><input type="text" class="number" id="Uncleared" name="Uncleared" value="" readonly="readonly"/></div></div>';
 
 echo '</tr></table>';
     
@@ -115,7 +145,7 @@ echo '</tr></table>';
  
 echo '<span id="loadbankdata"></span>';
 
-echo '</div></form>' ;
+echo '</div></form></div>' ;
 
 include('includes/footer.inc');
 
