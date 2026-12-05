@@ -36,6 +36,36 @@ $_SESSION['p&lbalancecfwdclosing'] = 0;
  
 
 
+$yearEndReconciliation = false;
+$yearEndReconciliationError = '';
+if (isset($_POST['ReconcileYear'])) {
+    if (!Is_date(isset($_POST['FinancialYearBegins']) ? $_POST['FinancialYearBegins'] : '')) {
+        $yearEndReconciliationError = 'Enter a valid next financial year start date.';
+    } else {
+        $nextStart = FormatDateForSQL($_POST['FinancialYearBegins']);
+        $yearStart = date('Y-m-d', strtotime($nextStart . ' -12 months'));
+        $yearEnd = date('Y-m-d', strtotime($nextStart . ' -1 day'));
+        $startSql = mysqli_real_escape_string($db, $yearStart);
+        $endSql = mysqli_real_escape_string($db, $yearEnd);
+        $periodResult = DB_query("SELECT periodno FROM financialperiods GROUP BY periodno
+                                  HAVING MIN(start_date) = '$startSql' AND MAX(end_date) = '$endSql' AND COUNT(*) = 12 LIMIT 1", $db);
+        $periodRow = $periodResult ? DB_fetch_array($periodResult) : false;
+        if (!$periodRow) {
+            $yearEndReconciliationError = 'No complete 12-month financial year matches the selected next-year start date.';
+        } else {
+            $yearEndReconciliation = DB_YearEndReconciliation((int)$periodRow['periodno'], $yearEndReconciliationError);
+            if ($yearEndReconciliation) {
+                $auditText = mysqli_real_escape_string($db, 'Year-end reconciliation run for period ' . (int)$periodRow['periodno'] .
+                    ': Trading Account ' . number_format($yearEndReconciliation['trading_profit'], 2, '.', '') .
+                    ', nominal ledger ' . number_format($yearEndReconciliation['nominal_profit'], 2, '.', '') .
+                    ', variance ' . number_format($yearEndReconciliation['variance'], 2, '.', ''));
+                $auditUser = mysqli_real_escape_string($db, isset($_SESSION['UserID']) ? $_SESSION['UserID'] : '');
+                DB_query("INSERT INTO audittrail (transactiondate, userid, querystring) VALUES (NOW(), '$auditUser', '$auditText')", $db);
+            }
+        }
+    }
+}
+
 if (isset($_POST['submit'])) {
     if (!Is_date(isset($_POST['FinancialYearBegins']) ? $_POST['FinancialYearBegins'] : '')) {
         prnMsg('Enter a valid start date for the new financial year.', 'error');
@@ -325,7 +355,47 @@ $ForceConfigReload = False;
   }
   
  
+
+echo '<style>
+.year-recon{margin:22px 0;padding:22px;border:1px solid #dce3eb;border-radius:14px;background:#fff;box-shadow:0 5px 22px rgba(15,23,42,.06)}
+.year-recon h2{margin:0 0 6px;font-size:21px;color:#172b4d}.year-recon .muted{color:#64748b}
+.year-recon .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:18px 0}
+.year-recon .metric{padding:15px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc}
+.year-recon .metric span{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#64748b}
+.year-recon .metric strong{display:block;margin-top:7px;font-size:22px;color:#0f172a}
+.year-recon .status{padding:12px 15px;border-radius:9px;margin:14px 0;font-weight:600}
+.year-recon .ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}.year-recon .bad{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}
+.year-recon table{width:100%;border-collapse:collapse;margin-top:12px}.year-recon th,.year-recon td{padding:10px 9px;border-bottom:1px solid #e5eaf0;text-align:left}
+.year-recon th{background:#f1f5f9;color:#334155;font-size:12px;text-transform:uppercase}.year-recon .num{text-align:right;font-variant-numeric:tabular-nums}
+.year-recon .included{color:#047857;font-weight:600}.year-recon .excluded{color:#b45309;font-weight:600}
+.year-recon .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.year-recon .actions a{display:inline-block;padding:9px 13px;border:1px solid #cbd5e1;border-radius:8px;text-decoration:none;color:#1d4ed8;background:#fff}
+@media(max-width:700px){.year-recon{padding:14px;overflow-x:auto}.year-recon table{min-width:760px}}
+</style>';
+if ($yearEndReconciliationError !== '') {
+    echo '<div class="year-recon"><div class="status bad">' . htmlspecialchars($yearEndReconciliationError, ENT_QUOTES, 'UTF-8') . '</div></div>';
+}
+if ($yearEndReconciliation) {
+    $r = $yearEndReconciliation;
+    echo '<section class="year-recon"><h2>Year-end reconciliation</h2><div class="muted">Financial year ' . ConvertSQLDate($r['start_date']) . ' to ' . ConvertSQLDate($r['end_date']) . ' · Period ' . (int)$r['periodno'] . '</div>';
+    echo '<div class="metrics">';
+    echo '<div class="metric"><span>Trading Account result</span><strong>' . number_format($r['trading_profit'], 2) . '</strong></div>';
+    echo '<div class="metric"><span>Nominal ledger result</span><strong>' . number_format($r['nominal_profit'], 2) . '</strong></div>';
+    echo '<div class="metric"><span>Unreconciled variance</span><strong>' . number_format($r['variance'], 2) . '</strong></div>';
+    echo '<div class="metric"><span>Accounts reviewed</span><strong>' . count($r['accounts']) . '</strong></div></div>';
+    echo $r['balanced'] ? '<div class="status ok">Reconciled within 0.01. Other year-end controls still apply.</div>' : '<div class="status bad">Not reconciled. Year-end close remains blocked. Never post a balancing amount to Retained Earnings to conceal this difference.</div>';
+    echo '<p class="muted">Included: ' . (int)$r['included_count'] . ' accounts · Excluded: ' . (int)$r['excluded_count'] . ' accounts. Functional-currency values use ledger ExchangeRate.</p>';
+    echo '<div class="actions"><a href="Setupincomestatement.php">Review Income Statement Setup</a><a href="Setupbalancesheet.php">Review Balance Sheet Setup</a></div>';
+    echo '<h3>Account-level diagnostics</h3><table><thead><tr><th>Account</th><th>Report code</th><th>Account name</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Net result</th><th>Treatment</th></tr></thead><tbody>';
+    foreach ($r['accounts'] as $a) {
+        $treatment = $a['included'] ? '<span class="included">Included</span>' : '<span class="excluded">Excluded</span> — ' . htmlspecialchars($a['reason'], ENT_QUOTES, 'UTF-8');
+        echo '<tr><td>' . htmlspecialchars($a['accno'], ENT_QUOTES, 'UTF-8') . '</td><td>' . htmlspecialchars($a['ReportCode'], ENT_QUOTES, 'UTF-8') . '</td><td>' . htmlspecialchars($a['accdesc'], ENT_QUOTES, 'UTF-8') . '</td><td class="num">' . number_format((float)$a['debit_total'], 2) . '</td><td class="num">' . number_format((float)$a['credit_total'], 2) . '</td><td class="num">' . number_format((float)$a['net_result'], 2) . '</td><td>' . $treatment . '</td></tr>';
+    }
+    if (!count($r['accounts'])) echo '<tr><td colspan="7">No non-zero or excluded nominal accounts were found.</td></tr>';
+    echo '</tbody></table><p class="muted">Correction: amend the source transaction in its originating module, or correct account classification/ranges in Income Statement Setup. Then rerun this read-only reconciliation. No journal is generated by this report.</p></section>';
+}
+
 echo '<table class="table table-bordered">';
+echo '<tr><td colspan="4"><button type="submit" name="ReconcileYear" value="1">Run Year-end Reconciliation</button></td></tr>';
 echo '<tr><td colspan="4">Next Period begins 12 months from :'
    . '<input type="text" class="date" alt="'.$_SESSION['DefaultDateFormat'].'" value="'.ConvertSQLDate($_SESSION['FinancialYearBegins']).'" name="FinancialYearBegins" required="required"/></td></tr></table>';
   echo '<tfoot><tr><td>'
