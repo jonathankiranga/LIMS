@@ -396,9 +396,18 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
 
         // Update StockOut
         DB_query(
-            "UPDATE `stockregister` SET StockOut = StockOut + $useQty WHERE rowid = $rowid",
+            "UPDATE `stockregister`
+             SET StockOut = IFNULL(StockOut,0) + $useQty
+             WHERE rowid = $rowid
+               AND IFNULL(StockOut,0) + $useQty <= StockIn + 0.000001",
             $db
         );
+        if (mysqli_affected_rows($db) !== 1) {
+            // A concurrent issue may have consumed this batch after it was read.
+            // Do not post a GL entry for stock that was not actually depleted.
+            $remaining += $useQty;
+            break;
+        }
 
         // Track and clear serial numbers when a serialised unit is fully consumed
         if ($serial !== '' && $useQty >= $stockBalance) {
