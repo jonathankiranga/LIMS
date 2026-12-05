@@ -144,7 +144,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 <?php
   echo '</html>';
-  if($_SESSION['ManualNumber']==1){
+  if(isset($_SESSION['ManualNumber']) && (int)$_SESSION['ManualNumber']===1){
 ?>
    <script type="text/javascript">
    $(':input').removeAttr('readonly'); 
