@@ -397,7 +397,9 @@ class TradingAccountbyMonth
 
 // ---------------------------------------------------------------------------
 // TradingAccountForYear  (full-year P&L with prior-year comparison)
-// ---------------------------------------------------------------------------class TradingAccountForYear{
+// ---------------------------------------------------------------------------
+class TradingAccountForYear
+{
     var $Calc                  = array();
     var $Calc_LastYear         = array();
     var $Resource;
