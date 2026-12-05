@@ -136,6 +136,23 @@ $moduleColors = array(
                     <span><?php echo htmlspecialchars($label); ?></span>
                 </a>
             <?php } ?>
+
+            <?php
+            // Expose Stock Request as a standalone homepage app only to users
+            // who have permission to open InventoryRequest.php.
+            $stockRequestScript = 'InventoryRequest.php';
+            $stockRequestSecurity = isset($_SESSION['PageSecurityArray'][$stockRequestScript])
+                ? $_SESSION['PageSecurityArray'][$stockRequestScript]
+                : null;
+            $canOpenStockRequest = ($stockRequestSecurity === null)
+                || in_array($stockRequestSecurity, $_SESSION['AllowedPageSecurityTokens']);
+            if ($canOpenStockRequest) :
+            ?>
+                <a href="InventoryRequest.php" class="module-tile" style="--tile-color: #0f766e">
+                    <i class="fas fa-file-circle-plus"></i>
+                    <span>Stock Request</span>
+                </a>
+            <?php endif; ?>
         </div>
         <footer class="footer">
             <span><?php echo htmlspecialchars($companyName); ?> &copy; <?php echo date('Y'); ?></span>
