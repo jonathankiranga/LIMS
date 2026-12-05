@@ -290,14 +290,18 @@ $MenuItems['Inventory']['Transactions']['Caption'] = array(_('Purchase Order'),
                                                            _('Record Expiry Dates'),
                                                            _('Inventory store Transfer'),
                                                            _('Issue Consumable Items'),
-                                                           _('Approved Items Requests'));
+                                                           _('Approved Items Requests'),
+                                                           _('Reagent / Inventory Request'),
+                                                           _('Approve Reagent / Inventory Requests'));
 
 $MenuItems['Inventory']['Transactions']['URL'] = array('/PurchaseOder.php?new=YES',
                                                        '/PurchaseOrderList.php',
                                                       '/stockExpiryTracker.php',
                                                        '/Stocktransfer.php',
                                                        '/StockConsuptionIssues.php',
-                                                       '/Approvedstock.php');
+                                                       '/Approvedstock.php',
+                                                       '/InventoryRequest.php',
+                                                       '/ApproveInventoryRequests.php');
 
 
 $MenuItems['Inventory']['Reports']['Caption'] = array(_('Print Price List'),
@@ -413,7 +417,7 @@ $MenuItems['GeneralLedger']['Maintenance']['URL'] = array('/CompanyPreferences.p
                                                            '/SystemParameters.php',
                                                            '/ChartofAccounts.php',
                                                            '/DimensionTypes.php',
-                                                           '/financialperiods.php?new=1',
+                                                           '/FinancialPeriods.php?new=1',
                                                            '/GLPostingGroups.php',
                                                            '/vatcategory.php',
                                                            '/Setupincomestatement.php',

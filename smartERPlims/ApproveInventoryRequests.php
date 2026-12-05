@@ -1,0 +1,159 @@
+<?php
+include('includes/session.inc');
+include('includes/SQL_CommonFunctions.inc');
+
+$Title = _('Approve Reagent / Inventory Requests');
+include('includes/header.inc');
+
+function ira_escape($value) {
+    return DB_escape_string((string)$value);
+}
+function ira_h($value) {
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+$message = '';
+if ((isset($_POST['approve_request']) || isset($_POST['reject_request'])) && (!isset($_POST['FormID']) || !hash_equals((string)$_SESSION['FormID'], (string)$_POST['FormID']))) {
+    $message = 'Your session validation has expired. Reload the page and try again.';
+} elseif (isset($_POST['approve_request']) || isset($_POST['reject_request'])) {
+    $requestId = isset($_POST['request_id']) ? (int)$_POST['request_id'] : 0;
+    if ($requestId <= 0) {
+        $message = 'Invalid request selected.';
+    } else {
+        DB_Txn_Begin($db);
+        $headerResult = DB_query(
+            "SELECT request_id, request_no, store_code, status FROM inventoryrequestheader
+             WHERE request_id=" . $requestId . " FOR UPDATE",
+            $db
+        );
+        $header = DB_fetch_array($headerResult);
+        if (!$header || $header['status'] !== 'pending') {
+            DB_Txn_Rollback($db);
+            $message = 'This request is no longer pending approval.';
+        } elseif (isset($_POST['reject_request'])) {
+            $reason = isset($_POST['rejection_reason']) ? trim($_POST['rejection_reason']) : '';
+            DB_query("UPDATE inventoryrequestheader SET status='rejected',
+                rejected_by='" . ira_escape($_SESSION['UserID']) . "',
+                rejected_at=NOW(), rejection_reason='" . ira_escape($reason) . "'
+                WHERE request_id=" . $requestId . " AND status='pending'", $db);
+            if (DB_error_no($db) > 0) {
+                DB_Txn_Rollback($db);
+                $message = 'The request could not be rejected.';
+            } else {
+                DB_Txn_Commit($db);
+                $message = 'Request ' . $header['request_no'] . ' rejected.';
+            }
+        } else {
+            $lines = DB_query("SELECT line_id, itemcode, location_code, requested_qty FROM inventoryrequestline
+                WHERE request_id=" . $requestId . " ORDER BY line_no FOR UPDATE", $db);
+            $failed = false;
+            while ($line = DB_fetch_array($lines)) {
+                // Availability is a snapshot only. Stock is checked again at issue posting.
+                $tankCheck = DB_query("SELECT COUNT(*) FROM productionunit
+                    WHERE itemcode='" . ira_escape($line['itemcode']) . "'", $db);
+                $tankCountRow = DB_fetch_row($tankCheck);
+                if ((int)$tankCountRow[0] > 0) {
+                    $balanceResult = DB_query("SELECT COALESCE(SUM(units),0) AS balance
+                        FROM tanktrans
+                        WHERE itemcode='" . ira_escape($line['itemcode']) . "'
+                          AND tankname='" . ira_escape($line['location_code']) . "'", $db);
+                } else {
+                    $balanceResult = DB_query("SELECT
+                        COALESCE(SUM(fulqty * partperunit),0) + COALESCE(SUM(loosqty),0) AS balance
+                        FROM stockledger
+                        WHERE itemcode='" . ira_escape($line['itemcode']) . "'
+                          AND store='" . ira_escape($line['location_code']) . "'", $db);
+                }
+                $balanceRow = DB_fetch_array($balanceResult);
+                $available = max(0, (float)$balanceRow['balance']);
+                $requested = (float)$line['requested_qty'];
+                $issueQty = min($available, $requested);
+                $purchaseQty = max(0, $requested - $issueQty);
+                if ($issueQty > 0 && $purchaseQty > 0) {
+                    $lineStatus = 'partially_fulfilled';
+                } elseif ($issueQty > 0) {
+                    $lineStatus = 'ready_to_issue';
+                } else {
+                    $lineStatus = 'ready_to_purchase';
+                }
+                DB_query("UPDATE inventoryrequestline SET
+                    available_qty=" . $available . ",
+                    approved_qty=" . $requested . ",
+                    issue_qty=" . $issueQty . ",
+                    purchase_qty=" . $purchaseQty . ",
+                    fulfilment_status='" . $lineStatus . "'
+                    WHERE line_id=" . (int)$line['line_id'], $db);
+                if (DB_error_no($db) > 0) {
+                    $failed = true;
+                    break;
+                }
+            }
+            if (!$failed) {
+                DB_query("UPDATE inventoryrequestheader SET status='approved',
+                    approved_by='" . ira_escape($_SESSION['UserID']) . "',
+                    approved_at=NOW()
+                    WHERE request_id=" . $requestId . " AND status='pending'", $db);
+                $failed = (DB_error_no($db) > 0);
+            }
+            if ($failed) {
+                DB_Txn_Rollback($db);
+                $message = 'Approval failed. No stock has been issued and no purchase order has been created.';
+            } else {
+                DB_Txn_Commit($db);
+                $message = 'Request ' . $header['request_no'] . ' approved. The displayed stock balance is only a snapshot; issue posting must recheck it.';
+            }
+        }
+    }
+}
+
+echo '<div class="container-fluid">';
+if ($message !== '') {
+    prnMsg(ira_h($message), (strpos($message, 'approved') !== false || strpos($message, 'rejected') !== false) ? 'success' : 'warn');
+}
+if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
+    $requestId = (int)$_GET['request_id'];
+    $headerResult = DB_query("SELECT * FROM inventoryrequestheader WHERE request_id=" . $requestId, $db);
+    $header = DB_fetch_array($headerResult);
+    if ($header) {
+        echo '<h3>Request ' . ira_h($header['request_no']) . '</h3>';
+        echo '<p><strong>Requested by:</strong> ' . ira_h($header['requested_by']) .
+            ' &nbsp; <strong>Department:</strong> ' . ira_h($header['department']) .
+            ' &nbsp; <strong>Store:</strong> ' . ira_h($header['store_code']) . '</p>';
+        echo '<p><strong>Purpose:</strong> ' . nl2br(ira_h($header['purpose'])) . '</p>';
+        echo '<table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Store / tank</th><th>Requested</th><th>Available snapshot</th><th>Planned issue</th><th>Purchase shortage</th></tr></thead><tbody>';
+        $lines = DB_query("SELECT itemcode, item_description, location_code, requested_qty, available_qty, issue_qty, purchase_qty
+            FROM inventoryrequestline WHERE request_id=" . $requestId . " ORDER BY line_no", $db);
+        while ($line = DB_fetch_array($lines)) {
+            echo '<tr><td>' . ira_h($line['itemcode']) . '</td><td>' . ira_h($line['item_description']) .
+                '</td><td>' . ira_h($line['location_code']) . '</td><td>' . ira_h($line['requested_qty']) . '</td><td>' . ira_h($line['available_qty']) .
+                '</td><td>' . ira_h($line['issue_qty']) . '</td><td>' . ira_h($line['purchase_qty']) . '</td></tr>';
+        }
+        echo '</tbody></table>';
+        if ($header['status'] === 'pending') {
+            echo '<form method="post" action="' . ira_h($_SERVER['PHP_SELF']) . '">';
+            echo '<input type="hidden" name="FormID" value="' . ira_h($_SESSION['FormID']) . '">';
+            echo '<input type="hidden" name="request_id" value="' . $requestId . '">';
+            echo '<button class="btn btn-success" type="submit" name="approve_request" value="1">Approve request</button> ';
+            echo '<input class="form-control" style="max-width:420px;display:inline-block" name="rejection_reason" placeholder="Reason for rejection (if rejecting)">';
+            echo '<button class="btn btn-danger" type="submit" name="reject_request" value="1">Reject request</button>';
+            echo '</form>';
+        }
+    } else {
+        prnMsg('Request not found.', 'warn');
+    }
+} else {
+    echo '<h3>Pending reagent / inventory requests</h3>';
+    echo '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Request</th><th>Date</th><th>Requested by</th><th>Department</th><th>Store</th><th>Required date</th><th>Purpose</th></tr></thead><tbody>';
+    $pending = DB_query("SELECT request_id, request_no, request_date, requested_by, department, store_code, required_date, purpose
+        FROM inventoryrequestheader WHERE status='pending' ORDER BY request_date ASC", $db);
+    while ($row = DB_fetch_array($pending)) {
+        echo '<tr><td><a href="' . ira_h($_SERVER['PHP_SELF']) . '?request_id=' . (int)$row['request_id'] . '">' . ira_h($row['request_no']) .
+            '</a></td><td>' . ira_h($row['request_date']) . '</td><td>' . ira_h($row['requested_by']) .
+            '</td><td>' . ira_h($row['department']) . '</td><td>' . ira_h($row['store_code']) .
+            '</td><td>' . ira_h($row['required_date']) . '</td><td>' . ira_h($row['purpose']) . '</td></tr>';
+    }
+    echo '</tbody></table></div>';
+}
+echo '</div>';
+include('includes/footer.inc');
+?>
