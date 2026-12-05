@@ -317,8 +317,8 @@ if ($selectedRequestId > 0) {
         echo '<input type="hidden" name="request_id" value="' . $selectedRequestId . '">';
         echo '<input type="hidden" name="submission_token" value="' . ais_h(bin2hex(random_bytes(32))) . '">';
         echo '<div class="table-responsive"><table class="table table-bordered table-striped"><thead><tr>
-            <th>Item</th><th>Description</th><th>Approved</th><th>Conversion</th>
-            <th>Already issued</th><th>Outstanding to issue</th><th>Store allocations</th>
+            <th>Item</th><th>Description</th><th>Approved request quantity</th><th>Conversion</th>
+            <th>Approved stock issue quantity</th><th>Already issued</th><th>Outstanding to issue</th><th>Store allocations</th>
             </tr></thead><tbody>';
         $lines = DB_query("SELECT l.*,sm.averagestock,
                 COALESCE(mainunit.descrip,l.unit_code) AS main_unit_name,
@@ -349,10 +349,13 @@ if ($selectedRequestId > 0) {
                     ': ' . number_format((float)$historyRow['issued_from_store'], 4);
             }
             echo '<tr><td>' . ais_h($line['itemcode']) . '</td><td>' . ais_h($line['item_description']) .
-                '</td><td>' . number_format((float)$line['issue_qty'], 4) . ' ' . ais_h($line['base_unit_name']) .
+                '</td><td>' . number_format((float)$line['approved_qty'], 4) . ' ' . ais_h($line['base_unit_name']) .
+                ( (float)$line['purchase_qty'] > 0 ? '<br><small>Purchase shortage: ' . number_format((float)$line['purchase_qty'], 4) . '</small>' : '' ) .
                 '</td><td>1 ' . ais_h($line['main_unit_name']) . ' = ' . number_format((float)$line['part_per_unit'], 4) .
                 ' ' . ais_h($line['base_unit_name']) . '<br><small>Requested: ' . number_format((float)$line['requested_qty'], 4) .
-                ' ' . ais_h($line['main_unit_name']) . '</small></td><td>' . number_format((float)$line['issued_qty'], 4) .
+                ' ' . ais_h($line['main_unit_name']) . '</small></td><td>' .
+                number_format((float)$line['issue_qty'], 4) . ' ' . ais_h($line['base_unit_name']) .
+                '</td><td>' . number_format((float)$line['issued_qty'], 4) .
                 ' ' . ais_h($line['base_unit_name']) .
                 (empty($issuedStoreHistory) ? '' : '<br><small>Previously issued: ' . implode('; ', $issuedStoreHistory) . '</small>') .
                 '</td><td><strong>' . number_format($outstanding, 4) .
