@@ -217,7 +217,7 @@ FUNCTION PDFoutput(){
         
     }
      
-    $pdf->OutputD($_SESSION['DatabaseName'].'_' ._('LedgerAccount').'_'.$_POST['Accountcode'].'_'. date('Y-m-d').'.pdf');
+    $pdf->OutputI($_SESSION['DatabaseName'].'_' ._('LedgerAccount').'_'.$_POST['Accountcode'].'_'. date('Y-m-d').'.pdf');
     $pdf->__destruct();
     
 }
