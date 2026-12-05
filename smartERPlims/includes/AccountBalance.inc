@@ -430,7 +430,7 @@ function DB_Profit_loss_Project()
 
                 SELECT child.Code, child.Dimension, child.parent
                 FROM `dimensions` child
-                INNER JOIN `projectdimensions` pd ON child.parent = pd.Code
+                INNER JOIN `ProjectDimensions` pd ON child.parent = pd.Code
             )
             SELECT " . _acctColumns() . "
             FROM (
