@@ -190,12 +190,12 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
         echo '<form method="post" action="' . ira_h($_SERVER['PHP_SELF']) . '">';
         echo '<input type="hidden" name="FormID" value="' . ira_h($_SESSION['FormID']) . '">';
         echo '<input type="hidden" name="request_id" value="' . $requestId . '">';
-        echo '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Requested quantity</th><th>Conversion to stock unit</th><th>Available across stores (stock units)</th><th>Planned issue (stock units)</th><th>Purchase shortage (stock units)</th></tr></thead><tbody>';
+        $quantityHeading = ($header['status'] === 'pending') ? 'Quantity to authorise (stock units)' : 'Authorised quantity (stock units)';
+        echo '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Requested quantity</th><th>Conversion to stock unit</th><th>' . $quantityHeading . '</th></tr></thead><tbody>';
         $lines = DB_query("SELECT l.line_id, l.itemcode, l.item_description, l.location_code, l.requested_qty,
                    l.requested_base_qty, l.unit_code, l.base_unit_code, l.part_per_unit,
                    COALESCE(mainunit.descrip, l.unit_code) AS main_unit_name,
-                   COALESCE(baseunit.descrip, mainunit.descrip, l.unit_code) AS base_unit_name,
-                   l.available_qty, l.issue_qty, l.purchase_qty
+                   COALESCE(baseunit.descrip, mainunit.descrip, l.unit_code) AS base_unit_name
             FROM inventoryrequestline l
             LEFT JOIN unit mainunit ON mainunit.code=l.unit_code
             LEFT JOIN unit baseunit ON baseunit.code=l.base_unit_code
