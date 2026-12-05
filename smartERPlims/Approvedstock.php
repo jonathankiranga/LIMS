@@ -133,6 +133,25 @@ if (isset($_POST['issue_request'])) {
                     $currency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_SESSION['CompanyRecord']['currencydefault'] : '';
                     $requester = $request['requested_by'];
                     $requesterName = $requester;
+                    $submissionToken = isset($_POST['submission_token']) ? strtolower(trim($_POST['submission_token'])) : '';
+                    if (!preg_match('/^[a-f0-9]{64}$/', $submissionToken)) {
+                        DB_Txn_Rollback($db);
+                        $message = 'Invalid issue submission token. Reload the request and try again.';
+                        $postingFailed = true;
+                    } else {
+                        DB_query("INSERT INTO inventoryrequestissuebatch
+                            (request_id,submission_token,issue_documentno,created_by,created_at)
+                            VALUES ($requestId,'" . ais_escape($submissionToken) . "','" .
+                            ais_escape($documentNo) . "','" . ais_escape($_SESSION['UserID']) . "',NOW())", $db);
+                        $duplicateSubmission = (mysqli_errno($db) === 1062);
+                        $postingFailed = DB_error_no($db) > 0;
+                        if ($postingFailed) {
+                            DB_Txn_Rollback($db);
+                            $message = $duplicateSubmission
+                                ? 'This exact issue submission has already been processed. Duplicate posting was blocked.'
+                                : 'The issue submission could not be registered. No stock was issued.';
+                        }
+                    }
                     $headerSql = "INSERT INTO salesheader
                         (documenttype,documentno,docdate,customercode,customername,yourreference,
                          locationcode,postinggroup,currencycode,salespersoncode,status,userid,period,
@@ -142,8 +161,10 @@ if (isset($_POST['issue_request'])) {
                          '" . ais_escape($request['request_no']) . "','',' ','" . ais_escape($currency) . "',
                          '','2','" . ais_escape($_SESSION['UserID']) . "','" . ais_escape($periodNo) . "',
                          '0','','','1')";
-                    DB_query($headerSql, $db);
-                    $postingFailed = DB_error_no($db) > 0;
+                    if (!$postingFailed) {
+                        DB_query($headerSql, $db);
+                        $postingFailed = DB_error_no($db) > 0;
+                    }
                     $issuedByLine = array();
 
                     if (!$postingFailed) {
@@ -292,6 +313,7 @@ if ($selectedRequestId > 0) {
         echo '<form method="post" action="' . ais_h($_SERVER['PHP_SELF']) . '?request_id=' . $selectedRequestId . '" id="issueRequestForm">';
         echo '<input type="hidden" name="FormID" value="' . ais_h($_SESSION['FormID']) . '">';
         echo '<input type="hidden" name="request_id" value="' . $selectedRequestId . '">';
+        echo '<input type="hidden" name="submission_token" value="' . ais_h(bin2hex(random_bytes(32))) . '">';
         echo '<div class="table-responsive"><table class="table table-bordered table-striped"><thead><tr>
             <th>Item</th><th>Description</th><th>Approved</th><th>Conversion</th>
             <th>Already issued</th><th>Outstanding to issue</th><th>Store allocations</th>
