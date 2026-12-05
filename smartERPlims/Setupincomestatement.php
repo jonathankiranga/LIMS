@@ -290,7 +290,7 @@ echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/m
      echo '<div class="table-responsive" style="height:10cm; overflow:auto"><table class="table table-bordered"><thead><tr><th>ACCOUNT NO</th><th>ACCOUNT NAME</th><th>STATEMENT</th><th>FORMULA</th><th>TYPE</th></tr></thead><tbody>';
      $statementLabels = array(0 => 'Balance Sheet', 1 => 'Profit and Loss');
      $accountTypeLabels = array(0 => 'Posting', 1 => 'Heading', 2 => 'Total', 3 => 'Begin-Total', 4 => 'End-Total', 5 => 'Posting (included in totals)');
-     $results = DB_AccountBalance();
+     $results = DB_query("SELECT accno, ReportCode, accdesc, balance_income, ReportStyle, Calculation FROM acct ORDER BY ReportCode", $db);
      while ($row = DB_fetch_array($results)) {
          $accno = htmlspecialchars(trim($row['accno']), ENT_QUOTES, 'UTF-8');
          $reportCode = htmlspecialchars(trim($row['ReportCode']), ENT_QUOTES, 'UTF-8');
