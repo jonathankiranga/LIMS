@@ -104,7 +104,7 @@ Function Showhtml(){
 echo '<Div class="centre">'.$AccountName.'</DIV>'
        . '<Div class="centre">'._('From :'). $_POST['fromdate']._(' To :'). $_POST['Todate'].'</DIV>'
        . '<table class="statement display" id="GL"><thead><tr>'
-       . '<th>Date</th><th>Doc No</th><th>Doc Type</th>'
+       . '<th>Date</th><th>GL Row</th><th>Journal No</th><th>Doc No</th><th>Doc Type</th>'
        . '<th>Narrative</th><th>Project</th><th>Debit</th>'
        . '<th>Credit</th><th>Balance</th></tr></thead><tbody>';
  
@@ -130,8 +130,10 @@ echo '<Div class="centre">'.$AccountName.'</DIV>'
                 }
                 
                echo '<tr><td>'. ConvertSQLDate($row['Docdate']) .'</td>';
-               echo '<td>'.$row['DocumentNo'] .'</td>';
-               echo '<td>'.$Doctypes[$row['DocumentType']] .'</td>';
+               echo '<td>'.(int)$row['rowid'].'</td>';
+               echo '<td>'.htmlspecialchars($row['journalno'], ENT_QUOTES, 'UTF-8').'</td>';
+               echo '<td>'.htmlspecialchars($row['DocumentNo'], ENT_QUOTES, 'UTF-8').'</td>';
+               echo '<td>'.htmlspecialchars(isset($Doctypes[$row['DocumentType']]) ? $Doctypes[$row['DocumentType']] : ('Type '.$row['DocumentType']), ENT_QUOTES, 'UTF-8').'</td>';
                echo '<td>'.$namecontanct.':'.$row['narration'].'</td>';
                echo '<td>'.$row['dimension2'].'</td>';
                echo '<td class="number">'.number_format($debit,2) .'</td>';
@@ -140,7 +142,7 @@ echo '<Div class="centre">'.$AccountName.'</DIV>'
                 
            }
        }
-       echo '</tbody><tfoot><th>Date</th><th>Doc No</th><th>Doc Type</th>'
+       echo '</tbody><tfoot><th>Date</th><th>GL Row</th><th>Journal No</th><th>Doc No</th><th>Doc Type</th>'
        . '<th>Narrative</th><th>Project</th><th>Debit</th>'
        . '<th>Credit</th><th>Balance</th></tfoot></table>';
        
