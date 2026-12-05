@@ -280,6 +280,27 @@ function DB_Balancesheet()
 }
 
 /**
+ * A customized Balance Sheet requires exactly one configured retained
+ * earnings posting account so current-year earnings have an unambiguous
+ * destination in the equity section.
+ */
+function DB_RetainedEarningsAccountConfigured()
+{
+    global $db;
+    $result = DB_query("SELECT COUNT(*) AS account_count
+                        FROM acct
+                        WHERE EquityRole = 'retained_earnings'
+                          AND balance_income = 0
+                          AND direct = 1
+                          AND ReportStyle IN (0, 5)", $db);
+    if (!$result) {
+        return false;
+    }
+    $row = DB_fetch_array($result);
+    return $row && (int)$row['account_count'] === 1;
+}
+
+/**
  * Calculate unclosed current-year and comparative net profit from all
  * directly-postable Profit & Loss accounts. Closing journals naturally
  * reduce this amount to zero when they have closed the P&L ledgers.
