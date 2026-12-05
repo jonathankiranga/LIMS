@@ -126,8 +126,9 @@ if (isset($_POST['issue_request'])) {
                     DB_Txn_Rollback($db);
                     $message = $validationError;
                 } else {
-                    $issueDate = date('Y-m-d');
-                    $periodNo = GetPeriod($issueDate, $db, true);
+                    $issueDisplayDate = date($_SESSION['DefaultDateFormat']);
+                    $issueDate = FormatDateForSQL($issueDisplayDate);
+                    $periodNo = GetPeriod($issueDisplayDate, $db, true);
                     $documentNo = GetNextTransNo(40, $db);
                     $journal = GetNextTransNo(0, $db);
                     $currency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_SESSION['CompanyRecord']['currencydefault'] : '';
