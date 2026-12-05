@@ -189,7 +189,7 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
         echo '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Requested quantity</th><th>Conversion to stock unit</th><th>Issuing store / tank allocation</th><th>Available (stock units)</th><th>Planned issue (stock units)</th><th>Purchase shortage (stock units)</th></tr></thead><tbody>';
         $lines = DB_query("SELECT l.line_id, l.itemcode, l.item_description, l.location_code, l.requested_qty,
                    l.requested_base_qty, l.unit_code, l.base_unit_code, l.part_per_unit,
-                   mainunit.descrip AS main_unit_name, baseunit.descrip AS base_unit_name,
+                   mainunit.descrip AS main_unit_name, COALESCE(baseunit.descrip, mainunit.descrip) AS base_unit_name,
                    l.available_qty, l.issue_qty, l.purchase_qty
             FROM inventoryrequestline l
             LEFT JOIN unit mainunit ON mainunit.code=l.unit_code
