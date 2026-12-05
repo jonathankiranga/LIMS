@@ -6,7 +6,7 @@ include('includes/AccountBalance.inc');
 
 $Title = _('Print Profit and loss By Project');
 $reportnames = array();
-$reportnames['Profit_loss']="INCOME STATEMENT BY PROJECT :".$_SESSION['Dimesion_two'][$_POST['DimensionTwo']];
+$reportnames['Profit_loss'] = 'INCOME STATEMENT BY PROJECT';
 
 if(isset($_POST['trailbalance'])){
     
@@ -73,7 +73,11 @@ Function Custom(){
     include('includes/PDFpandlheader.inc');
     
      $YPos = $firstrowpos;
-     $TradingAccountbyMonth = new TradingAccountByProjectForYear();
+     $TradingAccountbyMonth = null;
+    // The project-specific yearly trading class is not implemented. Use the
+    // existing project-filtered income-statement renderer rather than fataling.
+    original();
+    return;
    
      $FontSize = 11;
      $amount   = 0;
@@ -226,7 +230,8 @@ Function Customhtml(){
    
     $Result=DB_query("Select min(B.`start_date`),max(B.End_date)  from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates=DB_fetch_row($Result);  
-     $headerName = 'Trading Profit and Loss for Project '.$_SESSION['Dimesion_two'][$ProjectSelected];
+     $projectName = isset($_SESSION['Dimesion_two'][$ProjectSelected]) ? $_SESSION['Dimesion_two'][$ProjectSelected] : $ProjectSelected;
+     $headerName = 'Income Statement for Project '.$projectName;
   
      include('includes/header.inc');
  
@@ -235,7 +240,9 @@ Function Customhtml(){
         . '<div class="container"><table class="table table-striped table-bordered" id="GL"><tr>'
        . '<th>Code</th><th>ACCOUNT</th><th>Current Year</th><th>Last Year</th></tr><tr>'
        . '<td></td><td></td><td class="number">AMOUNT</td><td class="number">AMOUNT</td></tr>';
-       $TradingAccountbyMonth = new TradingAccountByProjectForYear();
+       $TradingAccountbyMonth = null;
+       originalhtml();
+       return;
    
        $amount   = 0; $lastYear = 0;
             
@@ -282,7 +289,8 @@ function originalhtml(){
      $YearPeriod = $_POST['Financial_Periods'];
      $ProjectSelected = $_POST['DimensionTwo'];
    
-    $headerName = 'Income Statement for Project '.$_SESSION['Dimesion_two'][$ProjectSelected];
+    $projectName = isset($_SESSION['Dimesion_two'][$ProjectSelected]) ? $_SESSION['Dimesion_two'][$ProjectSelected] : $ProjectSelected;
+    $headerName = 'Income Statement for Project '.$projectName;
     $Result=DB_query("Select min(B.`start_date`),max(B.End_date) from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
     $finacialdates = DB_fetch_row($Result);  
     
