@@ -60,7 +60,7 @@
     $LeftOvers = $pdf->addTextWrap(500, $YPos,80,$FontSize,number_format($age4),'right');
     $LeftOvers = $pdf->addTextWrap(600, $YPos,80,$FontSize,number_format($age5),'right');
 
-    $pdf->OutputD($_SESSION['DatabaseName'].'_' ._('CustAgeing').'_'.$_POST['date'].'.pdf');
+    $pdf->OutputI($_SESSION['DatabaseName'].'_' ._('CustAgeing').'_'.$_POST['date'].'.pdf');
     $pdf->__destruct();
         
 
