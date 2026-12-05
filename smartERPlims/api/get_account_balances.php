@@ -9,15 +9,16 @@ if (!$db) {
   exit;
 }
 
-$periodNo = isset($_GET['period_no']) ? (int)$_GET['period_no'] : 0;
-if ($periodNo <= 0) {
+$periodNoProvided = isset($_GET['period_no']) && $_GET['period_no'] !== '';
+$periodNo = $periodNoProvided ? (int)$_GET['period_no'] : null;
+if (!$periodNoProvided) {
   $r = mysqli_query($db, "SELECT MAX(periodno) AS maxp FROM financialperiods WHERE start_date <= CURDATE()");
-  $row = mysqli_fetch_assoc($r);
-  $periodNo = (int)($row['maxp'] ?? 0);
-  if ($periodNo <= 0) {
+  $row = $r ? mysqli_fetch_assoc($r) : null;
+  $periodNo = ($row && $row['maxp'] !== null) ? (int)$row['maxp'] : null;
+  if ($periodNo === null) {
     $r = mysqli_query($db, "SELECT MAX(periodno) AS maxp FROM financialperiods");
-    $row = mysqli_fetch_assoc($r);
-    $periodNo = (int)($row['maxp'] ?? 0);
+    $row = $r ? mysqli_fetch_assoc($r) : null;
+    $periodNo = ($row && $row['maxp'] !== null) ? (int)$row['maxp'] : 0;
   }
 }
 

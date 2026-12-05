@@ -34,10 +34,6 @@ function _getPeriodDates($yearPeriod, &$error = '')
     $error = '';
     $yearPeriod = (int)$yearPeriod;
 
-    if ($yearPeriod < 0) {
-        $error = 'The selected financial period number is invalid.';
-        return false;
-    }
 
     // Resolve the selected period independently of the preceding year.
     // A first financial year is valid even when no comparative year exists.
@@ -297,8 +293,7 @@ function DB_AccountBalance_withfilter($filter = '')
                        $glColumns
                 FROM acct
                 WHERE accdesc LIKE '%$escapedFilter%'
-                " . _acctGroupOrder() . "
-            ) AS acct_data
+                " . _acctGroupOrder() . "            ) AS acct_data
             ORDER BY ReportCode";
 
     return DB_query($sql, $db);
@@ -375,7 +370,7 @@ function DB_RetainedEarningsProfit($yearPeriod)
     global $YearPeriod;
 
     $YearPeriod = (int)$yearPeriod;
-    if ($YearPeriod < 0 || !isset($_POST['Financial_Periods'])) {
+    if (!isset($_POST['Financial_Periods'])) {
         return false;
     }
 
@@ -423,7 +418,7 @@ function DB_YearEndReconciliation($yearPeriod, &$error = '')
     $yearPeriod = (int)$yearPeriod;
     $dateError = '';
     $dates = _getPeriodDates($yearPeriod, $dateError);
-    if ($yearPeriod < 0 || !$dates || empty($dates['cur_start']) || empty($dates['cur_end'])) {
+    if (!$dates || empty($dates['cur_start']) || empty($dates['cur_end'])) {
         $error = $dateError !== '' ? $dateError : 'The selected financial year dates could not be determined.';
         return false;
     }
@@ -519,10 +514,6 @@ function DB_BuildYearEndClosingEntries($yearPeriod, &$error = '')
 
     $error = '';
     $yearPeriod = (int)$yearPeriod;
-    if ($yearPeriod < 0) {
-        $error = 'A valid financial year is required.';
-        return false;
-    }
 
     $dates = _getPeriodDates($yearPeriod);
     if (!$dates || empty($dates['cur_start']) || empty($dates['cur_end'])) {
@@ -597,8 +588,7 @@ function DB_BuildYearEndClosingEntries($yearPeriod, &$error = '')
                 'acctype' => 'GL',
                 'itemcode' => '',
                 'amount' => abs($netDebit)
-            );
-        } else {
+            );        } else {
             // Credit-balance nominal account: debit the nominal account,
             // credit Retained Earnings.
             $entries[] = array(
@@ -897,8 +887,7 @@ function DB_FixedAssets()
                          THEN ft.transdate END)                              AS transdate,
                 SUM(CASE WHEN ft.fixedassettranstype = 'cost'
                           AND ft.transdate <= '$processDate'
-                         THEN ft.amount ELSE 0 END)                          AS costtotal,
-                SUM(CASE WHEN ft.fixedassettranstype = 'depn'
+                         THEN ft.amount ELSE 0 END)                          AS costtotal,                SUM(CASE WHEN ft.fixedassettranstype = 'depn'
                           AND ft.transdate <= '$processDate'
                          THEN ft.amount ELSE 0 END)                          AS depnbfwd,
                 fa.depntype,
