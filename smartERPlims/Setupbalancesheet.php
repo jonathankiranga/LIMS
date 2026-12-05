@@ -388,6 +388,7 @@ echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/m
     $AccountType[2]="Total";
     $AccountType[3]="Begin-Total";
     $AccountType[4]="End-Total";
+    $AccountType[5]="Posting (included in totals)";
 
 $REsults = DB_AccountBalance();
 while($rows=DB_fetch_array($REsults)){

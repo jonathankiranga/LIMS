@@ -93,6 +93,7 @@ Function Custom(){
      
        $amount = $TradingAccountbyMonth->Get_last($rowspl);  
        $Diplay_Last =($amount==0)?'': number_format(abs($amount),0);
+       if (($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5) && abs((float)$AMOUNT) < 0.00001 && abs((float)$amount) < 0.00001) { continue; }
    
        switch ($rowspl['ReportStyle']) {
            case 0:
@@ -105,7 +106,7 @@ Function Custom(){
                break;
        }
        
-       if($rowspl['ReportStyle']==0 || 
+       if($rowspl['ReportStyle']==0 || $rowspl['ReportStyle']==5 ||
           $rowspl['ReportStyle']==2 || 
                $rowspl['ReportStyle']==4 ){
              
@@ -180,6 +181,7 @@ function original(){
    while($rowspl = DB_fetch_array($ResultsX)){
        $amount = $Calc->Get($rowspl); 
        $lastYear = $Calc->Get_lastyear($rowspl);
+       if (($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5) && abs((float)$amount) < 0.00001 && abs((float)$lastYear) < 0.00001) { continue; }
          
        switch ($rowspl['ReportStyle']) {
            case 0:
@@ -251,6 +253,7 @@ Function Showhtml(){
     $YearDataArray = $TradingAccountbyMonth->CalYearlydata();
     foreach ($YearDataArray as $rowspl) {
        $AMOUNT = $TradingAccountbyMonth->Get($rowspl);
+       if (($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5) && abs((float)$AMOUNT) < 0.00001 && abs((float)(isset($rowspl['Amount_lastyear']) ? $rowspl['Amount_lastyear'] : 0)) < 0.00001) { continue; }
        $Diplay = ($AMOUNT==0)?'': number_format($AMOUNT,0) ;
 
        switch ($rowspl['ReportStyle']) {
@@ -262,7 +265,7 @@ Function Showhtml(){
                break;
        }
        
-       if($rowspl['ReportStyle']==0 || 
+       if($rowspl['ReportStyle']==0 || $rowspl['ReportStyle']==5 ||
           $rowspl['ReportStyle']==2 || 
           $rowspl['ReportStyle']==4 ){
              

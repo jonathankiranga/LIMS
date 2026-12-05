@@ -304,6 +304,13 @@ function DB_Profit_loss()
                        " . _buildGLColumns($dates) . "
                 FROM acct
                 WHERE balance_income = 1
+                  AND EXISTS (
+                      SELECT 1
+                      FROM accountsetup setup
+                      WHERE acct.ReportCode BETWEEN setup.salesfrom AND setup.salesto
+                         OR acct.ReportCode BETWEEN setup.purchasesfrom AND setup.purchasesto
+                         OR acct.ReportCode BETWEEN setup.expensefrom AND setup.expenseto
+                  )
                 " . _acctGroupOrder() . "
             ) AS acct_data
             ORDER BY ReportCode";

@@ -145,7 +145,7 @@ class TradingAccountbyMonth
 
     function AddTotals($account)
     {
-        $_SESSION['chart_table']['Amount'] += $_SESSION['chart_table']['Calc'][$account];
+        $_SESSION['chart_table']['Amount'] += isset($_SESSION['chart_table']['Calc'][$account]) ? (float)$_SESSION['chart_table']['Calc'][$account] : 0;
         return $_SESSION['chart_table']['Amount'];
     }
 
@@ -456,7 +456,7 @@ class TradingAccountForYear
             $_SESSION['chart_table_Last']['begintotal']    = 0;
         }
 
-        if (($rows['ReportStyle'] == 0) && ($_SESSION['chart_table_Last']['starttotaling'] == true)) {
+        if (($rows['ReportStyle'] == 0 || $rows['ReportStyle'] == 5) && ($_SESSION['chart_table_Last']['starttotaling'] == true)) {
             $_SESSION['chart_table_Last']['begintotal'] += (isset($rows['Amount_lastyear']) ? (float)$rows['Amount_lastyear'] : 0);
         }
 
@@ -468,7 +468,7 @@ class TradingAccountForYear
             $this->Amount2_lastyear = isset($rows['Amount_lastyear']) ? (float)$rows['Amount_lastyear'] : 0;
         }
 
-        $this->savetotal_last($rows['ReportCode'], $this->Amount2);
+        $this->savetotal_last($rows['ReportCode'], $this->Amount2_lastyear);
 
         if ((isset($rows['Calculation']) && mb_strlen($rows['Calculation']) > 0) && ($rows['ReportStyle'] == 2)) {
             $this->Amount2_lastyear = $this->GetTotal_last($rows['Calculation']);
@@ -514,13 +514,13 @@ class TradingAccountForYear
 
     function AddTotals($account)
     {
-        $_SESSION['chart_table']['Amount'] += $_SESSION['chart_table']['Calc'][$account];
+        $_SESSION['chart_table']['Amount'] += isset($_SESSION['chart_table']['Calc'][$account]) ? (float)$_SESSION['chart_table']['Calc'][$account] : 0;
         return $_SESSION['chart_table']['Amount'];
     }
 
     function AddTotals_last($account)
     {
-        $_SESSION['chart_table_Last']['Amount'] += $_SESSION['chart_table_Last']['Calc'][$account];
+        $_SESSION['chart_table_Last']['Amount'] += isset($_SESSION['chart_table_Last']['Calc'][$account]) ? (float)$_SESSION['chart_table_Last']['Calc'][$account] : 0;
         return $_SESSION['chart_table_Last']['Amount'];
     }
 
@@ -1933,7 +1933,7 @@ class BalancesheetForYear
             $_SESSION['chart_table_Last']['begintotal']    = 0;
         }
 
-        if (($rows['ReportStyle'] == 0) && ($_SESSION['chart_table_Last']['starttotaling'] == true)) {
+        if (($rows['ReportStyle'] == 0 || $rows['ReportStyle'] == 5) && ($_SESSION['chart_table_Last']['starttotaling'] == true)) {
             $_SESSION['chart_table_Last']['begintotal'] += ($rows['Amount_lastyear']);
         }
 
@@ -1945,7 +1945,7 @@ class BalancesheetForYear
             $this->Amount2_lastyear = ($rows['Amount_lastyear']);
         }
 
-        $this->savetotal_last($rows['ReportCode'], $this->Amount2);
+        $this->savetotal_last($rows['ReportCode'], $this->Amount2_lastyear);
 
         if ((mb_strlen($rows['Calculation']) > 0) && ($rows['ReportStyle'] == 2)) {
             $this->Amount2_lastyear = $this->GetTotal_last($rows['Calculation']);
@@ -1993,13 +1993,13 @@ class BalancesheetForYear
 
     function AddTotals($account)
     {
-        $_SESSION['chart_table']['Amount'] += $_SESSION['chart_table']['Calc'][$account];
+        $_SESSION['chart_table']['Amount'] += isset($_SESSION['chart_table']['Calc'][$account]) ? (float)$_SESSION['chart_table']['Calc'][$account] : 0;
         return $_SESSION['chart_table']['Amount'];
     }
 
     function AddTotals_last($account)
     {
-        $_SESSION['chart_table_Last']['Amount'] += $_SESSION['chart_table_Last']['Calc'][$account];
+        $_SESSION['chart_table_Last']['Amount'] += isset($_SESSION['chart_table_Last']['Calc'][$account]) ? (float)$_SESSION['chart_table_Last']['Calc'][$account] : 0;
         return $_SESSION['chart_table_Last']['Amount'];
     }
     function savetotal($reportcode, $amount = 0)
@@ -2059,16 +2059,26 @@ class BalancesheetForYear
         $currentDates = _getPeriodDates($currentPeriod);
         $lastDates    = _getPeriodDates($lastPeriod);
 
-        if (!$currentDates || !$lastDates) {
+        if (!$currentDates) {
             return false;
         }
 
         $ccs = $currentDates['cur_start'];
         $cce = $currentDates['cur_end'];
-        $lls = $lastDates['cur_start'];
-        $lle = $lastDates['cur_end'];
+        $lls = ($lastDates && !empty($lastDates['cur_start'])) ? $lastDates['cur_start'] : null;
+        $lle = ($lastDates && !empty($lastDates['cur_end'])) ? $lastDates['cur_end'] : null;
 
-        // Use _buildGLColumns pattern but with explicit period boundaries
+        $lastDebit = $lle
+            ? "(SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
+               WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$lle')"
+            : "NULL";
+        $lastCredit = $lle
+            ? "(SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
+               WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$lle')"
+            : "NULL";
+
+        // Use configured Balance Sheet ranges and preserve the current year
+        // when a comparative financial period has not yet been configured.
         $glCols = "
             CASE acct.balance_income
                 WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
@@ -2085,17 +2095,13 @@ class BalancesheetForYear
             END AS credit,
 
             CASE acct.balance_income
-                WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$lle')
-                WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle')
+                WHEN 0 THEN $lastDebit
+                WHEN 1 THEN NULL
             END AS debit_Last,
 
             CASE acct.balance_income
-                WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$lle')
-                WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle')
+                WHEN 0 THEN $lastCredit
+                WHEN 1 THEN NULL
             END AS credit_Last";
 
         $sql = "SELECT ReportCode, accdesc, balance_income, ReportStyle,
