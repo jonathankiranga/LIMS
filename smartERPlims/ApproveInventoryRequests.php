@@ -37,7 +37,7 @@ if (isset($_POST['ajax_stock_balance'])) {
     $requestId = isset($_POST['request_id']) ? (int)$_POST['request_id'] : 0;
     $locationCode = isset($_POST['location_code']) ? trim((string)$_POST['location_code']) : '';
     if ($validForm && $lineId > 0 && $requestId > 0 && $locationCode !== '') {
-        $lineResult = DB_query("SELECT l.itemcode, l.requested_qty
+        $lineResult = DB_query("SELECT l.itemcode, l.requested_base_qty
             FROM inventoryrequestline l
             INNER JOIN inventoryrequestheader h ON h.request_id=l.request_id
             WHERE l.line_id=" . $lineId . "
@@ -47,7 +47,7 @@ if (isset($_POST['ajax_stock_balance'])) {
         $line = DB_fetch_array($lineResult);
         if ($line && ira_is_valid_allocation($line['itemcode'], $locationCode, $db)) {
             $available = ira_get_available_balance($line['itemcode'], $locationCode, $db);
-            $requested = (float)$line['requested_qty'];
+            $requested = (float)$line['requested_base_qty'];
             $issue = min($available, $requested);
             $shortage = max(0, $requested - $issue);
             $response = array(
@@ -114,7 +114,7 @@ if ((isset($_POST['approve_request']) || isset($_POST['reject_request'])) && (!i
             }
         } else {
             $allocations = (isset($_POST['allocation']) && is_array($_POST['allocation'])) ? $_POST['allocation'] : array();
-            $lines = DB_query("SELECT line_id, itemcode, requested_qty FROM inventoryrequestline
+            $lines = DB_query("SELECT line_id, itemcode, requested_base_qty FROM inventoryrequestline
                 WHERE request_id=" . $requestId . " ORDER BY line_no FOR UPDATE", $db);
             $failed = false;
             $allocationError = '';
@@ -186,12 +186,22 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
         echo '<form method="post" action="' . ira_h($_SERVER['PHP_SELF']) . '">';
         echo '<input type="hidden" name="FormID" value="' . ira_h($_SESSION['FormID']) . '">';
         echo '<input type="hidden" name="request_id" value="' . $requestId . '">';
-        echo '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Requested</th><th>Issuing store / tank allocation</th><th>Available snapshot</th><th>Planned issue</th><th>Purchase shortage</th></tr></thead><tbody>';
-        $lines = DB_query("SELECT line_id, itemcode, item_description, location_code, requested_qty, available_qty, issue_qty, purchase_qty
-            FROM inventoryrequestline WHERE request_id=" . $requestId . " ORDER BY line_no", $db);
+        echo '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Requested quantity</th><th>Conversion to stock unit</th><th>Issuing store / tank allocation</th><th>Available (stock units)</th><th>Planned issue (stock units)</th><th>Purchase shortage (stock units)</th></tr></thead><tbody>';
+        $lines = DB_query("SELECT l.line_id, l.itemcode, l.item_description, l.location_code, l.requested_qty,
+                   l.requested_base_qty, l.unit_code, l.base_unit_code, l.part_per_unit,
+                   mainunit.descrip AS main_unit_name, baseunit.descrip AS base_unit_name,
+                   l.available_qty, l.issue_qty, l.purchase_qty
+            FROM inventoryrequestline l
+            LEFT JOIN unit mainunit ON mainunit.code=l.unit_code
+            LEFT JOIN unit baseunit ON baseunit.code=l.base_unit_code
+            WHERE l.request_id=" . $requestId . " ORDER BY l.line_no", $db);
         while ($line = DB_fetch_array($lines)) {
             echo '<tr><td>' . ira_h($line['itemcode']) . '</td><td>' . ira_h($line['item_description']) .
-                '</td><td>' . ira_h($line['requested_qty']) . '</td><td>';
+                '</td><td>' . ira_h($line['requested_qty']) . ' ' . ira_h($line['main_unit_name']) .
+                '</td><td>1 ' . ira_h($line['main_unit_name']) . ' = ' .
+                ira_h($line['part_per_unit']) . ' ' . ira_h($line['base_unit_name']) .
+                '<br><small>Total: ' . ira_h($line['requested_base_qty']) . ' ' .
+                ira_h($line['base_unit_name']) . '</small></td><td>';
             if ($header['status'] === 'pending') {
                 echo '<select class="form-control allocation-location" name="allocation[' . (int)$line['line_id'] . ']" data-line-id="' . (int)$line['line_id'] . '"><option value="">Select issuing location</option>';
                 $tankCheck = DB_query("SELECT COUNT(*) FROM productionunit WHERE itemcode='" . ira_escape($line['itemcode']) . "'", $db);
