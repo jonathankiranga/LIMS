@@ -1719,12 +1719,12 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
         exit;
     }
     require_once $autoload;
-    if (!class_exists('PhpOffice\\PhpSpreadsheet\\Spreadsheet')) {
+    if (!class_exists('PhpOffice\PhpSpreadsheet\Spreadsheet')) {
         echo json_encode(array('error' => 'Excel export unavailable: PhpSpreadsheet is not installed'));
         exit;
     }
 
-    $spreadsheet = new \\PhpOffice\\PhpSpreadsheet\\Spreadsheet();
+    $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
     $sheet = $spreadsheet->getActiveSheet();
     $sheet->setTitle('Communications');
     $headers = array(
@@ -1738,7 +1738,7 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
         'Logged By', 'Attachments (JSON)', 'Metadata (JSON)'
     );
     foreach ($headers as $column => $heading) {
-        $cell = \\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($column + 1) . '1';
+        $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column + 1) . '1';
         $sheet->setCellValue($cell, $heading);
     }
     $rowNumber = 2;
@@ -1756,23 +1756,23 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
             $row['attachments'], $row['metadata']
         );
         foreach ($values as $column => $value) {
-            $cell = \\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($column + 1) . $rowNumber;
+            $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column + 1) . $rowNumber;
             $textValue = ($value === null) ? '' : (string)$value;
-            if ($textValue !== '' && preg_match('/^[=+@\\-]/', $textValue)) {
+            if ($textValue !== '' && preg_match('/^[=+@\-]/', $textValue)) {
                 $textValue = "'" . $textValue;
             }
-            $sheet->setCellValueExplicit($cell, $textValue, \\PhpOffice\\PhpSpreadsheet\\Cell\\DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit($cell, $textValue, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         }
         $rowNumber++;
     }
     $lastRow = max(1, $rowNumber - 1);
-    $lastColumn = \\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex(count($headers));
+    $lastColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
     $sheet->getStyle('A1:' . $lastColumn . '1')->getFont()->setBold(true);
     $sheet->getStyle('A1:' . $lastColumn . '1')->getAlignment()->setWrapText(true);
     $sheet->freezePane('A2');
     $sheet->setAutoFilter('A1:' . $lastColumn . $lastRow);
     foreach (range(1, count($headers)) as $column) {
-        $sheet->getColumnDimension(\\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($column))->setAutoSize(true);
+        $sheet->getColumnDimension(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column))->setAutoSize(true);
     }
     $sheet->getColumnDimension('F')->setWidth(60);
     $sheet->getColumnDimension('AD')->setWidth(45);
@@ -1782,7 +1782,7 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('Cache-Control: max-age=0');
-    $writer = new \\PhpOffice\\PhpSpreadsheet\\Writer\\Xlsx($spreadsheet);
+    $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
     $writer->save('php://output');
     exit;
 }
