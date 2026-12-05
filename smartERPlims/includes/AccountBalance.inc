@@ -293,7 +293,7 @@ function DB_RetainedEarningsProfit($yearPeriod)
 
     $dates = _getPeriodDates((int)$yearPeriod);
     if (!$dates) {
-        return array('current' => 0, 'last' => 0);
+        return false;
     }
 
     $calculate = function ($startDate, $endDate) use ($db) {
@@ -317,16 +317,24 @@ function DB_RetainedEarningsProfit($yearPeriod)
 
         $result = DB_query($sql, $db);
         if (!$result) {
-            return 0;
+            return false;
         }
         $row = DB_fetch_array($result);
         return $row ? (float)$row['net_income'] : 0;
     };
 
-    return array(
-        'current' => $calculate($dates['cur_start'], $dates['cur_end']),
-        'last' => $calculate($dates['last_start'], $dates['last_end'])
-    );
+    $currentProfit = $calculate($dates['cur_start'], $dates['cur_end']);
+    if ($currentProfit === false) {
+        return false;
+    }
+    $lastProfit = (!empty($dates['last_start']) && !empty($dates['last_end']))
+        ? $calculate($dates['last_start'], $dates['last_end'])
+        : 0;
+    if ($lastProfit === false) {
+        return false;
+    }
+
+    return array('current' => $currentProfit, 'last' => $lastProfit);
 }
 
 // ---------------------------------------------------------------------------
