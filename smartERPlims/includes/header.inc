@@ -1,4 +1,6 @@
 <?php
+     $Title = isset($Title) ? $Title : '';
+     $Lang = isset($Lang) ? $Lang : (isset($_SESSION['Lang']) ? $_SESSION['Lang'] : '');
      if (!isset($RootPath)){
                 $RootPath = dirname(htmlspecialchars($_SERVER['PHP_SELF']));
                 if ($RootPath == '/' OR $RootPath == "\\") {
