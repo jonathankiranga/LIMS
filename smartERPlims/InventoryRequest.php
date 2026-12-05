@@ -196,6 +196,7 @@ echo '<script>
                 return;
             }
         }
+        updateConversion(row, null);
     }
 
     function updateConversion(row, option) {
