@@ -340,6 +340,145 @@ function DB_RetainedEarningsProfit($yearPeriod)
     );
 }
 
+
+/**
+ * Build a year-end journal that clears the configured nominal ledger accounts
+ * to the configured Retained Earnings account.
+ *
+ * Stock asset accounts are deliberately excluded: opening and closing stock
+ * are incorporated by TradingAccountForYear, while Stock Variance accounts
+ * are included through the configured expense range. The journal is allowed
+ * only when the nominal-ledger net result reconciles exactly to that report.
+ *
+ * @return array|bool Closing rows, or FALSE with $error populated.
+ */
+function DB_BuildYearEndClosingEntries($yearPeriod, &$error = '')
+{
+    global $db, $YearPeriod;
+
+    $error = '';
+    $yearPeriod = (int)$yearPeriod;
+    if ($yearPeriod <= 0) {
+        $error = 'A valid financial year is required.';
+        return false;
+    }
+
+    $dates = _getPeriodDates($yearPeriod);
+    if (!$dates || empty($dates['cur_start']) || empty($dates['cur_end'])) {
+        $error = 'The financial year dates could not be determined.';
+        return false;
+    }
+
+    if (!DB_RetainedEarningsAccountConfigured()) {
+        $error = 'Configure exactly one directly-postable Retained Earnings account in Balance Sheet Setup before closing the year.';
+        return false;
+    }
+
+    $retainedResult = DB_query("SELECT accno, accdesc FROM acct
+                                WHERE EquityRole = 'retained_earnings'
+                                  AND balance_income = 0
+                                  AND direct = 1
+                                  AND ReportStyle IN (0, 5)", $db);
+    $retained = $retainedResult ? DB_fetch_array($retainedResult) : false;
+    if (!$retained) {
+        $error = 'The configured Retained Earnings account could not be loaded.';
+        return false;
+    }
+
+    $start = mysqli_real_escape_string($db, $dates['cur_start']);
+    $end = mysqli_real_escape_string($db, $dates['cur_end']);
+    $retainedAccount = trim($retained['accno']);
+
+    $sql = "SELECT a.accno, a.accdesc,
+                   COALESCE(SUM(CASE WHEN gl.accountcode = a.accno
+                                     THEN gl.amount * COALESCE(gl.ExchangeRate, 1) ELSE 0 END), 0) AS debit_total,
+                   COALESCE(SUM(CASE WHEN gl.balaccountcode = a.accno
+                                     THEN gl.amount * COALESCE(gl.ExchangeRate, 1) ELSE 0 END), 0) AS credit_total
+            FROM acct a
+            LEFT JOIN generalledger gl
+                   ON (gl.accountcode = a.accno OR gl.balaccountcode = a.accno)
+                  AND gl.Docdate BETWEEN '$start' AND '$end'
+            WHERE a.balance_income = 1
+              AND a.direct = 1
+              AND EXISTS (
+                  SELECT 1 FROM accountsetup s
+                  WHERE a.ReportCode BETWEEN s.salesfrom AND s.salesto
+                     OR a.ReportCode BETWEEN s.purchasesfrom AND s.purchaseto
+                     OR a.ReportCode BETWEEN s.expensefrom AND s.expenseto
+              )
+            GROUP BY a.accno, a.accdesc
+            ORDER BY a.accno";
+    $result = DB_query($sql, $db);
+    if (!$result) {
+        $error = 'The nominal ledger balances could not be read for year-end reconciliation.';
+        return false;
+    }
+
+    $entries = array();
+    $nominalProfit = 0.0;
+    while ($row = DB_fetch_array($result)) {
+        $debit = (float)$row['debit_total'];
+        $credit = (float)$row['credit_total'];
+        $netDebit = $debit - $credit;
+        $nominalProfit -= $netDebit;
+
+        if (abs($netDebit) < 0.005) {
+            continue;
+        }
+
+        if ($netDebit > 0) {
+            // Debit-balance nominal account: debit Retained Earnings,
+            // credit the nominal account to clear its balance.
+            $entries[] = array(
+                'account' => $retainedAccount,
+                'balaccount' => $row['accno'],
+                'acctype' => 'GL',
+                'itemcode' => '',
+                'amount' => abs($netDebit)
+            );
+        } else {
+            // Credit-balance nominal account: debit the nominal account,
+            // credit Retained Earnings.
+            $entries[] = array(
+                'account' => $row['accno'],
+                'balaccount' => $retainedAccount,
+                'acctype' => 'GL',
+                'itemcode' => '',
+                'amount' => abs($netDebit)
+            );
+        }
+    }
+
+    // The same calculator used by the Trading Account is the authority for
+    // annual profit, including opening stock, closing stock and expenses.
+    $YearPeriod = $yearPeriod;
+    $_POST['Financial_Periods'] = $yearPeriod;
+    $profit = DB_RetainedEarningsProfit($yearPeriod);
+    if ($profit === false || !isset($profit['current'])) {
+        $error = 'The Trading Account could not calculate a complete annual result. Check the configured sales, stock, purchases and expense ranges.';
+        return false;
+    }
+
+    $calculatedProfit = (float)$profit['current'];
+    if (abs($nominalProfit - $calculatedProfit) > 0.01) {
+        $error = 'Year-end close blocked: nominal ledger balances (' .
+                 number_format($nominalProfit, 2) .
+                 ') do not reconcile to Trading Account profit (' .
+                 number_format($calculatedProfit, 2) .
+                 '). Review stock variance postings and the Income Statement account ranges.';
+        return false;
+    }
+
+    return array(
+        'entries' => $entries,
+        'profit' => $calculatedProfit,
+        'nominal_profit' => $nominalProfit,
+        'start_date' => $dates['cur_start'],
+        'end_date' => $dates['cur_end'],
+        'retained_account' => $retainedAccount
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Profit & Loss  (balance_income = 1 only)
 // ---------------------------------------------------------------------------
