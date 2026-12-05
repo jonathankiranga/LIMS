@@ -206,13 +206,14 @@ if (isset($_POST['issue_request'])) {
 
                     if (!$postingFailed) {
                         foreach ($issuedByLine as $lineId => $qtyIssued) {
+                            $line = $requestLines[$lineId];
+                            $newIssuedQty = (float)$line['issued_qty'] + (float)$qtyIssued;
+                            $lineStatus = ($newIssuedQty >= (float)$line['issue_qty'] - 0.000001)
+                                ? (((float)$line['purchase_qty'] > 0) ? 'partially_fulfilled' : 'fulfilled')
+                                : 'partially_fulfilled';
                             DB_query("UPDATE inventoryrequestline
                                 SET issued_qty=issued_qty+" . (float)$qtyIssued . ",
-                                    fulfilment_status=CASE
-                                        WHEN issued_qty+" . (float)$qtyIssued . " >= issue_qty-0.000001
-                                            THEN IF(purchase_qty>0,'partially_fulfilled','fulfilled')
-                                        ELSE 'partially_fulfilled'
-                                    END
+                                    fulfilment_status='" . $lineStatus . "'
                                 WHERE line_id=" . (int)$lineId . "
                                   AND request_id=$requestId
                                   AND issued_qty+" . (float)$qtyIssued . " <= issue_qty+0.000001", $db);
