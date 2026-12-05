@@ -72,28 +72,32 @@ function _buildGLColumns($dates)
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY)
+                           AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS debit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY)
+                           AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS credit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY)
+                           AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS debit_Last,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY)
+                           AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS credit_Last";
 }
 
@@ -209,28 +213,32 @@ function DB_AccountBalance_withfilter($filter = '')
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.accountcode = acct.accno AND gl.Docdate < '$ce')
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY)
+                                    AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS debit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
             WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY))
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$cs' AND gl.Docdate < DATE_ADD('$ce', INTERVAL 1 DAY)
+                                    AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS credit,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
+                         WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY)
+                                    AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS debit_Last,
 
         CASE acct.balance_income
             WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                          WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$cs')
             ELSE         (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY))
+                         WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ls' AND gl.Docdate < DATE_ADD('$le', INTERVAL 1 DAY)
+                                    AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
         END AS credit_Last";
 
     $sql = "SELECT " . _acctColumns() . "
@@ -398,6 +406,7 @@ function DB_BuildYearEndClosingEntries($yearPeriod, &$error = '')
             LEFT JOIN generalledger gl
                    ON (gl.accountcode = a.accno OR gl.balaccountcode = a.accno)
                   AND gl.Docdate >= '$start' AND gl.Docdate < DATE_ADD('$end', INTERVAL 1 DAY)
+                  AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%')
             WHERE a.balance_income = 1
               AND a.direct = 1
               AND EXISTS (
@@ -547,13 +556,15 @@ function DB_Profit_loss_by_month()
                     WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                                  WHERE gl.accountcode = acct.accno AND gl.period <= '$escapedPeriod')
                     WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                                 WHERE gl.accountcode = acct.accno AND gl.period = '$escapedPeriod')
+                                 WHERE gl.accountcode = acct.accno AND gl.period = '$escapedPeriod'
+                                          AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
                 END AS debit,
                 CASE acct.balance_income
                     WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                                  WHERE gl.balaccountcode = acct.accno AND gl.period <= '$escapedPeriod')
                     WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                                 WHERE gl.balaccountcode = acct.accno AND gl.period = '$escapedPeriod')
+                                 WHERE gl.balaccountcode = acct.accno AND gl.period = '$escapedPeriod'
+                                          AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%'))
                 END AS credit,
                 NULL AS debit_Last,
                 NULL AS credit_Last,
