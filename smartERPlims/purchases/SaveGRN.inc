@@ -159,7 +159,7 @@ if (count($grnValidationErrors) > 0) {
                 $entryNo, $qty, $qty, $qty, $qty, $qty, $location, $journal,
                 $PeriodNo, $INVOICENO, $salesoderno, $entryNo);
 
-            $results = PostStockRegister($qty, $entryNo, $journal, $PeriodNo, $INVOICENO);
+            $results = PostStockRegister($qty, $entryNo, $journal, $PeriodNo, $INVOICENO, $location);
         }
 
         foreach ($sql as $query) {
