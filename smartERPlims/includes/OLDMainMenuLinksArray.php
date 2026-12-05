@@ -294,7 +294,6 @@ $MenuItems['Inventory']['Transactions']['Caption'] = array(_('Purchase Order'),
                                                            _('Goods Received Note'),
                                                            _('Store To DECANTER'),
                                                            _('Inventory store Transfer'),
-                                                           _('Issue Consumable Items'),
                                                            _('Approved Items Requests'),
                                                            _('Toll Blending Sales'));
 
@@ -302,7 +301,6 @@ $MenuItems['Inventory']['Transactions']['URL'] = array('/PurchaseOder.php?new=YE
                                                        '/PurchaseOrderList.php',
                                                        '/DecanterFromStock.php',
                                                        '/Stocktransfer.php',
-                                                       '/StockConsuptionIssues.php',
                                                        '/Approvedstock.php',
                                                        '/TollblendingIssues.php');
 
