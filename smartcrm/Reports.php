@@ -75,7 +75,7 @@ function loadCommunicationsReport() {
     var summary = document.getElementById('reportSummary');
     var body = document.getElementById('reportRows');
     summary.textContent = 'Loading communication records…';
-    body.innerHTML = '<tr><td colspan="26">Loading…</td></tr>';
+    body.innerHTML = '<tr><td colspan="33">Loading…</td></tr>';
     fetch('api.php?action=communicationsReport&' + reportParams().toString())
     .then(function(response) { return response.json(); })
     .then(function(result) {
@@ -83,7 +83,7 @@ function loadCommunicationsReport() {
         var rows = result.data || [];
         summary.textContent = (result.count || 0) + ' communication record(s) found.';
         if (!rows.length) {
-            body.innerHTML = '<tr><td colspan="26">No communication records found for the selected date range.</td></tr>';
+            body.innerHTML = '<tr><td colspan="33">No communication records found for the selected date range.</td></tr>';
             return;
         }
         body.innerHTML = rows.map(function(row) {
@@ -102,7 +102,7 @@ function loadCommunicationsReport() {
     })
     .catch(function(error) {
         summary.textContent = 'Unable to load report: ' + error.message;
-        body.innerHTML = '<tr><td colspan="26">The report could not be loaded.</td></tr>';
+        body.innerHTML = '<tr><td colspan="33">The report could not be loaded.</td></tr>';
     });
 }
 function exportCommunicationsExcel() {
