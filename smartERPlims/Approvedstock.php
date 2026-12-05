@@ -302,6 +302,9 @@ $requests = DB_query("SELECT h.request_id,h.request_no,h.request_date,h.requeste
     WHERE h.status IN ('approved','partially_fulfilled')
     GROUP BY h.request_id,h.request_no,h.request_date,h.requested_by,h.department,h.purpose,h.status
     HAVING outstanding_lines>0
+       AND SUM(CASE WHEN NOT EXISTS (
+            SELECT 1 FROM productionunit pu WHERE pu.itemcode=l.itemcode
+       ) THEN GREATEST(0,l.issue_qty-l.issued_qty) ELSE 0 END)>0
     ORDER BY h.request_date ASC", $db);
 echo '<div class="table-responsive"><table class="table table-bordered table-striped"><thead><tr>
     <th>Request</th><th>Date</th><th>Requester</th><th>Department</th><th>Purpose</th><th>Status</th><th>Action</th>
@@ -350,8 +353,12 @@ if ($selectedRequestId > 0) {
         $renderedLines = 0;
         while ($line = DB_fetch_array($lines)) {
             $lineId = (int)$line['line_id'];
+            // Tank-managed products are handled by their dedicated tank workflow,
+            // never by this store/FIFO issue screen.
+            if (ais_is_tank_item($line['itemcode'], $db)) {
+                continue;
+            }
             $outstanding = max(0, (float)$line['issue_qty'] - (float)$line['issued_qty']);
-            $tankItem = ais_is_tank_item($line['itemcode'], $db);
             $historyResult = DB_query("SELECT a.store_code, s.Storename, SUM(a.quantity_base) AS issued_from_store
                 FROM inventoryrequestissueallocation a
                 LEFT JOIN stores s ON s.code=a.store_code
@@ -374,29 +381,25 @@ if ($selectedRequestId > 0) {
                 (empty($issuedStoreHistory) ? '' : '<br><small>Previously issued: ' . implode('; ', $issuedStoreHistory) . '</small>') .
                 '</td><td><strong>' . number_format($outstanding, 4) .
                 ' ' . ais_h($line['base_unit_name']) . '</strong></td><td>';
-            if ($tankItem) {
-                echo '<span class="text-warning">Tank-managed item: not supported by store FIFO issue.</span>';
-            } else {
-                echo '<div class="allocation-list" data-line-id="' . $lineId . '" data-outstanding="' . ais_h($outstanding) . '">';
-                echo '<div class="allocation-row form-inline" style="margin-bottom:6px">';
-                echo '<select class="form-control allocation-store" name="allocations[' . $lineId . '][store][]"><option value="">Select store</option>';
-                foreach ($stores as $store) {
-                    $balance = ais_store_balance($line['itemcode'], $store['code'], $db);
-                    echo '<option value="' . ais_h($store['code']) . '" data-balance="' . ais_h($balance) . '">' .
-                        ais_h($store['Storename']) . ' (' . ais_h($store['code']) . ') — available ' .
-                        number_format($balance, 4) . '</option>';
-                }
-                echo '</select> <input type="number" min="0" step="0.0001" max="' . ais_h($outstanding) .
-                    '" class="form-control allocation-qty" name="allocations[' . $lineId . '][qty][]" placeholder="Base quantity" style="width:130px"> ';
-                echo '<span class="allocation-balance small"></span> <button type="button" class="btn btn-default btn-sm add-store">Add Store</button>';
-                echo '</div></div>';
+            echo '<div class="allocation-list" data-line-id="' . $lineId . '" data-outstanding="' . ais_h($outstanding) . '">';
+            echo '<div class="allocation-row form-inline" style="margin-bottom:6px">';
+            echo '<select class="form-control allocation-store" name="allocations[' . $lineId . '][store][]"><option value="">Select store</option>';
+            foreach ($stores as $store) {
+                $balance = ais_store_balance($line['itemcode'], $store['code'], $db);
+                echo '<option value="' . ais_h($store['code']) . '" data-balance="' . ais_h($balance) . '">' .
+                    ais_h($store['Storename']) . ' (' . ais_h($store['code']) . ') — available ' .
+                    number_format($balance, 4) . '</option>';
             }
+            echo '</select> <input type="number" min="0" step="0.0001" max="' . ais_h($outstanding) .
+                '" class="form-control allocation-qty" name="allocations[' . $lineId . '][qty][]" placeholder="Base quantity" style="width:130px"> ';
+            echo '<span class="allocation-balance small"></span> <button type="button" class="btn btn-default btn-sm add-store">Add Store</button>';
+            echo '</div></div>';
             echo '</td></tr>';
             $renderedLines++;
         }
         echo '</tbody></table></div>';
         if ($renderedLines > 0) {
-            echo '<p class="help-block">Enter quantities in the base stock unit. You may split one item across several stores. The total allocation for each item cannot exceed its approved outstanding quantity. Purchase shortages are not issuable. Batch depletion is store-scoped and expiry-first (FEFO), with receipt row order as the tie-breaker. Historical FIFO batches without a reliable store mapping are excluded from the available balances.</p>';
+            echo '<p class="help-block">Tank-managed items are excluded and must be handled through the dedicated tank workflow. Enter quantities in the base stock unit. You may split one item across several stores. The total allocation for each item cannot exceed its approved outstanding quantity. Purchase shortages are not issuable. Batch depletion is store-scoped and expiry-first (FEFO), with receipt row order as the tie-breaker. Historical FIFO batches without a reliable store mapping are excluded from the available balances.</p>';
             echo '<button type="submit" name="issue_request" value="1" class="btn btn-primary" onclick="return confirmIssueAllocations();">Post Stock Issue</button>';
         } else {
             echo '<p>There are no outstanding stock quantities to issue on this request.</p>';
