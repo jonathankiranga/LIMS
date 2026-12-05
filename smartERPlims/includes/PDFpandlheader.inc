@@ -21,8 +21,9 @@ if (!empty($company['telephone'])) {
 if (!empty($company['email'])) {
     $companyContact[] = $company['email'];
 }
-if (!empty($company['vat'])) {
-    $companyContact[] = _('VAT') . ': ' . $company['vat'];
+$vatNumber = isset($company['vat']) ? trim($company['vat']) : '';
+if ($vatNumber !== '' && $vatNumber !== '.' && $vatNumber !== '-') {
+    $companyContact[] = _('VAT') . ': ' . $vatNumber;
 }
 
 $rightEdge = $Page_Width - $Right_Margin;
