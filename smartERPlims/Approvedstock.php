@@ -286,28 +286,34 @@ $selectedRequestId = isset($_GET['request_id']) ? (int)$_GET['request_id'] :
     (isset($_POST['request_id']) ? (int)$_POST['request_id'] : 0);
 
 echo '<div class="container-fluid">';
-echo '<h3>Approved requests awaiting issue</h3>';
+
 $requests = DB_query("SELECT h.request_id,h.request_no,h.request_date,h.requested_by,h.department,h.purpose,h.status,
-    SUM(GREATEST(0,l.issue_qty-l.issued_qty)) AS outstanding_lines
+    SUM(GREATEST(0,COALESCE(l.issue_qty,0)-COALESCE(l.issued_qty,0))) AS outstanding_issue,
+    SUM(GREATEST(0,COALESCE(l.purchase_qty,0)-COALESCE(l.received_qty,0))) AS outstanding_purchase
     FROM inventoryrequestheader h
     JOIN inventoryrequestline l ON l.request_id=h.request_id
-    JOIN stockmaster sm ON sm.itemcode=l.itemcode
     WHERE h.status IN ('approved','partially_fulfilled')
     GROUP BY h.request_id,h.request_no,h.request_date,h.requested_by,h.department,h.purpose,h.status
-    HAVING outstanding_lines>0
-       AND SUM(CASE WHEN (COALESCE(sm.isstock_2,0)=1 OR COALESCE(sm.requireserial,0)=1)
-         AND COALESCE(sm.isstock_3,0)=0 AND COALESCE(sm.inactive,0)=0
-       THEN GREATEST(0,l.issue_qty-l.issued_qty) ELSE 0 END)>0
+    HAVING outstanding_issue>0 OR outstanding_purchase>0
     ORDER BY h.request_date ASC", $db);
+echo '<h3>Approved requests awaiting fulfilment</h3>';
 echo '<div class="table-responsive"><table class="table table-bordered table-striped"><thead><tr>
-    <th>Request</th><th>Date</th><th>Requester</th><th>Department</th><th>Purpose</th><th>Status</th><th>Action</th>
+    <th>Request</th><th>Date</th><th>Requester</th><th>Department</th><th>Purpose</th>
+    <th>Status</th><th>Stock to issue</th><th>Pending purchase</th><th>Action</th>
     </tr></thead><tbody>';
+$requestCount = 0;
 while ($requestRow = DB_fetch_array($requests)) {
+    $requestCount++;
     echo '<tr><td>' . ais_h($requestRow['request_no']) . '</td><td>' . ais_h($requestRow['request_date']) .
         '</td><td>' . ais_h($requestRow['requested_by']) . '</td><td>' . ais_h($requestRow['department']) .
         '</td><td>' . ais_h($requestRow['purpose']) . '</td><td>' . ais_h($requestRow['status']) .
+        '</td><td>' . number_format((float)$requestRow['outstanding_issue'], 4) .
+        '</td><td>' . number_format((float)$requestRow['outstanding_purchase'], 4) .
         '</td><td><a class="btn btn-primary btn-sm" href="' . ais_h($_SERVER['PHP_SELF']) .
-        '?request_id=' . (int)$requestRow['request_id'] . '">Select request</a></td></tr>';
+        '?request_id=' . (int)$requestRow['request_id'] . '">Open request</a></td></tr>';
+}
+if ($requestCount === 0) {
+    echo '<tr><td colspan="9">No approved requests have outstanding stock issue or pending purchase quantities.</td></tr>';
 }
 echo '</tbody></table></div>';
 
@@ -338,7 +344,7 @@ if ($selectedRequestId > 0) {
             LEFT JOIN unit mainunit ON mainunit.code=l.unit_code
             LEFT JOIN unit baseunit ON baseunit.code=l.base_unit_code
             WHERE l.request_id=$selectedRequestId
-              AND l.issue_qty>l.issued_qty+0.000001
+              AND COALESCE(l.issue_qty,0)>COALESCE(l.issued_qty,0)+0.000001
               AND (COALESCE(sm.isstock_2,0)=1 OR COALESCE(sm.requireserial,0)=1)
               AND COALESCE(sm.isstock_3,0)=0 AND COALESCE(sm.inactive,0)=0
             ORDER BY l.line_no", $db);
