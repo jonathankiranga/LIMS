@@ -30,7 +30,8 @@ $rightEdge = $Page_Width - $Right_Margin;
 $leftEdge = $Left_Margin;
 $companyY = $Page_Height - $Top_Margin - 12;
 
-// Company identity is printed as a text-only, left-aligned block.\n$textLeft = $leftEdge;
+// Company identity is printed as a text-only, left-aligned block.
+$textLeft = $leftEdge;
 
 $pdf->addTextWrap($textLeft, $companyY, $rightEdge - $textLeft - 82, 14, $companyName, 'left');
 $pdf->addTextWrap($rightEdge - 82, $companyY, 82, 8, _('Page') . ' ' . $PageNumber, 'right');
