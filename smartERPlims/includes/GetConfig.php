@@ -88,10 +88,18 @@ if(isset($ForceConfigReload) AND $ForceConfigReload==true OR !isset($_SESSION['C
                 auth
             FROM emailsettings";
 	$result=DB_query($sql, $db,'','',false,false);
-	if (DB_error_no($db)==0) {
-		/*test to ensure that the emailsettings table exists!!
-		 * if it doesn't exist then we are into an UpgradeDatabase scenario anyway
-		*/
+	// A valid emailsettings table may contain no row when SMTP is not configured.
+	// Initialise the session values and only read columns when a row exists.
+	$_SESSION['SMTPSettings'] = array(
+		'host' => '',
+		'port' => '',
+		'heloaddress' => '',
+		'username' => '',
+		'password' => '',
+		'timeout' => '',
+		'auth' => ''
+	);
+	if (DB_error_no($db)==0 && DB_num_rows($result)>0) {
 		$myrow=DB_fetch_array($result);
 		$_SESSION['SMTPSettings']['host']=$myrow['host'];
 		$_SESSION['SMTPSettings']['port']=$myrow['port'];
