@@ -47,7 +47,7 @@ if (isset($_POST['submit_request']) && (!isset($_POST['FormID']) || !hash_equals
             $seenItems[$code] = true;
             $itemResult = DB_query(
                 "SELECT sm.itemcode, sm.descrip, sm.units, sm.subunits, sm.partperunit,
-                        mainunit.descrip AS main_unit_name, baseunit.descrip AS base_unit_name
+                        mainunit.descrip AS main_unit_name, COALESCE(baseunit.descrip, mainunit.descrip) AS base_unit_name
                  FROM stockmaster sm
                  LEFT JOIN unit mainunit ON mainunit.code=sm.units
                  LEFT JOIN unit baseunit ON baseunit.code=sm.subunits
@@ -59,16 +59,21 @@ if (isset($_POST['submit_request']) && (!isset($_POST['FormID']) || !hash_equals
                 $message = 'One selected item is no longer active in the stock catalogue.';
                 break;
             }
+            $factor = ((float)$item['partperunit'] > 0 ? (float)$item['partperunit'] : 1);
+            if ($factor > 1 && trim((string)$item['subunits']) === '') {
+                $message = 'The stock item ' . $item['itemcode'] . ' has a pack conversion but no base stock unit configured. Correct its stock-unit setup before requesting it.';
+                break;
+            }
+            $baseUnitCode = (trim((string)$item['subunits']) !== '') ? $item['subunits'] : $item['units'];
+            $baseUnitName = (trim((string)$item['base_unit_name']) !== '') ? $item['base_unit_name'] : $item['main_unit_name'];
             $cleanLines[] = array(
                 'itemcode' => $item['itemcode'],
                 'description' => $item['descrip'],
                 'unit_code' => $item['units'],
-                'unit_name' => $item['main_unit_name'],
-                'base_unit_code' => $item['subunits'],
-                'base_unit_name' => $item['base_unit_name'],
-                'part_per_unit' => ((float)$item['partperunit'] > 0 ? (float)$item['partperunit'] : 1),
+                'base_unit_code' => $baseUnitCode,
+                'part_per_unit' => $factor,
                 'quantity' => $qty,
-                'base_quantity' => $qty * ((float)$item['partperunit'] > 0 ? (float)$item['partperunit'] : 1)
+                'base_quantity' => $qty * $factor
             );
         }
         if ($message === '' && count($cleanLines) === 0) {
