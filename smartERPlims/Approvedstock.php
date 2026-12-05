@@ -233,6 +233,7 @@ if (isset($_POST['issue_request'])) {
                                 : 'partially_fulfilled';
                             DB_query("UPDATE inventoryrequestline
                                 SET issued_qty=issued_qty+" . (float)$qtyIssued . ",
+                                    issue_documentno='" . ais_escape($documentNo) . "',
                                     fulfilment_status='" . $lineStatus . "'
                                 WHERE line_id=" . (int)$lineId . "
                                   AND request_id=$requestId
