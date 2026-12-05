@@ -190,7 +190,8 @@ function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumen
                      WHERE  PLi.entryno = $key
                  )
                  AND SM.isstock =2 ) AS Totunits,
-                PurchaseLine.QuantityToReceive
+                PurchaseLine.QuantityToReceive,
+                PurchaseHeader.locationcode
             FROM `purchaseheader`
             JOIN `purchaseline` ON PurchaseLine.documentno = PurchaseHeader.documentno AND PurchaseLine.documenttype=18
             JOIN currencies   ON currencies.currabrev    = PurchaseHeader.currencycode
