@@ -159,7 +159,7 @@ function GetStockRegister()
  * @param string $journal
  * @param string $PeriodNo
  */
-function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumentNo = null)
+function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumentNo = null, $storeCodeOverride = null)
 {
     global $db;
 
@@ -208,7 +208,7 @@ function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumen
     }
 
     $GRN            = mysqli_real_escape_string($db, ($receiptDocumentNo !== null) ? trim($receiptDocumentNo) : trim($rows[0]));
-    $storeCode      = mysqli_real_escape_string($db, trim((string)$rows[12]));
+    $storeCode      = mysqli_real_escape_string($db, ($storeCodeOverride !== null && trim((string)$storeCodeOverride) !== '') ? trim((string)$storeCodeOverride) : trim((string)$rows[12]));
     $Price          = (float)$rows[4];
     $itemcode       = mysqli_real_escape_string($db, trim($rows[3]));
     $UOM            = trim($rows[5]);

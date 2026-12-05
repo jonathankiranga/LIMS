@@ -16,22 +16,16 @@ function ira_get_total_available_balance($itemCode, $db) {
         $balanceResult = DB_query("SELECT COALESCE(SUM(units),0) AS balance
             FROM tanktrans WHERE itemcode='" . ira_escape($itemCode) . "'", $db);
     } else {
-        $ledgerResult = DB_query("SELECT
-            COALESCE(SUM(fulqty * partperunit),0) + COALESCE(SUM(loosqty),0) AS balance
-            FROM stockledger WHERE itemcode='" . ira_escape($itemCode) . "'", $db);
-        $ledgerRow = DB_fetch_array($ledgerResult);
-        $ledgerBalance = $ledgerRow ? max(0, (float)$ledgerRow['balance']) : 0;
-
-        // Only stockregister batches assigned to a real store are eligible for
-        // store-specific FIFO issue. Unmapped legacy batches are deliberately excluded.
-        $fifoResult = DB_query("SELECT COALESCE(SUM(StockIn - IFNULL(StockOut,0)),0) AS balance
+        // StockRegister is the source used by the FIFO issue process. Calculate
+        // only open batches assigned to a store, so the approval figure exactly
+        // matches stock that store staff can actually allocate and issue.
+        $fifoResult = DB_query("SELECT GREATEST(0, COALESCE(SUM(StockIn - IFNULL(StockOut,0)),0)) AS balance
             FROM stockregister
             WHERE itemcode='" . ira_escape($itemCode) . "'
-              AND store_code IS NOT NULL AND store_code <> ''
+              AND store_code IS NOT NULL AND TRIM(store_code) <> ''
               AND (StockIn - IFNULL(StockOut,0)) > 0", $db);
         $fifoRow = DB_fetch_array($fifoResult);
-        $fifoBalance = $fifoRow ? max(0, (float)$fifoRow['balance']) : 0;
-        return min($ledgerBalance, $fifoBalance);
+        return $fifoRow ? (float)$fifoRow['balance'] : 0;
     }
     $balanceRow = DB_fetch_array($balanceResult);
     return $balanceRow ? max(0, (float)$balanceRow['balance']) : 0;
