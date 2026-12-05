@@ -144,6 +144,11 @@ Function RawBalancesheet(){
 Function CustomizedBalanceSheet(){
     global $db,$YearPeriod,$reportnames;
     $YearPeriod = isset($_POST['Financial_Periods']) ? (int)$_POST['Financial_Periods'] : 0;
+    $retainedEarningsProfit = DB_RetainedEarningsProfit($YearPeriod);
+    if ($retainedEarningsProfit === false) {
+        prnMsg('Unable to calculate retained earnings because the selected financial period or General Ledger data could not be read.', 'error');
+        return;
+    }
 
     $headerName = $reportnames['1'];
     $PaperSize='A4';
@@ -164,7 +169,6 @@ Function CustomizedBalanceSheet(){
     $YPos = $firstrowpos;
     $ClassCalc = new Calculator();
     $ClassCalc->Reset();
-    $retainedEarningsProfit = DB_RetainedEarningsProfit($YearPeriod);
     $ResultsX = DB_Balancesheet();
 
     if ($ResultsX) {
