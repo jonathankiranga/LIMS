@@ -207,10 +207,8 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
                 ira_h($line['part_per_unit']) . ' ' . ira_h($line['base_unit_name']) .
                 '<br><small>Total: ' . ira_h($line['requested_base_qty']) . ' ' .
                 ira_h($line['base_unit_name']) . '</small></td>';
-            echo '<td class="balance-available" data-value="' . ira_h($line['available_qty']) . '">' .
-                ($line['available_qty'] === null ? 'Awaiting approval' : ira_h($line['available_qty'])) .
-                '</td><td class="balance-issue">' . ira_h($line['issue_qty']) .
-                '</td><td class="balance-shortage">' . ira_h($line['purchase_qty']) . '</td></tr>';
+            echo '<td class="authorised-quantity"><strong>' . ira_h($line['requested_base_qty']) . ' ' .
+                ira_h($line['base_unit_name']) . '</strong></td></tr>';
         }
         echo '</tbody></table></div>';
         if ($header['status'] === 'pending') {
