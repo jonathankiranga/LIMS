@@ -11,6 +11,63 @@ function ira_escape($value) {
 function ira_h($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
+
+function ira_get_available_balance($itemCode, $locationCode, $db) {
+    $tankCheck = DB_query("SELECT COUNT(*) FROM productionunit WHERE itemcode='" . ira_escape($itemCode) . "'", $db);
+    $tankCountRow = DB_fetch_row($tankCheck);
+    if ((int)$tankCountRow[0] > 0) {
+        $balanceResult = DB_query("SELECT COALESCE(SUM(units),0) AS balance
+            FROM tanktrans
+            WHERE itemcode='" . ira_escape($itemCode) . "'
+              AND tankname='" . ira_escape($locationCode) . "'", $db);
+    } else {
+        $balanceResult = DB_query("SELECT
+            COALESCE(SUM(fulqty * partperunit),0) + COALESCE(SUM(loosqty),0) AS balance
+            FROM stockledger
+            WHERE itemcode='" . ira_escape($itemCode) . "'
+              AND store='" . ira_escape($locationCode) . "'", $db);
+    }
+    $balanceRow = DB_fetch_array($balanceResult);
+    return $balanceRow ? max(0, (float)$balanceRow['balance']) : 0;
+}
+
+if (isset($_POST['ajax_stock_balance'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    $response = array('success' => false, 'message' => 'Unable to calculate the stock balance.');
+    $validForm = isset($_POST['FormID'], $_SESSION['FormID']) &&
+        hash_equals((string)$_SESSION['FormID'], (string)$_POST['FormID']);
+    $lineId = isset($_POST['line_id']) ? (int)$_POST['line_id'] : 0;
+    $requestId = isset($_POST['request_id']) ? (int)$_POST['request_id'] : 0;
+    $locationCode = isset($_POST['location_code']) ? trim((string)$_POST['location_code']) : '';
+    if ($validForm && $lineId > 0 && $requestId > 0 && $locationCode !== '') {
+        $lineResult = DB_query("SELECT l.itemcode, l.requested_qty
+            FROM inventoryrequestline l
+            INNER JOIN inventoryrequestheader h ON h.request_id=l.request_id
+            WHERE l.line_id=" . $lineId . "
+              AND l.request_id=" . $requestId . "
+              AND h.status='pending'
+            LIMIT 1", $db);
+        $line = DB_fetch_array($lineResult);
+        if ($line && ira_is_valid_allocation($line['itemcode'], $locationCode, $db)) {
+            $available = ira_get_available_balance($line['itemcode'], $locationCode, $db);
+            $requested = (float)$line['requested_qty'];
+            $issue = min($available, $requested);
+            $shortage = max(0, $requested - $issue);
+            $response = array(
+                'success' => true,
+                'available' => $available,
+                'issue' => $issue,
+                'shortage' => $shortage
+            );
+        } else {
+            $response['message'] = 'The selected location is not valid for this item or request.';
+        }
+    } else {
+        $response['message'] = 'The balance request is incomplete or the session has expired.';
+    }
+    echo json_encode($response);
+    exit;
+}
 function ira_is_valid_allocation($itemCode, $locationCode, $db) {
     $tankCheck = DB_query("SELECT COUNT(*) FROM productionunit WHERE itemcode='" . ira_escape($itemCode) . "'", $db);
     $tankCountRow = DB_fetch_row($tankCheck);
@@ -68,24 +125,8 @@ if ((isset($_POST['approve_request']) || isset($_POST['reject_request'])) && (!i
                     $allocationError = 'Choose a valid issuing store or assigned tank for every requested item.';
                     break;
                 }
-                // The approver chooses the source. Availability is a snapshot; issue posting must recheck it.
-                $tankCheck = DB_query("SELECT COUNT(*) FROM productionunit
-                    WHERE itemcode='" . ira_escape($line['itemcode']) . "'", $db);
-                $tankCountRow = DB_fetch_row($tankCheck);
-                if ((int)$tankCountRow[0] > 0) {
-                    $balanceResult = DB_query("SELECT COALESCE(SUM(units),0) AS balance
-                        FROM tanktrans
-                        WHERE itemcode='" . ira_escape($line['itemcode']) . "'
-                          AND tankname='" . ira_escape($locationCode) . "'", $db);
-                } else {
-                    $balanceResult = DB_query("SELECT
-                        COALESCE(SUM(fulqty * partperunit),0) + COALESCE(SUM(loosqty),0) AS balance
-                        FROM stockledger
-                        WHERE itemcode='" . ira_escape($line['itemcode']) . "'
-                          AND store='" . ira_escape($locationCode) . "'", $db);
-                }
-                $balanceRow = DB_fetch_array($balanceResult);
-                $available = max(0, (float)$balanceRow['balance']);
+                // Recalculate again during approval; the live UI balance is only an estimate.
+                $available = ira_get_available_balance($line['itemcode'], $locationCode, $db);
                 $requested = (float)$line['requested_qty'];
                 $issueQty = min($available, $requested);
                 $purchaseQty = max(0, $requested - $issueQty);
@@ -151,7 +192,7 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
             echo '<tr><td>' . ira_h($line['itemcode']) . '</td><td>' . ira_h($line['item_description']) .
                 '</td><td>' . ira_h($line['requested_qty']) . '</td><td>';
             if ($header['status'] === 'pending') {
-                echo '<select class="form-control" name="allocation[' . (int)$line['line_id'] . ']"><option value="">Select issuing location</option>';
+                echo '<select class="form-control allocation-location" name="allocation[' . (int)$line['line_id'] . ']" data-line-id="' . (int)$line['line_id'] . '"><option value="">Select issuing location</option>';
                 $tankCheck = DB_query("SELECT COUNT(*) FROM productionunit WHERE itemcode='" . ira_escape($line['itemcode']) . "'", $db);
                 $tankCountRow = DB_fetch_row($tankCheck);
                 if ((int)$tankCountRow[0] > 0) {
@@ -169,7 +210,7 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
             } else {
                 echo ira_h($line['location_code']);
             }
-            echo '</td><td>' . ira_h($line['available_qty']) . '</td><td>' . ira_h($line['issue_qty']) . '</td><td>' . ira_h($line['purchase_qty']) . '</td></tr>';
+            echo '</td><td class="balance-available" data-value="' . ira_h($line['available_qty']) . '">' . ($line['available_qty'] === null ? 'Select a location' : ira_h($line['available_qty'])) . '</td><td class="balance-issue">' . ira_h($line['issue_qty']) . '</td><td class="balance-shortage">' . ira_h($line['purchase_qty']) . '</td></tr>';
         }
         echo '</tbody></table></div>';
         if ($header['status'] === 'pending') {
@@ -178,6 +219,57 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
             echo '<button class="btn btn-danger" type="submit" name="reject_request" value="1">Reject request</button>';
         }
         echo '</form>';
+        if ($header['status'] === 'pending') {
+            echo '<script>
+(function () {
+    var form = document.querySelector("form");
+    if (!form) { return; }
+    form.addEventListener("change", function (event) {
+        var select = event.target;
+        if (!select || !select.classList.contains("allocation-location")) { return; }
+        var row = select.closest("tr");
+        if (!row) { return; }
+        var availableCell = row.querySelector(".balance-available");
+        var issueCell = row.querySelector(".balance-issue");
+        var shortageCell = row.querySelector(".balance-shortage");
+        if (!select.value) {
+            availableCell.textContent = "Select a location";
+            issueCell.textContent = "";
+            shortageCell.textContent = "";
+            return;
+        }
+        availableCell.textContent = "Calculating...";
+        issueCell.textContent = "...";
+        shortageCell.textContent = "...";
+        var data = new FormData();
+        data.append("ajax_stock_balance", "1");
+        data.append("FormID", ' . json_encode((string)$_SESSION['FormID']) . ');
+        data.append("request_id", ' . (int)$requestId . ');
+        data.append("line_id", select.getAttribute("data-line-id"));
+        data.append("location_code", select.value);
+        fetch(window.location.pathname, {
+            method: "POST",
+            credentials: "same-origin",
+            body: data,
+            headers: {"X-Requested-With": "XMLHttpRequest"}
+        }).then(function (response) {
+            if (!response.ok) { throw new Error("HTTP " + response.status); }
+            return response.json();
+        }).then(function (result) {
+            if (!result.success) { throw new Error(result.message || "Balance lookup failed"); }
+            availableCell.textContent = result.available;
+            issueCell.textContent = result.issue;
+            shortageCell.textContent = result.shortage;
+        }).catch(function (error) {
+            availableCell.textContent = "Balance unavailable";
+            issueCell.textContent = "—";
+            shortageCell.textContent = "—";
+            if (window.console && console.error) { console.error(error); }
+        });
+    });
+}());
+</script>';
+        }
     } else {
         prnMsg('Request not found.', 'warn');
     }
