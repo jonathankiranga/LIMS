@@ -34,7 +34,7 @@ function _getPeriodDates($yearPeriod, &$error = '')
     $error = '';
     $yearPeriod = (int)$yearPeriod;
 
-    if ($yearPeriod <= 0) {
+    if ($yearPeriod < 0) {
         $error = 'The selected financial period number is invalid.';
         return false;
     }
@@ -375,7 +375,7 @@ function DB_RetainedEarningsProfit($yearPeriod)
     global $YearPeriod;
 
     $YearPeriod = (int)$yearPeriod;
-    if (!$YearPeriod || !isset($_POST['Financial_Periods'])) {
+    if ($YearPeriod < 0 || !isset($_POST['Financial_Periods'])) {
         return false;
     }
 
@@ -423,7 +423,7 @@ function DB_YearEndReconciliation($yearPeriod, &$error = '')
     $yearPeriod = (int)$yearPeriod;
     $dateError = '';
     $dates = _getPeriodDates($yearPeriod, $dateError);
-    if ($yearPeriod <= 0 || !$dates || empty($dates['cur_start']) || empty($dates['cur_end'])) {
+    if ($yearPeriod < 0 || !$dates || empty($dates['cur_start']) || empty($dates['cur_end'])) {
         $error = $dateError !== '' ? $dateError : 'The selected financial year dates could not be determined.';
         return false;
     }
@@ -519,7 +519,7 @@ function DB_BuildYearEndClosingEntries($yearPeriod, &$error = '')
 
     $error = '';
     $yearPeriod = (int)$yearPeriod;
-    if ($yearPeriod <= 0) {
+    if ($yearPeriod < 0) {
         $error = 'A valid financial year is required.';
         return false;
     }
