@@ -30,6 +30,7 @@ CREATE TABLE `acct` (
   `ReportCode` VARCHAR(10) NULL,
   `Sale_Purchase_Neither` INT NULL,
   `Calculation` LONGTEXT NULL,
+  `EquityRole` VARCHAR(32) NOT NULL DEFAULT '',
   `system` TINYINT(1) NULL,
   `direct` TINYINT(1) NULL,
   `balance_income` INT NULL,
