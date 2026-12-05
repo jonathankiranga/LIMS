@@ -74,6 +74,7 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
         <div class="item"><div class="label">Total Deals</div><div class="num" id="totalDeals">0</div></div>
         <div class="item"><div class="label">Pipeline Value</div><div class="num" id="pipelineValue">0</div></div>
         <div class="item"><div class="label">Expected Value</div><div class="num" id="expectedValue">0</div></div>
+        <div class="item"><div class="label">Won Business Value</div><div class="num" id="wonBusinessValue">0</div></div>
         <div class="item"><div class="label">Avg Probability</div><div class="num" id="avgProb">0%</div></div>
     </div>
     
@@ -170,6 +171,7 @@ function loadPipeline() {
         stages = stagesRes.data || [];
         opportunities = oppsRes.data || [];
         
+        window.pipelineWonBusinessValue = Number(statsRes.won_business_value || 0);
         renderFunnelSummary(statsRes.data || []);
         renderPipelineBoard();
         renderStats(statsRes.data || []);
@@ -185,6 +187,8 @@ function renderFunnelSummary(stats) {
     document.getElementById('totalDeals').textContent = totalDeals;
     document.getElementById('pipelineValue').textContent = CRM_CURRENCY_SYMBOL + pipelineValue.toLocaleString();
     document.getElementById('expectedValue').textContent = CRM_CURRENCY_SYMBOL + expectedValue.toLocaleString();
+    const wonBusinessValue = Number(window.pipelineWonBusinessValue || 0);
+    document.getElementById('wonBusinessValue').textContent = CRM_CURRENCY_SYMBOL + wonBusinessValue.toLocaleString();
     document.getElementById('avgProb').textContent = avgProb + '%';
 }
 
