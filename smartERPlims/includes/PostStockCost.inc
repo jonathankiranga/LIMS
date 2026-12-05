@@ -117,10 +117,8 @@ function FindJournal($invref)
 // ---------------------------------------------------------------------------
 
 /**
- * Update stockmaster.averagestock with the cost from the earliest open
- * StockRegister row (StockBalance > 0) for each item.
- *
- * Replaces the MS-SQL cursor that iterated every stockmaster row.
+ * Recalculate stockmaster.averagestock from the remaining value and quantity
+ * across all open StockRegister batches for each item.
  */
 function GetStockRegister()
 {
