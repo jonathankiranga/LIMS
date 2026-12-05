@@ -111,14 +111,55 @@ if (isset($_POST['submit'])) {
                                 // Post the closing journal on the first day of the new
                                 // financial year. This preserves the completed year's P&L
                                 // report while carrying the result into opening Retained Earnings.
-                                DB_query("UPDATE config
-                                          SET confvalue = '" . mysqli_real_escape_string($db, $nextYearStart) . "'
-                                          WHERE confname = 'FinancialYearBegins'", $db);
-                                if (DB_error_no($db) === 0) {
-                                    RollOverfinancialperiods();
-                                    CreateNewFinancialPeriod();
+                                $nextYearEnd = date('Y-m-d', strtotime($nextYearStart . ' +12 months -1 day'));
+                                $followingYearStart = date('Y-m-d', strtotime($nextYearStart . ' +12 months'));
+                                $escapedNextYearStart = mysqli_real_escape_string($db, $nextYearStart);
+                                $escapedFollowingYearStart = mysqli_real_escape_string($db, $followingYearStart);
+                                $escapedNextYearEnd = mysqli_real_escape_string($db, $nextYearEnd);
+
+                                // Older versions could pre-create the next year's
+                                // months when this page was opened. Reuse a complete
+                                // open year if it already exists; never close it and
+                                // insert duplicate month rows.
+                                $futureYearResult = DB_query("SELECT periodno,
+                                                                     MIN(start_date) AS year_start,
+                                                                     MAX(end_date) AS year_end,
+                                                                     COUNT(*) AS month_count,
+                                                                     SUM(CASE WHEN COALESCE(closed, 0) = 0 THEN 1 ELSE 0 END) AS open_count
+                                                              FROM financialperiods
+                                                              WHERE start_date >= '$escapedNextYearStart'
+                                                                AND start_date < DATE_ADD('$escapedNextYearStart', INTERVAL 12 MONTH)
+                                                              GROUP BY periodno
+                                                              ORDER BY MIN(start_date)", $db);
+                                $futureYearRows = $futureYearResult ? DB_num_rows($futureYearResult) : 0;
+                                $periodSetupFailed = false;
+                                $periodSetupMessage = '';
+
+                                if ($futureYearRows > 0) {
+                                    $futureYear = $futureYearRows === 1 ? DB_fetch_array($futureYearResult) : false;
+                                    if (!$futureYear ||
+                                        (int)$futureYear['month_count'] !== 12 ||
+                                        (int)$futureYear['open_count'] !== 12 ||
+                                        $futureYear['year_start'] !== $nextYearStart ||
+                                        $futureYear['year_end'] !== $nextYearEnd) {
+                                        $periodSetupFailed = true;
+                                        $periodSetupMessage = 'The next financial year already has an incomplete, closed or inconsistent set of months. Resolve those period records before closing this year.';
+                                    } else {
+                                        DB_query("UPDATE config
+                                                  SET confvalue = '$escapedFollowingYearStart'
+                                                  WHERE confname = 'FinancialYearBegins'", $db);
+                                    }
+                                } else {
+                                    DB_query("UPDATE config
+                                              SET confvalue = '$escapedNextYearStart'
+                                              WHERE confname = 'FinancialYearBegins'", $db);
+                                    if (DB_error_no($db) === 0) {
+                                        RollOverfinancialperiods();
+                                        CreateNewFinancialPeriod();
+                                    }
                                 }
-                                if (DB_error_no($db) === 0) {
+
+                                if (!$periodSetupFailed && DB_error_no($db) === 0) {
                                     DB_query("UPDATE companies
                                               SET PeriodRollover = CASE
                                                   WHEN PeriodRollover IS NULL OR PeriodRollover < '$escapedYearEnd'
@@ -128,7 +169,7 @@ if (isset($_POST['submit'])) {
                                               WHERE coycode = 1", $db);
                                 }
 
-                                $postingFailed = DB_error_no($db) > 0;
+                                $postingFailed = $periodSetupFailed || DB_error_no($db) > 0;
                                 if (!$postingFailed) {
                                     $_POST['ClosingDate'] = ConvertSQLDate($nextYearStart);
                                     $_POST['JournalNo'] = GetNextTransNo(3, $db);
@@ -160,7 +201,7 @@ if (isset($_POST['submit'])) {
                                 }
                                 if ($postingFailed || DB_error_no($db) > 0) {
                                     DB_Txn_Rollback($db);
-                                    prnMsg('The year-end close was rolled back. No closing journal or new financial year was committed. ' . DB_error_msg($db), 'error');
+                                    prnMsg('The year-end close was rolled back. ' . $periodSetupMessage . ' No closing journal or new financial year changes were committed. ' . DB_error_msg($db), 'error');
                                 } else {
                                     DB_Txn_Commit($db);
                                     prnMsg('Financial year closed. ' . count($closingData['entries']) . ' nominal ledger balances were transferred to Retained Earnings. Verified annual result: ' . number_format($closingData['profit'], 2) . ' ' . htmlspecialchars($currencyRow[0], ENT_QUOTES, 'UTF-8') . '.', 'success');
