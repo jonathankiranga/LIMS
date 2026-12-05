@@ -174,11 +174,11 @@ echo '<input type="hidden" name="FormID" value="'. $_SESSION['FormID'] .'"/>';
       $ResultIndex = DB_query($SQL,$db);
       while($row = DB_fetch_array($ResultIndex)){
           echo sprintf('<tr><td><a href="%s?SampleID=%s">%s</a></td>'
-                  . '<td>%s</td><td>%s</td><td><a href="%s?Productionid=%s">%s</a></td><td>%s</td>'
+                  . '<td>%s</td><td>%s</td><td>%s</td><td>%s</td>'
                   . '</tr>',$pge,$row['Batchno'], $row['Batchno'],
                   ConvertSQLDate($row['date']),
                   ConvertSQLDate($row['DateTestended']),
-                  'PDFproductionsummary.php',$row['Batchno'],$row['descrip'],
+                  $row['descrip'],
                   $row['realname']
                   );
       }
