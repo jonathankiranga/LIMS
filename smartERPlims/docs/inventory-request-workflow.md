@@ -1,36 +1,56 @@
 # Inventory / reagent request workflow
 
-## Agreed scope
-- Users request active items already registered in `stockmaster`; no catalogue creation.
-- Existing approval permissions are reused: requesters inherit the stock-issue page permission and approvers inherit the stock-issue approval permission.
-- Each request line can use a normal store or the tank assigned to that item.
-- A request can be fulfilled by stock issue, purchasing, or both.
-- Existing ERP stock ledger, FIFO/batch/serial, RFQ/PO and GRN routines remain authoritative.
+## Agreed workflow
+
+- Requesters select active stock items already registered in `stockmaster`; they do not select a store.
+- The request captures the entered quantity, unit, configured pack conversion and converted base-stock quantity.
+- Approvers authorise the requested quantity. The approval page is read-only for quantities and does not inspect stock balances, choose stores, reserve stock or split the request into stock and purchasing quantities.
+- The approved base quantity becomes the maximum quantity that may be issued.
+- Store selection and multi-store allocation happen only in `Approvedstock.php`, presented as **Issue of Stock — Multi-store Allocation**.
+- One request line may be split across multiple stores. Each allocation is checked against that store's current stock-ledger and FIFO batch balance.
+- Stock issue posting creates the type-40 document, consumes store-scoped FIFO batches, posts the stock ledger and records each store allocation for audit/history.
+- Partial issues remain outstanding. The request is fulfilled only when the full approved issue quantity has been posted.
+- SmarterPLIMS is store-based; this workflow does not use tanks or production workflows.
 - All newly introduced table and column names are lowercase.
 
 ## Files
-- `sql/create_inventory_request_tables.sql`: additive schema migration and page-security registration.
+
+- `sql/create_inventory_request_tables.sql`: additive request, line, allocation-history and idempotency schema.
+- `sql/upgrade_inventory_request_allocation.sql`: upgrade for existing request headers/lines and base-unit conversion fields.
+- `sql/upgrade_inventory_request_issue_allocations.sql`: allocation-history and duplicate-submission protection tables.
 - `InventoryRequest.php`: submit requests and view the current user's recent requests.
-- `ApproveInventoryRequests.php`: review, approve or reject pending requests.
-- `includes/MainMenuLinksArray_lims.php`: adds both menu entries.
+- `ApproveInventoryRequests.php`: authorise or reject requests without allocating stock.
+- `Approvedstock.php`: Issue of Stock — Multi-store Allocation window.
+- `includes/MainMenuLinksArray_lims.php`: exposes the workflow in the Inventory menu.
+- `homepageApp.php`: exposes the request, approval, issue and stock-report links in the Stock Request app.
 
-## Approval behaviour
-Approval records the approver and calculates an availability snapshot for each line:
-- Normal store items: sum of the existing `stockledger` quantities for the selected item and store.
-- Tank-managed items: sum of `tanktrans.units` for the selected item and tank.
+## Approval rules
 
-It splits each approved line into a planned issue quantity and a purchasing shortage. The balance is not reserved: it must be rechecked at actual issue posting. Approval does not create a type-40 issue document, post a ledger movement, create an RFQ or create a purchase order.
+For each valid request line:
 
-## Deployment steps
-1. Back up the database and apply the SQL migration in a test database.
-2. Copy the two PHP pages into the SmartERPlims application directory.
-3. The migration registers the pages in `scripts`, copying the current security token from the corresponding stock issue and approval pages.
-4. Test requester and approver access with their existing security roles.
-5. Test request submission, duplicate item prevention, inactive items, store/tank validation, approval, rejection, no stock, partial stock, concurrent approvals and database rollback.
-6. Review the issue and procurement fulfilment adapters before enabling fulfilment.
+- `approved_qty = requested_base_qty`
+- `issue_qty = approved_qty`
+- `purchase_qty = 0` at approval
+- No store is selected and no stock balance is reserved or deducted.
 
-## Known integration boundary
-The PHP pages establish request capture and approval only. The issue and procurement fulfilment adapters remain separate work. This is deliberate: issue posting must use the existing FIFO/batch/serial-aware type-40 process, while procurement requires the ERP's supplier, price, currency, RFQ and PO details. No automated stock posting or purchasing is enabled by these pages.
+The storekeeper later allocates the approved outstanding quantity across one or more stores. If stock is insufficient, the storekeeper can post a partial allocation; the unissued approved quantity remains outstanding for a later issue. Any procurement decision is a separate workflow and must not silently reduce the approved quantity.
 
-## Validation
-The PHP files have been reviewed against the repository's existing DB/session conventions, but have not been executed against a working PHP/MySQL installation. The migration and pages must be tested against a restored copy of the target database before production deployment.
+## Issue of Stock — Multi-store Allocation
+
+1. Select an approved request from the outstanding request list.
+2. The window pre-fills the requester, department, purpose, item, approved quantity, unit conversion, previously issued quantity and remaining quantity.
+3. Add one or more stores against each item and enter the base-unit quantity to issue from each store.
+4. The server validates the combined allocations against the approved outstanding quantity and rechecks each selected store's stock-ledger and FIFO availability inside the posting transaction.
+5. FIFO is consumed only from the selected store. Each store allocation is retained in `inventoryrequestissueallocation`.
+6. The issue is posted as a type-40 document. Failed posting rolls back the complete submission; a repeated submission token is rejected.
+7. A partial issue leaves the remaining quantity available for another issue. The request status changes to fulfilled only when the approved issue quantity has been fully posted.
+
+## Deployment and validation
+
+1. Back up the database.
+2. Confirm the request tables and the two issue-allocation tables exist. Apply only the migration scripts not already applied; do not rerun non-idempotent ALTER statements.
+3. Deploy the changed PHP files and menu definitions.
+4. Test with a restored database copy: request conversion, approval without store selection, multiple stores for one item, store-level shortage, partial issue followed by a second issue, FIFO batch depletion, duplicate submission, and rollback after a posting error.
+5. Confirm the user's role has access to the new menu entry and `Approvedstock.php`.
+
+The source has been reviewed, but no live PHP/MySQL, browser or posting test has been performed in this change.
