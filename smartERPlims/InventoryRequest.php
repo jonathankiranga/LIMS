@@ -125,38 +125,71 @@ echo '<input type="hidden" name="FormID" value="' . ir_h($_SESSION['FormID']) . 
 echo '<div class="row"><div class="col-md-4"><label>Required date</label><input class="form-control" type="date" name="required_date" value="' . ir_h(isset($_POST['required_date']) ? $_POST['required_date'] : '') . '"></div></div>';
 echo '<div class="form-group"><label>Purpose / justification</label><textarea class="form-control" name="purpose" rows="3" required>' . ir_h(isset($_POST['purpose']) ? $_POST['purpose'] : '') . '</textarea></div>';
 
-$catalogueOptions = '<option value="">Select catalogue item</option>';
+$catalogueOptions = '';
 $itemsResult = DB_query("SELECT itemcode, descrip FROM stockmaster WHERE COALESCE(inactive,0)=0 ORDER BY descrip", $db);
 while ($stockRow = DB_fetch_array($itemsResult)) {
-    $catalogueOptions .= '<option value="' . ir_h($stockRow['itemcode']) . '">' . ir_h($stockRow['descrip']) . ' (' . ir_h($stockRow['itemcode']) . ')</option>';
+    $label = $stockRow['descrip'] . ' (' . $stockRow['itemcode'] . ')';
+    $catalogueOptions .= '<option value="' . ir_h($label) . '" data-code="' . ir_h($stockRow['itemcode']) . '"></option>';
 }
 $postedItems = (isset($_POST['itemcode']) && is_array($_POST['itemcode'])) ? $_POST['itemcode'] : array();
 $postedQty = (isset($_POST['quantity']) && is_array($_POST['quantity'])) ? $_POST['quantity'] : array();
 $rowCount = max(1, count($postedItems));
 
 echo '<div class="clearfix"><h4 class="pull-left">Requested items</h4><button type="button" class="btn btn-default pull-right" id="add-request-line">Add item</button></div>';
+echo '<datalist id="inventory-item-options">' . $catalogueOptions . '</datalist>';
 echo '<div class="table-responsive"><table class="table table-bordered" id="inventory-request-lines"><thead><tr><th style="width:65%">Stock item</th><th>Quantity</th><th style="width:70px">Remove</th></tr></thead><tbody>';
 for ($i = 0; $i < $rowCount; $i++) {
     $selectedCode = isset($postedItems[$i]) ? $postedItems[$i] : '';
     $selectedQty = isset($postedQty[$i]) ? $postedQty[$i] : '';
-    echo '<tr><td><select class="form-control" name="itemcode[]"><option value="">Select catalogue item</option>';
-    $rowItems = DB_query("SELECT itemcode, descrip FROM stockmaster WHERE COALESCE(inactive,0)=0 ORDER BY descrip", $db);
-    while ($stockRow = DB_fetch_array($rowItems)) {
-        $selected = ($selectedCode === $stockRow['itemcode']) ? ' selected' : '';
-        echo '<option value="' . ir_h($stockRow['itemcode']) . '"' . $selected . '>' . ir_h($stockRow['descrip']) . ' (' . ir_h($stockRow['itemcode']) . ')</option>';
+    $selectedLabel = '';
+    if ($selectedCode !== '') {
+        $selectedResult = DB_query("SELECT itemcode, descrip FROM stockmaster WHERE itemcode='" . ir_escape($selectedCode) . "' AND COALESCE(inactive,0)=0", $db);
+        if ($selectedRow = DB_fetch_array($selectedResult)) {
+            $selectedLabel = $selectedRow['descrip'] . ' (' . $selectedRow['itemcode'] . ')';
+        }
     }
-    echo '</select></td><td><input class="form-control" type="number" min="0.0001" step="0.0001" name="quantity[]" value="' . ir_h($selectedQty) . '"></td><td><button type="button" class="btn btn-danger btn-sm remove-request-line">Remove</button></td></tr>';
+    echo '<tr><td><input class="form-control item-search" type="text" list="inventory-item-options" placeholder="Start typing item name or code..." value="' . ir_h($selectedLabel) . '" autocomplete="off">';
+    echo '<input type="hidden" class="item-code" name="itemcode[]" value="' . ir_h($selectedCode) . '"></td>';
+    echo '<td><input class="form-control" type="number" min="0.0001" step="0.0001" name="quantity[]" value="' . ir_h($selectedQty) . '"></td><td><button type="button" class="btn btn-danger btn-sm remove-request-line">Remove</button></td></tr>';
 }
 echo '</tbody></table></div>';
 echo '<button class="btn btn-primary" type="submit" name="submit_request" value="1">Submit request</button></form>';
 
-echo '<template id="inventory-request-row-template"><tr><td><select class="form-control" name="itemcode[]">' . $catalogueOptions . '</select></td><td><input class="form-control" type="number" min="0.0001" step="0.0001" name="quantity[]"></td><td><button type="button" class="btn btn-danger btn-sm remove-request-line">Remove</button></td></tr></template>';
+echo '<template id="inventory-request-row-template"><tr><td><input class="form-control item-search" type="text" list="inventory-item-options" placeholder="Start typing item name or code..." autocomplete="off"><input type="hidden" class="item-code" name="itemcode[]" value=""></td><td><input class="form-control" type="number" min="0.0001" step="0.0001" name="quantity[]"></td><td><button type="button" class="btn btn-danger btn-sm remove-request-line">Remove</button></td></tr></template>';
 echo '<script>
 (function () {
     var table = document.getElementById("inventory-request-lines");
     var addButton = document.getElementById("add-request-line");
     var template = document.getElementById("inventory-request-row-template");
-    if (!table || !addButton || !template) { return; }
+    var options = document.getElementById("inventory-item-options");
+    if (!table || !addButton || !template || !options) { return; }
+
+    function syncItemCode(input) {
+        var row = input.closest("tr");
+        var hidden = row ? row.querySelector(".item-code") : null;
+        if (!hidden) { return; }
+        hidden.value = "";
+        var value = input.value.trim();
+        if (value === "") { return; }
+        var matches = options.options;
+        for (var i = 0; i < matches.length; i++) {
+            if (matches[i].value === value) {
+                hidden.value = matches[i].getAttribute("data-code") || "";
+                return;
+            }
+        }
+    }
+
+    table.addEventListener("input", function (event) {
+        if (event.target && event.target.classList.contains("item-search")) {
+            syncItemCode(event.target);
+        }
+    });
+    table.addEventListener("change", function (event) {
+        if (event.target && event.target.classList.contains("item-search")) {
+            syncItemCode(event.target);
+        }
+    });
     addButton.addEventListener("click", function () {
         table.querySelector("tbody").appendChild(template.content.firstElementChild.cloneNode(true));
     });
@@ -167,9 +200,16 @@ echo '<script>
                 event.target.closest("tr").remove();
             } else {
                 var row = event.target.closest("tr");
-                row.querySelector("select").value = "";
-                row.querySelector("input").value = "";
+                row.querySelector(".item-search").value = "";
+                row.querySelector(".item-code").value = "";
+                row.querySelector("input[name=\"quantity[]\"]").value = "";
             }
+        }
+    });
+    table.closest("form").addEventListener("submit", function () {
+        var inputs = table.querySelectorAll(".item-search");
+        for (var i = 0; i < inputs.length; i++) {
+            syncItemCode(inputs[i]);
         }
     });
 }());
