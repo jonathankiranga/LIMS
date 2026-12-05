@@ -137,7 +137,7 @@ Function RawBalancesheet(){
       Addline(); 
      }
                                                 
-   $pdf->OutputD($_SESSION['DatabaseName'] . '_' ._('BalanceSheet'). '_' . date('Y-m-d').'.pdf');
+   $pdf->OutputI($_SESSION['DatabaseName'] . '_' ._('BalanceSheet'). '_' . date('Y-m-d').'.pdf');
    $pdf->__destruct();
 }
        
@@ -217,7 +217,7 @@ Function CustomizedBalanceSheet(){
          }
      }
                          
-   $pdf->OutputD($_SESSION['DatabaseName'] . '_' ._('BalanceSheet_Year'). '_' . date('Y-m-d').'.pdf');
+   $pdf->OutputI($_SESSION['DatabaseName'] . '_' ._('BalanceSheet_Year'). '_' . date('Y-m-d').'.pdf');
    $pdf->__destruct();
   
   
