@@ -384,7 +384,7 @@ if ($yearEndReconciliation) {
     echo '<div class="metric"><span>Accounts reviewed</span><strong>' . count($r['accounts']) . '</strong></div></div>';
     echo $r['balanced'] ? '<div class="status ok">Reconciled within 0.01. Other year-end controls still apply.</div>' : '<div class="status bad">Not reconciled. Year-end close remains blocked. Never post a balancing amount to Retained Earnings to conceal this difference.</div>';
     echo '<p class="muted">Included: ' . (int)$r['included_count'] . ' accounts · Excluded: ' . (int)$r['excluded_count'] . ' accounts. Functional-currency values use ledger ExchangeRate.</p>';
-    echo '<div class="actions"><a href="Setupincomestatement.php">Review Income Statement Setup</a><a href="Setupbalancesheet.php">Review Balance Sheet Setup</a></div>';
+    echo '<div class="actions"><a href="Setupincomestatement.php">Review Income Statement Setup</a><a href="Setupbalancesheet.php">Review Balance Sheet Setup</a><a href="StockAdjustments.php">Review Stock Adjustments</a><a href="Journal.php">Open General Journal</a></div>';
     echo '<h3>Account-level diagnostics</h3><table><thead><tr><th>Account</th><th>Report code</th><th>Account name</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Net result</th><th>Treatment</th></tr></thead><tbody>';
     foreach ($r['accounts'] as $a) {
         $treatment = $a['included'] ? '<span class="included">Included</span>' : '<span class="excluded">Excluded</span> — ' . htmlspecialchars($a['reason'], ENT_QUOTES, 'UTF-8');
