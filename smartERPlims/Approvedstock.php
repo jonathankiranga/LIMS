@@ -265,6 +265,7 @@ if (isset($_POST['issue_request'])) {
                     } else {
                         DB_Txn_Commit($db);
                         $message = 'Stock issue ' . $documentNo . ' posted successfully for request ' . $request['request_no'] . '.';
+                        $postedIssueDocumentNo = $documentNo;
                         $messageType = 'success';
                     }
                 }
@@ -275,6 +276,10 @@ if (isset($_POST['issue_request'])) {
 
 echo '<div class="centre"><p class="page_title_text"><img src="' . $RootPath . '/css/' . $Theme . '/images/sales.png" title="' . _('Issue of Stock') . '" alt="" /> ' . _('Issue of Stock') . '</p></div>';
 if ($message !== '') prnMsg(ais_h($message), $messageType);
+if (!empty($postedIssueDocumentNo)) {
+    echo '<p><a href="PDFPrintRequisition.php?No=' . rawurlencode($postedIssueDocumentNo) . '">Print stock issue ' .
+        ais_h($postedIssueDocumentNo) . '</a></p>';
+}
 
 $selectedRequestId = isset($_GET['request_id']) ? (int)$_GET['request_id'] :
     (isset($_POST['request_id']) ? (int)$_POST['request_id'] : 0);
