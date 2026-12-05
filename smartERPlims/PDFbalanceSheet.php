@@ -235,6 +235,12 @@ Function Showhtml(){
 
     $ClassCalc = new Calculator();
     $ClassCalc->Reset();
+    $retainedEarningsProfit = DB_RetainedEarningsProfit($YearPeriod);
+    if ($retainedEarningsProfit === false) {
+        prnMsg('Unable to calculate retained earnings because the selected financial period or General Ledger data could not be read.', 'error');
+        include('includes/footer.inc');
+        return;
+    }
     $ResultsX = DB_Balancesheet();
 
     if ($ResultsX) {
