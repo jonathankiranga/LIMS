@@ -447,12 +447,18 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
                             CAST($reportQty  AS CHAR),
                             CASE salesline.UOM
                                 WHEN 'fulqty'
-                                THEN (SELECT RTRIM(u.descrip) FROM unit u
-                                      JOIN stockmaster sm2 ON sm2.units    = u.code
-                                      AND  sm2.itemcode = salesline.code)
-                                ELSE (SELECT RTRIM(u.descrip) FROM unit u
-                                      JOIN stockmaster sm2 ON sm2.subunits = u.code
-                                      AND  sm2.itemcode = salesline.code)
+                                THEN COALESCE(
+                                    (SELECT RTRIM(u.descrip) FROM unit u
+                                     JOIN stockmaster sm2 ON sm2.units = u.code
+                                     AND sm2.itemcode = salesline.code),
+                                    RTRIM(salesline.unitofmeasure)
+                                )
+                                ELSE COALESCE(
+                                    (SELECT RTRIM(u.descrip) FROM unit u
+                                     JOIN stockmaster sm2 ON sm2.subunits = u.code
+                                     AND sm2.itemcode = salesline.code),
+                                    RTRIM(salesline.unitofmeasure)
+                                )
                             END
                         ) AS narration
                       FROM `salesheader`
