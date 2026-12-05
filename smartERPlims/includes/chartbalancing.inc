@@ -456,7 +456,7 @@ class TradingAccountForYear
             $_SESSION['chart_table_Last']['begintotal']    = 0;
         }
 
-        if (($rows['ReportStyle'] == 0) && ($_SESSION['chart_table_Last']['starttotaling'] == true)) {
+        if (($rows['ReportStyle'] == 0 || $rows['ReportStyle'] == 5) && ($_SESSION['chart_table_Last']['starttotaling'] == true)) {
             $_SESSION['chart_table_Last']['begintotal'] += (isset($rows['Amount_lastyear']) ? (float)$rows['Amount_lastyear'] : 0);
         }
 
