@@ -101,7 +101,7 @@ class TradingAccountbyMonth
         }
 
         if (($rows['ReportStyle'] == 0) && ($_SESSION['chart_table']['starttotaling'] == true)) {
-            $_SESSION['chart_table']['begintotal'] += ($rows['amount']);
+            $_SESSION['chart_table']['begintotal'] += (isset($rows['amount']) ? (float)$rows['amount'] : 0);
         }
 
         if ($rows['ReportStyle'] == 4) {
@@ -109,12 +109,12 @@ class TradingAccountbyMonth
             $this->Amount2 = $_SESSION['chart_table']['begintotal'];
             $_SESSION['chart_table']['begintotal'] = 0;
         } else {
-            $this->Amount2 = ($rows['amount']);
+            $this->Amount2 = isset($rows['amount']) ? (float)$rows['amount'] : 0;
         }
 
         $this->savetotal($rows['ReportCode'], $this->Amount2);
 
-        if ((mb_strlen($rows['Calculation']) > 0) && ($rows['ReportStyle'] == 2)) {
+        if ((isset($rows['Calculation']) && mb_strlen($rows['Calculation']) > 0) && ($rows['ReportStyle'] == 2)) {
             $this->Amount2 = $this->GetTotal($rows['Calculation']);
         }
 
@@ -443,7 +443,7 @@ class TradingAccountForYear
 
         $this->savetotal($rows['ReportCode'], $this->Amount2);
 
-        if ((mb_strlen($rows['Calculation']) > 0) && ($rows['ReportStyle'] == 2)) {
+        if ((isset($rows['Calculation']) && mb_strlen($rows['Calculation']) > 0) && ($rows['ReportStyle'] == 2)) {
             $this->Amount2 = $this->GetTotal($rows['Calculation']);
         }
 
@@ -458,7 +458,7 @@ class TradingAccountForYear
         }
 
         if (($rows['ReportStyle'] == 0) && ($_SESSION['chart_table_Last']['starttotaling'] == true)) {
-            $_SESSION['chart_table_Last']['begintotal'] += ($rows['Amount_lastyear']);
+            $_SESSION['chart_table_Last']['begintotal'] += (isset($rows['Amount_lastyear']) ? (float)$rows['Amount_lastyear'] : 0);
         }
 
         if ($rows['ReportStyle'] == 4) {
@@ -466,12 +466,12 @@ class TradingAccountForYear
             $this->Amount2_lastyear = $_SESSION['chart_table_Last']['begintotal'];
             $_SESSION['chart_table_Last']['begintotal'] = 0;
         } else {
-            $this->Amount2_lastyear = ($rows['Amount_lastyear']);
+            $this->Amount2_lastyear = isset($rows['Amount_lastyear']) ? (float)$rows['Amount_lastyear'] : 0;
         }
 
         $this->savetotal_last($rows['ReportCode'], $this->Amount2);
 
-        if ((mb_strlen($rows['Calculation']) > 0) && ($rows['ReportStyle'] == 2)) {
+        if ((isset($rows['Calculation']) && mb_strlen($rows['Calculation']) > 0) && ($rows['ReportStyle'] == 2)) {
             $this->Amount2_lastyear = $this->GetTotal_last($rows['Calculation']);
         }
 
@@ -911,8 +911,8 @@ class Calculator
 
         if (($rows['ReportStyle'] == 0 || $rows['ReportStyle'] == 5)
             && ($_SESSION['chart_table']['starttotaling'] == true)) {
-            $_SESSION['chart_table']['begintotal']          += ($rows['debit'] - $rows['credit']);
-            $_SESSION['chart_table']['begintotal_lastyear'] += ($rows['debit_Last'] - $rows['credit_Last']);
+            $_SESSION['chart_table']['begintotal']          += ((float)(isset($rows['debit']) ? $rows['debit'] : 0) - (float)(isset($rows['credit']) ? $rows['credit'] : 0));
+            $_SESSION['chart_table']['begintotal_lastyear'] += ((float)(isset($rows['debit_Last']) ? $rows['debit_Last'] : 0) - (float)(isset($rows['credit_Last']) ? $rows['credit_Last'] : 0));
         }
 
         if ($rows['ReportStyle'] == 4) {
@@ -920,8 +920,8 @@ class Calculator
             $this->Amount2          = $_SESSION['chart_table']['begintotal'];
             $this->Amount2_lastyear = $_SESSION['chart_table']['begintotal_lastyear'];
         } else {
-            $this->Amount2          = ($rows['debit'] - $rows['credit']);
-            $this->Amount2_lastyear = ($rows['debit_Last'] - $rows['credit_Last']);
+            $this->Amount2          = ((float)(isset($rows['debit']) ? $rows['debit'] : 0) - (float)(isset($rows['credit']) ? $rows['credit'] : 0));
+            $this->Amount2_lastyear = ((float)(isset($rows['debit_Last']) ? $rows['debit_Last'] : 0) - (float)(isset($rows['credit_Last']) ? $rows['credit_Last'] : 0));
         }
 
         $this->savetotal($rows['ReportCode'], $this->Amount2);
@@ -1008,7 +1008,7 @@ class financialperiods
                                  GROUP BY periodno
                                  ORDER BY periodno DESC", $db);
         while ($row = DB_fetch_array($ResultIndex)) {
-            $selected = ($_POST['Financial_Periods'] == trim($row['periodno'])) ? 'selected="selected"' : '';
+            $selected = (isset($_POST['Financial_Periods']) && $_POST['Financial_Periods'] == trim($row['periodno'])) ? 'selected="selected"' : '';
             $this->SelectObject .= '<option value="' . trim($row['periodno']) . '" ' . $selected . '>'
                                  . $row['year'] . '</option>';
         }
