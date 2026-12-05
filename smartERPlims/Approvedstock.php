@@ -29,12 +29,6 @@ function ais_store_balance($itemCode, $storeCode, $db) {
     $fifoQty = $fifoRow ? (float)$fifoRow['balance'] : 0;
     return min($ledgerQty, $fifoQty);
 }
-function ais_is_tank_item($itemCode, $db) {
-    $result = DB_query("SELECT COUNT(*) AS total FROM productionunit WHERE itemcode='" . ais_escape($itemCode) . "'", $db);
-    $row = DB_fetch_array($result);
-    return $row && (int)$row['total'] > 0;
-}
-
 $message = '';
 $messageType = 'warn';
 if (isset($_POST['issue_request'])) {
@@ -92,10 +86,6 @@ if (isset($_POST['issue_request'])) {
                         break;
                     }
                     $line = $requestLines[$lineId];
-                    if (ais_is_tank_item($line['itemcode'], $db)) {
-                        $validationError = 'Tank-managed item ' . $line['itemcode'] . ' cannot be issued through the store FIFO screen. Its tank issue workflow must be handled separately.';
-                        break;
-                    }
                     $outstanding = max(0, (float)$line['issue_qty'] - (float)$line['issued_qty']);
                     $requestedAllocation = array_sum($stores);
                     if ($requestedAllocation <= 0 || $requestedAllocation - $outstanding > 0.000001) {
@@ -305,9 +295,7 @@ $requests = DB_query("SELECT h.request_id,h.request_no,h.request_date,h.requeste
     WHERE h.status IN ('approved','partially_fulfilled')
     GROUP BY h.request_id,h.request_no,h.request_date,h.requested_by,h.department,h.purpose,h.status
     HAVING outstanding_lines>0
-       AND SUM(CASE WHEN NOT EXISTS (
-            SELECT 1 FROM productionunit pu WHERE pu.itemcode=l.itemcode
-       ) AND (COALESCE(sm.isstock_2,0)=1 OR COALESCE(sm.requireserial,0)=1)
+       AND SUM(CASE WHEN (COALESCE(sm.isstock_2,0)=1 OR COALESCE(sm.requireserial,0)=1)
          AND COALESCE(sm.isstock_3,0)=0 AND COALESCE(sm.inactive,0)=0
        THEN GREATEST(0,l.issue_qty-l.issued_qty) ELSE 0 END)>0
     ORDER BY h.request_date ASC", $db);
@@ -360,11 +348,6 @@ if ($selectedRequestId > 0) {
         $renderedLines = 0;
         while ($line = DB_fetch_array($lines)) {
             $lineId = (int)$line['line_id'];
-            // Tank-managed products are handled by their dedicated tank workflow,
-            // never by this store/FIFO issue screen.
-            if (ais_is_tank_item($line['itemcode'], $db)) {
-                continue;
-            }
             $outstanding = max(0, (float)$line['issue_qty'] - (float)$line['issued_qty']);
             $historyResult = DB_query("SELECT a.store_code, s.Storename, SUM(a.quantity_base) AS issued_from_store
                 FROM inventoryrequestissueallocation a
@@ -406,7 +389,7 @@ if ($selectedRequestId > 0) {
         }
         echo '</tbody></table></div>';
         if ($renderedLines > 0) {
-            echo '<p class="help-block">Tank-managed items are excluded and must be handled through the dedicated tank workflow. Enter quantities in the base stock unit. You may split one item across several stores. The total allocation for each item cannot exceed its approved outstanding quantity. Purchase shortages are not issuable. Batch depletion is store-scoped and expiry-first (FEFO), with receipt row order as the tie-breaker. Historical FIFO batches without a reliable store mapping are excluded from the available balances.</p>';
+            echo '<p class="help-block">Enter quantities in the base stock unit. You may split one item across several stores. The total allocation for each item cannot exceed its approved outstanding quantity. Purchase shortages are not issuable. Batch depletion is store-scoped and expiry-first (FEFO), with receipt row order as the tie-breaker. Historical FIFO batches without a reliable store mapping are excluded from the available balances.</p>';
             echo '<button type="submit" name="issue_request" value="1" class="btn btn-primary" onclick="return confirmIssueAllocations();">Post Stock Issue</button>';
         } else {
             echo '<p>There are no outstanding stock quantities to issue on this request.</p>';
