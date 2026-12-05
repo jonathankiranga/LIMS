@@ -48,12 +48,56 @@ if(isset($_POST['submit'])){
     
 }
 
-If(isset($_POST['CloseMonth'])){
-    
-    DB_query("UPDATE companies set `PeriodRollover`=DATE_ADD(`PeriodRollover`, INTERVAL 1 MONTH) WHERE coycode=1",$db);
+if (isset($_POST['CloseMonth'])) {
+    DB_Txn_Begin($db);
 
-    DB_query("UPDATE `financialperiods` set `closed`=1 where `end_date` <=(select `PeriodRollover`"
-            . " from companies WHERE coycode=1)",$db);
+    $openPeriodResult = DB_query("SELECT start_date, end_date, periodno, Name
+                                  FROM `financialperiods`
+                                  WHERE COALESCE(closed, 0) = 0
+                                  ORDER BY start_date ASC
+                                  LIMIT 1
+                                  FOR UPDATE", $db);
+    $openPeriod = $openPeriodResult ? DB_fetch_array($openPeriodResult) : false;
+
+    if (!$openPeriod) {
+        DB_Txn_Rollback($db);
+        prnMsg('There are no open financial months to close.', 'info');
+    } elseif ($openPeriod['end_date'] > date('Y-m-d')) {
+        DB_Txn_Rollback($db);
+        prnMsg('This financial month cannot be closed before its end date (' . ConvertSQLDate($openPeriod['end_date']) . ').', 'warn');
+    } else {
+        $periodStart = mysqli_real_escape_string($db, $openPeriod['start_date']);
+        $periodEnd = mysqli_real_escape_string($db, $openPeriod['end_date']);
+        $closeResult = DB_query("UPDATE `financialperiods`
+                                 SET closed = 1
+                                 WHERE start_date = '$periodStart'
+                                   AND COALESCE(closed, 0) = 0", $db);
+
+        if (!$closeResult || DB_error_no($db) > 0 || mysqli_affected_rows($db) !== 1) {
+            DB_Txn_Rollback($db);
+            prnMsg('The month was not closed. No period changes were committed.', 'error');
+        } else {
+            DB_query("UPDATE companies
+                      SET PeriodRollover = CASE
+                          WHEN PeriodRollover IS NULL OR PeriodRollover < '$periodEnd' THEN '$periodEnd'
+                          ELSE PeriodRollover
+                      END
+                      WHERE coycode = 1", $db);
+
+            $auditUser = mysqli_real_escape_string($db, isset($_SESSION['UserID']) ? $_SESSION['UserID'] : '');
+            $auditText = mysqli_real_escape_string($db, 'Closed financial month ' . $openPeriod['Name'] . ' (' . $periodStart . ' to ' . $periodEnd . '), financial period group ' . (int)$openPeriod['periodno']);
+            DB_query("INSERT INTO audittrail (transactiondate, userid, querystring)
+                      VALUES (NOW(), '$auditUser', '$auditText')", $db);
+
+            if (DB_error_no($db) > 0) {
+                DB_Txn_Rollback($db);
+                prnMsg('The month close audit could not be recorded. The close was rolled back.', 'error');
+            } else {
+                DB_Txn_Commit($db);
+                prnMsg('Financial month ' . htmlspecialchars($openPeriod['Name'], ENT_QUOTES, 'UTF-8') . ' (' . ConvertSQLDate($periodStart) . ' to ' . ConvertSQLDate($periodEnd) . ') was closed. Ordinary postings dated in this month are now blocked.', 'success');
+            }
+        }
+    }
 }
 
 $ForceConfigReload = True; 
@@ -74,7 +118,7 @@ $ForceConfigReload = False;
           . '<th>End Date</th>'
           . '<th>Name</th>'
           . '<th>First month<br/> of the <br/>Financial <br/>Period</th>'
-          . '<th>Is it Closed ?</th></tr>'
+          . '<th>Period Status</th></tr>'
           . '</thead>';
   
     if(!isset($_POST['ClosingDate'])){
@@ -88,7 +132,7 @@ $ForceConfigReload = False;
       
       echo sprintf('<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
            ConvertSQLDate($row['start_date']), ConvertSQLDate($row['end_date']), $row['Name'], 
-           (($row['newyear']==true)?'First Month':''), (($row['closed']==true)?'Closed':''));
+           (($row['newyear']==true)?'First Month':''), (($row['closed']==true)?'Closed':'Open'));
   }
   
  
@@ -98,7 +142,7 @@ echo '<tr><td colspan="4">Next Period begins 12 months from :'
   echo '<tfoot><tr><td>'
           . '<input type="submit" name="update" value="Refresh"/>'
           . '<input type="submit" name="CloseMonth" value="Close Month"   '
-          . ' onclick="return confirm(\''._('Are you sure you wish to Close this Month. You cannot undo this action ?').'\');" />'
+          . ' onclick="return confirm(\''._('Close the earliest open month? Its end date must have passed. New postings to the month will be blocked.').'\');" />'
           . '<input type="submit" name="submit" value="Close and create Financial Period"   '
           . ' onclick="return confirm(\''._('Are you sure you wish to Close this Financial Period. You cannot undo this action ?').'\');" /></td>'
           . '</tr>';
