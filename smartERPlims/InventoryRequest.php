@@ -51,7 +51,9 @@ if (isset($_POST['submit_request']) && (!isset($_POST['FormID']) || !hash_equals
                  FROM stockmaster sm
                  LEFT JOIN unit mainunit ON mainunit.code=sm.units
                  LEFT JOIN unit baseunit ON baseunit.code=sm.subunits
-                 WHERE sm.itemcode='" . ir_escape($code) . "' AND COALESCE(sm.inactive,0)=0",
+                 WHERE sm.itemcode='" . ir_escape($code) . "' AND COALESCE(sm.inactive,0)=0
+                   AND (COALESCE(sm.requireserial,0)=1 OR COALESCE(sm.isstock_2,0)=1)
+                   AND COALESCE(sm.isstock_3,0)=0",
                 $db
             );
             $item = DB_fetch_array($itemResult);
@@ -145,7 +147,10 @@ $itemsResult = DB_query("SELECT sm.itemcode, sm.descrip, sm.units, sm.subunits, 
     FROM stockmaster sm
     LEFT JOIN unit mainunit ON mainunit.code=sm.units
     LEFT JOIN unit baseunit ON baseunit.code=sm.subunits
-    WHERE COALESCE(sm.inactive,0)=0 ORDER BY sm.descrip", $db);
+    WHERE COALESCE(sm.inactive,0)=0
+      AND (COALESCE(sm.requireserial,0)=1 OR COALESCE(sm.isstock_2,0)=1)
+      AND COALESCE(sm.isstock_3,0)=0
+    ORDER BY sm.descrip", $db);
 while ($stockRow = DB_fetch_array($itemsResult)) {
     $label = $stockRow['descrip'] . ' (' . $stockRow['itemcode'] . ')';
     $factor = (float)$stockRow['partperunit'] > 0 ? (float)$stockRow['partperunit'] : 1;
@@ -165,7 +170,9 @@ for ($i = 0; $i < $rowCount; $i++) {
     $selectedQty = isset($postedQty[$i]) ? $postedQty[$i] : '';
     $selectedLabel = '';
     if ($selectedCode !== '') {
-        $selectedResult = DB_query("SELECT itemcode, descrip FROM stockmaster WHERE itemcode='" . ir_escape($selectedCode) . "' AND COALESCE(inactive,0)=0", $db);
+        $selectedResult = DB_query("SELECT itemcode, descrip FROM stockmaster WHERE itemcode='" . ir_escape($selectedCode) . "' AND COALESCE(inactive,0)=0
+            AND (COALESCE(requireserial,0)=1 OR COALESCE(isstock_2,0)=1)
+            AND COALESCE(isstock_3,0)=0", $db);
         if ($selectedRow = DB_fetch_array($selectedResult)) {
             $selectedLabel = $selectedRow['descrip'] . ' (' . $selectedRow['itemcode'] . ')';
         }

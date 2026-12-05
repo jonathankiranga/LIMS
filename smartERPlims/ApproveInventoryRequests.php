@@ -83,11 +83,20 @@ if ((isset($_POST['approve_request']) || isset($_POST['reject_request'])) && (!i
                 $message = 'Request ' . $header['request_no'] . ' rejected.';
             }
         } else {
-            $lines = DB_query("SELECT line_id, itemcode, requested_base_qty FROM inventoryrequestline
-                WHERE request_id=" . $requestId . " ORDER BY line_no FOR UPDATE", $db);
+            $lines = DB_query("SELECT l.line_id, l.itemcode, l.requested_base_qty,
+                       sm.isstock_2, sm.requireserial, sm.isstock_3, sm.inactive
+                FROM inventoryrequestline l
+                LEFT JOIN stockmaster sm ON sm.itemcode=l.itemcode
+                WHERE l.request_id=" . $requestId . " ORDER BY line_no FOR UPDATE", $db);
             $failed = false;
             while ($line = DB_fetch_array($lines)) {
                 $lineId = (int)$line['line_id'];
+                if (!$line || (int)$line['inactive'] === 1 ||
+                    ((int)$line['isstock_2'] !== 1 && (int)$line['requireserial'] !== 1) ||
+                    (int)$line['isstock_3'] === 1) {
+                    $failed = true;
+                    break;
+                }
                 // Approval records the approved stock quantity only. Store selection
                 // belongs to the issuing storekeeper, who may split across stores.
                 $available = ira_get_total_available_balance($line['itemcode'], $db);
