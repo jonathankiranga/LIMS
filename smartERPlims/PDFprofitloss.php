@@ -181,6 +181,7 @@ function original(){
    while($rowspl = DB_fetch_array($ResultsX)){
        $amount = $Calc->Get($rowspl); 
        $lastYear = $Calc->Get_lastyear($rowspl);
+       if (($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5) && abs((float)$amount) < 0.00001 && abs((float)$lastYear) < 0.00001) { continue; }
          
        switch ($rowspl['ReportStyle']) {
            case 0:
