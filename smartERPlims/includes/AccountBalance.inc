@@ -117,7 +117,7 @@ function _acctColumns()
 function _acctGroupOrder()
 {
     return "GROUP BY ReportCode, accdesc, balance_income, ReportStyle,
-                     direct, Sale_Purchase_Neither, Calculation, accno
+                     direct, Sale_Purchase_Neither, Calculation, EquityRole, accno
             ORDER BY ReportCode";
 }
 
