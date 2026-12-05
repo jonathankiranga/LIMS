@@ -38,7 +38,7 @@ if ($isStockRequestApp) {
                 _('Reagent / Inventory Request'),
                 _('Approve Reagent / Inventory Requests'),
                 _('Issue Consumable Items'),
-                _('Approved Stock Requests'),
+                _('Issue of Stock — Multi-store Allocation'),
                 _('Approve Stock Issues')
             ),
             'URL' => array(

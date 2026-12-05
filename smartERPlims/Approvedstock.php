@@ -5,7 +5,7 @@ include('includes/CountriesArray.php');
 include('includes/SQL_CommonFunctions.inc');
 include('includes/PostStockCost.inc');
 
-$Title = _('Issue of Stock');
+$Title = _('Issue of Stock — Multi-store Allocation');
 include('includes/header.inc');
 
 function ais_escape($value) {
@@ -296,7 +296,7 @@ $requests = DB_query("SELECT h.request_id,h.request_no,h.request_date,h.requeste
     GROUP BY h.request_id,h.request_no,h.request_date,h.requested_by,h.department,h.purpose,h.status
     HAVING outstanding_issue>0 OR outstanding_purchase>0
     ORDER BY h.request_date ASC", $db);
-echo '<h3>Approved requests awaiting fulfilment</h3>';
+echo '<h3>Approved requests awaiting stock issue</h3>';
 echo '<div class="table-responsive"><table class="table table-bordered table-striped"><thead><tr>
     <th>Request</th><th>Date</th><th>Requester</th><th>Department</th><th>Purpose</th>
     <th>Status</th><th>Stock to issue</th><th>Pending purchase</th><th>Action</th>
@@ -324,7 +324,7 @@ if ($selectedRequestId > 0) {
     if (!$selectedHeader) {
         prnMsg('The selected request is no longer available for issue.', 'warn');
     } else {
-        echo '<h3>Issue request ' . ais_h($selectedHeader['request_no']) . '</h3>';
+        echo '<h3>Issue of Stock — Multi-store Allocation: ' . ais_h($selectedHeader['request_no']) . '</h3>';
         echo '<p><strong>Requested by:</strong> ' . ais_h($selectedHeader['requested_by']) .
             ' &nbsp; <strong>Department:</strong> ' . ais_h($selectedHeader['department']) . '</p>';
         echo '<p><strong>Purpose:</strong> ' . nl2br(ais_h($selectedHeader['purpose'])) . '</p>';

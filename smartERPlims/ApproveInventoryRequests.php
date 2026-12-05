@@ -24,20 +24,6 @@ function ira_query($sql, $db, &$error = '') {
     return $result;
 }
 
-function ira_get_total_available_balance($itemCode, $db, &$error = '') {
-    // SmarterPLIMS is store-based. Tanks and productionunit are not valid stock locations.
-    $sql = "SELECT GREATEST(0, COALESCE(SUM(StockIn - IFNULL(StockOut,0)),0)) AS balance
-        FROM stockregister
-        WHERE itemcode='" . ira_escape($itemCode) . "'
-          AND store_code IS NOT NULL AND TRIM(store_code) <> ''
-          AND (StockIn - IFNULL(StockOut,0)) > 0";
-    $result = ira_query($sql, $db, $error);
-    if (!$result) {
-        return false;
-    }
-    $row = DB_fetch_array($result);
-    return $row ? (float)$row['balance'] : 0;
-}
 
 $Title = _('Approve Reagent / Inventory Requests');
 include('includes/header.inc');
@@ -117,29 +103,21 @@ if ((isset($_POST['approve_request']) || isset($_POST['reject_request'])) &&
                         throw new Exception('Item ' . $itemCode . ' is not an eligible stock item. Services cannot be approved as stock requests.');
                     }
 
-                    $available = ira_get_total_available_balance($itemCode, $db, $failureReason);
-                    if ($available === false) {
-                        throw new Exception('Could not calculate store stock for item ' . $itemCode . '.');
-                    }
-
+                    // Approval authorises the requested base quantity only.
+                    // Store availability and multi-store allocation are checked in Approvedstock.php.
                     $requested = (float)$line['requested_base_qty'];
                     if ($requested <= 0) {
                         throw new Exception('Item ' . $itemCode . ' has an invalid requested stock-unit quantity.');
                     }
-                    $issueQty = min($available, $requested);
-                    $purchaseQty = max(0, $requested - $issueQty);
-                    if ($issueQty > 0 && $purchaseQty > 0) {
-                        $lineStatus = 'partially_fulfilled';
-                    } elseif ($issueQty > 0) {
-                        $lineStatus = 'ready_to_issue';
-                    } else {
-                        $lineStatus = 'ready_to_purchase';
-                    }
+                    $approvedQty = $requested;
+                    $issueQty = $approvedQty;
+                    $purchaseQty = 0;
+                    $lineStatus = 'ready_to_issue';
 
                     $updated = ira_query("UPDATE inventoryrequestline SET
                         location_code=NULL,
-                        available_qty=" . $available . ",
-                        approved_qty=" . $requested . ",
+                        available_qty=0,
+                        approved_qty=" . $approvedQty . ",
                         issue_qty=" . $issueQty . ",
                         purchase_qty=" . $purchaseQty . ",
                         fulfilment_status='" . $lineStatus . "'
@@ -165,8 +143,8 @@ if ((isset($_POST['approve_request']) || isset($_POST['reject_request'])) &&
                 DB_Txn_Commit($db);
                 $transactionStarted = false;
                 $message = 'Request ' . $header['request_no'] .
-                    ' approved. Stock quantities are calculated from store-mapped FIFO batches. ' .
-                    'No stock is issued during approval; store staff issue it in the Issue of Stock workflow.';
+                    ' approved. The full approved quantity is now available for store allocation in Issue of Stock. ' .
+                    'Stock availability is checked when store staff allocate quantities across stores.';
                 $messageType = 'success';
             }
         } catch (Exception $e) {
@@ -212,12 +190,12 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
         echo '<form method="post" action="' . ira_h($_SERVER['PHP_SELF']) . '">';
         echo '<input type="hidden" name="FormID" value="' . ira_h($_SESSION['FormID']) . '">';
         echo '<input type="hidden" name="request_id" value="' . $requestId . '">';
-        echo '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Requested quantity</th><th>Conversion to stock unit</th><th>Available across stores (stock units)</th><th>Planned issue (stock units)</th><th>Purchase shortage (stock units)</th></tr></thead><tbody>';
+        $quantityHeading = ($header['status'] === 'pending') ? 'Quantity to authorise (stock units)' : 'Authorised quantity (stock units)';
+        echo '<div class="table-responsive"><table class="table table-bordered"><thead><tr><th>Item</th><th>Description</th><th>Requested quantity</th><th>Conversion to stock unit</th><th>' . $quantityHeading . '</th></tr></thead><tbody>';
         $lines = DB_query("SELECT l.line_id, l.itemcode, l.item_description, l.location_code, l.requested_qty,
                    l.requested_base_qty, l.unit_code, l.base_unit_code, l.part_per_unit,
                    COALESCE(mainunit.descrip, l.unit_code) AS main_unit_name,
-                   COALESCE(baseunit.descrip, mainunit.descrip, l.unit_code) AS base_unit_name,
-                   l.available_qty, l.issue_qty, l.purchase_qty
+                   COALESCE(baseunit.descrip, mainunit.descrip, l.unit_code) AS base_unit_name
             FROM inventoryrequestline l
             LEFT JOIN unit mainunit ON mainunit.code=l.unit_code
             LEFT JOIN unit baseunit ON baseunit.code=l.base_unit_code
@@ -229,10 +207,8 @@ if (isset($_GET['request_id']) && ctype_digit((string)$_GET['request_id'])) {
                 ira_h($line['part_per_unit']) . ' ' . ira_h($line['base_unit_name']) .
                 '<br><small>Total: ' . ira_h($line['requested_base_qty']) . ' ' .
                 ira_h($line['base_unit_name']) . '</small></td>';
-            echo '<td class="balance-available" data-value="' . ira_h($line['available_qty']) . '">' .
-                ($line['available_qty'] === null ? 'Awaiting approval' : ira_h($line['available_qty'])) .
-                '</td><td class="balance-issue">' . ira_h($line['issue_qty']) .
-                '</td><td class="balance-shortage">' . ira_h($line['purchase_qty']) . '</td></tr>';
+            echo '<td class="authorised-quantity"><strong>' . ira_h($line['requested_base_qty']) . ' ' .
+                ira_h($line['base_unit_name']) . '</strong></td></tr>';
         }
         echo '</tbody></table></div>';
         if ($header['status'] === 'pending') {
