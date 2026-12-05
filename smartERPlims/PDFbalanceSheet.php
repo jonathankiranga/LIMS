@@ -10,7 +10,7 @@ $reportnames['1']="Balance Sheet";
 
 if(isset($_POST['trailbalance'])){
     
-    if($_POST['format'=='2']){
+    if(isset($_POST['format']) && $_POST['format']=='2'){
         RawBalancesheet();
     } else {
         if($_POST['output']=='1'){
