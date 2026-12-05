@@ -192,9 +192,18 @@ if (isset($_POST['issue_request'])) {
                                     break 2;
                                 }
                                 $salesLineId = (int)mysqli_insert_id($db);
+                                $actualFifoCost = 0;
                                 $fifoOk = GetFIFO($journal, $periodNo, $documentNo, $line['itemcode'],
-                                    $qty, $salesLineId, 0, $storeCode);
+                                    $qty, $salesLineId, 0, $storeCode, $actualFifoCost);
                                 if (!$fifoOk || DB_error_no($db) > 0) {
+                                    $postingFailed = true;
+                                    break 2;
+                                }
+                                $amount = (float)$actualFifoCost;
+                                $unitPrice = ($qty > 0) ? ($amount / $qty) : 0;
+                                DB_query("UPDATE salesline SET UnitPrice=$unitPrice, invoiceamount=$amount
+                                    WHERE entryno=$salesLineId AND documentno='$doc'", $db);
+                                if (DB_error_no($db) > 0 || mysqli_affected_rows($db) !== 1) {
                                     $postingFailed = true;
                                     break 2;
                                 }
