@@ -357,7 +357,7 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
         $srResult = DB_query(
             "SELECT sr.rowid,
                     (sr.StockIn - IFNULL(sr.StockOut,0)) AS StockBalance,
-                    sr.serial, sm.averagestock
+                    sr.serial, COALESCE(sr.cost, sm.averagestock) AS batchcost
              FROM `stockregister` sr
              JOIN   stockmaster sm ON sm.itemcode = sr.itemcode
              WHERE  sr.rowid     = $batchrowid
@@ -383,7 +383,7 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
     while ($remaining > 0 && ($srRow = DB_fetch_array($srResult))) {
         $rowid        = (int)$srRow['rowid'];
         $stockBalance = (float)$srRow['StockBalance'];
-        $avecost      = (float)$srRow['averagestock'];
+        $avecost      = (float)$srRow['batchcost'];
         $serial       = trim($srRow['serial']);
 
         if ($remaining > $stockBalance) {
