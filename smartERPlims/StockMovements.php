@@ -2,10 +2,8 @@
 include('includes/session.inc');
 $Title = _('Stock Movement');
 include('includes/header.inc');
-include('production/poscart.inc');
 
 $thispage=htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8');
-$POSclass = new NewAssemble();
 
  if(!isset($_POST['date'])){ 
     $ResultIndex = DB_query('Select NOW()-30 as date ',$db);
@@ -50,7 +48,7 @@ if(isset($StockID)){
     . '<input type="text" class="date" alt="'.$_SESSION['DefaultDateFormat'].'" name="date" size="11" '
     . 'maxlength="10" readonly="readonly" value="' .$_POST['date']. '" '
     . 'onchange="isDate(this, this.value, '."'".$_SESSION['DefaultDateFormat']."'".')"/>'
-    . '<select name="ProdStore" onchange="ReloadForm(inventory.Refresh)">'.$POSclass->ToStoreTankForItem($StockID).'</select></td></tr></table>';
+    . '<select name="ProdStore" onchange="this.form.submit()">'.GetStoreOptions($Storecode, $db).'</select></td></tr></table>';
     
     echo '<table class="table-bordered" id="testTable">'
             . '<thead>'
@@ -64,29 +62,18 @@ if(isset($StockID)){
             . '</tr></thead>';
    
   
-      if(IsTankOrStore(trim($StockID))=="S"){
-            $sql="Select sum(fulqty * `stockledger`.`partperunit`)+IFNULL(sum(loosqty),0) as Total,
-                    `lunit`.`descrip` 
-                    from `stockledger` 
-                    join `stockmaster` on `stockledger`.itemcode=`stockmaster`.itemcode 
-                    left join `unit` lunit on stockmaster.`units`=lunit.`code` 
-                    where `stockledger`.itemcode='".$StockID."' and `stockledger`.store='".$Storecode."' 
-                    and  date<'". $date."'  group by `lunit`.`descrip`";
-            $ResultIndex = DB_query($sql, $db);
-            $row = DB_fetch_row($ResultIndex);
-            $Balance=$row[0];
-      }else{
-             $sql="Select sum(`tanktrans`.units) as Total,
-                    `lunit`.`descrip` 
-                    from `tanktrans` 
-                    join `stockmaster` on `tanktrans`.itemcode=`stockmaster`.itemcode 
-                    left join `unit` lunit on stockmaster.`units`=lunit.`code` 
-                    where `tanktrans`.itemcode='".$StockID."'  and `tanktrans`.tankname='".$Storecode."' 
-                    and  date<'". $date."'  group by `lunit`.`descrip`";
-            $ResultIndex = DB_query($sql, $db);
-            $row = DB_fetch_row($ResultIndex);
-            $Balance=$row[0];
-      }
+      $sql="SELECT IFNULL(SUM(fulqty * stockledger.partperunit),0)+IFNULL(SUM(loosqty),0) AS Total,
+                    lunit.descrip AS LOUM
+             FROM stockledger
+             JOIN stockmaster ON stockledger.itemcode=stockmaster.itemcode
+             LEFT JOIN unit lunit ON stockmaster.units=lunit.code
+             WHERE stockledger.itemcode='".$StockID."'
+               AND stockledger.store='".$Storecode."'
+               AND stockledger.date<'".$date."'
+             GROUP BY lunit.descrip";
+      $ResultIndex = DB_query($sql, $db);
+      $row = DB_fetch_array($ResultIndex);
+      $Balance = isset($row['Total']) ? (float)$row['Total'] : 0;
      echo sprintf('<tr>'
                 . '<td>%s</td>'
                 . '<td>%s</td>'
@@ -97,47 +84,26 @@ if(isset($StockID)){
                 
             );
      
-       if(IsTankOrStore(trim($StockID))=="S"){
-           $sql="Select
-            date,
-            invref,
-            `systypes_1`.`typename`,
-            `funit`.`descrip` as FUOM,
-            fulqty,
-            `lunit`.`descrip` as LOUM,
-            loosqty,
-            (fulqty * `stockledger`.`partperunit`)+IFNULL(loosqty,0) as Total
-             from `stockledger` 
-             join `systypes_1` on `systypes_1`.`typeid`=`stockledger`.`doctyp` 
-             join `stockmaster` on `stockledger`.itemcode=`stockmaster`.itemcode 
-             and (stockmaster.isstock_1=1 or stockmaster.isstock_2 =1 or stockmaster.isstock_4 =1 
-             or stockmaster.isstock_5 =1 or stockmaster.isstock_6 =1)
-             left join `unit` funit on stockmaster.`units`=funit.`code` 
-             left join `unit` lunit on stockmaster.`subunits`=lunit.`code` 
-             where (`stockledger`.itemcode='".$StockID."' 
-             and `stockledger`.store='".$Storecode."') and date>='".$date."' order by date";
-       } else {
-   
-           $sql="Select
-            `tanktrans`.date,
-            `tanktrans`.batchno as invref,
-            `systypes_1`.`typename`,
-            `funit`.`descrip` as FUOM,
-            0 as fulqty,
-            `lunit`.`descrip` as LOUM,
-            `tanktrans`.units as loosqty,
-            `tanktrans`.units as Total
-             from `tanktrans` 
-             join `systypes_1` on `systypes_1`.`typeid`=`tanktrans`.`doctype` 
-             join `stockmaster` on `tanktrans`.itemcode=`stockmaster`.itemcode 
-             and (stockmaster.isstock_1=1 or stockmaster.isstock_2 =1 or stockmaster.isstock_4 =1 
-             or stockmaster.isstock_5 =1 or stockmaster.isstock_6 =1)
-            left join `unit` funit on stockmaster.`units`=funit.`code` 
-            left join `unit` lunit on stockmaster.`subunits`=lunit.`code` 
-             where (`tanktrans`.itemcode='".$StockID."' 
-              and `tanktrans`.tankname='".$Storecode."') and  date>='".$date."' order by date";
-           
-       }
+       $sql="SELECT
+            stockledger.date,
+            stockledger.invref,
+            systypes_1.typename,
+            funit.descrip AS FUOM,
+            stockledger.fulqty,
+            lunit.descrip AS LOUM,
+            stockledger.loosqty,
+            (stockledger.fulqty * stockledger.partperunit)+IFNULL(stockledger.loosqty,0) AS Total
+         FROM stockledger
+         JOIN systypes_1 ON systypes_1.typeid=stockledger.doctyp
+         JOIN stockmaster ON stockledger.itemcode=stockmaster.itemcode
+         AND (stockmaster.isstock_1=1 OR stockmaster.isstock_2=1 OR stockmaster.isstock_4=1
+              OR stockmaster.isstock_5=1 OR stockmaster.isstock_6=1)
+         LEFT JOIN unit funit ON stockmaster.units=funit.code
+         LEFT JOIN unit lunit ON stockmaster.subunits=lunit.code
+         WHERE stockledger.itemcode='".$StockID."'
+           AND stockledger.store='".$Storecode."'
+           AND stockledger.date>='".$date."'
+         ORDER BY stockledger.date";
        
     $ResultIndex = DB_query($sql, $db);
     while($row = DB_fetch_array($ResultIndex)){
@@ -247,19 +213,15 @@ Function Formatdata($row){
 }
 
 
-Function IsTankOrStore($ItemCode){
-        global $db;
-        $sql=sprintf("select count(*) from `productionunit`` where itemcode='%s'",$ItemCode);
-        $ResultIndex=DB_query($sql, $db);
-        $Stores = DB_fetch_row($ResultIndex);
-        
-       if($Stores[0]==0){
-          $tankStore="S";
-       }else{
-             $ResultIndex=DB_query(sprintf("select tankname from `productionunit`` where itemcode='%s'",$ItemCode), $db);
-             $Tanks = DB_fetch_row($ResultIndex);
-             $tankStore=$Tanks[0];
-       }
-       return $tankStore;
+
+Function GetStoreOptions($selected, $db){
+    $result = DB_query("SELECT code, Storename FROM stores ORDER BY Storename", $db);
+    $html = '';
+    while($store = DB_fetch_array($result)){
+        $code = trim($store['code']);
+        $isSelected = ($code === trim((string)$selected)) ? ' selected="selected"' : '';
+        $html .= '<option value="'.htmlspecialchars($code, ENT_QUOTES, 'UTF-8').'"'.$isSelected.'>'
+              . htmlspecialchars($store['Storename'], ENT_QUOTES, 'UTF-8').'</option>';
+    }
+    return $html;
 }
-    
