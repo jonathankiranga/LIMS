@@ -113,7 +113,7 @@ Function RawBalancesheet(){
                break;
        }
          
-       if($rowspl['ReportStyle']==0 || $rowspl['ReportStyle']==2 || $rowspl['ReportStyle']==4){
+       if($rowspl['ReportStyle']==0 || $rowspl['ReportStyle']==5 || $rowspl['ReportStyle']==2 || $rowspl['ReportStyle']==4){
            
             if($rowspl['ReportStyle']==4 || $rowspl['ReportStyle']==2){
                  Addline(); 
