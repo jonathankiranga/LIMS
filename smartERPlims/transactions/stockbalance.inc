@@ -68,8 +68,6 @@
 function getbalance($stcode,$location,$UOM=''){
          global $db;
       
-       $tankClass=new tankClass() ;
-       $tankClass->update_tank_balance();
        
        $sql="SELECT IFNULL(sum(fulqty * partperunit),0) as fulqty,IFNULL(sum(loosqty),0) as loosqty  from stockledger 
              where stockledger.itemcode='".$stcode."' and stockledger.store='".$location."'"; 
@@ -87,8 +85,6 @@ function getbalance($stcode,$location,$UOM=''){
     function getbalanceByTypes($stcode, $location, $fromDate = '', $toDate = '', $doctyp = '') {
         global $db;
         
-        $tankClass = new tankClass();
-        $tankClass->update_tank_balance();
         
         $conditions = array();
         $conditions[] = "itemcode='" . $stcode . "'";
@@ -136,22 +132,6 @@ function getbalance($stcode,$location,$UOM=''){
        return $list;
    }
      
-   Function GetwoTank(){
-    global $db;
-    
-    $ResultIndex=DB_query("select tankname, stockmaster.descrip from `productionunit` "
-            . "join stockmaster on ProductionUnit.itemcode=stockmaster.itemcode  ", $db);
-    while($value=DB_fetch_array($ResultIndex)){
-        if($_POST['wotank']==trim($value['tankname'])){
-            echo '<option value="'.trim($value['tankname']).'"  selected="selected">'.$value['tankname'].'-'. $value['descrip'].'</option>';
-        }else{
-           echo '<option value="'.trim($value['tankname']).'" >'.$value['tankname'].'-'. $value['descrip'].'</option>';
-       
-        }
-        
-    }
-}
-
    function CreatepageUnits($stockcode,$pkey){
        Global $db;
        
@@ -248,75 +228,5 @@ $itemArray=array(
        $line .= '</select>';
     return $line;
    }
-   
-   Function getTankbalance($tank,$itemcode){
-         global $db;
-         
-         $tankClass=new tankClass() ;
-         $tankClass->update_tank_balance();
-         
-         $sql=sprintf("SELECT IFNULL(units,0) FROM `productionunit`` 
-              where tankname='%s' and itemcode='%s'",$tank,$itemcode);
-            $ResultIndex = DB_query($sql,$db);
-            $row = DB_fetch_row($ResultIndex);
-            $number =$row[0];
-             
-       return     $number;
-     }
-     
-     
-     Function getTankCapacity($tank,$itemcode){
-         global $db;
-         
-         $tankClass=new tankClass() ;
-         $tankClass->update_tank_balance();
-         
-         $sql=sprintf("SELECT balance FROM `productionunit`` 
-              where tankname='%s' and itemcode='%s'",$tank,$itemcode);
-            $ResultIndex = DB_query($sql,$db);
-            $row = DB_fetch_row($ResultIndex);
-            $number =($row[0]);
-        return     $number;
-     }
-     
-   class tankClass{
-         var $rows1;
-         var $rowsunits;
-                 
-                function update_tank_balance(){
-                    global $db;
-
-                    $sql="SELECT tankname FROM `productionunit``";
-                       $ResultIndex = DB_query($sql,$db);
-                       while($dbrows= DB_fetch_array($ResultIndex)){
-                           $this->rows1[]=$dbrows;
-                            
-                       }
-                        
-                       foreach ($this->rows1 as $key => $tankcode) {
-                           $myTankCode=$tankcode['tankname'];
-                           if(mb_strlen($myTankCode)>0){
-                           $sql=sprintf("select sum(units) as units from tanktrans "
-                                   . " where tankname='%s'",$myTankCode);
-                           
-                            $ResultIndex = DB_query($sql,$db);
-                            while($dbrows= DB_fetch_array($ResultIndex)){
-                                    $this->rowsunits[$myTankCode]=$dbrows['units'];
-                                }
-                           }
-                       }
-                       
-                        foreach ($this->rowsunits as $tankcode => $balance) {
-                          $sql = sprintf("update `productionunit` set units=(%f) 
-                          where ProductionUnit.tankname= '%s'",$balance,$tankcode); 
-                          
-                          $ResultIndex = DB_query($sql,$db);
-                        }
-
-                }
-                
-                
-     
-     }
    
 ?>

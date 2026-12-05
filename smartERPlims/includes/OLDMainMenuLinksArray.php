@@ -337,29 +337,19 @@ $MenuItems['Inventory']['Maintenance']['URL'] = array('/Stocks.php',
                                                       '/stockstores.php');
 
 /***********************************************************************************/
-$MenuItems['Manufacturing']['Transactions']['Caption'] = array(_('Production'),
-                                                                 _('Production Quality Test'),
-                                                                 _('Review Quality Test'),
-                                                                 _('CutBack Production'));
+$MenuItems['Manufacturing']['Transactions']['Caption'] = array(_('Production Quality Test'),
+                                                                 _('Review Quality Test'));
 
-$MenuItems['Manufacturing']['Transactions']['URL'] = array('/Production.php',
-                                                            '/LaboratoryDataEntry.php',
-                                                             '/LaboratoryFinalReview.php',
-                                                             '/ProductionCutback.php');
+$MenuItems['Manufacturing']['Transactions']['URL'] = array('/LaboratoryDataEntry.php',
+                                                             '/LaboratoryFinalReview.php');
 
-$MenuItems['Manufacturing']['Reports']['Caption'] = array(_('Quality Control Lab Test'),
-                                                            _('Production Summary List'));
+$MenuItems['Manufacturing']['Reports']['Caption'] = array(_('Quality Control Lab Test'));
 
-$MenuItems['Manufacturing']['Reports']['URL'] = array('/PDFLaboratorytest.php',
-                                                        '/PDFproductionsummary.php');
+$MenuItems['Manufacturing']['Reports']['URL'] = array('/PDFLaboratorytest.php');
 
-$MenuItems['Manufacturing']['Maintenance']['Caption'] = array(_('Define Tanks Storage Capacity'),
-                                                                _('Setup Laborotary Standards'),
-                                                                _('Production Mix'));
+$MenuItems['Manufacturing']['Maintenance']['Caption'] = array(_('Setup Laborotary Standards'));
 
-$MenuItems['Manufacturing']['Maintenance']['URL'] = array('/Tanksunit.php',
-                                                             '/labarotoryStandards.php',
-                                                              '/ProductionConfig.php');
+$MenuItems['Manufacturing']['Maintenance']['URL'] = array('/labarotoryStandards.php');
 
 
 /******************************************************************************************/
