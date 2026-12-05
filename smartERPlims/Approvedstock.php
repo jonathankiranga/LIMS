@@ -135,8 +135,8 @@ if (isset($_POST['issue_request'])) {
                     $requesterName = $requester;
                     $submissionToken = isset($_POST['submission_token']) ? strtolower(trim($_POST['submission_token'])) : '';
                     if (!preg_match('/^[a-f0-9]{64}$/', $submissionToken)) {
-                        DB_Txn_Rollback($db);
                         $message = 'Invalid issue submission token. Reload the request and try again.';
+                        $postingFailureMessage = $message;
                         $postingFailed = true;
                     } else {
                         DB_query("INSERT INTO inventoryrequestissuebatch
@@ -146,8 +146,7 @@ if (isset($_POST['issue_request'])) {
                         $duplicateSubmission = (mysqli_errno($db) === 1062);
                         $postingFailed = DB_error_no($db) > 0;
                         if ($postingFailed) {
-                            DB_Txn_Rollback($db);
-                            $message = $duplicateSubmission
+                            $postingFailureMessage = $duplicateSubmission
                                 ? 'This exact issue submission has already been processed. Duplicate posting was blocked.'
                                 : 'The issue submission could not be registered. No stock was issued.';
                         }
@@ -259,7 +258,8 @@ if (isset($_POST['issue_request'])) {
                     }
                     if ($postingFailed) {
                         DB_Txn_Rollback($db);
-                        $message = 'The issue could not be posted. All database changes for this attempt have been rolled back. Check the database error log before retrying.';
+                        $message = isset($postingFailureMessage) ? $postingFailureMessage :
+                            'The issue could not be posted. All database changes for this attempt have been rolled back. Check the database error log before retrying.';
                     } else {
                         DB_Txn_Commit($db);
                         $message = 'Stock issue ' . $documentNo . ' posted successfully for request ' . $request['request_no'] . '.';
