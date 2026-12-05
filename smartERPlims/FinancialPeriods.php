@@ -37,12 +37,12 @@ $_SESSION['p&lbalancecfwdclosing'] = 0;
 
 
 if (isset($_POST['submit'])) {
-    $nextYearStart = isset($_POST['FinancialYearBegins']) ? FormatDateForSQL($_POST['FinancialYearBegins']) : '';
     if (!Is_date(isset($_POST['FinancialYearBegins']) ? $_POST['FinancialYearBegins'] : '')) {
         prnMsg('Enter a valid start date for the new financial year.', 'error');
     } else {
         $nextYearStart = FormatDateForSQL($_POST['FinancialYearBegins']);
         $yearEnd = date('Y-m-d', strtotime($nextYearStart . ' -1 day'));
+        $escapedYearEnd = mysqli_real_escape_string($db, $yearEnd);
 
         $yearResult = DB_query("SELECT periodno, MIN(start_date) AS year_start,
                                        MAX(end_date) AS year_end,
@@ -52,7 +52,7 @@ if (isset($_POST['submit'])) {
                                 GROUP BY periodno
                                 HAVING COUNT(*) = 12
                                    AND SUM(CASE WHEN COALESCE(closed, 0) = 1 THEN 1 ELSE 0 END) = 12
-                                   AND MAX(end_date) = '" . mysqli_real_escape_string($db, $yearEnd) . "'
+                                   AND MAX(end_date) = '$escapedYearEnd'
                                 ORDER BY MAX(end_date) DESC
                                 LIMIT 1", $db);
         $closingYear = $yearResult ? DB_fetch_array($yearResult) : false;
@@ -64,89 +64,105 @@ if (isset($_POST['submit'])) {
             $closeMarker = 'YEAR-END CLOSE periodno=' . $yearPeriod;
             $escapedMarker = mysqli_real_escape_string($db, $closeMarker);
 
-            $alreadyClosed = DB_query("SELECT transactiondate FROM audittrail
-                                       WHERE querystring = '$escapedMarker'
-                                       LIMIT 1", $db);
-            if ($alreadyClosed && DB_num_rows($alreadyClosed) > 0) {
-                prnMsg('This financial year already has a recorded year-end close. Duplicate closing journals are not permitted.', 'error');
+            // Lock all 12 month rows before checking the close marker. This
+            // serialises simultaneous close requests for the same year.
+            DB_Txn_Begin($db);
+            $lockedMonths = DB_query("SELECT start_date
+                                      FROM financialperiods
+                                      WHERE periodno = " . $yearPeriod . "
+                                      ORDER BY start_date
+                                      FOR UPDATE", $db);
+
+            if (!$lockedMonths || DB_num_rows($lockedMonths) !== 12 || DB_error_no($db) > 0) {
+                DB_Txn_Rollback($db);
+                prnMsg('Year-end close blocked. The 12 financial month records could not be locked and verified.', 'error');
             } else {
-                $openEarlier = DB_query("SELECT COUNT(*) AS open_count
-                                         FROM financialperiods
-                                         WHERE end_date <= '" . mysqli_real_escape_string($db, $yearEnd) . "'
-                                           AND COALESCE(closed, 0) = 0", $db);
-                $openRow = $openEarlier ? DB_fetch_array($openEarlier) : false;
-
-                if (!$openRow || (int)$openRow['open_count'] > 0) {
-                    prnMsg('Year-end close blocked. There are still open financial months on or before the year-end date.', 'warn');
+                $alreadyClosed = DB_query("SELECT transactiondate FROM audittrail
+                                           WHERE querystring = '$escapedMarker'
+                                           LIMIT 1", $db);
+                if ($alreadyClosed && DB_num_rows($alreadyClosed) > 0) {
+                    DB_Txn_Rollback($db);
+                    prnMsg('This financial year already has a recorded year-end close. Duplicate closing journals are not permitted.', 'error');
                 } else {
-                    $closeError = '';
-                    $closingData = DB_BuildYearEndClosingEntries($yearPeriod, $closeError);
+                    $openEarlier = DB_query("SELECT COUNT(*) AS open_count
+                                             FROM financialperiods
+                                             WHERE end_date <= '$escapedYearEnd'
+                                               AND COALESCE(closed, 0) = 0", $db);
+                    $openRow = $openEarlier ? DB_fetch_array($openEarlier) : false;
 
-                    if ($closingData === false) {
-                        prnMsg($closeError, 'error');
+                    if (!$openRow || (int)$openRow['open_count'] > 0) {
+                        DB_Txn_Rollback($db);
+                        prnMsg('Year-end close blocked. There are still open financial months on or before the year-end date.', 'warn');
                     } else {
-                        $currencyResult = DB_query("SELECT currabrev FROM currencies WHERE rate = 1 ORDER BY currabrev LIMIT 1", $db);
-                        $currencyRow = $currencyResult ? DB_fetch_row($currencyResult) : false;
+                        $closeError = '';
+                        $closingData = DB_BuildYearEndClosingEntries($yearPeriod, $closeError);
 
-                        if (!$currencyRow || empty($currencyRow[0])) {
-                            prnMsg('Year-end close blocked. The functional currency could not be identified.', 'error');
+                        if ($closingData === false) {
+                            DB_Txn_Rollback($db);
+                            prnMsg($closeError, 'error');
                         } else {
-                            DB_Txn_Begin($db);
+                            $currencyResult = DB_query("SELECT currabrev FROM currencies WHERE rate = 1 ORDER BY currabrev LIMIT 1", $db);
+                            $currencyRow = $currencyResult ? DB_fetch_row($currencyResult) : false;
 
-                            $_POST['ClosingDate'] = ConvertSQLDate($yearEnd);
-                            $_POST['JournalNo'] = GetNextTransNo(3, $db);
-                            $_POST['currency'] = $currencyRow[0];
-                            $_POST['DimensionOne'] = '';
-                            $_POST['DimensionTwo'] = '';
-                            $_POST['comments'] = $closeMarker;
-                            $_POST['Financial_Periods'] = $yearPeriod;
-                            $_SESSION['JournalEntryDetails'] = $closingData['entries'];
-                            $_SESSION['JournalEntryIndexNo'] = count($closingData['entries']) - 1;
+                            if (!$currencyRow || empty($currencyRow[0])) {
+                                DB_Txn_Rollback($db);
+                                prnMsg('Year-end close blocked. The functional currency could not be identified.', 'error');
+                            } else {
+                                $_POST['ClosingDate'] = ConvertSQLDate($yearEnd);
+                                $_POST['JournalNo'] = GetNextTransNo(3, $db);
+                                $_POST['currency'] = $currencyRow[0];
+                                $_POST['DimensionOne'] = '';
+                                $_POST['DimensionTwo'] = '';
+                                $_POST['comments'] = $closeMarker;
+                                $_POST['Financial_Periods'] = $yearPeriod;
+                                $_SESSION['JournalEntryDetails'] = $closingData['entries'];
+                                $_SESSION['JournalEntryIndexNo'] = count($closingData['entries']) - 1;
 
-                            $postingFailed = false;
-                            if (count($closingData['entries']) > 0) {
-                                $journal = new journalentries();
-                                $journalSql = $journal->SaveJournal();
-                                foreach ($journalSql as $sql) {
-                                    $saveResult = DB_query($sql, $db);
-                                    if ($saveResult === false || DB_error_no($db) > 0) {
-                                        $postingFailed = true;
-                                        break;
+                                $postingFailed = false;
+                                if (count($closingData['entries']) > 0) {
+                                    $journal = new journalentries();
+                                    $journalSql = $journal->SaveJournal();
+                                    foreach ($journalSql as $sql) {
+                                        $saveResult = DB_query($sql, $db);
+                                        if ($saveResult === false || DB_error_no($db) > 0) {
+                                            $postingFailed = true;
+                                            break;
+                                        }
                                     }
                                 }
-                            }
 
-                            if (!$postingFailed && DB_error_no($db) === 0) {
-                                DB_query("UPDATE config
-                                          SET confvalue = '" . mysqli_real_escape_string($db, $nextYearStart) . "'
-                                          WHERE confname = 'FinancialYearBegins'", $db);
-                                if (DB_error_no($db) === 0) {
-                                    RollOverfinancialperiods();
-                                    CreateNewFinancialPeriod();
+                                if (!$postingFailed && DB_error_no($db) === 0) {
+                                    DB_query("UPDATE config
+                                              SET confvalue = '" . mysqli_real_escape_string($db, $nextYearStart) . "'
+                                              WHERE confname = 'FinancialYearBegins'", $db);
+                                    if (DB_error_no($db) === 0) {
+                                        RollOverfinancialperiods();
+                                        CreateNewFinancialPeriod();
+                                    }
+                                    if (DB_error_no($db) === 0) {
+                                        DB_query("UPDATE companies
+                                                  SET PeriodRollover = CASE
+                                                      WHEN PeriodRollover IS NULL OR PeriodRollover < '$escapedYearEnd'
+                                                      THEN '$escapedYearEnd'
+                                                      ELSE PeriodRollover
+                                                  END
+                                                  WHERE coycode = 1", $db);
+                                    }
                                 }
-                                if (DB_error_no($db) === 0) {
-                                    DB_query("UPDATE companies
-                                              SET PeriodRollover = CASE
-                                                  WHEN PeriodRollover IS NULL OR PeriodRollover < '" . mysqli_real_escape_string($db, $yearEnd) . "'
-                                                  THEN '" . mysqli_real_escape_string($db, $yearEnd) . "'
-                                                  ELSE PeriodRollover
-                                              END
-                                              WHERE coycode = 1", $db);
+
+                                if (!$postingFailed && DB_error_no($db) === 0) {
+                                    $auditUser = mysqli_real_escape_string($db, isset($_SESSION['UserID']) ? $_SESSION['UserID'] : '');
+                                    DB_query("INSERT INTO audittrail (transactiondate, userid, querystring)
+                                              VALUES (NOW(), '$auditUser', '$escapedMarker')", $db);
                                 }
-                            }
 
-                            if (!$postingFailed && DB_error_no($db) === 0) {
-                                $auditUser = mysqli_real_escape_string($db, isset($_SESSION['UserID']) ? $_SESSION['UserID'] : '');
-                                DB_query("INSERT INTO audittrail (transactiondate, userid, querystring)
-                                          VALUES (NOW(), '$auditUser', '$escapedMarker')", $db);
-                            }
-
-                            if ($postingFailed || DB_error_no($db) > 0) {
-                                DB_Txn_Rollback($db);
-                                prnMsg('The year-end close was rolled back. No closing journal or new financial year was committed. ' . DB_error_msg($db), 'error');
-                            } else {
-                                DB_Txn_Commit($db);
-                                prnMsg('Financial year closed. ' . count($closingData['entries']) . ' nominal ledger balances were transferred to Retained Earnings. Verified annual result: ' . number_format($closingData['profit'], 2) . ' ' . htmlspecialchars($currencyRow[0], ENT_QUOTES, 'UTF-8') . '.', 'success');
+                                if ($postingFailed || DB_error_no($db) > 0) {
+                                    DB_Txn_Rollback($db);
+                                    prnMsg('The year-end close was rolled back. No closing journal or new financial year was committed. ' . DB_error_msg($db), 'error');
+                                } else {
+                                    DB_Txn_Commit($db);
+                                    prnMsg('Financial year closed. ' . count($closingData['entries']) . ' nominal ledger balances were transferred to Retained Earnings. Verified annual result: ' . number_format($closingData['profit'], 2) . ' ' . htmlspecialchars($currencyRow[0], ENT_QUOTES, 'UTF-8') . '.', 'success');
+                                }
                             }
                         }
                     }
