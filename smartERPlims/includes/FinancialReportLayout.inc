@@ -7,8 +7,8 @@ if (!function_exists('FinancialReportStyles')) {
     function FinancialReportStyles() {
         echo '<style>
         .centre{font-size:14px;font-weight:700;color:#1e344d;text-align:center;margin:16px auto 8px}.centre + .centre{font-size:12px;font-weight:400;color:#5d6b7c;margin:0 auto 18px}\n        .financial-report-page{max-width:1180px;margin:24px auto;padding:0 18px;color:#243247;font-family:Arial,sans-serif}
-        .financial-report-heading{background:#fff;border:1px solid #dce3ec;border-top:4px solid #24476b;padding:22px 26px;margin:18px 0 20px}
-        .financial-report-company{font-size:13px;font-weight:700;letter-spacing:.04em;color:#52657b;text-transform:uppercase}
+        .financial-report-heading{background:#fff;border:1px solid #dce3ec;border-top:4px solid #24476b;padding:22px 26px;margin:18px 0 20px;text-align:left}
+        .financial-report-company{font-size:13px;font-weight:700;letter-spacing:.04em;color:#52657b;text-transform:uppercase;text-align:left}
         .financial-report-title{font-size:23px;font-weight:700;color:#1e344d;margin:10px 0 6px}
         .financial-report-period{font-size:13px;color:#5d6b7c}
         .financial-report-generated{font-size:11px;color:#8290a0;margin-top:10px}
