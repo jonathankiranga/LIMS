@@ -301,61 +301,31 @@ function DB_RetainedEarningsAccountConfigured()
 }
 
 /**
- * Calculate unclosed current-year and comparative net profit from all
- * directly-postable Profit & Loss accounts. Closing journals naturally
- * reduce this amount to zero when they have closed the P&L ledgers.
+ * Use the same yearly Trading Profit & Loss calculator used by the
+ * customized financial report. This includes the configured sales,
+ * purchases, opening stock, closing stock and expense sections; a direct
+ * sum of P&L ledger balances would omit the stock adjustments.
  *
- * Amounts are returned in credit-minus-debit convention so the caller can
- * add them to the credit side of the retained-earnings ledger.
+ * The calculator returns only the unclosed P&L result. When closing
+ * journals have transferred the result to equity, the P&L result naturally
+ * reduces to zero and is not added to retained earnings a second time.
  */
 function DB_RetainedEarningsProfit($yearPeriod)
 {
-    global $db;
+    global $YearPeriod;
 
-    $dates = _getPeriodDates((int)$yearPeriod);
-    if (!$dates) {
+    $YearPeriod = (int)$yearPeriod;
+    if (!$YearPeriod || !isset($_POST['Financial_Periods'])) {
         return false;
     }
 
-    $calculate = function ($startDate, $endDate) use ($db) {
-        if (empty($startDate) || empty($endDate)) {
-            return 0;
-        }
+    $calculator = new TradingAccountForYear();
+    $calculator->CalYearlydata();
 
-        $startDate = mysqli_real_escape_string($db, $startDate);
-        $endDate = mysqli_real_escape_string($db, $endDate);
-        $sql = "SELECT
-                    COALESCE(SUM(CASE WHEN gl.balaccountcode = a.accno
-                                      THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0)
-                    - COALESCE(SUM(CASE WHEN gl.accountcode = a.accno
-                                        THEN gl.amount * gl.ExchangeRate ELSE 0 END), 0) AS net_income
-                FROM acct a
-                INNER JOIN generalledger gl
-                    ON (gl.accountcode = a.accno OR gl.balaccountcode = a.accno)
-                   AND gl.Docdate BETWEEN '$startDate' AND '$endDate'
-                WHERE a.balance_income = 1
-                  AND a.direct = 1";
-
-        $result = DB_query($sql, $db);
-        if (!$result) {
-            return false;
-        }
-        $row = DB_fetch_array($result);
-        return $row ? (float)$row['net_income'] : 0;
-    };
-
-    $currentProfit = $calculate($dates['cur_start'], $dates['cur_end']);
-    if ($currentProfit === false) {
-        return false;
-    }
-    $lastProfit = (!empty($dates['last_start']) && !empty($dates['last_end']))
-        ? $calculate($dates['last_start'], $dates['last_end'])
-        : 0;
-    if ($lastProfit === false) {
-        return false;
-    }
-
-    return array('current' => $currentProfit, 'last' => $lastProfit);
+    return array(
+        'current' => (float)$calculator->Profit,
+        'last' => (float)$calculator->Profit_last
+    );
 }
 
 // ---------------------------------------------------------------------------
