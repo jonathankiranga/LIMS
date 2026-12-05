@@ -49,6 +49,11 @@ include('includes/footer.inc');
 
 
 Function Custom(){
+    // Use the implemented project-filtered income statement until a project-specific
+    // stock/trading calculation class is available.
+    original();
+    return;
+
     global $db,$YearPeriod;   
          
     $YearPeriod = $_POST['Financial_Periods'];
@@ -73,11 +78,7 @@ Function Custom(){
     include('includes/PDFpandlheader.inc');
     
      $YPos = $firstrowpos;
-     $TradingAccountbyMonth = null;
-    // The project-specific yearly trading class is not implemented. Use the
-    // existing project-filtered income-statement renderer rather than fataling.
-    original();
-    return;
+     $TradingAccountbyMonth = new TradingAccountForYear();
    
      $FontSize = 11;
      $amount   = 0;
@@ -223,6 +224,11 @@ function original(){
 
     
 Function Customhtml(){
+    // Use the implemented project-filtered income statement until a project-specific
+    // stock/trading calculation class is available.
+    originalhtml();
+    return;
+
     global $db,$YearPeriod;   
          
     $YearPeriod = $_POST['Financial_Periods'];
@@ -240,9 +246,7 @@ Function Customhtml(){
         . '<div class="container"><table class="table table-striped table-bordered" id="GL"><tr>'
        . '<th>Code</th><th>ACCOUNT</th><th>Current Year</th><th>Last Year</th></tr><tr>'
        . '<td></td><td></td><td class="number">AMOUNT</td><td class="number">AMOUNT</td></tr>';
-       $TradingAccountbyMonth = null;
-       originalhtml();
-       return;
+       $TradingAccountbyMonth = new TradingAccountForYear();
    
        $amount   = 0; $lastYear = 0;
             
