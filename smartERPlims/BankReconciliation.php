@@ -138,7 +138,6 @@ echo '</table><div class="br-metrics">'
      . '<div class="br-metric"><label>Cleared credit</label><input type="text" class="number" id="clearedCR" name="TotalCredit" value="" readonly="readonly"/></div>'
      . '<div class="br-metric"><label>Difference to statement</label><input type="text" class="number" id="Uncleared" name="Uncleared" value="" readonly="readonly"/></div></div>';
 
-echo '</tr></table>';
     
  
 }
