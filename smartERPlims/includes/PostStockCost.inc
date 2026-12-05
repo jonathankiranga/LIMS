@@ -484,7 +484,7 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
 
     DB_free_result($srResult);
     GetStockRegister();
-    return ($remaining <= 0.000001 && DB_error_no($db) === 0);
+    return ($remaining <= 0.000001 && DB_error_no($db) <= 0);
 }
 
 // ---------------------------------------------------------------------------
