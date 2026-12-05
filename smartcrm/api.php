@@ -1630,7 +1630,21 @@ if ($action === 'getPipelineStats') {
     while ($row = DB_fetch_array($Result)) {
         $stats[] = $row;
     }
-    echo json_encode(array('data' => $stats));
+
+    // Closed-won value is based on the recorded closed_value. Fall back to
+    // expected_value for older Won opportunities whose closed_value is NULL.
+    $wonWhere = crm_scope_where(array("LOWER(s.stage_name) LIKE '%won%'", crm_scope_owner_clause('o.assigned_to')));
+    $wonSQL = "SELECT COALESCE(SUM(COALESCE(o.closed_value, o.expected_value, 0)), 0) AS won_business_value
+               FROM crm_opportunities o
+               INNER JOIN crm_pipeline_stages s ON s.id = o.pipeline_stage_id
+               $wonWhere";
+    $wonResult = DB_query($wonSQL, $db, '', '', false, false);
+    $wonBusinessValue = 0;
+    if ($wonResult !== false && ($wonRow = DB_fetch_array($wonResult))) {
+        $wonBusinessValue = (float)$wonRow['won_business_value'];
+    }
+
+    echo json_encode(array('data' => $stats, 'won_business_value' => $wonBusinessValue));
     exit;
 }
 
