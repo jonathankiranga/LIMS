@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS inventoryrequestheader (
     request_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     requested_by VARCHAR(50) NOT NULL,
     department VARCHAR(100) NULL,
-    store_code VARCHAR(20) NOT NULL,
+    store_code VARCHAR(20) NULL,
     purpose TEXT NOT NULL,
     required_date DATE NULL,
     status ENUM('draft','pending','approved','rejected','partially_fulfilled','fulfilled','cancelled')
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS inventoryrequestline (
     request_id BIGINT UNSIGNED NOT NULL,
     line_no INT UNSIGNED NOT NULL,
     itemcode VARCHAR(50) NOT NULL,
-    location_code VARCHAR(50) NOT NULL,
+    location_code VARCHAR(50) NULL,
     item_description VARCHAR(255) NOT NULL,
     unit_code VARCHAR(30) NULL,
     part_per_unit DECIMAL(18,4) NOT NULL DEFAULT 1,
