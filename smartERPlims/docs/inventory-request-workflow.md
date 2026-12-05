@@ -18,6 +18,7 @@
 - `sql/create_inventory_request_tables.sql`: additive request, line, allocation-history and idempotency schema.
 - `sql/upgrade_inventory_request_allocation.sql`: upgrade for existing request headers/lines and base-unit conversion fields.
 - `sql/upgrade_inventory_request_issue_allocations.sql`: allocation-history and duplicate-submission protection tables.
+- `sql/repair_approved_request_issue_quantities.sql`: safely reclassifies earlier approved lines whose apparent purchasing shortage was created by the old approval-time stock calculation; it leaves lines linked to a purchase document or receipt untouched.
 - `InventoryRequest.php`: submit requests and view the current user's recent requests.
 - `ApproveInventoryRequests.php`: authorise or reject requests without allocating stock.
 - `Approvedstock.php`: Issue of Stock — Multi-store Allocation window.
@@ -49,8 +50,9 @@ The storekeeper later allocates the approved outstanding quantity across one or 
 
 1. Back up the database.
 2. Confirm the request tables and the two issue-allocation tables exist. Apply only the migration scripts not already applied; do not rerun non-idempotent ALTER statements.
-3. Deploy the changed PHP files and menu definitions.
-4. Test with a restored database copy: request conversion, approval without store selection, multiple stores for one item, store-level shortage, partial issue followed by a second issue, FIFO batch depletion, duplicate submission, and rollback after a posting error.
-5. Confirm the user's role has access to the new menu entry and `Approvedstock.php`.
+3. Review and, after backup, run `sql/repair_approved_request_issue_quantities.sql` if existing approved requests were processed by the old approval-time stock calculation.
+4. Deploy the changed PHP files and menu definitions.
+5. Test with a restored database copy: request conversion, approval without store selection, multiple stores for one item, store-level shortage, partial issue followed by a second issue, FIFO batch depletion, duplicate submission, and rollback after a posting error.
+6. Confirm the user's role has access to the new menu entry and `Approvedstock.php`.
 
 The source has been reviewed, but no live PHP/MySQL, browser or posting test has been performed in this change.
