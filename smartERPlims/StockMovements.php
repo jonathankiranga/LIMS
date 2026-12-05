@@ -20,6 +20,10 @@ if(isset($_GET['StockID'])){
 
 if(isset($_POST['ProdStore'])){
    $Storecode=trim($_POST['ProdStore']);
+} else {
+   $defaultStore = DB_query("SELECT code FROM stores ORDER BY Storename LIMIT 1", $db);
+   $defaultStoreRow = DB_fetch_row($defaultStore);
+   $Storecode = isset($defaultStoreRow[0]) ? trim($defaultStoreRow[0]) : '';
 }
 
 if(isset($_POST['StockID'])){
