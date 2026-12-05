@@ -161,6 +161,8 @@ CREATE TABLE IF NOT EXISTS crm_communications (
     opportunity_id INT DEFAULT NULL,
     contact_id INT DEFAULT NULL,
     task_id INT DEFAULT NULL,
+    expected_business_value DECIMAL(15,2) DEFAULT NULL,
+    pipeline_stage_id INT DEFAULT NULL,
     communication_type ENUM('email', 'call', 'meeting', 'note', 'sms', 'meeting_scheduled') NOT NULL,
     subject VARCHAR(255) NOT NULL,
     content TEXT DEFAULT NULL,
@@ -180,11 +182,13 @@ CREATE TABLE IF NOT EXISTS crm_communications (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_lead (lead_id),
     INDEX idx_opportunity (opportunity_id),
+    INDEX idx_pipeline_stage (pipeline_stage_id),
     INDEX idx_contact (contact_id),
     INDEX idx_type (communication_type),
     INDEX idx_created (created_at),
     FOREIGN KEY (lead_id) REFERENCES crm_leads(id) ON DELETE SET NULL,
-    FOREIGN KEY (opportunity_id) REFERENCES crm_opportunities(id) ON DELETE SET NULL
+    FOREIGN KEY (opportunity_id) REFERENCES crm_opportunities(id) ON DELETE SET NULL,
+    FOREIGN KEY (pipeline_stage_id) REFERENCES crm_pipeline_stages(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ============================================
