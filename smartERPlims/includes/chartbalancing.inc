@@ -599,13 +599,19 @@ class TradingAccountForYear
         $lls = ($lastDates && !empty($lastDates['cur_start'])) ? $lastDates['cur_start'] : null;
         $lle = ($lastDates && !empty($lastDates['cur_end'])) ? $lastDates['cur_end'] : null;
 
+        // Year-end close journals are posted on the first day of the next
+        // year. Exclude them from nominal P&L balances so they clear the
+        // previous year's accounts without appearing as income/expense in
+        // the new year's Trading Account.
+        $excludeClosingJournal = " AND (gl.narration IS NULL OR gl.narration NOT LIKE 'YEAR-END CLOSE periodno=%')";
+
         $lastDebitAccount = $lls && $lle
             ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                 WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$lls' AND gl.Docdate < DATE_ADD('$lle', INTERVAL 1 DAY)) "
+                 WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$lls' AND gl.Docdate < DATE_ADD('$lle', INTERVAL 1 DAY)" . $excludeClosingJournal . ") "
             : " NULL ";
         $lastCreditAccount = $lls && $lle
             ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                 WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$lls' AND gl.Docdate < DATE_ADD('$lle', INTERVAL 1 DAY)) "
+                 WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$lls' AND gl.Docdate < DATE_ADD('$lle', INTERVAL 1 DAY)" . $excludeClosingJournal . ") "
             : " NULL ";
         $lastDebitBalance = $lle
             ? " (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
@@ -621,14 +627,14 @@ class TradingAccountForYear
                 WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                              WHERE gl.accountcode = acct.accno AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
                 WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ccs' AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
+                             WHERE gl.accountcode = acct.accno AND gl.Docdate >= '$ccs' AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY)" . $excludeClosingJournal . ")
             END AS debit,
 
             CASE acct.balance_income
                 WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
                              WHERE gl.balaccountcode = acct.accno AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
                 WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ccs' AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY))
+                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate >= '$ccs' AND gl.Docdate < DATE_ADD('$cce', INTERVAL 1 DAY)" . $excludeClosingJournal . ")
             END AS credit,
 
             CASE acct.balance_income
