@@ -25,14 +25,16 @@ if(isset($_POST['trailbalance'])){
 } else {
     
  include('includes/header.inc');
+ include_once('includes/FinancialReportLayout.inc');
+ FinancialReportStyles();
     
   echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/reports.png" title="' . _('P & L') .'" alt="" />' . _('Profit and Loss') . '</p>';
-  echo '<form autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div class="centre">';
+  echo '<form class="financial-report-form" autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div class="centre">';
   echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '"/>';
     
-  echo '<table class="table table-bordered"><tr>'
+  echo '<table class="financial-report-table table table-bordered"><tr>'
   . '<td colspan="2">Reporting Period:'
-          . '<table class="table table-bordered"><tr><td>Month</td><td>Year</td></tr>'
+          . '<table class="financial-report-table table table-bordered"><tr><td>Month</td><td>Year</td></tr>'
       . '<tr><td><select name="month">'
           . '<option value="1">Jan</option>'
           . '<option value="2">Feb</option>'
@@ -252,6 +254,8 @@ Function Showhtml(){
      Global $db,$periodno;
     
     include('includes/header.inc');
+ include_once('includes/FinancialReportLayout.inc');
+ FinancialReportStyles();
     
     $_POST['FromDate'] = ConvertSQLDate($_POST['year'].'-'.$_POST['month'].'-'.'01');
     $periodno = GetPeriod($_POST['FromDate'],$db,false);
@@ -264,7 +268,7 @@ Function Showhtml(){
     
     echo '<Div class="centre">Profit and Loss Report</DIV>'
        . '<Div class="centre">'._('For Month Ending :'). $lastDay .'</DIV>'
-       . '<div class="container"><table class="table-striped table-bordered" id="GL"><tr>'
+       . '<div class="container"><table class="financial-report-table table-striped table-bordered" id="GL"><tr>'
        . '<th>DESECRIPTION</th><th>Amount</th><th>Total</th></tr>';
  
  
