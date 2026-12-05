@@ -42,6 +42,9 @@ if (isset($_POST['submit'])) {
     } else {
         $nextYearStart = FormatDateForSQL($_POST['FinancialYearBegins']);
         $yearEnd = date('Y-m-d', strtotime($nextYearStart . ' -1 day'));
+        if ($yearEnd > date('Y-m-d')) {
+            prnMsg('Year-end close is not permitted before the final day of the financial year (' . ConvertSQLDate($yearEnd) . ').', 'warn');
+        } else {
         $yearStart = date('Y-m-d', strtotime($nextYearStart . ' -12 months'));
         $escapedYearEnd = mysqli_real_escape_string($db, $yearEnd);
         $escapedYearStart = mysqli_real_escape_string($db, $yearStart);
@@ -229,6 +232,7 @@ if (isset($_POST['submit'])) {
                     }
                 }
             }
+        }
         }
     }
 }
