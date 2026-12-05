@@ -2059,16 +2059,26 @@ class BalancesheetForYear
         $currentDates = _getPeriodDates($currentPeriod);
         $lastDates    = _getPeriodDates($lastPeriod);
 
-        if (!$currentDates || !$lastDates) {
+        if (!$currentDates) {
             return false;
         }
 
         $ccs = $currentDates['cur_start'];
         $cce = $currentDates['cur_end'];
-        $lls = $lastDates['cur_start'];
-        $lle = $lastDates['cur_end'];
+        $lls = ($lastDates && !empty($lastDates['cur_start'])) ? $lastDates['cur_start'] : null;
+        $lle = ($lastDates && !empty($lastDates['cur_end'])) ? $lastDates['cur_end'] : null;
 
-        // Use _buildGLColumns pattern but with explicit period boundaries
+        $lastDebit = $lle
+            ? "(SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
+               WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$lle')"
+            : "NULL";
+        $lastCredit = $lle
+            ? "(SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
+               WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$lle')"
+            : "NULL";
+
+        // Use configured Balance Sheet ranges and preserve the current year
+        // when a comparative financial period has not yet been configured.
         $glCols = "
             CASE acct.balance_income
                 WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
@@ -2085,17 +2095,13 @@ class BalancesheetForYear
             END AS credit,
 
             CASE acct.balance_income
-                WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate <= '$lle')
-                WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.accountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle')
+                WHEN 0 THEN $lastDebit
+                WHEN 1 THEN NULL
             END AS debit_Last,
 
             CASE acct.balance_income
-                WHEN 0 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate <= '$lle')
-                WHEN 1 THEN (SELECT SUM(gl.amount * gl.ExchangeRate) FROM `generalledger` gl
-                             WHERE gl.balaccountcode = acct.accno AND gl.Docdate BETWEEN '$lls' AND '$lle')
+                WHEN 0 THEN $lastCredit
+                WHEN 1 THEN NULL
             END AS credit_Last";
 
         $sql = "SELECT ReportCode, accdesc, balance_income, ReportStyle,
