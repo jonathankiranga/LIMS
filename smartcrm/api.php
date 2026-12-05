@@ -1009,6 +1009,29 @@ if ($action === 'saveLead') {
             $data[$f] = DB_escape_string($val);
         }
     }
+    // Keep the recorded closed amount aligned with the expected amount when
+    // an opportunity is already in a Won stage and its expected value changes.
+    $stageIdForSave = isset($_POST['pipeline_stage_id']) ? (int)$_POST['pipeline_stage_id'] : 0;
+    if ($stageIdForSave > 0) {
+        $stageCheck = DB_query("SELECT stage_name FROM crm_pipeline_stages WHERE id=" . $stageIdForSave . " LIMIT 1", $db, '', '', false, false);
+        if ($stageCheck !== false && DB_num_rows($stageCheck) > 0) {
+            $stageRow = DB_fetch_array($stageCheck);
+            if (stripos($stageRow['stage_name'], 'won') !== false) {
+                if (isset($data['expected_value']) && $data['expected_value'] !== 'NULL' &&
+                    (!isset($data['closed_value']) || $data['closed_value'] === 'NULL')) {
+                    $data['closed_value'] = $data['expected_value'];
+                }
+                if (!isset($data['actual_close_date']) || $data['actual_close_date'] === 'NULL') {
+                    $data['actual_close_date'] = DB_escape_string(date('Y-m-d'));
+                }
+            } elseif (stripos($stageRow['stage_name'], 'lost') !== false) {
+                if (!isset($data['actual_close_date']) || $data['actual_close_date'] === 'NULL') {
+                    $data['actual_close_date'] = DB_escape_string(date('Y-m-d'));
+                }
+            }
+        }
+    }
+
     $user = $_SESSION['UserID'] ?? '';
     $now = date('Y-m-d H:i:s');
     
@@ -1630,7 +1653,37 @@ if ($action === 'getPipelineStats') {
     while ($row = DB_fetch_array($Result)) {
         $stats[] = $row;
     }
-    echo json_encode(array('data' => $stats));
+    // Aggregate summary figures in SQL so the header reflects every visible
+    // opportunity, not only the first 200 records returned for the Kanban board.
+    $summaryWhere = crm_scope_where(array(crm_scope_owner_clause('o.assigned_to')));
+    $summarySQL = "SELECT
+        COUNT(*) AS total_deals,
+        COALESCE(SUM(o.expected_value), 0) AS pipeline_value,
+        COALESCE(SUM(COALESCE(o.expected_value, 0) * COALESCE(o.probability, 0) / 100), 0) AS expected_value,
+        COALESCE(AVG(o.probability), 0) AS avg_probability,
+        COALESCE(SUM(CASE WHEN LOWER(s.stage_name) LIKE '%won%'
+            THEN COALESCE(o.closed_value, o.expected_value, 0) ELSE 0 END), 0) AS won_business_value
+        FROM crm_opportunities o
+        LEFT JOIN crm_pipeline_stages s ON s.id = o.pipeline_stage_id
+        $summaryWhere";
+    $summaryResult = DB_query($summarySQL, $db, '', '', false, false);
+    $summary = array(
+        'total_deals' => 0,
+        'pipeline_value' => 0,
+        'expected_value' => 0,
+        'avg_probability' => 0,
+        'won_business_value' => 0
+    );
+    if ($summaryResult !== false && ($summaryRow = DB_fetch_array($summaryResult))) {
+        $summary = array(
+            'total_deals' => (int)$summaryRow['total_deals'],
+            'pipeline_value' => (float)$summaryRow['pipeline_value'],
+            'expected_value' => (float)$summaryRow['expected_value'],
+            'avg_probability' => (float)$summaryRow['avg_probability'],
+            'won_business_value' => (float)$summaryRow['won_business_value']
+        );
+    }
+    echo json_encode(array('data' => $stats, 'summary' => $summary));
     exit;
 }
 
