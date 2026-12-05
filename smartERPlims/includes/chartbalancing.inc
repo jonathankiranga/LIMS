@@ -1933,7 +1933,7 @@ class BalancesheetForYear
             $_SESSION['chart_table_Last']['begintotal']    = 0;
         }
 
-        if (($rows['ReportStyle'] == 0) && ($_SESSION['chart_table_Last']['starttotaling'] == true)) {
+        if (($rows['ReportStyle'] == 0 || $rows['ReportStyle'] == 5) && ($_SESSION['chart_table_Last']['starttotaling'] == true)) {
             $_SESSION['chart_table_Last']['begintotal'] += ($rows['Amount_lastyear']);
         }
 
@@ -1993,7 +1993,7 @@ class BalancesheetForYear
 
     function AddTotals($account)
     {
-        $_SESSION['chart_table']['Amount'] += $_SESSION['chart_table']['Calc'][$account];
+        $_SESSION['chart_table']['Amount'] += isset($_SESSION['chart_table']['Calc'][$account]) ? (float)$_SESSION['chart_table']['Calc'][$account] : 0;
         return $_SESSION['chart_table']['Amount'];
     }
 
