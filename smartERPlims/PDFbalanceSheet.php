@@ -100,6 +100,7 @@ Function RawBalancesheet(){
        $ClassCalc = new Calculator();
        $amount = $ClassCalc->Get($rowspl);
        $lastYear = $ClassCalc->Get_lastyear();
+       if (($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5) && abs((float)$amount) < 0.00001 && abs((float)$lastYear) < 0.00001) { continue; }
         
         switch ($rowspl['ReportStyle']) {
            case 0:
