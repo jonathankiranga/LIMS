@@ -90,6 +90,8 @@ if(isset($_POST['trailbalance'])){
     }else{
         
         include('includes/header.inc');
+ include_once('includes/FinancialReportLayout.inc');
+ FinancialReportStyles();
        $Result=DB_query("Select min(B.`start_date`),max(B.End_date) from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
        $financialperiods=DB_fetch_row($Result);   
        $StartDate = $financialperiods[0];
@@ -98,10 +100,10 @@ if(isset($_POST['trailbalance'])){
        $REsults = DB_TBalance();
          
              
-    echo '<DIV class="container" id="GL"><table class="table-striped table-bordered">'
+    echo '<DIV class="container" id="GL"><table class="financial-report-table table-striped table-bordered">'
        . '<tr><td>PERIOD REPORTING <div> From :<b>'. ConvertSQLDate($StartDate).'</b> To <b>'.ConvertSQLDate($Enddate). '</b></div></td>'
             . '</tr></table>'
-            . '<table class="table-striped table-bordered">'
+            . '<table class="financial-report-table table-striped table-bordered">'
             . '<thead><tr>'
             . '<th>ACCOUNT NO</th>'
             . '<th>ACCOUNT NAME</th>'
@@ -160,12 +162,14 @@ include('includes/footer.inc');
 }else{
     
   include('includes/header.inc');
+ include_once('includes/FinancialReportLayout.inc');
+ FinancialReportStyles();
   $FR = new financialperiods();
   
   echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/maintenance.png" title="' . _('General ledger') .'" alt="" />' . _('General ledger') . '</p>';
-  echo '<form autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div>';
+  echo '<form class="financial-report-form" autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div>';
   echo '<input type="hidden" name="FormID" value="'.$_SESSION['FormID'].'"/>';
-  echo '<table  class="table-striped table-bordered"><tr><td>Reporting Period</td></tr>';
+  echo '<table  class="financial-report-table table-striped table-bordered"><tr><td>Reporting Period</td></tr>';
   $FR->Get();
    echo '<tr><td>Select Report Output</td><td><select name="reportoutput">'
                   . '<option value="1">HTML</option>'
@@ -188,12 +192,12 @@ include('includes/footer.inc');
        $YearPeriod = $financialperiods[2];
        
        
-    echo '<table class="table-striped table-bordered"><tr><td>PERIOD REPORTING <div> From :<b>'.
+    echo '<table class="financial-report-table table-striped table-bordered"><tr><td>PERIOD REPORTING <div> From :<b>'.
             ConvertSQLDate($StartDate).'</b> To <b>'.ConvertSQLDate($Enddate). '</b></div></td>'
             . '</tr></table>';
             
     echo '<DIV>'
-            . '<table class="table-striped table-bordered">'
+            . '<table class="financial-report-table table-striped table-bordered">'
             . '<thead><tr>'
             . '<th>ACCOUNT NO</th>'
             . '<th>ACCOUNT NAME</th>'
