@@ -382,7 +382,7 @@ if ($selectedRequestId > 0) {
         }
         echo '</tbody></table></div>';
         if ($renderedLines > 0) {
-            echo '<p class="help-block">Enter quantities in the base stock unit. You may split one item across several stores. The total allocation for each item cannot exceed its approved outstanding quantity. Purchase shortages are not issuable. FIFO is automatic within each selected store: earliest expiry first, then receipt row order. Historical FIFO batches without a reliable store mapping are excluded from the available balances.</p>';
+            echo '<p class="help-block">Enter quantities in the base stock unit. You may split one item across several stores. The total allocation for each item cannot exceed its approved outstanding quantity. Purchase shortages are not issuable. Batch depletion is store-scoped and expiry-first (FEFO), with receipt row order as the tie-breaker. Historical FIFO batches without a reliable store mapping are excluded from the available balances.</p>';
             echo '<button type="submit" name="issue_request" value="1" class="btn btn-primary" onclick="return confirmIssueAllocations();">Post Stock Issue</button>';
         } else {
             echo '<p>There are no outstanding stock quantities to issue on this request.</p>';
