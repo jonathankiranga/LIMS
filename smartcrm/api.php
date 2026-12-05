@@ -1634,9 +1634,158 @@ if ($action === 'getPipelineStats') {
     exit;
 }
 
+function crm_communications_report_query($db, $fromDate, $toDate)
+{
+    $conditions = array();
+    if ($fromDate !== '') {
+        $conditions[] = "c.created_at >= '" . DB_escape_string($fromDate) . " 00:00:00'";
+    }
+    if ($toDate !== '') {
+        $conditions[] = "c.created_at < DATE_ADD('" . DB_escape_string($toDate) . "', INTERVAL 1 DAY)";
+    }
+    $scopeClause = crm_scope_owner_clause('c.created_by');
+    if ($scopeClause !== '') {
+        $conditions[] = $scopeClause;
+    }
+    $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
+    $sql = "SELECT
+                c.id, c.created_at, c.communication_type, c.direction, c.subject, c.content,
+                c.from_email, c.to_email, c.from_phone, c.to_phone, c.duration_seconds,
+                c.outcome, c.result, c.next_action, c.next_followup,
+                c.expected_business_value, c.created_by,
+                c.lead_id, l.company_name AS lead_company, l.contact_name AS lead_contact,
+                l.email AS lead_email, l.phone AS lead_phone, l.industry AS lead_industry,
+                c.opportunity_id, o.opportunity_name,
+                o.expected_value AS opportunity_expected_value,
+                comm_stage.stage_name AS logged_pipeline_stage,
+                current_stage.stage_name AS current_opportunity_stage,
+                c.contact_id, nc.Company AS linked_contact_company,
+                c.task_id, c.attachments, c.metadata
+            FROM crm_communications c
+            LEFT JOIN crm_leads l ON l.id = c.lead_id
+            LEFT JOIN crm_opportunities o ON o.id = c.opportunity_id
+            LEFT JOIN crm_pipeline_stages comm_stage ON comm_stage.id = c.pipeline_stage_id
+            LEFT JOIN crm_pipeline_stages current_stage ON current_stage.id = o.pipeline_stage_id
+            LEFT JOIN newcontacts nc ON nc.pkey = c.contact_id
+            " . $where . "
+            ORDER BY c.created_at DESC, c.id DESC";
+    return DB_query($sql, $db, '', '', false, false);
+}
+
+function crm_valid_report_date($value)
+{
+    if ($value === '') {
+        return true;
+    }
+    $date = DateTime::createFromFormat('!Y-m-d', $value);
+    return $date && $date->format('Y-m-d') === $value;
+}
+
 // ============================================
 // COMMUNICATIONS API
 // ============================================
+
+if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel') {
+    $fromDate = isset($_GET['from_date']) ? trim($_GET['from_date']) : '';
+    $toDate = isset($_GET['to_date']) ? trim($_GET['to_date']) : '';
+    if (!crm_valid_report_date($fromDate) || !crm_valid_report_date($toDate)) {
+        echo json_encode(array('error' => 'Dates must use YYYY-MM-DD format'));
+        exit;
+    }
+    if ($fromDate !== '' && $toDate !== '' && $fromDate > $toDate) {
+        echo json_encode(array('error' => 'The start date cannot be after the end date'));
+        exit;
+    }
+
+    $reportResult = crm_communications_report_query($db, $fromDate, $toDate);
+    if ($reportResult === false) {
+        log_api_error('communications report query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
+        echo json_encode(array('error' => 'Unable to retrieve communication records'));
+        exit;
+    }
+
+    if ($action === 'communicationsReport') {
+        $rows = array();
+        while ($row = DB_fetch_array($reportResult)) {
+            $rows[] = $row;
+        }
+        echo json_encode(array('data' => $rows, 'count' => count($rows)));
+        exit;
+    }
+
+    $autoload = __DIR__ . '/vendor/autoload.php';
+    if (!file_exists($autoload)) {
+        echo json_encode(array('error' => 'Excel export unavailable: PhpSpreadsheet autoloader was not found'));
+        exit;
+    }
+    require_once $autoload;
+    if (!class_exists('PhpOffice\\PhpSpreadsheet\\Spreadsheet')) {
+        echo json_encode(array('error' => 'Excel export unavailable: PhpSpreadsheet is not installed'));
+        exit;
+    }
+
+    $spreadsheet = new \\PhpOffice\\PhpSpreadsheet\\Spreadsheet();
+    $sheet = $spreadsheet->getActiveSheet();
+    $sheet->setTitle('Communications');
+    $headers = array(
+        'Log ID', 'Date & Time', 'Communication Type', 'Direction', 'Subject', 'Full Details',
+        'Lead ID', 'Lead / Company', 'Lead Contact', 'Lead Email', 'Lead Phone', 'Industry',
+        'Opportunity ID', 'Opportunity', 'Expected Business Value (Log)', 'Opportunity Expected Value',
+        'Stage at Time of Log', 'Current Opportunity Stage',
+        'Contact ID', 'Linked Contact / Company', 'Task ID',
+        'From Email', 'To Email', 'From Phone', 'To Phone',
+        'Duration (Seconds)', 'Outcome', 'Result', 'Next Action', 'Next Follow-up',
+        'Logged By', 'Attachments (JSON)', 'Metadata (JSON)'
+    );
+    foreach ($headers as $column => $heading) {
+        $cell = \\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($column + 1) . '1';
+        $sheet->setCellValue($cell, $heading);
+    }
+    $rowNumber = 2;
+    while ($row = DB_fetch_array($reportResult)) {
+        $values = array(
+            $row['id'], $row['created_at'], $row['communication_type'], $row['direction'],
+            $row['subject'], $row['content'], $row['lead_id'], $row['lead_company'],
+            $row['lead_contact'], $row['lead_email'], $row['lead_phone'], $row['lead_industry'],
+            $row['opportunity_id'], $row['opportunity_name'], $row['expected_business_value'],
+            $row['opportunity_expected_value'], $row['logged_pipeline_stage'],
+            $row['current_opportunity_stage'], $row['contact_id'], $row['linked_contact_company'],
+            $row['task_id'], $row['from_email'], $row['to_email'], $row['from_phone'],
+            $row['to_phone'], $row['duration_seconds'], $row['outcome'], $row['result'],
+            $row['next_action'], $row['next_followup'], $row['created_by'],
+            $row['attachments'], $row['metadata']
+        );
+        foreach ($values as $column => $value) {
+            $cell = \\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($column + 1) . $rowNumber;
+            $textValue = ($value === null) ? '' : (string)$value;
+            if ($textValue !== '' && preg_match('/^[=+@\\-]/', $textValue)) {
+                $textValue = "'" . $textValue;
+            }
+            $sheet->setCellValueExplicit($cell, $textValue, \\PhpOffice\\PhpSpreadsheet\\Cell\\DataType::TYPE_STRING);
+        }
+        $rowNumber++;
+    }
+    $lastRow = max(1, $rowNumber - 1);
+    $lastColumn = \\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex(count($headers));
+    $sheet->getStyle('A1:' . $lastColumn . '1')->getFont()->setBold(true);
+    $sheet->getStyle('A1:' . $lastColumn . '1')->getAlignment()->setWrapText(true);
+    $sheet->freezePane('A2');
+    $sheet->setAutoFilter('A1:' . $lastColumn . $lastRow);
+    foreach (range(1, count($headers)) as $column) {
+        $sheet->getColumnDimension(\\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($column))->setAutoSize(true);
+    }
+    $sheet->getColumnDimension('F')->setWidth(60);
+    $sheet->getColumnDimension('AD')->setWidth(45);
+    $sheet->getColumnDimension('AF')->setWidth(45);
+    $filename = 'communications_report_' . date('Ymd_His') . '.xlsx';
+    while (ob_get_level()) { ob_end_clean(); }
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Cache-Control: max-age=0');
+    $writer = new \\PhpOffice\\PhpSpreadsheet\\Writer\\Xlsx($spreadsheet);
+    $writer->save('php://output');
+    exit;
+}
 
 if ($action === 'listCommunications') {
     $leadId = isset($_GET['lead_id']) ? (int)$_GET['lead_id'] : 0;
