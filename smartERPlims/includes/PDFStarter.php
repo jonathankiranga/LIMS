@@ -170,7 +170,7 @@ switch ($PaperSize) {
 //	$pdf = new Cpdf($PageSize);
 $pdf = new Cpdf($DocumentOrientation, 'pt', $DocumentPaper);
 $pdf->addInfo('Creator', 'CompERP http://www.CompERP.or.ke');
-$pdf->addInfo('Author', 'ComPERP ' . $Version);
+$pdf->addInfo('Author', 'ComPERP ' . (isset($Version) ? $Version : ''));
 
 /* Javier: I have brought this piece from the pdf class constructor to get it closer to the admin/user,
 	I corrected it to match TCPDF, but it still needs check, after which,
