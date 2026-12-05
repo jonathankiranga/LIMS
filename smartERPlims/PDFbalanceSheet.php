@@ -143,130 +143,121 @@ Function RawBalancesheet(){
        
 Function CustomizedBalanceSheet(){
     global $db,$YearPeriod,$reportnames;
-    $YearPeriod = isset($_POST['Financial_Periods']) ? (int)$_POST['Financial_Periods'] : 0;   
-         
+    $YearPeriod = isset($_POST['Financial_Periods']) ? (int)$_POST['Financial_Periods'] : 0;
+
     $headerName = $reportnames['1'];
     $PaperSize='A4';
     include('includes/PDFStarter.php');
-      
-    $Result=DB_query("Select min(B.`start_date`),max(B.End_date)  from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
-    $finacialdates=DB_fetch_row($Result);   
-    
+
+    $Result=DB_query("SELECT min(B.`start_date`),max(B.End_date) FROM `financialperiods` B WHERE B.periodno='" . (int)$YearPeriod . "'",$db);
+    $finacialdates=DB_fetch_row($Result);
+
     $pdf->addInfo('Title',_('Financial Reports'));
     $pdf->addInfo('Subject',_('Accounts'));
     $pdf->addInfo('Creator',_('SmartERP'));
-     
-    $FontSize = 15;  $PageNumber = 0; $line_height = 13;
-        
+
+    $FontSize = 15;
+    $PageNumber = 0;
+    $line_height = 13;
     include('includes/PDFpandlheader.inc');
-    
+
     $YPos = $firstrowpos;
-    $FontSize = 11; $amount   = 0; $lastYear = 0;
-  
-    $BalancesheetForYear = new BalancesheetForYear();
-    $YearDataArray = $BalancesheetForYear->CalYearlydata();
-    foreach ($YearDataArray as $rowspl) {
-        
-       $AMOUNT = $BalancesheetForYear->Get($rowspl);
-       $Diplay = ($AMOUNT==0)?'': number_format($AMOUNT,0) ;
-     
-       $amount = $BalancesheetForYear->Get_last($rowspl);  
-       $Diplay_Last =($amount==0)?'': number_format($amount,0);
-       if (($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5) && abs((float)$AMOUNT) < 0.00001 && abs((float)$amount) < 0.00001) { continue; }
-   
-       switch ($rowspl['ReportStyle']) {
-           case 0:
-                $accdesc = ucfirst($rowspl['accdesc']);
-                $FontSize=9;
-               break;
-           default:
-                 $accdesc = ucfirst($rowspl['accdesc']);
-                 $FontSize=10;
-               break;
-       }
-       
-       if($rowspl['ReportStyle']==0 || $rowspl['ReportStyle']==5 ||
-          $rowspl['ReportStyle']==2 || 
-          $rowspl['ReportStyle']==4 ){
-             
-            if($rowspl['ReportStyle']==4 || $rowspl['ReportStyle']==2){
-               $YPos -= $line_height ;
-               $LeftOvers = $pdf->addTextWrap(42,$YPos,250, $FontSize,$accdesc,'left');
-            }else{
-               $LeftOvers = $pdf->addTextWrap(50,$YPos,250, $FontSize,$accdesc,'left');
+    $ClassCalc = new Calculator();
+    $ClassCalc->Reset();
+    $ResultsX = DB_Balancesheet();
+
+    if ($ResultsX) {
+        while ($rowspl = DB_fetch_array($ResultsX)) {
+            $AMOUNT = $ClassCalc->Get($rowspl);
+            $AMOUNT_Last = $ClassCalc->Get_lastyear();
+
+            if (($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5)
+                && abs((float)$AMOUNT) < 0.00001
+                && abs((float)$AMOUNT_Last) < 0.00001) {
+                continue;
             }
-           
-            $LeftOvers = $pdf->addTextWrap(320,$YPos,100, $FontSize,$Diplay,'right');
-            $LeftOvers = $pdf->addTextWrap(420,$YPos,100, $FontSize,$Diplay_Last,'right');
-            
-         } else {
-             
-           $LeftOvers = $pdf->addTextWrap(42,$YPos,250, $FontSize,$accdesc,'left');
-           $YPos -= $line_height ;
-           
-       }     
-       
-       
-         $YPos -= $line_height  ;
-         if($YPos < ($lastrow + $line_height)){
-            $pdf->line($Page_Width-$Right_Margin,$YPos,$Left_Margin,$YPos);
-            
-           include('includes/PDFpandlheader.inc');
-   
-            $YPos = $firstrowpos;
-         }
-     }
-                         
-   $pdf->OutputI($_SESSION['DatabaseName'] . '_' ._('BalanceSheet_Year'). '_' . date('Y-m-d').'.pdf');
-   $pdf->__destruct();
-  
-  
+
+            $accdesc = ucfirst($rowspl['accdesc']);
+            $FontSize = ($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5) ? 9 : 10;
+            $hasAmount = in_array((int)$rowspl['ReportStyle'], array(0, 2, 4, 5), true);
+
+            if ($rowspl['ReportStyle'] == 2 || $rowspl['ReportStyle'] == 4) {
+                $YPos -= $line_height;
+                $pdf->addTextWrap(42, $YPos, 250, $FontSize, $accdesc, 'left');
+            } elseif ($hasAmount) {
+                $pdf->addTextWrap(50, $YPos, 250, $FontSize, $accdesc, 'left');
+            } else {
+                $pdf->addTextWrap(42, $YPos, 250, $FontSize, $accdesc, 'left');
+            }
+
+            if ($hasAmount) {
+                $currentDisplay = (abs((float)$AMOUNT) < 0.00001) ? '' : number_format($AMOUNT, 0);
+                $lastDisplay = (abs((float)$AMOUNT_Last) < 0.00001) ? '' : number_format($AMOUNT_Last, 0);
+                $pdf->addTextWrap(320, $YPos, 100, $FontSize, $currentDisplay, 'right');
+                $pdf->addTextWrap(420, $YPos, 100, $FontSize, $lastDisplay, 'right');
+            }
+
+            $YPos -= $line_height;
+            if ($YPos < ($lastrow + $line_height)) {
+                $pdf->line($Page_Width-$Right_Margin, $YPos, $Left_Margin, $YPos);
+                include('includes/PDFpandlheader.inc');
+                $YPos = $firstrowpos;
+            }
+        }
     }
-       
-Function Showhtml(){
-    Global $db,$YearPeriod;
-    
-    include('includes/header.inc');
- include_once('includes/FinancialReportLayout.inc');
- FinancialReportStyles();
-        
-    $Result=DB_query("Select min(B.`start_date`),max(B.End_date)  from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
-    $finacialdates=DB_fetch_row($Result);   
-    
-    echo '<Div class="centre">Balance Sheet</DIV>'
-       . '<Div class="centre">'._('From :'). ConvertSQLDate($finacialdates[0])._(' To :'). ConvertSQLDate($finacialdates[1]) .'</DIV>'
-       . '<div class="container"><table class="financial-report-table table-striped table-bordered" id="GL">'
-            . '<tr><th>ACCOUNT</th><th class="number">This Year</th><th class="number">Last Year</th></tr>';
 
-    $YearPeriod=$_POST['Financial_Periods'];
-    $BalancesheetForYear = new BalancesheetForYear();
-    $YearDataArray = $BalancesheetForYear->CalYearlydata();
-
-   foreach ($YearDataArray as $rowspl) {
-       $AMOUNT = $BalancesheetForYear->Get($rowspl);
-       $Diplay = ($AMOUNT==0)?'': number_format($AMOUNT,0) ;
-     
-       $amount = $BalancesheetForYear->Get_last($rowspl);  
-       $Diplay_Last =($amount==0)?'': number_format($amount,0);
-       if (($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5) && abs((float)$AMOUNT) < 0.00001 && abs((float)$amount) < 0.00001) { continue; }
-
-       $accdesc = ucfirst($rowspl['accdesc']);
- 
-       if($rowspl['ReportStyle']==0 || $rowspl['ReportStyle']==5){
-           echo '<tr><td>:'. $accdesc .'</td><td class="number">'.$Diplay.'</td><td class="number">'.$Diplay_Last.'</td></tr>';
-        } elseif($rowspl['ReportStyle']==2 || $rowspl['ReportStyle']==4 ) {
-           echo '<tr><td><B><i>'. $accdesc .'</i></B></td><td class="number"><b>'.$Diplay.'</b></td><td class="number"><b>'.$Diplay_Last.'</b></td></tr>';
-        } elseif($rowspl['ReportStyle']==1 || $rowspl['ReportStyle']==3 ) {
-           echo '<tr><td colspan="3"><B>'. $accdesc .'</B></td></tr>';
-       }     
-
-     }
-
-   echo '</table></div>';
-   echo '<input type="button" onclick="tableToExcel(\'GL\',\'Balance Sheet\')" value="Export to Excel">';
-
-   include('includes/footer.inc');
+    $pdf->OutputI($_SESSION['DatabaseName'] . '_' . _('BalanceSheet_Year') . '_' . date('Y-m-d') . '.pdf');
+    $pdf->__destruct();
 }
 
-    
+Function Showhtml(){
+    Global $db,$YearPeriod;
+
+    include('includes/header.inc');
+    include_once('includes/FinancialReportLayout.inc');
+    FinancialReportStyles();
+
+    $YearPeriod = isset($_POST['Financial_Periods']) ? (int)$_POST['Financial_Periods'] : 0;
+    $Result = DB_query("SELECT min(B.`start_date`),max(B.End_date) FROM `financialperiods` B WHERE B.periodno='" . (int)$YearPeriod . "'", $db);
+    $finacialdates = DB_fetch_row($Result);
+
+    echo '<div class="centre">Balance Sheet</div>'
+       . '<div class="centre">' . _('From :') . ConvertSQLDate($finacialdates[0]) . _(' To :') . ConvertSQLDate($finacialdates[1]) . '</div>'
+       . '<div class="container"><table class="financial-report-table table-striped table-bordered" id="GL">'
+       . '<tr><th>ACCOUNT</th><th class="number">This Year</th><th class="number">Last Year</th></tr>';
+
+    $ClassCalc = new Calculator();
+    $ClassCalc->Reset();
+    $ResultsX = DB_Balancesheet();
+
+    if ($ResultsX) {
+        while ($rowspl = DB_fetch_array($ResultsX)) {
+            $amount = $ClassCalc->Get($rowspl);
+            $amountLast = $ClassCalc->Get_lastyear();
+
+            if (($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5)
+                && abs((float)$amount) < 0.00001
+                && abs((float)$amountLast) < 0.00001) {
+                continue;
+            }
+
+            $description = htmlspecialchars(ucfirst($rowspl['accdesc']), ENT_QUOTES, 'UTF-8');
+            $currentDisplay = (abs((float)$amount) < 0.00001) ? '' : number_format($amount, 0);
+            $lastDisplay = (abs((float)$amountLast) < 0.00001) ? '' : number_format($amountLast, 0);
+
+            if ($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5) {
+                echo '<tr><td> ' . $description . '</td><td class="number">' . $currentDisplay . '</td><td class="number">' . $lastDisplay . '</td></tr>';
+            } elseif ($rowspl['ReportStyle'] == 2 || $rowspl['ReportStyle'] == 4) {
+                echo '<tr><td><strong>' . $description . '</strong></td><td class="number"><strong>' . $currentDisplay . '</strong></td><td class="number"><strong>' . $lastDisplay . '</strong></td></tr>';
+            } elseif ($rowspl['ReportStyle'] == 1 || $rowspl['ReportStyle'] == 3) {
+                echo '<tr><td colspan="3"><strong>' . $description . '</strong></td></tr>';
+            }
+        }
+    }
+
+    echo '</table></div>';
+    echo '<input type="button" onclick="tableToExcel(\'GL\',\'Balance Sheet\')" value="Export to Excel">';
+    include('includes/footer.inc');
+}
+
 ?>
