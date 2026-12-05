@@ -171,6 +171,7 @@ Function CustomizedBalanceSheet(){
      
        $amount = $BalancesheetForYear->Get_last($rowspl);  
        $Diplay_Last =($amount==0)?'': number_format($amount,0);
+       if (($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5) && abs((float)$AMOUNT) < 0.00001 && abs((float)$amount) < 0.00001) { continue; }
    
        switch ($rowspl['ReportStyle']) {
            case 0:
@@ -183,7 +184,7 @@ Function CustomizedBalanceSheet(){
                break;
        }
        
-       if($rowspl['ReportStyle']==0 || 
+       if($rowspl['ReportStyle']==0 || $rowspl['ReportStyle']==5 ||
           $rowspl['ReportStyle']==2 || 
           $rowspl['ReportStyle']==4 ){
              
@@ -246,10 +247,11 @@ Function Showhtml(){
      
        $amount = $BalancesheetForYear->Get_last($rowspl);  
        $Diplay_Last =($amount==0)?'': number_format($amount,0);
+       if (($rowspl['ReportStyle'] == 0 || $rowspl['ReportStyle'] == 5) && abs((float)$AMOUNT) < 0.00001 && abs((float)$amount) < 0.00001) { continue; }
 
        $accdesc = ucfirst($rowspl['accdesc']);
  
-       if($rowspl['ReportStyle']==0){
+       if($rowspl['ReportStyle']==0 || $rowspl['ReportStyle']==5){
            echo '<tr><td>:'. $accdesc .'</td><td class="number">'.$Diplay.'</td><td class="number">'.$Diplay_Last.'</td></tr>';
         } elseif($rowspl['ReportStyle']==2 || $rowspl['ReportStyle']==4 ) {
            echo '<tr><td><B><i>'. $accdesc .'</i></B></td><td class="number"><b>'.$Diplay.'</b></td><td class="number"><b>'.$Diplay_Last.'</b></td></tr>';
