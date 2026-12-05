@@ -456,7 +456,7 @@ echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/m
  
  Function ShowChart(){
      Global $db;
-     echo '<p class="centre">Assign equity roles to the relevant Balance Sheet posting accounts. The retained earnings account will automatically include current-year profit or loss not already closed through the Profit & Loss ledgers.</p>';
+     echo '<p class="centre">Assign equity roles to the relevant Balance Sheet posting accounts. The retained earnings account automatically includes current-year profit or loss remaining in the Profit & Loss ledgers. Dividends, drawings and prior-period adjustments remain visible in their own ledger lines and are not deducted a second time.</p>';
      echo '<div class="table-responsive" style="height:10cm; overflow:auto"><table class="table table-bordered"><thead><tr><th>ACCOUNT NO</th><th>ACCOUNT NAME</th><th>STATEMENT</th><th>FORMULA</th><th>EQUITY ROLE</th><th>TYPE</th></tr></thead><tbody>';
      $statementLabels = array(0 => 'Balance Sheet', 1 => 'Profit and Loss');
      $accountTypeLabels = array(0 => 'Posting', 1 => 'Heading', 2 => 'Total', 3 => 'Begin-Total', 4 => 'End-Total', 5 => 'Posting (included in totals)');
