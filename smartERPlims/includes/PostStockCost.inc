@@ -134,11 +134,11 @@ function GetStockRegister()
                     sr.itemcode,
                     SUM(sr.StockIn * sr.cost) AS total_cost_in,
                     SUM(sr.StockIn) AS total_qty_in,
-                    SUM(sr.StockOut * sr.cost) AS total_cost_out,
-                    SUM(sr.StockOut) AS total_qty_out,
+                    SUM(IFNULL(sr.StockOut,0) * sr.cost) AS total_cost_out,
+                    SUM(IFNULL(sr.StockOut,0)) AS total_qty_out,
                     (SUM(sr.StockIn * sr.cost) - SUM(sr.StockOut * sr.cost)) / 
-                        NULLIF(SUM(sr.StockIn) - SUM(sr.StockOut), 0) AS weighted_avg_cost,
-                    SUM(sr.StockIn) - SUM(sr.StockOut) AS current_balance
+                        NULLIF(SUM(sr.StockIn) - SUM(IFNULL(sr.StockOut,0)), 0) AS weighted_avg_cost,
+                    SUM(sr.StockIn) - SUM(IFNULL(sr.StockOut,0)) AS current_balance
                 FROM `stockregister` sr
                 GROUP BY sr.itemcode
                 HAVING current_balance > 0
