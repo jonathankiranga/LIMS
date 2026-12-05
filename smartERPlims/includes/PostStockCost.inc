@@ -416,6 +416,10 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
                 "UPDATE `stockregister` SET serial = '' WHERE rowid = $rowid",
                 $db
             );
+            if (DB_error_no($db) > 0) {
+                $remaining += $useQty;
+                break;
+            }
         }
 
         // Convert back for reporting
@@ -471,12 +475,16 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
                         AND salesline.entryno      = $key";
 
             DB_query($glSQL, $db);
+            if (DB_error_no($db) > 0) {
+                $remaining += $useQty;
+                break;
+            }
         }
     }
 
     DB_free_result($srResult);
     GetStockRegister();
-    return ($remaining <= 0.000001);
+    return ($remaining <= 0.000001 && DB_error_no($db) === 0);
 }
 
 // ---------------------------------------------------------------------------
