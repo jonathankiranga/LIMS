@@ -143,7 +143,7 @@ Function Custom(){
    
 
 function original(){
-    global $db,$YearPeriod,$ProjectSelected; 
+    global $db,$YearPeriod,$ProjectSelected,$reportnames; 
      $YearPeriod = $_POST['Financial_Periods'];
      $ProjectSelected = $_POST['DimensionTwo'];
    
