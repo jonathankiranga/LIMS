@@ -28,69 +28,76 @@
  * @param  int        $yearPeriod
  * @return array|bool
  */
-function _getPeriodDates($yearPeriod)
+function _getPeriodDates($yearPeriod, &$error = '')
 {
     global $db;
+    $error = '';
     $yearPeriod = (int)$yearPeriod;
 
     if ($yearPeriod <= 0) {
+        $error = 'The selected financial period number is invalid.';
         return false;
     }
 
-    // Resolve the selected year directly from its financial-period rows.
-    // Do not rely on periodno arithmetic: period numbers are identifiers,
-    // not a guarantee that the previous year is exactly 12 numbers earlier.
-    $currentSql = "SELECT MIN(start_date) AS cur_start,
+    // Resolve the selected period independently of the preceding year.
+    // A first financial year is valid even when no comparative year exists.
+    $currentSql = "SELECT COUNT(*) AS month_count,
+                          MIN(start_date) AS cur_start,
                           MAX(end_date) AS cur_end
                    FROM `financialperiods`
                    WHERE periodno = $yearPeriod";
     $currentResult = DB_query($currentSql, $db);
     if (!$currentResult) {
+        $error = 'The selected financial period could not be queried. Database error: ' . mysqli_error($db);
         return false;
     }
 
     $current = DB_fetch_array($currentResult);
-    if (!$current || empty($current['cur_start']) || empty($current['cur_end'])) {
+    if (!$current || (int)$current['month_count'] === 0) {
+        $error = 'No financial-period records were found for period number ' . $yearPeriod . '.';
         return false;
     }
 
-    $currentStart = mysqli_real_escape_string($db, $current['cur_start']);
-    $previousSql = "SELECT
-                        (SELECT MIN(start_date)
-                         FROM `financialperiods`
-                         WHERE periodno = (
-                             SELECT periodno
-                             FROM `financialperiods`
-                             WHERE end_date < '$currentStart'
-                             GROUP BY periodno
-                             ORDER BY MAX(end_date) DESC
-                             LIMIT 1
-                         )) AS last_start,
-                        (SELECT MAX(end_date)
-                         FROM `financialperiods`
-                         WHERE periodno = (
-                             SELECT periodno
-                             FROM `financialperiods`
-                             WHERE end_date < '$currentStart'
-                             GROUP BY periodno
-                             ORDER BY MAX(end_date) DESC
-                             LIMIT 1
-                         )) AS last_end";
+    $currentStart = $current['cur_start'];
+    $currentEnd = $current['cur_end'];
+    if (empty($currentStart) || empty($currentEnd) ||
+        $currentStart === '0000-00-00' || $currentEnd === '0000-00-00' ||
+        strtotime($currentStart) === false || strtotime($currentEnd) === false ||
+        strtotime($currentStart) > strtotime($currentEnd)) {
+        $error = 'Period number ' . $yearPeriod . ' has missing or invalid start/end dates.';
+        return false;
+    }
+
+    $escapedCurrentStart = mysqli_real_escape_string($db, $currentStart);
+    $previousSql = "SELECT fp.periodno,
+                           MIN(fp.start_date) AS last_start,
+                           MAX(fp.end_date) AS last_end
+                    FROM `financialperiods` fp
+                    INNER JOIN (
+                        SELECT periodno, MAX(end_date) AS period_end
+                        FROM `financialperiods`
+                        WHERE end_date < '$escapedCurrentStart'
+                        GROUP BY periodno
+                        ORDER BY period_end DESC
+                        LIMIT 1
+                    ) previous_period ON previous_period.periodno = fp.periodno
+                    GROUP BY fp.periodno";
     $previousResult = DB_query($previousSql, $db);
     if (!$previousResult) {
+        $error = 'The selected financial year dates were found, but the preceding financial year could not be queried. Database error: ' . mysqli_error($db);
         return false;
     }
 
     $previous = DB_fetch_array($previousResult);
-    if (!$previous) {
-        return false;
-    }
+    $lastStart = ($previous && !empty($previous['last_start'])) ? $previous['last_start'] : null;
+    $lastEnd = ($previous && !empty($previous['last_end'])) ? $previous['last_end'] : null;
 
+    // A missing comparative year is not an error for the selected year.
     return array(
-        'cur_start' => $current['cur_start'],
-        'cur_end' => $current['cur_end'],
-        'last_start' => $previous['last_start'],
-        'last_end' => $previous['last_end']
+        'cur_start' => $currentStart,
+        'cur_end' => $currentEnd,
+        'last_start' => $lastStart,
+        'last_end' => $lastEnd
     );
 }
 
@@ -414,9 +421,10 @@ function DB_YearEndReconciliation($yearPeriod, &$error = '')
     global $db, $YearPeriod;
     $error = '';
     $yearPeriod = (int)$yearPeriod;
-    $dates = _getPeriodDates($yearPeriod);
+    $dateError = '';
+    $dates = _getPeriodDates($yearPeriod, $dateError);
     if ($yearPeriod <= 0 || !$dates || empty($dates['cur_start']) || empty($dates['cur_end'])) {
-        $error = 'The selected financial year dates could not be determined.';
+        $error = $dateError !== '' ? $dateError : 'The selected financial year dates could not be determined.';
         return false;
     }
 
