@@ -16,13 +16,15 @@ if(isset($_POST['trailbalance'])){
 } else {
     
   include('includes/header.inc');
+ include_once('includes/FinancialReportLayout.inc');
+ FinancialReportStyles();
   $FR = new financialperiods();
   echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/reports.png" title="' 
           . _('Cash Flow Report') .'" alt="" />' . _('Cash Flow Report') . '</p>';
   
-  echo '<form autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div>';
+  echo '<form class="financial-report-form" autocomplete="off" action="'. htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8').'" method="post"><input autocomplete="false" name="hidden" type="text" style="display:none;"><div>';
   echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '"/>';
-  echo '<table  class="table table-bordered"><tr><td>Reporting Period</td></tr>';
+  echo '<table  class="financial-report-table table table-bordered"><tr><td>Reporting Period</td></tr>';
         $FR->Get();
   echo '<tr><td>Select Report Output</td><td>'
             . '<select name="output">'
@@ -107,6 +109,8 @@ Function Showhtml(){
      Global $db;
     
     include('includes/header.inc');
+ include_once('includes/FinancialReportLayout.inc');
+ FinancialReportStyles();
         
     $Result=DB_query("Select min(B.`start_date`),max(B.End_date)
     from `financialperiods` B where B.periodno='".$_POST['Financial_Periods']."'",$db);
@@ -114,7 +118,7 @@ Function Showhtml(){
     
     echo '<Div class="centre">Funds Flow statemet </DIV>'
        . '<Div class="centre">'._('From :'). ConvertSQLDate($finacialdates[0])._(' To :'). ConvertSQLDate($finacialdates[1]) .'</DIV>'
-       . '<div class="container"><table class="table table-striped table-bordered" id="GL"><tr>'
+       . '<div class="container"><table class="financial-report-table table table-striped table-bordered" id="GL"><tr>'
        . '<th>DESECRIPTION</th><th>AMOUNT</th></tr>';
  
     $FundsFlowForYear = new FundsFlowForYear();
