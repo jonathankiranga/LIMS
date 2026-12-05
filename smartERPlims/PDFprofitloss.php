@@ -143,7 +143,7 @@ Function Custom(){
    
 
 function original(){
-    global $db,$YearPeriod; 
+    global $db,$YearPeriod,$reportnames; 
     
     $headerName = $reportnames['2'];
     $PaperSize='A4';
