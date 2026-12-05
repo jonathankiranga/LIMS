@@ -119,6 +119,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; width: 100vw
         <a href="dashboard_content.php" data-page="dashboard" class="active" target="contentFrame">Dashboard</a>
         <a href="Leads.php" data-page="leads" target="contentFrame">Leads</a>
         <a href="Communications.php" data-page="communications" target="contentFrame">Communications</a>
+        <a href="Reports.php" data-page="reports" target="contentFrame">Reports</a>
         <a href="Opportunities.php" data-page="opportunities" target="contentFrame">Pipeline</a>
         <a href="Automation.php" data-page="automation" target="contentFrame">Automation</a>
     </div>
