@@ -161,14 +161,14 @@ while($row=DB_fetch_array($resultindex)){
 $SQL .=" order by `DocDate` Asc" ;
  $ResultIndex=DB_query($SQL,$db);
    
-$tableObject='<div id="filtereddata"><div class="centre">'
+$tableObject='<div id="filtereddata"><div class="br-actions">'
            . '<input type="submit" name="refresh" value="Update"/>'
            . '<input type="submit" name="SaveRecon" value="Save Bank Reconciliation"/>'
            . '</div>';
 
-$tableObject.= '<p><table class="table-bordered"><tr><td valign="top">'
-        . '<table id="cashbookdebit" class="display table-bordered"><thead><tr><th>Date</th><th>Cheque No</th>'
-        . '<th>Narration</th><th>Narration 2</th><th>Debit</th><th>Clear</th></tr></thead><tbody>';
+$tableObject.= '<div class="br-ledgers"><section class="br-ledger"><h3>Debit transactions</h3>'
+        . '<table id="cashbookdebit" class="display table-bordered"><thead><tr><th>Date</th><th>Reference</th>'
+        . '<th>Narration</th><th>Payee / Type</th><th>Debit</th><th>Clear</th></tr></thead><tbody>';
    
 while($row =DB_fetch_array($ResultIndex)){
         $amounttocheck=$row['amount'];
@@ -186,12 +186,12 @@ while($row =DB_fetch_array($ResultIndex)){
      myjavascript('DEBIT',$DRamount);
    
     
-  $tableObject .= '</tbody><tfoot><tr><th>Date</th><th>Cheque No</th>'
-        . '<th>Narration</th><th>Narration 2</th><th>Debit</th><th>Clear</th></tr>'
-          . '</tfoot></table></td><td valign="top">';
+  $tableObject .= '</tbody><tfoot><tr><th>Date</th><th>Reference</th>'
+        . '<th>Narration</th><th>Payee / Type</th><th>Debit</th><th>Clear</th></tr>'
+          . '</tfoot></table></section><section class="br-ledger"><h3>Credit transactions</h3>';
       
-  $tableObject .= '<table  id="cashbookcredit"  class="display table-bordered"><thead><tr><th>Date</th><th>Cheque No</th>'
-        . '<th>Narration</th><th>Narration 2</th><th>Debit</th><th>Clear</th></tr></thead><tbody>';
+  $tableObject .= '<table id="cashbookcredit" class="display table-bordered"><thead><tr><th>Date</th><th>Reference</th>'
+        . '<th>Narration</th><th>Payee / Type</th><th>Credit</th><th>Clear</th></tr></thead><tbody>';
 
  $ResultIndex=DB_query($SQL,$db);
     while($row =DB_fetch_array($ResultIndex)){
@@ -209,9 +209,8 @@ while($row =DB_fetch_array($ResultIndex)){
   myjavascript('CREDIT',$CRamount);
         
  
-  $tableObject .= '</tbody><tfoot><tr><th>Date</th><th>Cheque No</th>'
-        . '<th>Narration</th><th>Narration 2</th><th>Debit</th><th>Clear</th></tr>'
-          . '</tfoot></table></td>'
-          . '</tr></table></div>';
+  $tableObject .= '</tbody><tfoot><tr><th>Date</th><th>Reference</th>'
+        . '<th>Narration</th><th>Payee / Type</th><th>Credit</th><th>Clear</th></tr>'
+          . '</tfoot></table></section></div></div>';
          
 echo $tableObject;
