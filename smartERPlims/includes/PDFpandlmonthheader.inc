@@ -42,8 +42,8 @@ $pdf->addTextWrap($leftEdge, $titleY - 31, $rightEdge - $leftEdge, 8, _('Generat
 $pdf->line($leftEdge, $titleY - 39, $rightEdge, $titleY - 39);
 $YPos = $titleY - 57;
 $pdf->addTextWrap($leftEdge + 2, $YPos, 250, 9, _('Account'), 'left');
-$pdf->addTextWrap(320, $YPos, 85, 9, _('Amount'), 'right');
-$pdf->addTextWrap(420, $YPos, 85, 9, _('Total'), 'right');
+$pdf->addTextWrap(275, $YPos, 85, 9, _('Amount'), 'right');
+$pdf->addTextWrap(360, $YPos, 85, 9, _('Total'), 'right');
 $pdf->line($leftEdge, $YPos - 7, $rightEdge, $YPos - 7);
 $firstrowpos = $YPos - 25;
 $lastrow = $Bottom_Margin + ($line_height * 2);
