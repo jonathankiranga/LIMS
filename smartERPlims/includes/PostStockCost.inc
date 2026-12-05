@@ -374,6 +374,7 @@ function GetFIFO($journal, $PeriodNo, $salesoderno, $stcode, $qty, $key, $batchr
              JOIN   stockmaster sm ON sm.itemcode = sr.itemcode
              WHERE  sr.itemcode   = '$stcode'
                AND  (sr.StockIn - IFNULL(sr.StockOut,0)) > 0
+               $storeSql
              ORDER  BY COALESCE(sr.expiry_date, '2099-12-31') ASC, sr.rowid ASC",
             $db
         );
