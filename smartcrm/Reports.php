@@ -33,6 +33,7 @@ unset($extraCrumb);
         <button class="report-btn excel" type="button" onclick="exportCommunicationsExcel()">Export to Excel (.xlsx)</button>
     </div>
     <div class="report-filters">
+        <div><label for="reportScope">Communications</label><select id="reportScope" onchange="changeReportScope(this.value)" style="padding:9px;border:1px solid #ccd3da;border-radius:4px;"><?php echo crm_scope_options('My Communications', 'All Communications'); ?></select></div>
         <div><label for="fromDate">From date</label><input type="date" id="fromDate"></div>
         <div><label for="toDate">To date</label><input type="date" id="toDate"></div>
         <button class="report-btn" type="button" onclick="loadCommunicationsReport()">Run Report</button>
@@ -58,8 +59,14 @@ function reportEscape(value) {
         .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
         .replace(/"/g,'&quot;').replace(/'/g,'&#039;');
 }
+<?php echo crm_scope_js(); ?>
+function changeReportScope(value) {
+    setCrmScope(value, false);
+    loadCommunicationsReport();
+}
 function reportParams() {
     var params = new URLSearchParams();
+    params.set('scope', document.getElementById('reportScope').value);
     if (document.getElementById('fromDate').value) params.set('from_date', document.getElementById('fromDate').value);
     if (document.getElementById('toDate').value) params.set('to_date', document.getElementById('toDate').value);
     return params;
