@@ -169,7 +169,7 @@ $homepageMenuItems = homepageBuildMenuItems(
     $MenuItems
 );
 
-if (empty($homepageMenuItems)) {
+if (empty($homepageMenuItems) && !$isStockRequestApp) {
     $fallbackEntries = array(
         array('text' => trim(strip_tags($moduleLabel)), 'url' => '')
     );
@@ -186,6 +186,16 @@ if (empty($homepageMenuItems)) {
     }
     if (count($fallbackEntries) > 1) {
         $homepageMenuItems = $fallbackEntries;
+    }
+}
+
+$initialAppPage = 'dashboard.php?module=' . urlencode($module);
+if ($isStockRequestApp) {
+    foreach ($homepageMenuItems as $menuItem) {
+        if (!empty($menuItem['url'])) {
+            $initialAppPage = ltrim($menuItem['url'], '/');
+            break;
+        }
     }
 }
 
@@ -459,7 +469,7 @@ dm_init();
             </div>
         </div>
         <div class="app-iframe-wrap">
-            <iframe id="mainContentIFrame" name="mainContentIFrame" src="<?php echo $RootPath; ?>/<?php echo $isStockRequestApp ? 'Approvedstock.php' : 'dashboard.php?module=' . urlencode($module); ?>" title="Content"></iframe>
+            <iframe id="mainContentIFrame" name="mainContentIFrame" src="<?php echo $RootPath; ?>/<?php echo htmlspecialchars($initialAppPage, ENT_QUOTES); ?>" title="Content"></iframe>
         </div>
     </div>
     <footer class="footer">
