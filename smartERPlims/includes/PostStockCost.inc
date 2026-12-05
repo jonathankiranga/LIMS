@@ -209,6 +209,7 @@ function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumen
     }
 
     $GRN            = mysqli_real_escape_string($db, ($receiptDocumentNo !== null) ? trim($receiptDocumentNo) : trim($rows[0]));
+    $storeCode      = mysqli_real_escape_string($db, trim((string)$rows[12]));
     $Price          = (float)$rows[4];
     $itemcode       = mysqli_real_escape_string($db, trim($rows[3]));
     $UOM            = trim($rows[5]);
@@ -241,15 +242,15 @@ function PostStockRegister($Quantity, $key, $journal, $PeriodNo, $receiptDocumen
         for ($index = 1; $index <= $looseQty; $index++) {
             $serialNo = GenerateSerialNumbers($itemcode);
             DB_query(
-                "INSERT INTO `stockregister` (itemcode, StockIn, cost, StockOut, journal, GRN, `serial`)
-                 VALUES ('$itemcode', 1, $unitPrice, 0, '$journal', '$GRN', '$serialNo')",
+                "INSERT INTO `stockregister` (itemcode, StockIn, cost, StockOut, journal, GRN, store_code, `serial`)
+                 VALUES ('$itemcode', 1, $unitPrice, 0, '$journal', '$GRN', '$storeCode', '$serialNo')",
                 $db
             );
         }
     } else {
         DB_query(
-            "INSERT INTO `stockregister` (itemcode, StockIn, cost, StockOut, journal, GRN)
-             VALUES ('$itemcode', $looseQty, $unitPrice, 0, '$journal', '$GRN')",
+            "INSERT INTO `stockregister` (itemcode, StockIn, cost, StockOut, journal, GRN, store_code)
+             VALUES ('$itemcode', $looseQty, $unitPrice, 0, '$journal', '$GRN', '$storeCode')",
             $db
         );
     }
