@@ -1742,7 +1742,7 @@ function crm_communications_report_query($db, $fromDate, $toDate)
             LEFT JOIN crm_pipeline_stages comm_stage ON comm_stage.id = c.pipeline_stage_id
             LEFT JOIN crm_pipeline_stages current_stage ON current_stage.id = o.pipeline_stage_id
             LEFT JOIN newcontacts nc ON nc.pkey = c.contact_id
-            LEFT JOIN www_users u ON u.userid = c.created_by
+            LEFT JOIN www_users u ON BINARY u.userid = BINARY c.created_by
             " . $where . "
             ORDER BY c.posting_date DESC, c.created_at DESC, c.id DESC";
     return DB_query($sql, $db, '', '', false, false);
@@ -1887,7 +1887,7 @@ if ($action === 'listCommunications') {
                    COALESCE(NULLIF(u.realname, ''), NULLIF(c.created_by, ''), 'Unknown (legacy record)') AS created_by_name
             FROM crm_communications c
             LEFT JOIN crm_pipeline_stages s ON s.id=c.pipeline_stage_id
-            LEFT JOIN www_users u ON u.userid=c.created_by
+            LEFT JOIN www_users u ON BINARY u.userid = BINARY c.created_by
             WHERE " . $where . " ORDER BY c.posting_date DESC, c.created_at DESC LIMIT 100";
     $Result = DB_query($SQL, $db, '', '', false, false);
     $comms = array();
