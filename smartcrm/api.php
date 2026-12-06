@@ -5,6 +5,16 @@ $AllowAnyone  = false; // require login/session tokens
 $PathPrefix = './';
 
 include($PathPrefix . 'includes/session.inc');
+
+// SmartCRM API requests must never execute under a session without a real user ID.
+// session.inc normally redirects such sessions to login; this is a second fail-closed guard.
+if (!isset($_SESSION['UserID']) || !is_string($_SESSION['UserID']) || trim($_SESSION['UserID']) === '') {
+    http_response_code(401);
+    header('Content-Type: application/json');
+    echo json_encode(array('error' => 'Your login session is missing a valid user identity. Please sign in again.'));
+    exit;
+}
+
 include($PathPrefix . 'includes/SQL_CommonFunctions.inc');
 include($PathPrefix . 'includes/crm_scope.php');
 
