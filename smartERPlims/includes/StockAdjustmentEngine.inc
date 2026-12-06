@@ -106,6 +106,9 @@ function sa_post_one($row, $dateDisplay) {
         }
         if ($delta < 0) sa_consume_fifo($fifoRows, abs($delta));
         $newUnitCost = ($counted > 0) ? ($valueBefore / $counted) : 0;
+        if ($counted > 0 && $newUnitCost <= 0 && (float)$stock['averagestock'] > 0.000001) {
+            throw new Exception('This store has no carrying value, but the item has a non-zero global average cost. Use Quantity and value so the new stock is valued consistently with FIFO.');
+        }
         if ($delta > 0) {
             sa_query("INSERT INTO stockregister (itemcode,store_code,StockIn,StockOut,cost,journal,GRN,PartPerUnit)
                 VALUES ('$itemSafe','$storeSafe',".abs($delta).",0,$newUnitCost,'".sa_escape($journal)."','".sa_escape($docNo)."',1)");
