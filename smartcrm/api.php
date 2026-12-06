@@ -1821,7 +1821,7 @@ if ($action === 'listCommunications') {
     if ($type !== '') $where .= " AND c.communication_type='" . DB_escape_string($type) . "'";
     $SQL = "SELECT c.*, s.stage_name AS pipeline_stage_name FROM crm_communications c
             LEFT JOIN crm_pipeline_stages s ON s.id=c.pipeline_stage_id
-            WHERE " . $where . " ORDER BY c.created_at DESC LIMIT 100";
+            WHERE " . $where . " ORDER BY c.posting_date DESC, c.created_at DESC LIMIT 100";
     $Result = DB_query($SQL, $db, '', '', false, false);
     $comms = array();
     while ($row = DB_fetch_array($Result)) {
@@ -1839,7 +1839,7 @@ if ($action === 'getCommunication') {
     }
     $scopeClause = crm_scope_owner_clause('c.created_by');
     $SQL = "SELECT c.* FROM crm_communications c WHERE c.id=" . $id
-        . ($scopeClause !== '' ? " AND " . $scopeClause : "") . " LIMIT 1";
+        . ($updateScope !== '' ? " AND " . $updateScope : "") . " LIMIT 1";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false || DB_num_rows($Result) === 0) {
         echo json_encode(array('error' => 'Communication not found or you do not have access to edit it'));
@@ -1870,7 +1870,15 @@ if ($action === 'updateCommunication') {
         }
         $updates[] = $field . ($value === '' && $field === 'next_followup' ? '=NULL' : "='" . DB_escape_string($value) . "'");
     }
-    $scopeClause = crm_scope_owner_clause('created_by');
+    $scopeClause = crm_scope_owner_clause('c.created_by');
+    $checkSQL = "SELECT c.id FROM crm_communications c WHERE c.id=" . $id
+        . ($scopeClause !== '' ? " AND " . $scopeClause : "") . " LIMIT 1";
+    $checkResult = DB_query($checkSQL, $db, '', '', false, false);
+    if ($checkResult === false || DB_num_rows($checkResult) === 0) {
+        echo json_encode(array('error' => 'Communication not found or you do not have access to edit it'));
+        exit;
+    }
+    $updateScope = crm_scope_owner_clause('created_by');
     $SQL = "UPDATE crm_communications SET " . implode(', ', $updates)
         . " WHERE id=" . $id . ($scopeClause !== '' ? " AND " . $scopeClause : "");
     if (DB_query($SQL, $db, '', '', false, false) === false) {
