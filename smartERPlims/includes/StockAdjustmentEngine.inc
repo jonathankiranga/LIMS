@@ -24,11 +24,13 @@ function sa_balance($item, $store, $lock) {
     return (float)$row['qty'];
 }
 function sa_fifo_rows($item, $store) {
-    $sql = "SELECT rowid, StockIn, COALESCE(StockOut,0) AS StockOut, COALESCE(cost,0) AS cost
-            FROM stockregister
-            WHERE itemcode='".sa_escape($item)."' AND store_code='".sa_escape($store)."'
-              AND (COALESCE(StockIn,0)-COALESCE(StockOut,0)) > 0
-            ORDER BY rowid FOR UPDATE";
+    $sql = "SELECT sr.rowid, sr.StockIn, COALESCE(sr.StockOut,0) AS StockOut,
+                   COALESCE(NULLIF(sr.cost,0),sm.averagestock,0) AS cost
+            FROM stockregister sr
+            JOIN stockmaster sm ON sm.itemcode=sr.itemcode
+            WHERE sr.itemcode='".sa_escape($item)."' AND sr.store_code='".sa_escape($store)."'
+              AND (COALESCE(sr.StockIn,0)-COALESCE(sr.StockOut,0)) > 0
+            ORDER BY COALESCE(sr.expiry_date,'2099-12-31'), sr.rowid FOR UPDATE";
     $r = sa_query($sql);
     $rows = array();
     while ($row = DB_fetch_array($r)) $rows[] = $row;
@@ -157,9 +159,12 @@ function sa_post_one($row, $dateDisplay) {
              '".sa_escape($debit)."','".sa_escape($credit)."','',".abs($glVariance).",0,'$currency',1,
              '".sa_escape('Stock adjustment '.$docNo.' - '.$stock['descrip'].' ('.$store.')')."')");
     }
-            $globalCostResult = sa_query("SELECT COALESCE(SUM((COALESCE(StockIn,0)-COALESCE(StockOut,0))*COALESCE(cost,0)),0) AS total_value,
-            COALESCE(SUM(COALESCE(StockIn,0)-COALESCE(StockOut,0)),0) AS total_qty
-            FROM stockregister WHERE itemcode='$itemSafe' AND (COALESCE(StockIn,0)-COALESCE(StockOut,0))>0");
+            $globalCostResult = sa_query("SELECT
+            COALESCE(SUM((COALESCE(sr.StockIn,0)-COALESCE(sr.StockOut,0)) *
+                COALESCE(NULLIF(sr.cost,0),sm.averagestock,0)),0) AS total_value,
+            COALESCE(SUM(COALESCE(sr.StockIn,0)-COALESCE(sr.StockOut,0)),0) AS total_qty
+            FROM stockregister sr JOIN stockmaster sm ON sm.itemcode=sr.itemcode
+            WHERE sr.itemcode='$itemSafe' AND (COALESCE(sr.StockIn,0)-COALESCE(sr.StockOut,0))>0");
         $globalCostRow = DB_fetch_array($globalCostResult);
         $globalAverageCost = ((float)$globalCostRow['total_qty'] > 0)
             ? ((float)$globalCostRow['total_value'] / (float)$globalCostRow['total_qty']) : 0;
