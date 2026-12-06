@@ -457,7 +457,9 @@ function loadCommunicationPipelineStages() {
 document.addEventListener('DOMContentLoaded', function() {
     loadEntityList();
     loadCommunicationPipelineStages();
-    loadCommunicationAssignmentUsers().catch(function(error) { toastError('Unable to load user list for log assignment: ' + error.message); });
+    loadCommunicationAssignmentUsers().then(function() {
+        if (document.getElementById('entityId').value) loadCommunications();
+    }).catch(function(error) { toastError('Unable to load user list for log assignment: ' + error.message); });
     var editId = new URLSearchParams(window.location.search).get('edit_id');
     if (editId) { openCommunicationForEdit(editId); }
 });
