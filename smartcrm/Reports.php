@@ -49,7 +49,7 @@ unset($extraCrumb);
                 <th>Contact ID</th><th>Linked Contact</th><th>Task ID</th><th>From Email</th><th>To Email</th><th>From Phone</th><th>To Phone</th>
                 <th>Duration</th><th>Outcome</th><th>Result</th><th>Next Action</th><th>Next Follow-up</th><th>Logged By</th><th>Actions</th><th>Attachments (JSON)</th><th>Metadata (JSON)</th><th>Log ID</th>
             </tr></thead>
-            <tbody id="reportRows"><tr><td colspan="31" class="report-muted">Loading…</td></tr></tbody>
+            <tbody id="reportRows"><tr><td colspan="32" class="report-muted">Loading…</td></tr></tbody>
         </table>
     </div>
 </div>
@@ -75,7 +75,7 @@ function loadCommunicationsReport() {
     var summary = document.getElementById('reportSummary');
     var body = document.getElementById('reportRows');
     summary.textContent = 'Loading communication records…';
-    body.innerHTML = '<tr><td colspan="33">Loading…</td></tr>';
+    body.innerHTML = '<tr><td colspan="32">Loading…</td></tr>';
     fetch('api.php?action=communicationsReport&' + reportParams().toString())
     .then(function(response) { return response.json(); })
     .then(function(result) {
@@ -83,7 +83,7 @@ function loadCommunicationsReport() {
         var rows = result.data || [];
         summary.textContent = (result.count || 0) + ' communication record(s) found.';
         if (!rows.length) {
-            body.innerHTML = '<tr><td colspan="33">No communication records found for the selected date range.</td></tr>';
+            body.innerHTML = '<tr><td colspan="32">No communication records found for the selected date range.</td></tr>';
             return;
         }
         body.innerHTML = rows.map(function(row) {
@@ -104,7 +104,7 @@ function loadCommunicationsReport() {
     })
     .catch(function(error) {
         summary.textContent = 'Unable to load report: ' + error.message;
-        body.innerHTML = '<tr><td colspan="33">The report could not be loaded.</td></tr>';
+        body.innerHTML = '<tr><td colspan="32">The report could not be loaded.</td></tr>';
     });
 }
 function exportCommunicationsExcel() {
