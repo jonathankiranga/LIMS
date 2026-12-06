@@ -1652,10 +1652,10 @@ function crm_communications_report_query($db, $fromDate, $toDate)
 {
     $conditions = array();
     if ($fromDate !== '') {
-        $conditions[] = "c.created_at >= '" . DB_escape_string($fromDate) . " 00:00:00'";
+        $conditions[] = "c.posting_date >= '" . DB_escape_string($fromDate) . "'";
     }
     if ($toDate !== '') {
-        $conditions[] = "c.created_at < DATE_ADD('" . DB_escape_string($toDate) . "', INTERVAL 1 DAY)";
+        $conditions[] = "c.posting_date <= '" . DB_escape_string($toDate) . "'";
     }
     $scopeClause = crm_scope_owner_clause('c.created_by');
     if ($scopeClause !== '') {
@@ -1663,7 +1663,7 @@ function crm_communications_report_query($db, $fromDate, $toDate)
     }
     $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
     $sql = "SELECT
-                c.id, c.created_at, c.communication_type, c.direction, c.subject, c.content,
+                c.id, c.posting_date, c.created_at, c.communication_type, c.direction, c.subject, c.content,
                 c.from_email, c.to_email, c.from_phone, c.to_phone, c.duration_seconds,
                 c.outcome, c.result, c.next_action, c.next_followup,
                 c.expected_business_value, c.created_by,
@@ -1682,7 +1682,7 @@ function crm_communications_report_query($db, $fromDate, $toDate)
             LEFT JOIN crm_pipeline_stages current_stage ON current_stage.id = o.pipeline_stage_id
             LEFT JOIN newcontacts nc ON nc.pkey = c.contact_id
             " . $where . "
-            ORDER BY c.created_at DESC, c.id DESC";
+            ORDER BY c.posting_date DESC, c.created_at DESC, c.id DESC";
     return DB_query($sql, $db, '', '', false, false);
 }
 
@@ -1742,7 +1742,7 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
     $sheet = $spreadsheet->getActiveSheet();
     $sheet->setTitle('Communications');
     $headers = array(
-        'Log ID', 'Date & Time', 'Communication Type', 'Direction', 'Subject', 'Full Details',
+        'Log ID', 'Posting Date', 'Recorded At', 'Communication Type', 'Direction', 'Subject', 'Full Details',
         'Lead / Company', 'Lead Contact', 'Lead Email', 'Lead Phone', 'Industry',
         'Opportunity', 'Expected Business Value (Log)', 'Opportunity Expected Value',
         'Stage at Time of Log', 'Current Opportunity Stage',
@@ -1758,7 +1758,7 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
     $rowNumber = 2;
     while ($row = DB_fetch_array($reportResult)) {
         $values = array(
-            $row['id'], $row['created_at'], $row['communication_type'], $row['direction'],
+            $row['id'], $row['posting_date'], $row['created_at'], $row['communication_type'], $row['direction'],
             $row['subject'], $row['content'], $row['lead_company'],
             $row['lead_contact'], $row['lead_email'], $row['lead_phone'], $row['lead_industry'],
             $row['opportunity_name'], $row['expected_business_value'],
@@ -1831,8 +1831,59 @@ if ($action === 'listCommunications') {
     exit;
 }
 
+if ($action === 'getCommunication') {
+    $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+    if ($id <= 0) {
+        echo json_encode(array('error' => 'Invalid communication id'));
+        exit;
+    }
+    $scopeClause = crm_scope_owner_clause('c.created_by');
+    $SQL = "SELECT c.* FROM crm_communications c WHERE c.id=" . $id
+        . ($scopeClause !== '' ? " AND " . $scopeClause : "") . " LIMIT 1";
+    $Result = DB_query($SQL, $db, '', '', false, false);
+    if ($Result === false || DB_num_rows($Result) === 0) {
+        echo json_encode(array('error' => 'Communication not found or you do not have access to edit it'));
+        exit;
+    }
+    echo json_encode(array('data' => DB_fetch_array($Result)));
+    exit;
+}
+
+if ($action === 'updateCommunication') {
+    $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
+    $postingDate = trim($_POST['posting_date'] ?? '');
+    if ($id <= 0 || !crm_valid_report_date($postingDate) || $postingDate === '') {
+        echo json_encode(array('error' => 'A valid communication ID and posting date are required'));
+        exit;
+    }
+    $fields = array('communication_type','direction','subject','content','next_action','next_followup');
+    $updates = array("posting_date='" . DB_escape_string($postingDate) . "'");
+    foreach ($fields as $field) {
+        $value = trim((string)($_POST[$field] ?? ''));
+        if ($field === 'subject' && $value === '') {
+            echo json_encode(array('error' => 'Subject is required'));
+            exit;
+        }
+        if ($field === 'next_followup' && $value !== '' && !crm_valid_report_date($value)) {
+            echo json_encode(array('error' => 'Next follow-up date must use YYYY-MM-DD format'));
+            exit;
+        }
+        $updates[] = $field . ($value === '' && $field === 'next_followup' ? '=NULL' : "='" . DB_escape_string($value) . "'");
+    }
+    $scopeClause = crm_scope_owner_clause('created_by');
+    $SQL = "UPDATE crm_communications SET " . implode(', ', $updates)
+        . " WHERE id=" . $id . ($scopeClause !== '' ? " AND " . $scopeClause : "");
+    if (DB_query($SQL, $db, '', '', false, false) === false) {
+        log_api_error('updateCommunication failed', array('id' => $id, 'errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
+        echo json_encode(array('error' => 'Unable to update communication'));
+        exit;
+    }
+    echo json_encode(array('ok' => true, 'id' => $id));
+    exit;
+}
+
 if ($action === 'saveCommunication') {
-    $fields = array('lead_id','opportunity_id','contact_id','task_id','communication_type','subject','content','direction','from_email','to_email','from_phone','to_phone','duration_seconds','outcome','result','next_action','next_followup','expected_business_value','pipeline_stage_id');
+    $fields = array('lead_id','opportunity_id','contact_id','task_id','posting_date','communication_type','subject','content','direction','from_email','to_email','from_phone','to_phone','duration_seconds','outcome','result','next_action','next_followup','expected_business_value','pipeline_stage_id');
     $nullIfBlank = array('lead_id','opportunity_id','contact_id','task_id','duration_seconds','next_followup','expected_business_value','pipeline_stage_id');
     $enumDefaults = array('direction'=>'outbound','communication_type'=>'note');
     $data = array();
