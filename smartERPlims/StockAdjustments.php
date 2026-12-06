@@ -13,7 +13,7 @@ function sa_find_import_item($description, $itemCode, $barcode) {
     if ($itemCode !== '') {
         $r = DB_query("SELECT itemcode,descrip FROM stockmaster
             WHERE itemcode='".sa_escape($itemCode)."' AND COALESCE(inactive,0)=0
-              AND COALESCE(isstock_3,0)=0
+              AND COALESCE(isstock_2,0)=1 AND COALESCE(isstock_3,0)=0
               AND NOT EXISTS (SELECT 1 FROM productionunit pu WHERE pu.itemcode=stockmaster.itemcode)
             LIMIT 2", $db);
         if (DB_num_rows($r) !== 1) return array('status'=>'ambiguous-code','itemcode'=>'','matches'=>array());
@@ -26,7 +26,7 @@ function sa_find_import_item($description, $itemCode, $barcode) {
     if ($barcode !== '') {
         $r = DB_query("SELECT itemcode,descrip FROM stockmaster
             WHERE barcode='".sa_escape($barcode)."' AND COALESCE(inactive,0)=0
-              AND COALESCE(isstock_3,0)=0
+              AND COALESCE(isstock_2,0)=1 AND COALESCE(isstock_3,0)=0
               AND NOT EXISTS (SELECT 1 FROM productionunit pu WHERE pu.itemcode=stockmaster.itemcode)
             LIMIT 2", $db);
         $matches = array();
@@ -39,7 +39,7 @@ function sa_find_import_item($description, $itemCode, $barcode) {
     }
     $r = DB_query("SELECT itemcode,descrip FROM stockmaster
         WHERE LOWER(TRIM(descrip))='".sa_escape(sa_normalize_description($description))."'
-          AND COALESCE(inactive,0)=0 AND COALESCE(isstock_3,0)=0
+          AND COALESCE(inactive,0)=0 AND COALESCE(isstock_2,0)=1 AND COALESCE(isstock_3,0)=0
           AND NOT EXISTS (SELECT 1 FROM productionunit pu WHERE pu.itemcode=stockmaster.itemcode)
         ORDER BY itemcode", $db);
     $matches = array();
