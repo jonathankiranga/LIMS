@@ -181,7 +181,7 @@ if (isset($_SESSION['StockID'])) {
         pagination: true,
         paginationSize: 50,
         paginationSizeSelector: [25, 50, 100, 250, 500],
-        paginationElement: "#inventoryPagination",
+        paginationElement: document.getElementById("inventoryPagination"),
         paginationButtonCount: 5,
         movableColumns: true,
         resizable: true,
