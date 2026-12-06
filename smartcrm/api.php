@@ -1657,7 +1657,7 @@ function crm_communications_report_query($db, $fromDate, $toDate)
     if ($toDate !== '') {
         $conditions[] = "c.posting_date <= '" . DB_escape_string($toDate) . "'";
     }
-    $scopeClause = crm_scope_owner_clause('c.created_by');
+    $scopeClause = crm_scope_owner_strict_clause('c.created_by');
     if ($scopeClause !== '') {
         $conditions[] = $scopeClause;
     }
@@ -1667,6 +1667,7 @@ function crm_communications_report_query($db, $fromDate, $toDate)
                 c.from_email, c.to_email, c.from_phone, c.to_phone, c.duration_seconds,
                 c.outcome, c.result, c.next_action, c.next_followup,
                 c.expected_business_value, c.created_by,
+                COALESCE(NULLIF(u.realname, ''), NULLIF(c.created_by, ''), 'Unknown (legacy record)') AS logged_by,
                 c.lead_id, l.company_name AS lead_company, l.contact_name AS lead_contact,
                 l.email AS lead_email, l.phone AS lead_phone, l.industry AS lead_industry,
                 c.opportunity_id, o.opportunity_name,
@@ -1681,6 +1682,7 @@ function crm_communications_report_query($db, $fromDate, $toDate)
             LEFT JOIN crm_pipeline_stages comm_stage ON comm_stage.id = c.pipeline_stage_id
             LEFT JOIN crm_pipeline_stages current_stage ON current_stage.id = o.pipeline_stage_id
             LEFT JOIN newcontacts nc ON nc.pkey = c.contact_id
+            LEFT JOIN www_users u ON u.userid = c.created_by
             " . $where . "
             ORDER BY c.posting_date DESC, c.created_at DESC, c.id DESC";
     return DB_query($sql, $db, '', '', false, false);
@@ -1766,7 +1768,7 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
             $row['current_opportunity_stage'], $row['contact_id'], $row['linked_contact_company'],
             $row['task_id'], $row['from_email'], $row['to_email'], $row['from_phone'],
             $row['to_phone'], $row['duration_seconds'], $row['outcome'], $row['result'],
-            $row['next_action'], $row['next_followup'], $row['created_by'],
+            $row['next_action'], $row['next_followup'], $row['logged_by'],
             $row['attachments'], $row['metadata']
         );
         foreach ($values as $column => $value) {
@@ -1819,8 +1821,13 @@ if ($action === 'listCommunications') {
     if ($contactId > 0) $entityParts[] = "c.contact_id=" . $contactId;
     $where = '(' . implode(' OR ', $entityParts) . ')';
     if ($type !== '') $where .= " AND c.communication_type='" . DB_escape_string($type) . "'";
-    $SQL = "SELECT c.*, s.stage_name AS pipeline_stage_name FROM crm_communications c
+    $scopeClause = crm_scope_owner_strict_clause('c.created_by');
+    if ($scopeClause !== '') $where .= " AND " . $scopeClause;
+    $SQL = "SELECT c.*, s.stage_name AS pipeline_stage_name,
+                   COALESCE(NULLIF(u.realname, ''), NULLIF(c.created_by, ''), 'Unknown (legacy record)') AS created_by_name
+            FROM crm_communications c
             LEFT JOIN crm_pipeline_stages s ON s.id=c.pipeline_stage_id
+            LEFT JOIN www_users u ON u.userid=c.created_by
             WHERE " . $where . " ORDER BY c.posting_date DESC, c.created_at DESC LIMIT 100";
     $Result = DB_query($SQL, $db, '', '', false, false);
     $comms = array();
@@ -1837,7 +1844,7 @@ if ($action === 'getCommunication') {
         echo json_encode(array('error' => 'Invalid communication id'));
         exit;
     }
-    $scopeClause = crm_scope_owner_clause('c.created_by');
+    $scopeClause = crm_scope_owner_strict_clause('c.created_by');
     $SQL = "SELECT c.* FROM crm_communications c WHERE c.id=" . $id
         . ($scopeClause !== '' ? " AND " . $scopeClause : "") . " LIMIT 1";
     $Result = DB_query($SQL, $db, '', '', false, false);
@@ -1870,7 +1877,7 @@ if ($action === 'updateCommunication') {
         }
         $updates[] = $field . ($value === '' && $field === 'next_followup' ? '=NULL' : "='" . DB_escape_string($value) . "'");
     }
-    $scopeClause = crm_scope_owner_clause('c.created_by');
+    $scopeClause = crm_scope_owner_strict_clause('c.created_by');
     $checkSQL = "SELECT c.id FROM crm_communications c WHERE c.id=" . $id
         . ($scopeClause !== '' ? " AND " . $scopeClause : "") . " LIMIT 1";
     $checkResult = DB_query($checkSQL, $db, '', '', false, false);
