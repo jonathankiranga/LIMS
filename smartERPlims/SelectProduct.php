@@ -111,7 +111,7 @@ if (isset($_SESSION['StockID'])) {
     }
     .action-panel-overlay.show { display: flex; align-items: center; justify-content: center; }
     .action-panel-box {
-        background: #fff; border-radius: 6px; padding: 20px; width: 80%; max-width: 700px;
+        background: #fff; border-radius: 6px; padding: 20px; width: 95%; max-width: 1200px;
         box-shadow: 0 4px 20px rgba(0,0,0,0.3); position: relative;
     }
     .action-panel-box h3 { margin-top: 0; }
