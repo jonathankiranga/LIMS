@@ -1,9 +1,5 @@
 <?php
-// SmartCRM-only identity check. Keep the existing ERP session bootstrap unchanged.
-if (!isset($_SESSION['UserID']) || !is_string($_SESSION['UserID']) || trim($_SESSION['UserID']) === '') {
-    header('Location: ' . (isset($PathPrefix) ? $PathPrefix : './') . 'Logout.php');
-    exit;
-}
+include((isset($PathPrefix) ? $PathPrefix : './') . 'includes/session_check.inc');
 ?>
 <?php
 if (!isset($RootPath)){
