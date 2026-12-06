@@ -222,6 +222,8 @@ if (isset($_GET['download_template'])) {
 
 $fifoColumnCheck = DB_query("SHOW COLUMNS FROM stockregister LIKE 'store_code'", $db);
 $fifoStoreColumnReady = DB_num_rows($fifoColumnCheck) > 0;
+$expiryColumnCheck = DB_query("SHOW COLUMNS FROM stockregister LIKE 'expiry_date'", $db);
+$fifoExpiryColumnReady = DB_num_rows($expiryColumnCheck) > 0;
 $auditTableReady = DB_Find_Table('stockadjustment_audit') == 1;
 
 if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST['preview_import']) || isset($_POST['refresh_balance'])) {
@@ -229,10 +231,12 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
         !hash_equals((string)$_SESSION['FormID'], (string)$_POST['FormID'])) {
         $message = 'Your session validation has expired. Reload this page and try again.';
         $messageType = 'error';
-    } elseif ((isset($_POST['post_manual']) || isset($_POST['post_import'])) && (!$fifoStoreColumnReady || !$auditTableReady)) {
+    } elseif ((isset($_POST['post_manual']) || isset($_POST['post_import'])) && (!$fifoStoreColumnReady || !$fifoExpiryColumnReady || !$auditTableReady)) {
         $message = !$fifoStoreColumnReady
             ? 'Store-scoped FIFO is not installed. Apply smartERPlims/sql/upgrade_store_scoped_fifo.sql before posting adjustments.'
-            : 'The stock adjustment audit table is missing. Apply smartERPlims/sql/upgrade_stock_adjustment_audit.sql before posting adjustments.';
+            : (!$fifoExpiryColumnReady
+                ? 'FIFO expiry tracking is not installed. Apply smartERPlims/migration/add_expiry_tracking.sql before posting adjustments.'
+                : 'The stock adjustment audit table is missing. Apply smartERPlims/sql/upgrade_stock_adjustment_audit.sql before posting adjustments.');
         $messageType = 'error';
     } elseif (isset($_POST['post_manual'])) {
         try {
