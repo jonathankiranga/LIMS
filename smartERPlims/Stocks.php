@@ -43,9 +43,9 @@ if(isset($_POST['submit'])){
             ,$_POST['subunits'] ?? '0'
             ,(isset($_POST['subunits']) && $_POST['subunits'] !== '0') ? (float)$_POST['partperunit'] : 1
             ,0
-            ,$_POST['container'] ?? 0
+            ,0
             ,$_POST['sellingprice']
-            ,$_POST['ProductionCategory']
+            ,0
             ,$_POST['requireserial'] ?? 0
              );
        
@@ -90,8 +90,7 @@ if(isset($_POST['submit'])){
               ,$_POST['subunits'] ?? '0'
               ,(isset($_POST['subunits']) && $_POST['subunits'] !== '0') ? (float)$_POST['partperunit'] : 1
               ,$_POST['inactive'] ?? 0
-              ,$_POST['container'],$_POST['sellingprice']
-              ,$_POST['ProductionCategory']
+              ,$_POST['sellingprice']
               ,$_POST['requireserial'] ?? 0
               ,$_POST['StockID']);
    }
@@ -142,8 +141,6 @@ if (isset($_GET['StockID'])) {
        ,`subunits`
        ,`partperunit`
        ,`inactive`
-       ,`container`
-       , production
        , requireserial
        , is_test_parameter
        , is_standard_method
@@ -169,8 +166,6 @@ if (isset($_GET['StockID'])) {
          $_POST['subunits']=$rowsk['subunits'];
          $_POST['partperunit']=$rowsk['partperunit'];
          $_POST['inactive']=$rowsk['inactive'];
-         $_POST['container']=$rowsk['container'];
-         $_POST['ProductionCategory']=$rowsk['production'];
          $_POST['requireserial']=$rowsk['requireserial'];
          $_POST['is_test_parameter']=$rowsk['is_test_parameter'];
          $_POST['is_standard_method']=$rowsk['is_standard_method'];
@@ -339,26 +334,11 @@ echo  '</td></tr>';
      echo '<small> Example: 1 carton = 24 pieces, enter 24.</small>';
      echo '</td></tr>';
 
-     echo '<tr><td>'._('Select Production Category if applicable').'</td><td>';
-      
-        echo '<select name="ProductionCategory">';
-        foreach ($ProductionCategory as $key => $value) {
-           if($key!='06'){
-                echo '<option value="'.$key.'" '. ($key==$_POST['ProductionCategory']?'selected="selected"':''). '>' . $value . '</option>';
-           }
-        } //end while loop
-        echo '</select>' ;
-     echo  '</td></tr>';
+
      
-echo '</table></td></tr><tr><td colspan="2">' . _('Is this inventory packed').'</td></tr>';
-echo '<tr><td>'._('Select the Package for Item if any');
-    $result=DB_query("SELECT itemcode,descrip FROM stockmaster where isstock_6='1'",$db);
-        echo '<select name="container"><option value="0">Not Applicable</option>';
-        while ($myrow = DB_fetch_array($result)) {
-		echo '<option value="'.$myrow['itemcode'].'" '. ($myrow['itemcode']==$_POST['container']?'selected="selected"':''). '>' . $myrow['descrip'] . '</option>';
-		} //end while loop
-        echo '</select>' ;
-     echo  '</td></tr>';
+echo '</table></td></tr>';
+     
+
      
      
 
