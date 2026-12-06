@@ -185,7 +185,7 @@ CREATE TABLE IF NOT EXISTS crm_communications (
     INDEX idx_pipeline_stage (pipeline_stage_id),
     INDEX idx_contact (contact_id),
     INDEX idx_type (communication_type),
-    INDEX idx_created (created_at),
+    INDEX idx_created (created_at),\n    INDEX idx_posting_date (posting_date),
     FOREIGN KEY (lead_id) REFERENCES crm_leads(id) ON DELETE SET NULL,
     FOREIGN KEY (opportunity_id) REFERENCES crm_opportunities(id) ON DELETE SET NULL,
     FOREIGN KEY (pipeline_stage_id) REFERENCES crm_pipeline_stages(id) ON DELETE SET NULL
