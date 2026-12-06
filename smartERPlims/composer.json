@@ -3,7 +3,8 @@
     "description": "LIMS SmartERP System",
     "type": "project",
     "require": {
-        "tecnickcom/tc-lib-barcode": "^2.0"
+        "tecnickcom/tc-lib-barcode": "^2.0",
+        "phpoffice/phpspreadsheet": "1.28.0"
     },
     "autoload": {
         "psr-4": {
