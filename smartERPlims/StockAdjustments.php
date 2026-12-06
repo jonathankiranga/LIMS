@@ -16,6 +16,7 @@ function sa_find_import_item($description, $itemCode, $barcode) {
               AND COALESCE(isstock_3,0)=0
               AND NOT EXISTS (SELECT 1 FROM productionunit pu WHERE pu.itemcode=stockmaster.itemcode)
             LIMIT 2", $db);
+        if (DB_num_rows($r) !== 1) return array('status'=>'ambiguous-code','itemcode'=>'','matches'=>array());
         $row = DB_fetch_array($r);
         if (!$row || sa_normalize_description($row['descrip']) !== sa_normalize_description($description)) {
             return array('status'=>'invalid-code','itemcode'=>'','matches'=>array());
