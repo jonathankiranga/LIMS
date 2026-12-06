@@ -78,9 +78,9 @@ function sa_post_one($row, $dateDisplay) {
         FROM stockmaster WHERE itemcode='$itemSafe' AND COALESCE(inactive,0)=0
           AND COALESCE(isstock_3,0)=0
           AND NOT EXISTS (SELECT 1 FROM productionunit pu WHERE pu.itemcode=stockmaster.itemcode)
-        LIMIT 1 FOR UPDATE");
+        LIMIT 2 FOR UPDATE");
+    if (DB_num_rows($itemResult) !== 1) throw new Exception('Stock item '.$item.' is missing, duplicated, inactive, or not eligible for store stock adjustment.');
     $stock = DB_fetch_array($itemResult);
-    if (!$stock) throw new Exception('Stock item '.$item.' is missing, inactive, or not eligible for store stock adjustment.');
     $storeResult = sa_query("SELECT code FROM stores WHERE code='$storeSafe' LIMIT 1");
     if (!DB_fetch_row($storeResult)) throw new Exception('Invalid store: '.$store);
     $ledgerQty = sa_balance($item, $store, true);
