@@ -252,7 +252,11 @@ let communicationEditMode = false;\n\nfunction openCommModal(type) {
             return;
         }
     
+    communicationEditMode = false;
     document.getElementById('commForm').reset();
+    document.getElementById('commId').value = '0';
+    var today = new Date();
+    document.getElementById('posting_date').value = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
     document.getElementById('commModal').classList.add('show');
     document.getElementById('commModalTitle').textContent = 'Log ' + type.charAt(0).toUpperCase() + type.slice(1);
     document.getElementById('communication_type').value = type;
@@ -313,7 +317,12 @@ document.getElementById('commForm').addEventListener('submit', function(e) {
     .then(r => r.json())
     .then(res => {
             if (res.ok) {
+                var wasEditing = communicationEditMode;
                 closeCommModal();
+                if (wasEditing) {
+                    window.location.href = 'Reports.php';
+                    return;
+                }
                 loadCommunications();
             } else {
                 toastError(res.error || 'Error saving communication');
