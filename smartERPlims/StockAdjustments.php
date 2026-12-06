@@ -14,6 +14,8 @@ function sa_find_import_item($description, $itemCode, $barcode) {
         $r = DB_query("SELECT itemcode,descrip FROM stockmaster
             WHERE itemcode='".sa_escape($itemCode)."' AND COALESCE(inactive,0)=0
               AND COALESCE(isstock_2,0)=1 AND COALESCE(isstock_3,0)=0
+              AND (labid IS NULL OR TRIM(CAST(labid AS CHAR)) = '')
+              AND COALESCE(is_test_parameter,0)=0 AND COALESCE(is_standard_method,0)=0
               AND NOT EXISTS (SELECT 1 FROM productionunit pu WHERE pu.itemcode=stockmaster.itemcode)
             LIMIT 2", $db);
         if (DB_num_rows($r) !== 1) return array('status'=>'ambiguous-code','itemcode'=>'','matches'=>array());
@@ -40,6 +42,8 @@ function sa_find_import_item($description, $itemCode, $barcode) {
     $r = DB_query("SELECT itemcode,descrip FROM stockmaster
         WHERE LOWER(TRIM(descrip))='".sa_escape(sa_normalize_description($description))."'
           AND COALESCE(inactive,0)=0 AND COALESCE(isstock_2,0)=1 AND COALESCE(isstock_3,0)=0
+          AND (labid IS NULL OR TRIM(CAST(labid AS CHAR)) = '')
+          AND COALESCE(is_test_parameter,0)=0 AND COALESCE(is_standard_method,0)=0
           AND NOT EXISTS (SELECT 1 FROM productionunit pu WHERE pu.itemcode=stockmaster.itemcode)
         ORDER BY itemcode", $db);
     $matches = array();
@@ -199,9 +203,15 @@ include('includes/header.inc');
 $stores = array();
 $storeResult = DB_query("SELECT code,Storename FROM stores ORDER BY Storename", $db);
 while ($storeRow=DB_fetch_array($storeResult)) $stores[]=$storeRow;
+$categories = array();
+$categoryResult = DB_query("SELECT categoryid,categorydescription FROM stockcategory ORDER BY categorydescription", $db);
+while ($categoryRow=DB_fetch_array($categoryResult)) $categories[]=$categoryRow;
 $items = array();
-$itemResult = DB_query("SELECT sm.itemcode,sm.descrip FROM stockmaster sm
-    WHERE COALESCE(sm.inactive,0)=0 AND COALESCE(sm.isstock_3,0)=0
+$itemResult = DB_query("SELECT sm.itemcode,sm.descrip,sm.category,sc.categorydescription FROM stockmaster sm
+    LEFT JOIN stockcategory sc ON sc.categoryid=sm.category
+    WHERE COALESCE(sm.inactive,0)=0 AND COALESCE(sm.isstock_2,0)=1 AND COALESCE(sm.isstock_3,0)=0
+      AND (sm.labid IS NULL OR TRIM(CAST(sm.labid AS CHAR)) = '')
+      AND COALESCE(sm.is_test_parameter,0)=0 AND COALESCE(sm.is_standard_method,0)=0
       AND NOT EXISTS (SELECT 1 FROM productionunit pu WHERE pu.itemcode=sm.itemcode)
     ORDER BY sm.descrip,sm.itemcode", $db);
 while ($itemRow=DB_fetch_array($itemResult)) $items[]=$itemRow;
@@ -390,6 +400,25 @@ echo '<a class="btn btn-default" href="'.sa_h($_SERVER['PHP_SELF']).'?download_t
 if ($message !== '') echo '<div class="alert alert-'.($messageType==='success'?'success':($messageType==='error'?'danger':'info')).'">'.sa_h($message).'</div>';
 
 echo '<script>
+function saFilterStockCategories() {
+    var category = document.getElementById('sa_category_filter').value;
+    var list = document.getElementById('sa_stock_items');
+    var items = <?php echo json_encode($items, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+    list.innerHTML = '';
+    items.forEach(function(item) {
+        if (category !== '' && String(item.category) !== category) return;
+        var option = document.createElement('option');
+        option.value = item.descrip + ' — ' + item.itemcode;
+        option.setAttribute('data-code', item.itemcode);
+        list.appendChild(option);
+    });
+    var search = document.getElementById('sa_item_search');
+    var selected = document.getElementById('sa_itemcode').value;
+    if (selected) {
+        var exists = items.some(function(item) { return item.itemcode === selected && (category === '' || String(item.category) === category); });
+        if (!exists) { search.value = ''; document.getElementById('sa_itemcode').value = ''; }
+    }
+}
 function saSelectStockItem(input) {
     var list = document.getElementById("sa_stock_items");
     var code = "";
@@ -419,6 +448,10 @@ foreach ($items as $item) {
         break;
     }
 }
+echo '<div class="sa-field"><label>Filter by category</label><select id="sa_category_filter" name="category_filter" onchange="saFilterStockCategories()"><option value="">All categories</option>';
+$selectedCategory = isset($_POST['category_filter']) ? trim($_POST['category_filter']) : '';
+foreach ($categories as $category) echo '<option value="'.sa_h($category['categoryid']).'" '.($selectedCategory===(string)$category['categoryid']?'selected':'').'>'.sa_h($category['categorydescription']).'</option>';
+echo '</select><div class="sa-help">Choose a category to narrow the stock item selector.</div></div>';
 echo '<div class="sa-field"><label>Search stock item</label><input type="text" id="sa_item_search" list="sa_stock_items" autocomplete="off" value="'.sa_h($selectedItemLabel).'" placeholder="Type stock description or code" onchange="saSelectStockItem(this)" required>';
 echo '<datalist id="sa_stock_items">';
 foreach ($items as $item) echo '<option value="'.sa_h($item['descrip'].' — '.$item['itemcode']).'" data-code="'.sa_h($item['itemcode']).'"></option>';
@@ -430,7 +463,7 @@ echo '<div class="sa-field"><label>Adjustment date</label><input type="text" nam
 echo '<div class="sa-field"><label>Counted quantity (loose/base units)</label><input type="number" name="counted_quantity" min="0" step="0.0001" required></div>';
 echo '<div class="sa-field"><label>Adjustment method</label><select name="adjustment_type" required><option value="value_neutral">Quantity-only / value-neutral</option><option value="quantity_value">Quantity and value (GL variance)</option></select><div class="sa-help">Value-neutral keeps the store inventory carrying value unchanged and recalculates unit cost.</div></div>';
 echo '<div class="sa-field"><label>Reason</label><input type="text" name="reason" maxlength="255" required placeholder="Explain why the count is being corrected"></div>';
-echo '</div>';
+echo '</div><script>saFilterStockCategories();</script>';
 if ($selectedItem !== '' && $selectedStore !== '' && $fifoStoreColumnReady) {
     $balanceResult = DB_query("SELECT COALESCE(SUM(COALESCE(fulqty,0)*COALESCE(PartPerUnit,1)+COALESCE(loosqty,0)),0) AS qty FROM stockledger WHERE itemcode='".sa_escape($selectedItem)."' AND store='".sa_escape($selectedStore)."'", $db);
     $balanceRow = DB_fetch_array($balanceResult);
@@ -440,7 +473,7 @@ if ($selectedItem !== '' && $selectedStore !== '' && $fifoStoreColumnReady) {
 }
 echo '<div class="sa-actions"><button type="submit" name="post_manual" class="btn btn-primary">Review and post adjustment</button></div></form></section>';
 
-echo '<section class="sa-panel"><h3>Import stock count from Excel</h3><p>Upload an .xlsx, .xls or CSV worksheet. Internal stock codes are optional; unique exact descriptions are matched automatically. Duplicate and unknown descriptions must be resolved manually. Upload never posts stock.</p>';
+echo '<section class="sa-panel"><h3>Import stock count from Excel</h3><p>Upload an .xlsx or CSV worksheet. Internal stock codes are optional; unique exact descriptions are matched automatically. Duplicate and unknown descriptions must be resolved manually. Upload never posts stock.</p>';
 echo '<form method="post" enctype="multipart/form-data"><input type="hidden" name="FormID" value="'.sa_h($_SESSION['FormID']).'"><div class="sa-grid">';
 echo '<div class="sa-field"><label>Adjustment date</label><input type="text" name="adjustment_date" class="date" readonly value="'.sa_h($dateValue).'"></div>';
 echo '<div class="sa-field sa-field-full"><label>Excel workbook or CSV file</label><input type="file" name="adjustment_file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required><div class="sa-help">Required columns: Stock Description, Store, Counted Quantity, Adjustment Type, Reason. Optional: Stock Code, Barcode.</div></div>';

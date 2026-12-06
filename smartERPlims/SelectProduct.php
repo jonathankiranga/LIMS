@@ -128,6 +128,10 @@ if (isset($_SESSION['StockID'])) {
     .tabulator .tabulator-header .tabulator-col .tabulator-col-content { padding: 4px 8px; }
     .tabulator-row .tabulator-cell { padding: 4px 8px; }
     .action-btn { cursor: pointer; }
+    .inventory-pagination { margin: 8px 0 18px; }
+    #inventoryGrid .tabulator-footer .tabulator-page-size { width: auto !important; min-width: 68px; max-width: 90px; display: inline-block; }
+    #inventoryGrid .tabulator-footer .tabulator-paginator { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    #inventoryGrid .tabulator-footer { overflow: visible; }
 </style>
 
 <div class="save-indicator" id="saveMsg"></div>
@@ -159,6 +163,7 @@ if (isset($_SESSION['StockID'])) {
 </div>
 
 <div id="inventoryGrid"></div>
+<div id="inventoryPagination" class="inventory-pagination"></div>
 
 <script>
 (function(){
@@ -175,6 +180,8 @@ if (isset($_SESSION['StockID'])) {
         pagination: true,
         paginationSize: 50,
         paginationSizeSelector: [25, 50, 100, 250, 500],
+        paginationElement: "#inventoryPagination",
+        paginationButtonCount: 5,
         movableColumns: true,
         resizable: true,
         columns: [

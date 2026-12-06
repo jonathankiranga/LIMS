@@ -79,6 +79,8 @@ function sa_post_one($row, $dateDisplay) {
     $itemResult = sa_query("SELECT itemcode, descrip, averagestock, postinggroup, partperunit
         FROM stockmaster WHERE itemcode='$itemSafe' AND COALESCE(inactive,0)=0
           AND COALESCE(isstock_2,0)=1 AND COALESCE(isstock_3,0)=0
+          AND (labid IS NULL OR TRIM(CAST(labid AS CHAR)) = '')
+          AND COALESCE(is_test_parameter,0)=0 AND COALESCE(is_standard_method,0)=0
           AND NOT EXISTS (SELECT 1 FROM productionunit pu WHERE pu.itemcode=stockmaster.itemcode)
         LIMIT 2 FOR UPDATE");
     if (DB_num_rows($itemResult) !== 1) throw new Exception('Stock item '.$item.' is missing, duplicated, inactive, or not eligible for store stock adjustment.');
