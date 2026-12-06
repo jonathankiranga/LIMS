@@ -55,6 +55,144 @@ function sa_adjustment_type($v) {
     return '';
 }
 
+function sa_read_xlsx_rows($filePath) {
+    if (!class_exists('ZipArchive') || !function_exists('simplexml_load_string')) {
+        throw new Exception('PHP ZipArchive and SimpleXML extensions are required to read XLSX files.');
+    }
+    $zip = new ZipArchive();
+    if ($zip->open($filePath) !== true) throw new Exception('The XLSX file is not a valid Excel workbook.');
+    $totalUncompressed = 0;
+    for ($i=0; $i<$zip->numFiles; $i++) {
+        $stat = $zip->statIndex($i);
+        $totalUncompressed += isset($stat['size']) ? (int)$stat['size'] : 0;
+        if ($totalUncompressed > 25000000) {
+            $zip->close();
+            throw new Exception('The Excel workbook expands beyond the 25 MB import safety limit.');
+        }
+    }
+    $mainNs = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    $officeRelNs = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    $packageRelNs = 'http://schemas.openxmlformats.org/package/2006/relationships';
+    $workbookXml = $zip->getFromName('xl/workbook.xml');
+    $relsXml = $zip->getFromName('xl/_rels/workbook.xml.rels');
+    if ($workbookXml === false || $relsXml === false) {
+        $zip->close();
+        throw new Exception('The XLSX workbook is missing its workbook metadata.');
+    }
+    $workbook = simplexml_load_string($workbookXml, 'SimpleXMLElement', LIBXML_NONET);
+    $rels = simplexml_load_string($relsXml, 'SimpleXMLElement', LIBXML_NONET);
+    if (!$workbook || !$rels) {
+        $zip->close();
+        throw new Exception('The XLSX workbook metadata could not be parsed.');
+    }
+    $workbookMain = $workbook->children($mainNs);
+    $sheets = $workbookMain->sheets->sheet;
+    if (!isset($sheets[0])) {
+        $zip->close();
+        throw new Exception('The Excel workbook does not contain a worksheet.');
+    }
+    $sheetRid = (string)$sheets[0]->attributes($officeRelNs)['id'];
+    $relsMain = $rels->children($packageRelNs);
+    $sheetTarget = '';
+    foreach ($relsMain->Relationship as $relationship) {
+        if ((string)$relationship['Id'] === $sheetRid) {
+            $sheetTarget = (string)$relationship['Target'];
+            break;
+        }
+    }
+    $sheetTarget = ltrim($sheetTarget, '/');
+    if ($sheetTarget !== '' && strpos($sheetTarget, 'xl/') !== 0) $sheetTarget = 'xl/'.$sheetTarget;
+    if ($sheetTarget === '' || strpos($sheetTarget, '..') !== false) {
+        $zip->close();
+        throw new Exception('The first worksheet reference is invalid.');
+    }
+    $sheetXml = $zip->getFromName($sheetTarget);
+    if ($sheetXml === false) {
+        $zip->close();
+        throw new Exception('The first worksheet could not be found in the workbook.');
+    }
+    $sharedStrings = array();
+    $sharedXml = $zip->getFromName('xl/sharedStrings.xml');
+    if ($sharedXml !== false) {
+        $sharedDoc = simplexml_load_string($sharedXml, 'SimpleXMLElement', LIBXML_NONET);
+        if (!$sharedDoc) {
+            $zip->close();
+            throw new Exception('The Excel shared-string table could not be parsed.');
+        }
+        $sharedMain = $sharedDoc->children($mainNs);
+        foreach ($sharedMain->si as $sharedItem) {
+            $itemMain = $sharedItem->children($mainNs);
+            $textValue = '';
+            if (isset($itemMain->t)) {
+                $textValue = (string)$itemMain->t;
+            } else {
+                foreach ($itemMain->r as $run) {
+                    $runMain = $run->children($mainNs);
+                    $textValue .= isset($runMain->t) ? (string)$runMain->t : '';
+                }
+            }
+            $sharedStrings[] = $textValue;
+        }
+    }
+    $sheetDoc = simplexml_load_string($sheetXml, 'SimpleXMLElement', LIBXML_NONET);
+    if (!$sheetDoc) {
+        $zip->close();
+        throw new Exception('The first worksheet XML could not be parsed.');
+    }
+    $sheetMain = $sheetDoc->children($mainNs);
+    $records = array();
+    $rowCount = 0;
+    foreach ($sheetMain->sheetData->row as $sheetRow) {
+        $rowCount++;
+        if ($rowCount > 10001) {
+            $zip->close();
+            throw new Exception('The Excel import is limited to 10,000 data rows.');
+        }
+        $rowMain = $sheetRow->children($mainNs);
+        $cells = array();
+        $maxColumn = -1;
+        foreach ($rowMain->c as $cell) {
+            $reference = (string)$cell['r'];
+            if (!preg_match('/^([A-Z]+)[0-9]+$/i', $reference, $columnMatch)) continue;
+            $columnIndex = 0;
+            $letters = strtoupper($columnMatch[1]);
+            for ($letterIndex=0; $letterIndex<strlen($letters); $letterIndex++) {
+                $columnIndex = ($columnIndex * 26) + (ord($letters[$letterIndex]) - 64);
+            }
+            $columnIndex--;
+            if ($columnIndex > 99) {
+                $zip->close();
+                throw new Exception('The Excel import is limited to 100 columns.');
+            }
+            $cellMain = $cell->children($mainNs);
+            $cellType = (string)$cell['t'];
+            $value = isset($cellMain->v) ? (string)$cellMain->v : '';
+            if ($cellType === 's' && $value !== '') {
+                $sharedIndex = (int)$value;
+                $value = isset($sharedStrings[$sharedIndex]) ? $sharedStrings[$sharedIndex] : '';
+            } elseif ($cellType === 'inlineStr' && isset($cellMain->is)) {
+                $inlineMain = $cellMain->is->children($mainNs);
+                $value = isset($inlineMain->t) ? (string)$inlineMain->t : '';
+                if ($value === '') {
+                    foreach ($inlineMain->r as $run) {
+                        $runMain = $run->children($mainNs);
+                        $value .= isset($runMain->t) ? (string)$runMain->t : '';
+                    }
+                }
+            }
+            $cells[$columnIndex] = $value;
+            if ($columnIndex > $maxColumn) $maxColumn = $columnIndex;
+        }
+        $rowValues = array();
+        for ($column=0; $column<=$maxColumn; $column++) {
+            $rowValues[] = isset($cells[$column]) ? $cells[$column] : '';
+        }
+        $records[] = $rowValues;
+    }
+    $zip->close();
+    return $records;
+}
+
 $Title = _('Stock Adjustments');
 include('includes/header.inc');
 $stores = array();
@@ -131,26 +269,14 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
                 } else {
                     $readError = 'The uploaded CSV file could not be read.';
                 }
-            } elseif ($extension === 'xlsx' || $extension === 'xls') {
-                if (!file_exists('vendor/autoload.php')) {
-                    $readError = 'Excel workbook support is not installed in SmarterPLIMS. Deploy the Composer dependencies from smartERPlims/composer.json first.';
-                } else {
-                    require_once 'vendor/autoload.php';
-                    if (!class_exists('PhpOffice\\PhpSpreadsheet\\IOFactory')) {
-                        $readError = 'PhpSpreadsheet is not available after loading the SmarterPLIMS Composer autoloader.';
-                    } else {
-                        try {
-                            $workbook = \\PhpOffice\\PhpSpreadsheet\\IOFactory::load($_FILES['adjustment_file']['tmp_name']);
-                            $records = $workbook->getActiveSheet()->toArray(null, true, true, false);
-                            $workbook->disconnectWorksheets();
-                            unset($workbook);
-                        } catch (Exception $excelError) {
-                            $readError = 'The Excel workbook could not be opened: '.$excelError->getMessage();
-                        }
-                    }
+            } elseif ($extension === 'xlsx') {
+                try {
+                    $records = sa_read_xlsx_rows($_FILES['adjustment_file']['tmp_name']);
+                } catch (Exception $excelError) {
+                    $readError = $excelError->getMessage();
                 }
             } else {
-                $readError = 'Unsupported file type. Upload a CSV, XLS or XLSX workbook.';
+                $readError = 'Unsupported file type. Upload an XLSX workbook or CSV file. Save legacy XLS workbooks as XLSX first.';
             }
             if ($readError !== '') {
                 $message = $readError;
@@ -285,7 +411,7 @@ echo '<div class="sa-actions"><button type="submit" name="post_manual" class="bt
 echo '<section class="sa-panel"><h3>Import stock count from Excel</h3><p>Upload an .xlsx, .xls or CSV worksheet. Internal stock codes are optional; unique exact descriptions are matched automatically. Duplicate and unknown descriptions must be resolved manually. Upload never posts stock.</p>';
 echo '<form method="post" enctype="multipart/form-data"><input type="hidden" name="FormID" value="'.sa_h($_SESSION['FormID']).'"><div class="sa-grid">';
 echo '<div class="sa-field"><label>Adjustment date</label><input type="text" name="adjustment_date" class="date" readonly value="'.sa_h($dateValue).'"></div>';
-echo '<div class="sa-field sa-field-full"><label>Excel workbook or CSV file</label><input type="file" name="adjustment_file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required><div class="sa-help">Required columns: Stock Description, Store, Counted Quantity, Adjustment Type, Reason. Optional: Stock Code, Barcode.</div></div>';
+echo '<div class="sa-field sa-field-full"><label>Excel workbook or CSV file</label><input type="file" name="adjustment_file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required><div class="sa-help">Required columns: Stock Description, Store, Counted Quantity, Adjustment Type, Reason. Optional: Stock Code, Barcode.</div></div>';
 echo '</div><div class="sa-actions"><button type="submit" name="preview_import" class="btn btn-default">Upload and validate</button></div></form></section>';
 
 if (count($previewRows)) {
