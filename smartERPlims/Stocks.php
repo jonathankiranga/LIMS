@@ -90,7 +90,9 @@ if(isset($_POST['submit'])){
               ,$_POST['StockID']);
    }
    
-   if(!isset($_POST['postinggroup'])){
+   if (isset($_POST['subunits']) && $_POST['subunits'] !== '' && $_POST['subunits'] !== '0' && (!isset($_POST['partperunit']) || !is_numeric($_POST['partperunit']) || (float)$_POST['partperunit'] <= 0)) {
+       prnMsg('The conversion factor must be a number greater than zero when a loose unit is selected.');
+   } elseif(!isset($_POST['postinggroup'])){
        prnMsg('You cannot save this inventory because you have not selected an "Inventory Posting Group"');
    }else{
        $ErrMsg = _('The inventory alterations could not be processed because');
@@ -298,7 +300,7 @@ echo  '</td></tr>';
         echo '</select>' ;
         }      
      echo  '</td></tr>';   
- echo '<tr><td>'._('Production Units of measure').'</td><td>';
+ echo '<tr><td>'._('Full Unit of measure').'</td><td>';
       
     $result=DB_query("SELECT `code`,`descrip` FROM unit",$db);
   	if (DB_num_rows($result)==0){
@@ -312,8 +314,21 @@ echo  '</td></tr>';
 		} //end while loop
         echo '</select>' ;
         }      
-     echo  '</td></tr>';   
-     
+     echo  '</td></tr>';
+
+     echo '<tr><td>'._('Loose Unit of measure').'</td><td>';
+     $result=DB_query("SELECT `code`,`descrip` FROM unit ORDER BY descrip",$db);
+     echo '<select name="subunits"><option value="0">Not Applicable</option>';
+     while ($myrow = DB_fetch_array($result)) {
+         echo '<option value="'.htmlspecialchars($myrow['code'],ENT_QUOTES,'UTF-8').'" '.($myrow['code']==($_POST['subunits'] ?? '0')?'selected="selected"':'').'>'.htmlspecialchars($myrow['descrip'],ENT_QUOTES,'UTF-8').'</option>';
+     }
+     echo '</select></td></tr>';
+
+     echo '<tr><td>'._('Units per Full Unit (Conversion Factor)').'</td><td>';
+     echo '<input type="number" name="partperunit" min="0.0001" step="0.0001" value="'.htmlspecialchars((string)(($_POST['partperunit'] ?? '') !== '' ? $_POST['partperunit'] : '1'),ENT_QUOTES,'UTF-8').'" />';
+     echo '<small> Example: 1 carton = 24 pieces, enter 24.</small>';
+     echo '</td></tr>';
+
      echo '<tr><td>'._('Select Production Category if applicable').'</td><td>';
       
         echo '<select name="ProductionCategory">';
