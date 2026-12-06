@@ -83,10 +83,19 @@ if (isset($_GET['download_template'])) {
     exit;
 }
 
+$fifoColumnCheck = DB_query("SHOW COLUMNS FROM stockregister LIKE 'store_code'", $db);
+$fifoStoreColumnReady = DB_num_rows($fifoColumnCheck) > 0;
+$auditTableReady = DB_Find_Table('stockadjustment_audit') == 1;
+
 if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST['preview_import'])) {
     if (!isset($_POST['FormID']) || !isset($_SESSION['FormID']) ||
         !hash_equals((string)$_SESSION['FormID'], (string)$_POST['FormID'])) {
         $message = 'Your session validation has expired. Reload this page and try again.';
+        $messageType = 'error';
+    } elseif ((isset($_POST['post_manual']) || isset($_POST['post_import'])) && (!$fifoStoreColumnReady || !$auditTableReady)) {
+        $message = !$fifoStoreColumnReady
+            ? 'Store-scoped FIFO is not installed. Apply smartERPlims/sql/upgrade_store_scoped_fifo.sql before posting adjustments.'
+            : 'The stock adjustment audit table is missing. Apply smartERPlims/sql/upgrade_stock_adjustment_audit.sql before posting adjustments.';
         $messageType = 'error';
     } elseif (isset($_POST['post_manual'])) {
         try {
@@ -286,15 +295,18 @@ if (count($previewRows)) {
 }
 
 echo '<section class="sa-panel"><h3>Recent stock adjustment audit</h3><div class="sa-table-wrap"><table class="table table-striped table-bordered"><thead><tr><th>Document</th><th>Date/time</th><th>Item</th><th>Store</th><th>Method</th><th>Before qty</th><th>Counted qty</th><th>Qty change</th><th>Value before</th><th>Value after</th><th>Posted by</th></tr></thead><tbody>';
+$auditCount=0;
+if ($auditTableReady) {
 $auditResult = DB_query("SELECT document_no,created_at,itemcode,description,store_code,adjustment_type,
     quantity_before,counted_quantity,quantity_delta,value_before,value_after,created_by
     FROM stockadjustment_audit ORDER BY audit_id DESC LIMIT 50", $db);
-$auditCount=0;
 while ($a=DB_fetch_array($auditResult)) {
     $auditCount++;
     echo '<tr><td>'.sa_h($a['document_no']).'</td><td>'.sa_h($a['created_at']).'</td><td>'.sa_h($a['description']).' ('.sa_h($a['itemcode']).')</td><td>'.sa_h($a['store_code']).'</td><td>'.($a['adjustment_type']==='value_neutral'?'Value-neutral':'Quantity and value').'</td><td>'.number_format((float)$a['quantity_before'],4).'</td><td>'.number_format((float)$a['counted_quantity'],4).'</td><td>'.number_format((float)$a['quantity_delta'],4).'</td><td>'.number_format((float)$a['value_before'],2).'</td><td>'.number_format((float)$a['value_after'],2).'</td><td>'.sa_h($a['created_by']).'</td></tr>';
 }
-if (!$auditCount) echo '<tr><td colspan="11" class="text-muted">No stock adjustments have been posted yet.</td></tr>';
+if ($auditTableReady && !$auditCount) echo '<tr><td colspan="11" class="text-muted">No stock adjustments have been posted yet.</td></tr>';
+if (!$auditTableReady) echo '<tr><td colspan="11" class="text-muted">Apply upgrade_stock_adjustment_audit.sql to enable the structured audit history and posting.</td></tr>';
+}
 echo '</tbody></table></div></section></div>';
 include('includes/footer.inc');
 ?>
