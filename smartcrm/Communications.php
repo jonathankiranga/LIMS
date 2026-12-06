@@ -295,7 +295,7 @@ function renderCommunicationLogOwner(c) {
     }).join('');
     return '<span style="font-weight:600;color:#9a6700;">Assign Log</span>' +
         '<select id="' + selectId + '" style="padding:5px;border:1px solid #ccd3da;border-radius:4px;max-width:260px;">' + options + '</select>' +
-        '<button type="button" onclick="assignCommunicationLog(' + Number(c.id) + ', \' ' .trim() + selectId + '\')" style="padding:5px 9px;border:0;border-radius:4px;background:#245b87;color:#fff;cursor:pointer;">Assign</button>';
+        '<button type="button" onclick="assignCommunicationLog(' + Number(c.id) + ', \'' + selectId + '\')" style="padding:5px 9px;border:0;border-radius:4px;background:#245b87;color:#fff;cursor:pointer;">Assign</button>';
 }
 
 function escapeHtml(value) {
