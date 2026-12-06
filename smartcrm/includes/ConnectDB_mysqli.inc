@@ -70,8 +70,9 @@ function DB_query($SQL,$Conn,$ErrorMessage='',$DebugMessage= '',$Transaction=fal
 			exit;
 		}
 
-	} elseif (isset($_SESSION['MonthsAuditTrail']) and ($Conn->errno == 0 AND $_SESSION['MonthsAuditTrail']>0)
-                AND  ($Conn->affected_rows>0)){
+	} elseif (isset($_SESSION['MonthsAuditTrail']) && !empty($_SESSION['UserID']) && is_string($_SESSION['UserID']) && trim($_SESSION['UserID']) !== ''
+                && ($Conn->errno == 0 && $_SESSION['MonthsAuditTrail'] > 0)
+                && ($Conn->affected_rows > 0)){
 
 		$SQLArray = explode(' ', $SQL);
 
