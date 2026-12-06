@@ -124,6 +124,8 @@ if (isset($_SESSION['StockID'])) {
     .action-panel-box td { padding: 8px; border: 1px solid #ddd; vertical-align: top; }
     .action-panel-box td a { display: block; padding: 4px 0; color: #333; text-decoration: none; }
     .action-panel-box td a:hover { color: #2185d0; text-decoration: underline; }
+    #stockAdjustmentFrame { width: 100%; height: 78vh; border: 0; display: block; background: #fff; }
+    #stockAdjustmentFrameWrap { display: none; margin-top: 12px; }
     .tabulator .tabulator-header .tabulator-col .tabulator-col-content { padding: 4px 8px; }
     .tabulator-row .tabulator-cell { padding: 4px 8px; }
     .action-btn { cursor: pointer; }
@@ -139,6 +141,7 @@ if (isset($_SESSION['StockID'])) {
     <div class="action-panel-box">
         <span class="close-btn" id="actionClose">&times;</span>
         <h3 id="actionTitle">Actions</h3>
+        <div id="actionMenu">
         <table class="table table-bordered">
             <tr>
                 <th>Inventory Inquiries</th>
@@ -151,6 +154,8 @@ if (isset($_SESSION['StockID'])) {
                 <td id="actionMaintenance"></td>
             </tr>
         </table>
+        </div>
+        <div id="stockAdjustmentFrameWrap"><iframe id="stockAdjustmentFrame" title="Stock adjustments"></iframe></div>
     </div>
 </div>
 
@@ -264,18 +269,29 @@ if (isset($_SESSION['StockID'])) {
             '<a href="' + $root + '/PurchaseOrderbystock.php?StockID=' + encodeURIComponent(itemcode) + '">Search Purchase Orders</a>' +
             '<a href="' + $root + '/SalesOrderbystock.php?StockID=' + encodeURIComponent(itemcode) + '">Search Sales Orders</a>';
         document.getElementById('actionTransactions').innerHTML =
-            '<a href="' + $root + '/StockAdjustments.php?StockID=' + encodeURIComponent(itemcode) + '">Quantity Adjustments</a>' +
+            '<a href="#" onclick="openStockAdjustmentPanel(\'' + String(itemcode).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\'); return false;">Quantity Adjustments</a>' +
             '<a href="' + $root + '/StockContainer.php?StockID=' + encodeURIComponent(itemcode) + '">Link Container</a>';
         document.getElementById('actionMaintenance').innerHTML =
             '<a href="' + $root + '/Stocks.php">Insert New Item</a>' +
             '<a href="' + $root + '/Stocks.php?StockID=' + encodeURIComponent(itemcode) + '">Modify Item Details</a>';
+        document.getElementById('actionMenu').style.display = 'block';
+        document.getElementById('stockAdjustmentFrameWrap').style.display = 'none';
+        document.getElementById('stockAdjustmentFrame').src = 'about:blank';
         document.getElementById('actionOverlay').className = 'action-panel-overlay show';
     };
-    document.getElementById('actionClose').onclick = function() {
-        document.getElementById('actionOverlay').className = 'action-panel-overlay';
+    window.openStockAdjustmentPanel = function(itemcode) {
+        document.getElementById('actionTitle').textContent = 'Quantity Adjustments — ' + itemcode;
+        document.getElementById('actionMenu').style.display = 'none';
+        document.getElementById('stockAdjustmentFrameWrap').style.display = 'block';
+        document.getElementById('stockAdjustmentFrame').src = $root + '/StockAdjustments.php?StockID=' + encodeURIComponent(itemcode);
     };
+    function closeActionPanel() {
+        document.getElementById('actionOverlay').className = 'action-panel-overlay';
+        document.getElementById('stockAdjustmentFrame').src = 'about:blank';
+    }
+    document.getElementById('actionClose').onclick = closeActionPanel;
     document.getElementById('actionOverlay').onclick = function(e) {
-        if (e.target === this) this.className = 'action-panel-overlay';
+        if (e.target === this) closeActionPanel();
     };
 })();
 </script>
