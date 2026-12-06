@@ -3,6 +3,45 @@ include('includes/session.inc');
 include('includes/SQL_CommonFunctions.inc');
 include('includes/StockAdjustmentEngine.inc');
 
+if (isset($_GET['download_inventory_csv'])) {
+    $exportCategory = isset($_GET['category']) ? trim((string)$_GET['category']) : '';
+    $exportSql = "SELECT sm.itemcode,sm.descrip,sm.barcode,sm.category,sc.categorydescription
+        FROM stockmaster sm
+        LEFT JOIN stockcategory sc ON sc.categoryid=sm.category
+        WHERE COALESCE(sm.inactive,0)=0 AND COALESCE(sm.isstock_2,0)=1 AND COALESCE(sm.isstock_3,0)=0
+          AND (sm.labid IS NULL OR TRIM(CAST(sm.labid AS CHAR)) = '')
+          AND COALESCE(sm.is_test_parameter,0)=0 AND COALESCE(sm.is_standard_method,0)=0
+          AND NOT EXISTS (SELECT 1 FROM productionunit pu WHERE pu.itemcode=sm.itemcode)";
+    if ($exportCategory !== '') {
+        $exportSql .= " AND sm.category='".sa_escape($exportCategory)."'";
+    }
+    $exportSql .= " ORDER BY sm.descrip,sm.itemcode";
+    $exportResult = DB_query($exportSql, $db);
+
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="stock-adjustment-inventory.csv"');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('Pragma: no-cache');
+    $out = fopen('php://output', 'w');
+    // UTF-8 BOM helps Excel open the CSV with the correct character encoding.
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, array('Stock Description','Stock Code','Barcode','Category','Store','Counted Quantity','Adjustment Type','Reason'));
+    while ($exportItem = DB_fetch_array($exportResult)) {
+        fputcsv($out, array(
+            $exportItem['descrip'],
+            $exportItem['itemcode'],
+            isset($exportItem['barcode']) ? $exportItem['barcode'] : '',
+            isset($exportItem['categorydescription']) ? $exportItem['categorydescription'] : '',
+            '',
+            '',
+            '',
+            ''
+        ));
+    }
+    fclose($out);
+    exit;
+}
+
 function sa_h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
 function sa_normalize_description($v) { return mb_strtolower(trim((string)$v), 'UTF-8'); }
 function sa_find_import_item($description, $itemCode, $barcode) {
@@ -221,15 +260,6 @@ $messageType = 'info';
 $previewRows = array();
 $dateValue = isset($_POST['adjustment_date']) ? $_POST['adjustment_date'] : date($_SESSION['DefaultDateFormat']);
 
-if (isset($_GET['download_template'])) {
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="stock-adjustment-template.csv"');
-    $out = fopen('php://output', 'w');
-    fputcsv($out, array('Stock Description','Stock Code','Barcode','Store','Counted Quantity','Adjustment Type','Reason'));
-    fclose($out);
-    exit;
-}
-
 $fifoColumnCheck = DB_query("SHOW COLUMNS FROM stockregister LIKE 'store_code'", $db);
 $fifoStoreColumnReady = DB_num_rows($fifoColumnCheck) > 0;
 $expiryColumnCheck = DB_query("SHOW COLUMNS FROM stockregister LIKE 'expiry_date'", $db);
@@ -396,14 +426,23 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
 
 echo '<div class="container-fluid sa-page">';
 echo '<div class="sa-heading"><div><h2>Stock Adjustments</h2><p>Correct physical quantities by store, with valuation and posting controls.</p></div>';
-echo '<a class="btn btn-default" href="'.sa_h($_SERVER['PHP_SELF']).'?download_template=1">Download CSV template</a></div>';
+echo '<a class="btn btn-default" id="sa_download_inventory_csv" href="'.sa_h($_SERVER['PHP_SELF']).'?download_inventory_csv=1">Download CSV template</a></div>';
 if ($message !== '') echo '<div class="alert alert-'.($messageType==='success'?'success':($messageType==='error'?'danger':'info')).'">'.sa_h($message).'</div>';
 
 ?>
 <script>
 var saStockItems = <?php echo json_encode($items, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+function saUpdateInventoryCsvLink() {
+    var categorySelect = document.getElementById('sa_category_filter');
+    var downloadLink = document.getElementById('sa_download_inventory_csv');
+    if (!categorySelect || !downloadLink) return;
+    var url = downloadLink.href.split('?')[0] + '?download_inventory_csv=1';
+    if (categorySelect.value !== '') url += '&category=' + encodeURIComponent(categorySelect.value);
+    downloadLink.href = url;
+}
 function saFilterStockCategories() {
     var category = document.getElementById('sa_category_filter').value;
+    saUpdateInventoryCsvLink();
     var list = document.getElementById('sa_stock_items');
     var items = saStockItems;
     list.innerHTML = '';
