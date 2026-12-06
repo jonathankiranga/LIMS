@@ -115,6 +115,10 @@ unset($extraCrumb);
                 </div>
             </div>
             <div class="form-group">
+                <label>Posting Date *</label>
+                <input type="date" id="posting_date" name="posting_date" required>
+            </div>
+            <div class="form-group">
                 <label>Subject *</label>
                 <input type="text" id="subject" name="subject" required>
             </div>
@@ -228,7 +232,7 @@ function loadCommunications() {
                 <div class="content">${c.content || ''}</div>
                 <div class="meta">
                     <span>By: ${c.created_by || 'System'}</span>
-                    <span>${c.created_at || ''}</span>
+                    <span>${c.posting_date || c.created_at || ''}</span>
                     ${c.duration_seconds ? '<span>Duration: ' + c.duration_seconds + 's</span>' : ''}
                     ${c.outcome ? '<span>Outcome: ' + c.outcome + '</span>' : ''}
                     ${c.expected_business_value !== null && c.expected_business_value !== '' ? '<span>Expected Business Value: ' + c.expected_business_value + '</span>' : ''}
@@ -239,7 +243,7 @@ function loadCommunications() {
     });
 }
 
-function openCommModal(type) {
+let communicationEditMode = false;\n\nfunction openCommModal(type) {
     const entityType = document.getElementById('entityType').value;
     const entityId = document.getElementById('entityId').value;
     
@@ -248,7 +252,11 @@ function openCommModal(type) {
             return;
         }
     
+    communicationEditMode = false;
     document.getElementById('commForm').reset();
+    document.getElementById('commId').value = '0';
+    var today = new Date();
+    document.getElementById('posting_date').value = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
     document.getElementById('commModal').classList.add('show');
     document.getElementById('commModalTitle').textContent = 'Log ' + type.charAt(0).toUpperCase() + type.slice(1);
     document.getElementById('communication_type').value = type;
@@ -264,23 +272,57 @@ function openCommModal(type) {
     }
 }
 
+function openCommunicationForEdit(id) {
+    fetch('api.php?action=getCommunication&id=' + encodeURIComponent(id))
+    .then(function(response) { return response.json(); })
+    .then(function(result) {
+        if (!result.data) throw new Error(result.error || 'Unable to load communication');
+        var c = result.data;
+        communicationEditMode = true;
+        document.getElementById('commForm').reset();
+        document.getElementById('commId').value = c.id;
+        document.getElementById('communication_type').value = c.communication_type || 'note';
+        document.getElementById('direction').value = c.direction || 'outbound';
+        document.getElementById('posting_date').value = c.posting_date || (c.created_at || '').substring(0,10);
+        document.getElementById('subject').value = c.subject || '';
+        document.getElementById('content').value = c.content || '';
+        document.getElementById('next_action').value = c.next_action || '';
+        document.getElementById('next_followup').value = c.next_followup || '';
+        document.getElementById('opportunityFields').style.display = 'none';
+        document.getElementById('commModalTitle').textContent = 'Edit Communication #' + c.id;
+        document.querySelector('#commForm button[type="submit"]').textContent = 'Save Changes';
+        document.getElementById('commModal').classList.add('show');
+    })
+    .catch(function(error) { toastError(error.message); });
+}
+
 function closeCommModal() {
     document.getElementById('commModal').classList.remove('show');
+    document.querySelector('#commForm button[type="submit"]').textContent = 'Save';
 }
 
 document.getElementById('commForm').addEventListener('submit', function(e) {
     e.preventDefault();
     const fd = new FormData(this);
-    fd.append('action', 'saveCommunication');
-    
     const type = document.getElementById('entityType').value;
-    fd.append(type + '_id', document.getElementById('entityId').value);
-    
+    if (communicationEditMode) {
+        fd.append('action', 'updateCommunication');
+        fd.set('id', document.getElementById('commId').value);
+    } else {
+        fd.append('action', 'saveCommunication');
+        fd.append(type + '_id', document.getElementById('entityId').value);
+    }
+
     fetch('api.php', { method: 'POST', body: fd })
     .then(r => r.json())
     .then(res => {
             if (res.ok) {
+                var wasEditing = communicationEditMode;
                 closeCommModal();
+                if (wasEditing) {
+                    window.location.href = 'Reports.php';
+                    return;
+                }
                 loadCommunications();
             } else {
                 toastError(res.error || 'Error saving communication');
@@ -302,6 +344,8 @@ function loadCommunicationPipelineStages() {
 document.addEventListener('DOMContentLoaded', function() {
     loadEntityList();
     loadCommunicationPipelineStages();
+    var editId = new URLSearchParams(window.location.search).get('edit_id');
+    if (editId) { openCommunicationForEdit(editId); }
 });
 </script>
 
