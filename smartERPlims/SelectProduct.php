@@ -65,7 +65,7 @@ if (isset($_SESSION['StockID'])) {
     $results = DB_query("SELECT sm.itemcode, sm.descrip, sm.category, sm.production,
                             sm.inactive, sm.averagestock, sm.postinggroup, sm.barcode,
                             sc.categorydescription,
-                            unitfull.descrip AS unitname
+                            COALESCE(NULLIF(unitfull.descrip, ''), NULLIF(sm.units, ''), '') AS unitname
                          FROM stockmaster sm
                          LEFT JOIN unit unitfull ON sm.units = unitfull.code
                          LEFT JOIN stockcategory sc ON sc.categoryid = sm.category
@@ -81,6 +81,7 @@ if (isset($_SESSION['StockID'])) {
             'itemcode' => trim($row['itemcode']),
             'descrip' => trim($row['descrip']),
             'category' => $catName,
+            'unitname' => trim($row['unitname'] ?? ''),
             'production' => $prodName,
             'inactive' => $row['inactive'] ? 'YES' : 'NO',
             'averagestock' => (float)$row['averagestock'],
@@ -220,6 +221,7 @@ if (isset($_SESSION['StockID'])) {
                     });
                 }
             },
+            {title: "Unit of Measure", field: "unitname", width: 150, headerTooltip: "Inventory unit of measure"},
             {title: "Production", field: "production", width: 150},
             {title: "Is Obsolete", field: "inactive", width: 90, hozAlign: "center"},
             {title: "Ave Cost", field: "averagestock", width: 100, hozAlign: "right",
