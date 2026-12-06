@@ -88,7 +88,10 @@ if (!isset($AllowAnyone)){ /* only do security checks if AllowAnyone is not true
 
 	if (isset($_POST['UserNameEntryField']) AND isset($_POST['Password'])) {
             $rc = userLogin($_POST['UserNameEntryField'], $_POST['Password'], $SysAdminEmail, $db);
-	} elseif (empty($_SESSION['DatabaseName'])) {
+	} elseif (empty($_SESSION['DatabaseName']) || empty($_SESSION['UserID']) || !is_string($_SESSION['UserID']) || trim($_SESSION['UserID']) === '') {
+            // A selected company/database is not proof of authentication.
+            // Missing user identity must always return to the login screen.
+            unset($_SESSION['UserID'], $_SESSION['UsersRealName'], $_SESSION['AccessLevel'], $_SESSION['AllowedPageSecurityTokens']);
             $rc = UL_SHOWLOGIN;
 	} else {
             $rc = UL_OK;
