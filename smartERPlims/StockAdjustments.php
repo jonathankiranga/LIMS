@@ -215,8 +215,6 @@ if (isset($_GET['download_template'])) {
     header('Content-Disposition: attachment; filename="stock-adjustment-template.csv"');
     $out = fopen('php://output', 'w');
     fputcsv($out, array('Stock Description','Stock Code','Barcode','Store','Counted Quantity','Adjustment Type','Reason'));
-    fputcsv($out, array('A4 Printing Paper','','','MAIN','125','Value-neutral','Physical stock count'));
-    fputcsv($out, array('Toner Cartridge HP','','','MAIN','18','Quantity and value','Damaged stock'));
     fclose($out);
     exit;
 }
@@ -261,7 +259,9 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
             $extension = strtolower(pathinfo($_FILES['adjustment_file']['name'], PATHINFO_EXTENSION));
             $records = array();
             $readError = '';
-            if ($extension === 'csv') {
+            if ((int)$_FILES['adjustment_file']['size'] > 10000000) {
+                $readError = 'The uploaded file exceeds the 10 MB limit.';
+            } elseif ($extension === 'csv') {
                 $fh = fopen($_FILES['adjustment_file']['tmp_name'], 'r');
                 if ($fh) {
                     while (($record=fgetcsv($fh)) !== false) $records[]=$record;
@@ -297,6 +297,12 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
                     $line = 1;
                     foreach ($records as $values) {
                         $line++;
+                        if ($line > 10001) {
+                            $message = 'The import is limited to 10,000 adjustment rows.';
+                            $messageType = 'error';
+                            $previewRows = array();
+                            break;
+                        }
                         if (!is_array($values) || count(array_filter($values, function($v){ return trim((string)$v) !== ''; })) === 0) continue;
                         $get = function($name) use ($headerMap,$values) {
                             return isset($headerMap[$name],$values[$headerMap[$name]]) ? trim((string)$values[$headerMap[$name]]) : '';
@@ -376,7 +382,7 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
 
 echo '<div class="container-fluid sa-page">';
 echo '<div class="sa-heading"><div><h2>Stock Adjustments</h2><p>Correct physical quantities by store, with valuation and posting controls.</p></div>';
-echo '<a class="btn btn-default" href="'.sa_h($_SERVER['PHP_SELF']).'?download_template=1">Download Excel CSV template</a></div>';
+echo '<a class="btn btn-default" href="'.sa_h($_SERVER['PHP_SELF']).'?download_template=1">Download CSV template</a></div>';
 if ($message !== '') echo '<div class="alert alert-'.($messageType==='success'?'success':($messageType==='error'?'danger':'info')).'">'.sa_h($message).'</div>';
 
 echo '<style>
