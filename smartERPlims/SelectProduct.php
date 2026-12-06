@@ -62,7 +62,7 @@ if (isset($_SESSION['StockID'])) {
 
     // Load stock data
     $stockData = [];
-    $results = DB_query("SELECT sm.itemcode, sm.descrip, sm.category, sm.production,
+    $results = DB_query("SELECT sm.itemcode, sm.descrip, sm.category,
                             sm.inactive, sm.averagestock, sm.postinggroup, sm.barcode,
                             sc.categorydescription,
                             COALESCE(NULLIF(unitfull.descrip, ''), NULLIF(sm.units, ''), '') AS unitname
@@ -76,13 +76,11 @@ if (isset($_SESSION['StockID'])) {
 
     while ($row = DB_fetch_array($results)) {
         $catName = $row['categorydescription'] ?? '';
-        $prodName = isset($ProductionCategory[$row['production']]) ? $ProductionCategory[$row['production']] : ($row['production'] ?? '');
         $stockData[] = [
             'itemcode' => trim($row['itemcode']),
             'descrip' => trim($row['descrip']),
             'category' => $catName,
             'unitname' => trim($row['unitname'] ?? ''),
-            'production' => $prodName,
             'inactive' => $row['inactive'] ? 'YES' : 'NO',
             'averagestock' => (float)$row['averagestock'],
             'postinggroup' => trim($row['postinggroup']),
@@ -222,7 +220,6 @@ if (isset($_SESSION['StockID'])) {
                 }
             },
             {title: "Unit of Measure", field: "unitname", width: 150, headerTooltip: "Inventory unit of measure"},
-            {title: "Production", field: "production", width: 150},
             {title: "Is Obsolete", field: "inactive", width: 90, hozAlign: "center"},
             {title: "Ave Cost", field: "averagestock", width: 100, hozAlign: "right",
                 formatter: function(cell) {
