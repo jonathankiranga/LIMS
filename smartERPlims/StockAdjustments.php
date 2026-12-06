@@ -258,7 +258,7 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
         }
     } elseif (isset($_POST['preview_import'])) {
         if (!isset($_FILES['adjustment_file']) || $_FILES['adjustment_file']['error'] !== UPLOAD_ERR_OK) {
-            $message = 'Select a valid CSV file exported from Excel.';
+            $message = 'Select a valid XLSX workbook or CSV file.';
             $messageType = 'error';
         } else {
             $extension = strtolower(pathinfo($_FILES['adjustment_file']['name'], PATHINFO_EXTENSION));
@@ -332,7 +332,7 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
                         $message = 'The workbook contains no adjustment rows.';
                         $messageType = 'error';
                     } else {
-                        $message = 'Import preview loaded. Resolve every ambiguous or unmatched item and correct invalid rows before posting.';
+                        $message = 'Import preview loaded. Resolve ambiguous or unmatched items. Correct invalid rows in the worksheet and upload it again before posting.';
                         $messageType = 'info';
                     }
                 }
@@ -352,7 +352,7 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
                 $itemcode = isset($resolutions[$i]) && trim($resolutions[$i]) !== '' ? trim($resolutions[$i]) : (isset($entry['itemcode']) ? $entry['itemcode'] : '');
                 $match = sa_find_import_item($entry['description'], $itemcode, '');
                 if ($match['status'] !== 'matched') {
-                    $validationError = 'CSV line '.(int)$entry['line'].': select a valid stock item whose description matches the uploaded description.';
+                    $validationError = 'Import row '.(int)$entry['line'].': select a valid stock item whose description matches the uploaded description.';
                     break;
                 }
                 if (!isset($entry['status']) || $entry['status'] === 'Invalid row' ||
@@ -360,7 +360,7 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
                     !is_numeric($entry['quantity']) || (float)$entry['quantity'] < 0 ||
                     !in_array($entry['type'],array('value_neutral','quantity_value'),true) ||
                     trim($entry['reason']) === '') {
-                    $validationError = 'CSV line '.(int)$entry['line'].' contains invalid data. Upload a corrected file.';
+                    $validationError = 'CSV line '.(int)$entry['line'].' contains invalid data. Correct the worksheet and upload it again.';
                     break;
                 }
                 $batch[] = array('itemcode'=>$match['itemcode'],'store'=>$entry['store'],
