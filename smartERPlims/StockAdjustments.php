@@ -30,7 +30,8 @@ function sa_find_import_item($description, $itemCode, $barcode) {
             LIMIT 2", $db);
         $matches = array();
         while ($row=DB_fetch_array($r)) $matches[]=$row;
-        if (count($matches) === 1 && sa_normalize_description($matches[0]['descrip']) === sa_normalize_description($description)) {
+        if (count($matches) === 1) {
+            if (sa_normalize_description($matches[0]['descrip']) !== sa_normalize_description($description)) return array('status'=>'invalid-barcode','itemcode'=>'','matches'=>$matches);
             return array('status'=>'matched','itemcode'=>$matches[0]['itemcode'],'matches'=>$matches);
         }
         if (count($matches) > 1) return array('status'=>'ambiguous','itemcode'=>'','matches'=>$matches);
@@ -106,16 +107,47 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
             $messageType = 'error';
         }
     } elseif (isset($_POST['preview_import'])) {
-        if (!isset($_FILES['adjustment_csv']) || $_FILES['adjustment_csv']['error'] !== UPLOAD_ERR_OK) {
+        if (!isset($_FILES['adjustment_file']) || $_FILES['adjustment_file']['error'] !== UPLOAD_ERR_OK) {
             $message = 'Select a valid CSV file exported from Excel.';
             $messageType = 'error';
         } else {
-            $fh = fopen($_FILES['adjustment_csv']['tmp_name'], 'r');
-            if (!$fh) {
-                $message = 'The uploaded CSV file could not be read.';
+            $extension = strtolower(pathinfo($_FILES['adjustment_file']['name'], PATHINFO_EXTENSION));
+            $records = array();
+            $readError = '';
+            if ($extension === 'csv') {
+                $fh = fopen($_FILES['adjustment_file']['tmp_name'], 'r');
+                if ($fh) {
+                    while (($record=fgetcsv($fh)) !== false) $records[]=$record;
+                    fclose($fh);
+                } else {
+                    $readError = 'The uploaded CSV file could not be read.';
+                }
+            } elseif ($extension === 'xlsx' || $extension === 'xls') {
+                if (!file_exists('vendor/autoload.php')) {
+                    $readError = 'Excel workbook support is not installed in SmarterPLIMS. Deploy the Composer dependencies from smartERPlims/composer.json first.';
+                } else {
+                    require_once 'vendor/autoload.php';
+                    if (!class_exists('PhpOffice\\PhpSpreadsheet\\IOFactory')) {
+                        $readError = 'PhpSpreadsheet is not available after loading the SmarterPLIMS Composer autoloader.';
+                    } else {
+                        try {
+                            $workbook = \\PhpOffice\\PhpSpreadsheet\\IOFactory::load($_FILES['adjustment_file']['tmp_name']);
+                            $records = $workbook->getActiveSheet()->toArray(null, true, true, false);
+                            $workbook->disconnectWorksheets();
+                            unset($workbook);
+                        } catch (Exception $excelError) {
+                            $readError = 'The Excel workbook could not be opened: '.$excelError->getMessage();
+                        }
+                    }
+                }
+            } else {
+                $readError = 'Unsupported file type. Upload a CSV, XLS or XLSX workbook.';
+            }
+            if ($readError !== '') {
+                $message = $readError;
                 $messageType = 'error';
             } else {
-                $headers = fgetcsv($fh);
+                $headers = count($records) ? array_shift($records) : array();
                 $headerMap = array();
                 if (is_array($headers)) {
                     foreach ($headers as $i=>$header) $headerMap[mb_strtolower(trim((string)$header),'UTF-8')] = $i;
@@ -124,13 +156,13 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
                 $missing = array();
                 foreach ($required as $key) if (!isset($headerMap[$key])) $missing[]=$key;
                 if (count($missing)) {
-                    $message = 'CSV is missing required columns: '.implode(', ', $missing).'.';
+                    $message = 'The workbook is missing required columns: '.implode(', ', $missing).'.';
                     $messageType = 'error';
                 } else {
                     $line = 1;
-                    while (($values=fgetcsv($fh)) !== false) {
+                    foreach ($records as $values) {
                         $line++;
-                        if (count(array_filter($values, function($v){ return trim((string)$v) !== ''; })) === 0) continue;
+                        if (!is_array($values) || count(array_filter($values, function($v){ return trim((string)$v) !== ''; })) === 0) continue;
                         $get = function($name) use ($headerMap,$values) {
                             return isset($headerMap[$name],$values[$headerMap[$name]]) ? trim((string)$values[$headerMap[$name]]) : '';
                         };
@@ -151,14 +183,14 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
                             'reason'=>$reason,'status'=>$rowStatus,'matches'=>$match['matches']);
                     }
                     if (!count($previewRows)) {
-                        $message = 'The CSV contains no adjustment rows.';
+                        $message = 'The workbook contains no adjustment rows.';
                         $messageType = 'error';
                     } else {
                         $message = 'Import preview loaded. Resolve every ambiguous or unmatched item and correct invalid rows before posting.';
                         $messageType = 'info';
                     }
                 }
-                fclose($fh);
+            }
             }
         }
     } elseif (isset($_POST['post_import'])) {
@@ -231,10 +263,10 @@ echo '<div class="sa-field"><label>Adjustment method</label><select name="adjust
 echo '<div class="sa-field"><label>Reason</label><input type="text" name="reason" maxlength="255" required placeholder="Explain why the count is being corrected"></div>';
 echo '</div><div class="sa-actions"><button type="submit" name="post_manual" class="btn btn-primary">Review and post adjustment</button></div></form></section>';
 
-echo '<section class="sa-panel"><h3>Import stock count from Excel</h3><p>Save the worksheet as CSV (UTF-8) before uploading. Internal stock codes are optional; unique exact descriptions are matched automatically. Duplicate and unknown descriptions must be resolved manually. Upload never posts stock.</p>';
+echo '<section class="sa-panel"><h3>Import stock count from Excel</h3><p>Upload an .xlsx, .xls or CSV worksheet. Internal stock codes are optional; unique exact descriptions are matched automatically. Duplicate and unknown descriptions must be resolved manually. Upload never posts stock.</p>';
 echo '<form method="post" enctype="multipart/form-data"><input type="hidden" name="FormID" value="'.sa_h($_SESSION['FormID']).'"><div class="sa-grid">';
 echo '<div class="sa-field"><label>Adjustment date</label><input type="text" name="adjustment_date" class="date" readonly value="'.sa_h($dateValue).'"></div>';
-echo '<div class="sa-field sa-field-full"><label>Excel-exported CSV file</label><input type="file" name="adjustment_csv" accept=".csv,text/csv" required><div class="sa-help">Required columns: Stock Description, Store, Counted Quantity, Adjustment Type, Reason. Optional: Stock Code, Barcode.</div></div>';
+echo '<div class="sa-field sa-field-full"><label>Excel workbook or CSV file</label><input type="file" name="adjustment_file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required><div class="sa-help">Required columns: Stock Description, Store, Counted Quantity, Adjustment Type, Reason. Optional: Stock Code, Barcode.</div></div>';
 echo '</div><div class="sa-actions"><button type="submit" name="preview_import" class="btn btn-default">Upload and validate</button></div></form></section>';
 
 if (count($previewRows)) {
