@@ -588,22 +588,6 @@ if ($action === 'assignCommunicationLog') {
         exit;
     }
 
-    $safeAssignedBy = DB_escape_string($assignedBy);
-    $auditSQL = "INSERT INTO crm_communication_log_assignments
-                    (communication_id, assigned_user_id, assigned_by, assigned_at)
-                 VALUES (" . $communicationId . ", '" . $safeUserId . "', '" . $safeAssignedBy . "', NOW())";
-    if (DB_query($auditSQL, $db, '', '', false, false) === false) {
-        $db->rollback();
-        log_api_error('communication log assignment audit insert failed', array(
-            'communication_id' => $communicationId,
-            'assigned_user_id' => $assignedUserId,
-            'errno' => DB_error_no($db),
-            'error' => DB_error_msg($db)
-        ));
-        echo json_encode(array('error' => 'Unable to record the assignment audit. No changes were saved.'));
-        exit;
-    }
-
     if (!$db->commit()) {
         $db->rollback();
         echo json_encode(array('error' => 'Unable to commit the assignment'));
