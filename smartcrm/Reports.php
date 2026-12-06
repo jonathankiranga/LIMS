@@ -94,7 +94,7 @@ function loadCommunicationsReport() {
                 row.logged_pipeline_stage, row.current_opportunity_stage, row.contact_id, row.linked_contact_company,
                 row.task_id, row.from_email, row.to_email, row.from_phone, row.to_phone,
                 row.duration_seconds ? row.duration_seconds + ' sec' : '',
-                row.outcome, row.result, row.next_action, row.next_followup, row.created_by,
+                row.outcome, row.result, row.next_action, row.next_followup, row.logged_by,
                 row.attachments, row.metadata, row.id
             ];
             var cells = values.map(function(value) { return '<td>' + reportEscape(value) + '</td>'; });
