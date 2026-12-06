@@ -23,9 +23,9 @@ if(isset($_POST['submit'])){
            $sql=sprintf("INSERT INTO `stockmaster`
            (`itemcode` ,`isstock`,isstock_1 ,isstock_2 ,isstock_3 ,isstock_4 ,isstock_5 ,isstock_6 ,
            `barcode`,`descrip` ,`postinggroup` ,`averagestock`,`reorderlevel`,`eoq` ,
-           `category` ,`units` ,`inactive`,`nextserialno` ,`container`,`sellingprice`,production,requireserial)
+           `category` ,`units` ,`subunits`,`partperunit`,`inactive`,`nextserialno` ,`container`,`sellingprice`,production,requireserial)
      VALUES
-           ('%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s',0,%f ,%f,'%s','%s','%s',1,'%s',%f,'%s','%s')",
+           ('%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s',0,%f ,%f,'%s','%s','%s',%f,'%s',1,'%s',%f,'%s','%s')",
                $itemcode,$_POST['isstock'] ?? 0,
                 $_POST['isstock_1'] ?? 0,
                $_POST['isstock_2'] ?? 0,
@@ -40,6 +40,8 @@ if(isset($_POST['submit'])){
             ,$_POST['eoq']
             ,$_POST['category']
             ,$_POST['units']
+            ,$_POST['subunits'] ?? '0'
+            ,(isset($_POST['subunits']) && $_POST['subunits'] !== '0') ? (float)$_POST['partperunit'] : 1
             ,0
             ,$_POST['container'] ?? 0
             ,$_POST['sellingprice']
@@ -67,6 +69,8 @@ if(isset($_POST['submit'])){
             ,`eoq` = %f
             ,`category` = '%s'
             ,`units` = '%s'
+            ,`subunits` = '%s'
+            ,`partperunit` = %f
             ,`inactive` = '%s'
             ,`container`='%s'
             ,`sellingprice`= %f
@@ -82,7 +86,9 @@ if(isset($_POST['submit'])){
               $_POST['barcode']
               ,$_POST['descrip'] ,$_POST['postinggroup'] 
               ,$_POST['reorderlevel'],$_POST['eoq'] 
-              ,$_POST['category'],$_POST['units'] 
+              ,$_POST['category'],$_POST['units']
+              ,$_POST['subunits'] ?? '0'
+              ,(isset($_POST['subunits']) && $_POST['subunits'] !== '0') ? (float)$_POST['partperunit'] : 1
               ,$_POST['inactive'] ?? 0
               ,$_POST['container'],$_POST['sellingprice']
               ,$_POST['ProductionCategory']
@@ -133,6 +139,8 @@ if (isset($_GET['StockID'])) {
        ,`eoq`
        ,`category`
        ,`units`
+       ,`subunits`
+       ,`partperunit`
        ,`inactive`
        ,`container`
        , production
@@ -158,6 +166,8 @@ if (isset($_GET['StockID'])) {
          $_POST['eoq']=$rowsk['eoq'];
          $_POST['category']=$rowsk['category'];
          $_POST['units']=$rowsk['units'];
+         $_POST['subunits']=$rowsk['subunits'];
+         $_POST['partperunit']=$rowsk['partperunit'];
          $_POST['inactive']=$rowsk['inactive'];
          $_POST['container']=$rowsk['container'];
          $_POST['ProductionCategory']=$rowsk['production'];
