@@ -1839,7 +1839,7 @@ if ($action === 'getCommunication') {
     }
     $scopeClause = crm_scope_owner_clause('c.created_by');
     $SQL = "SELECT c.* FROM crm_communications c WHERE c.id=" . $id
-        . ($updateScope !== '' ? " AND " . $updateScope : "") . " LIMIT 1";
+        . ($scopeClause !== '' ? " AND " . $scopeClause : "") . " LIMIT 1";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false || DB_num_rows($Result) === 0) {
         echo json_encode(array('error' => 'Communication not found or you do not have access to edit it'));
