@@ -94,47 +94,63 @@
     
    function CreateUnits($stockcode,$pkey){
        Global $db;
-       
-       $line="";
-       
-       
-  $REsults=DB_query("SELECT f.descrip as fulqty, l.descrip as loosqty
-  FROM stockmaster left join unit f on stockmaster.units=f.code 
-  left join unit l on stockmaster.units=l.code 
-  where itemcode= '".$stockcode."'", $db);
-       
-       
-       $line .='<select name="UOM['.$pkey.']" required="required">';
-              
-       $rows=  DB_fetch_row($REsults);
-           $line .=sprintf('<option value="fulqty" %s >'.$rows[0].'</option>'
-                   . '<option value="loosqty" %s >'.$rows[1].'</option>'
-                   ,$_POST['UOM'][$pkey]=='fulqty'?'selected="selected"':'',
-                   $_POST['UOM'][$pkey]=='loosqty'?'selected="selected"':'');
-       
-       
-       
+
+       $line = "";
+       $sql = "SELECT
+                   f.descrip AS fulqty,
+                   l.descrip AS loosqty
+               FROM stockmaster
+               LEFT JOIN unit f ON stockmaster.units = f.code
+               LEFT JOIN unit l ON stockmaster.subunits = l.code
+               WHERE stockmaster.itemcode = '" . $stockcode . "'
+               LIMIT 1";
+       $results = DB_query($sql, $db);
+       $rows = DB_fetch_array($results);
+
+       $selectedUOM = isset($_POST['UOM'][$pkey]) ? $_POST['UOM'][$pkey] : 'fulqty';
+       $line .= '<select name="UOM[' . $pkey . ']" required="required">';
+
+       if ($rows && !empty($rows['fulqty'])) {
+           $line .= sprintf(
+               '<option value="fulqty" %s>%s</option>',
+               $selectedUOM == 'fulqty' ? 'selected="selected"' : '',
+               htmlspecialchars($rows['fulqty'], ENT_QUOTES, 'UTF-8')
+           );
+       }
+
+       if ($rows && !empty($rows['loosqty'])) {
+           $line .= sprintf(
+               '<option value="loosqty" %s>%s</option>',
+               $selectedUOM == 'loosqty' ? 'selected="selected"' : '',
+               htmlspecialchars($rows['loosqty'], ENT_QUOTES, 'UTF-8')
+           );
+       }
+
        $line .= '</select>';
-       
-       
-        return $line;
+       return $line;
    }
-   
+
    function GetUnits($stockcode){
        Global $db;
-       $list=array();
-       
-  $REsults=DB_query("SELECT f.descrip as fulqty, l.descrip as loosqty
-  FROM stockmaster left join unit f on stockmaster.units=f.code 
-  left join unit l on stockmaster.units=l.code where itemcode= '".$stockcode."'", $db);
-       
-       $rows= DB_fetch_row($REsults);
-       $list['fulqty']=$rows[0];
-       $list['loosqty']=$rows[1];
-       
+       $list = array();
+
+       $sql = "SELECT
+                   f.descrip AS fulqty,
+                   l.descrip AS loosqty
+               FROM stockmaster
+               LEFT JOIN unit f ON stockmaster.units = f.code
+               LEFT JOIN unit l ON stockmaster.subunits = l.code
+               WHERE stockmaster.itemcode = '" . $stockcode . "'
+               LIMIT 1";
+       $results = DB_query($sql, $db);
+       $rows = DB_fetch_array($results);
+
+       $list['fulqty'] = ($rows && isset($rows['fulqty'])) ? $rows['fulqty'] : '';
+       $list['loosqty'] = ($rows && isset($rows['loosqty'])) ? $rows['loosqty'] : '';
+
        return $list;
    }
-   
+
    function createlocations($code){
        global $db;
        $line="";
