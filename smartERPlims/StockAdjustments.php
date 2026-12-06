@@ -87,7 +87,7 @@ $fifoColumnCheck = DB_query("SHOW COLUMNS FROM stockregister LIKE 'store_code'",
 $fifoStoreColumnReady = DB_num_rows($fifoColumnCheck) > 0;
 $auditTableReady = DB_Find_Table('stockadjustment_audit') == 1;
 
-if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST['preview_import'])) {
+if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST['preview_import']) || isset($_POST['refresh_balance'])) {
     if (!isset($_POST['FormID']) || !isset($_SESSION['FormID']) ||
         !hash_equals((string)$_SESSION['FormID'], (string)$_POST['FormID'])) {
         $message = 'Your session validation has expired. Reload this page and try again.';
@@ -259,18 +259,28 @@ echo '<style>
 
 echo '<section class="sa-panel"><h3>Manual adjustment</h3>';
 echo '<form method="post" action="'.sa_h($_SERVER['PHP_SELF']).'"><input type="hidden" name="FormID" value="'.sa_h($_SESSION['FormID']).'">';
-echo '<div class="sa-grid">';
-echo '<div class="sa-field"><label>Stock item</label><select name="itemcode" required><option value="">Select stock item</option>';
-foreach ($items as $item) echo '<option value="'.sa_h($item['itemcode']).'">'.sa_h($item['descrip']).' — '.sa_h($item['itemcode']).'</option>';
+echo '<div class="sa-grid"><input type="hidden" name="refresh_balance" value="1">';
+$selectedItem = isset($_POST['itemcode']) ? trim($_POST['itemcode']) : '';
+$selectedStore = isset($_POST['store']) ? trim($_POST['store']) : '';
+echo '<div class="sa-field"><label>Stock item</label><select name="itemcode" required onchange="this.form.submit()"><option value="">Select stock item</option>';
+foreach ($items as $item) echo '<option value="'.sa_h($item['itemcode']).'" '.($selectedItem===$item['itemcode']?'selected':'').'>'.sa_h($item['descrip']).' — '.sa_h($item['itemcode']).'</option>';
 echo '</select></div>';
-echo '<div class="sa-field"><label>Store</label><select name="store" required><option value="">Select store</option>';
-foreach ($stores as $store) echo '<option value="'.sa_h($store['code']).'">'.sa_h($store['Storename']).' ('.sa_h($store['code']).')</option>';
+echo '<div class="sa-field"><label>Store</label><select name="store" required onchange="this.form.submit()"><option value="">Select store</option>';
+foreach ($stores as $store) echo '<option value="'.sa_h($store['code']).'" '.($selectedStore===$store['code']?'selected':'').'>'.sa_h($store['Storename']).' ('.sa_h($store['code']).')</option>';
 echo '</select></div>';
 echo '<div class="sa-field"><label>Adjustment date</label><input type="text" name="adjustment_date" class="date" readonly value="'.sa_h($dateValue).'"></div>';
 echo '<div class="sa-field"><label>Counted quantity (loose/base units)</label><input type="number" name="counted_quantity" min="0" step="0.0001" required></div>';
 echo '<div class="sa-field"><label>Adjustment method</label><select name="adjustment_type" required><option value="value_neutral">Quantity-only / value-neutral</option><option value="quantity_value">Quantity and value (GL variance)</option></select><div class="sa-help">Value-neutral keeps the store inventory carrying value unchanged and recalculates unit cost.</div></div>';
 echo '<div class="sa-field"><label>Reason</label><input type="text" name="reason" maxlength="255" required placeholder="Explain why the count is being corrected"></div>';
-echo '</div><div class="sa-actions"><button type="submit" name="post_manual" class="btn btn-primary">Review and post adjustment</button></div></form></section>';
+echo '</div>';
+if ($selectedItem !== '' && $selectedStore !== '' && $fifoStoreColumnReady) {
+    $balanceResult = DB_query("SELECT COALESCE(SUM(COALESCE(fulqty,0)*COALESCE(PartPerUnit,1)+COALESCE(loosqty,0)),0) AS qty FROM stockledger WHERE itemcode='".sa_escape($selectedItem)."' AND store='".sa_escape($selectedStore)."'", $db);
+    $balanceRow = DB_fetch_array($balanceResult);
+    $valueResult = DB_query("SELECT COALESCE(SUM((COALESCE(StockIn,0)-COALESCE(StockOut,0))*COALESCE(cost,0)),0) AS value FROM stockregister WHERE itemcode='".sa_escape($selectedItem)."' AND store_code='".sa_escape($selectedStore)."' AND (COALESCE(StockIn,0)-COALESCE(StockOut,0))>0", $db);
+    $valueRow = DB_fetch_array($valueResult);
+    echo '<div class="sa-kpis"><div class="sa-kpi"><span>Current store quantity</span><strong>'.number_format((float)$balanceRow['qty'],4).'</strong></div><div class="sa-kpi"><span>Current FIFO carrying value</span><strong>'.number_format((float)$valueRow['value'],2).'</strong></div></div>';
+}
+echo '<div class="sa-actions"><button type="submit" name="post_manual" class="btn btn-primary">Review and post adjustment</button></div></form></section>';
 
 echo '<section class="sa-panel"><h3>Import stock count from Excel</h3><p>Upload an .xlsx, .xls or CSV worksheet. Internal stock codes are optional; unique exact descriptions are matched automatically. Duplicate and unknown descriptions must be resolved manually. Upload never posts stock.</p>';
 echo '<form method="post" enctype="multipart/form-data"><input type="hidden" name="FormID" value="'.sa_h($_SESSION['FormID']).'"><div class="sa-grid">';
