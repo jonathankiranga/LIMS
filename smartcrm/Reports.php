@@ -71,6 +71,50 @@ function reportParams() {
     if (document.getElementById('toDate').value) params.set('to_date', document.getElementById('toDate').value);
     return params;
 }
+var reportAssignmentUsers = [];
+
+function loadReportAssignmentUsers() {
+    return fetch('api.php?action=listUsers', {cache: 'no-store'})
+    .then(function(response) { return response.json(); })
+    .then(function(result) {
+        if (result.error) throw new Error(result.error);
+        reportAssignmentUsers = result.data || [];
+        return reportAssignmentUsers;
+    });
+}
+
+function assignReportCommunicationLog(id, selectId) {
+    var select = document.getElementById(selectId);
+    var userId = select ? select.value : '';
+    if (!userId) { window.alert('Select a user before assigning this log.'); return; }
+    if (!window.confirm('Assign this communication log to ' + userId + '? This assignment cannot be changed afterwards.')) return;
+    var body = new URLSearchParams();
+    body.set('communication_id', id);
+    body.set('user_id', userId);
+    fetch('api.php?action=assignCommunicationLog', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: body.toString()
+    })
+    .then(function(response) { return response.json(); })
+    .then(function(result) {
+        if (!result.ok) throw new Error(result.error || 'Unable to assign log');
+        loadCommunicationsReport();
+    })
+    .catch(function(error) { window.alert(error.message); });
+}
+
+function reportAssignmentCell(row) {
+    if (row.created_by && String(row.created_by).trim() !== '') {
+        return '<td><a class="report-btn" style="display:inline-block;text-decoration:none;padding:6px 10px;" href="Communications.php?edit_id=' + encodeURIComponent(row.id) + '">Open Log</a></td>';
+    }
+    var selectId = 'report-assign-user-' + row.id;
+    var options = '<option value="">Select User ID</option>' + reportAssignmentUsers.map(function(user) {
+        return '<option value="' + reportEscape(user.id) + '">' + reportEscape(user.id + ' — ' + user.name) + '</option>';
+    }).join('');
+    return '<td><strong style="color:#9a6700;">Assign Log</strong><br><select id="' + selectId + '" style="padding:5px;max-width:210px;">' + options + '</select> <button class="report-btn" type="button" style="padding:6px 10px;" onclick="assignReportCommunicationLog(' + Number(row.id) + ', \'' + selectId + '\')">Assign</button></td>';
+}
+
 function loadCommunicationsReport() {
     var summary = document.getElementById('reportSummary');
     var body = document.getElementById('reportRows');
@@ -94,11 +138,12 @@ function loadCommunicationsReport() {
                 row.logged_pipeline_stage, row.current_opportunity_stage, row.contact_id, row.linked_contact_company,
                 row.task_id, row.from_email, row.to_email, row.from_phone, row.to_phone,
                 row.duration_seconds ? row.duration_seconds + ' sec' : '',
-                row.outcome, row.result, row.next_action, row.next_followup, row.logged_by,
+                row.outcome, row.result, row.next_action, row.next_followup,
+                (row.created_by && String(row.created_by).trim() !== '') ? row.logged_by : 'Assign Log',
                 row.attachments, row.metadata, row.id
             ];
             var cells = values.map(function(value) { return '<td>' + reportEscape(value) + '</td>'; });
-            cells.splice(28, 0, '<td><a class="report-btn" style="display:inline-block;text-decoration:none;padding:6px 10px;" href="Communications.php?edit_id=' + encodeURIComponent(row.id) + '">Open Log</a></td>');
+            cells.splice(28, 0, reportAssignmentCell(row));
             return '<tr>' + cells.join('') + '</tr>';
         }).join('');
     })
@@ -115,6 +160,10 @@ function clearReportDates() {
     document.getElementById('toDate').value = '';
     loadCommunicationsReport();
 }
-document.addEventListener('DOMContentLoaded', loadCommunicationsReport);
+document.addEventListener('DOMContentLoaded', function() {
+    loadReportAssignmentUsers().then(loadCommunicationsReport).catch(function(error) {
+        document.getElementById('reportSummary').textContent = 'Unable to load assignment user list: ' + error.message;
+    });
+});
 </script>
 <?php include($PathPrefix . 'includes/footer.inc'); ?>

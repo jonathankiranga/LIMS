@@ -538,6 +538,82 @@ if ($action === 'listUsers') {
     exit;
 }
 
+if ($action === 'assignCommunicationLog') {
+    $communicationId = isset($_POST['communication_id']) ? (int)$_POST['communication_id'] : 0;
+    $assignedUserId = isset($_POST['user_id']) ? trim((string)$_POST['user_id']) : '';
+    $assignedBy = isset($_SESSION['UserID']) ? trim((string)$_SESSION['UserID']) : '';
+
+    if ($communicationId <= 0 || $assignedUserId === '' || $assignedBy === '') {
+        http_response_code(400);
+        echo json_encode(array('error' => 'A communication, user and authenticated assigning account are required'));
+        exit;
+    }
+
+    $safeUserId = DB_escape_string($assignedUserId);
+    $userSQL = "SELECT userid FROM www_users WHERE userid='" . $safeUserId . "' AND blocked=0 LIMIT 1";
+    $userResult = DB_query($userSQL, $db, '', '', false, false);
+    if ($userResult === false || DB_num_rows($userResult) === 0) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'The selected user is not an active account'));
+        exit;
+    }
+
+    if (!$db->begin_transaction()) {
+        echo json_encode(array('error' => 'Unable to start assignment transaction'));
+        exit;
+    }
+
+    $lockSQL = "SELECT id, created_by FROM crm_communications WHERE id=" . $communicationId . " FOR UPDATE";
+    $lockResult = DB_query($lockSQL, $db, '', '', false, false);
+    if ($lockResult === false || DB_num_rows($lockResult) === 0) {
+        $db->rollback();
+        http_response_code(404);
+        echo json_encode(array('error' => 'Communication log not found'));
+        exit;
+    }
+    $lockedLog = DB_fetch_array($lockResult);
+    if (isset($lockedLog['created_by']) && trim((string)$lockedLog['created_by']) !== '') {
+        $db->rollback();
+        http_response_code(409);
+        echo json_encode(array('error' => 'This log has already been assigned and is read-only'));
+        exit;
+    }
+
+    $SQL = "UPDATE crm_communications SET created_by='" . $safeUserId . "'
+            WHERE id=" . $communicationId . "
+              AND (created_by IS NULL OR TRIM(created_by)='')";
+    if (DB_query($SQL, $db, '', '', false, false) === false) {
+        $db->rollback();
+        echo json_encode(array('error' => 'Unable to assign communication log'));
+        exit;
+    }
+
+    $safeAssignedBy = DB_escape_string($assignedBy);
+    $auditSQL = "INSERT INTO crm_communication_log_assignments
+                    (communication_id, assigned_user_id, assigned_by, assigned_at)
+                 VALUES (" . $communicationId . ", '" . $safeUserId . "', '" . $safeAssignedBy . "', NOW())";
+    if (DB_query($auditSQL, $db, '', '', false, false) === false) {
+        $db->rollback();
+        log_api_error('communication log assignment audit insert failed', array(
+            'communication_id' => $communicationId,
+            'assigned_user_id' => $assignedUserId,
+            'errno' => DB_error_no($db),
+            'error' => DB_error_msg($db)
+        ));
+        echo json_encode(array('error' => 'Unable to record the assignment audit. No changes were saved.'));
+        exit;
+    }
+
+    if (!$db->commit()) {
+        $db->rollback();
+        echo json_encode(array('error' => 'Unable to commit the assignment'));
+        exit;
+    }
+
+    echo json_encode(array('ok' => true, 'communication_id' => $communicationId, 'user_id' => $assignedUserId));
+    exit;
+}
+
 if ($action === 'getContact') {
     $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
     if ($id <= 0) {
@@ -1657,7 +1733,7 @@ function crm_communications_report_query($db, $fromDate, $toDate)
     if ($toDate !== '') {
         $conditions[] = "c.posting_date <= '" . DB_escape_string($toDate) . "'";
     }
-    $scopeClause = crm_scope_owner_strict_clause('c.created_by');
+    $scopeClause = crm_scope_owner_clause('c.created_by');
     if ($scopeClause !== '') {
         $conditions[] = $scopeClause;
     }
@@ -1821,7 +1897,7 @@ if ($action === 'listCommunications') {
     if ($contactId > 0) $entityParts[] = "c.contact_id=" . $contactId;
     $where = '(' . implode(' OR ', $entityParts) . ')';
     if ($type !== '') $where .= " AND c.communication_type='" . DB_escape_string($type) . "'";
-    $scopeClause = crm_scope_owner_strict_clause('c.created_by');
+    $scopeClause = crm_scope_owner_clause('c.created_by');
     if ($scopeClause !== '') $where .= " AND " . $scopeClause;
     $SQL = "SELECT c.*, s.stage_name AS pipeline_stage_name,
                    COALESCE(NULLIF(u.realname, ''), NULLIF(c.created_by, ''), 'Unknown (legacy record)') AS created_by_name

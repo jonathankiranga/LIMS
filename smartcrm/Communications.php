@@ -248,6 +248,62 @@ function loadEntityList() {
     });
 }
 
+var communicationAssignmentUsers = [];
+
+function loadCommunicationAssignmentUsers() {
+    return fetch('api.php?action=listUsers', {cache: 'no-store'})
+    .then(function(response) { return response.json(); })
+    .then(function(result) {
+        if (result.error) throw new Error(result.error);
+        communicationAssignmentUsers = result.data || [];
+        return communicationAssignmentUsers;
+    });
+}
+
+function assignCommunicationLog(id, selectId) {
+    var select = document.getElementById(selectId);
+    var userId = select ? select.value : '';
+    if (!userId) {
+        toastWarning('Select a user before assigning this log');
+        return;
+    }
+    if (!window.confirm('Assign this communication log to ' + userId + '? This assignment cannot be changed afterwards.')) return;
+    var body = new URLSearchParams();
+    body.set('communication_id', id);
+    body.set('user_id', userId);
+    fetch('api.php?action=assignCommunicationLog', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: body.toString()
+    })
+    .then(function(response) { return response.json(); })
+    .then(function(result) {
+        if (!result.ok) throw new Error(result.error || 'Unable to assign log');
+        toastSuccess('Log assigned to ' + userId);
+        loadCommunications();
+    })
+    .catch(function(error) { toastError(error.message); });
+}
+
+function renderCommunicationLogOwner(c) {
+    if (c.created_by && String(c.created_by).trim() !== '') {
+        return '<span>By: ' + escapeHtml(c.created_by_name || c.created_by) + '</span>';
+    }
+    var selectId = 'assign-log-user-' + c.id;
+    var options = '<option value="">Select User ID</option>' + communicationAssignmentUsers.map(function(user) {
+        return '<option value="' + escapeHtml(user.id) + '">' + escapeHtml(user.id + ' — ' + user.name) + '</option>';
+    }).join('');
+    return '<span style="font-weight:600;color:#9a6700;">Assign Log</span>' +
+        '<select id="' + selectId + '" style="padding:5px;border:1px solid #ccd3da;border-radius:4px;max-width:260px;">' + options + '</select>' +
+        '<button type="button" onclick="assignCommunicationLog(' + Number(c.id) + ', \'' + selectId + '\')" style="padding:5px 9px;border:0;border-radius:4px;background:#245b87;color:#fff;cursor:pointer;">Assign</button>';
+}
+
+function escapeHtml(value) {
+    return String(value === null || value === undefined ? '' : value)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+
 function loadCommunications() {
     const entityType = document.getElementById('entityType').value;
     const entityId = document.getElementById('entityId').value;
@@ -281,7 +337,7 @@ function loadCommunications() {
                     <div class="subject">${c.subject || 'No subject'}</div>
                     <div class="content">${c.content || ''}</div>
                     <div class="meta">
-                        <span>By: ${c.created_by_name || c.created_by || 'Unknown (legacy record)'}</span>
+                        ${c.created_by && String(c.created_by).trim() !== '' ? '<span>By: ' + escapeHtml(c.created_by_name || c.created_by) + '</span>' : '<span>' + renderCommunicationLogOwner(c) + '</span>'}
                         <span>${c.posting_date || c.created_at || ''}</span>
                         ${c.duration_seconds ? '<span>Duration: ' + c.duration_seconds + 's</span>' : ''}
                         ${c.outcome ? '<span>Outcome: ' + c.outcome + '</span>' : ''}
@@ -401,6 +457,9 @@ function loadCommunicationPipelineStages() {
 document.addEventListener('DOMContentLoaded', function() {
     loadEntityList();
     loadCommunicationPipelineStages();
+    loadCommunicationAssignmentUsers().then(function() {
+        if (document.getElementById('entityId').value) loadCommunications();
+    }).catch(function(error) { toastError('Unable to load user list for log assignment: ' + error.message); });
     var editId = new URLSearchParams(window.location.search).get('edit_id');
     if (editId) { openCommunicationForEdit(editId); }
 });
