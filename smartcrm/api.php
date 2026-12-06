@@ -1891,6 +1891,12 @@ if ($action === 'updateCommunication') {
 }
 
 if ($action === 'saveCommunication') {
+    $postingDate = trim($_POST['posting_date'] ?? date('Y-m-d'));
+    if ($postingDate === '' || !crm_valid_report_date($postingDate)) {
+        echo json_encode(array('error' => 'Posting Date must use YYYY-MM-DD format'));
+        exit;
+    }
+    $_POST['posting_date'] = $postingDate;
     $fields = array('lead_id','opportunity_id','contact_id','task_id','posting_date','communication_type','subject','content','direction','from_email','to_email','from_phone','to_phone','duration_seconds','outcome','result','next_action','next_followup','expected_business_value','pipeline_stage_id');
     $nullIfBlank = array('lead_id','opportunity_id','contact_id','task_id','duration_seconds','next_followup','expected_business_value','pipeline_stage_id');
     $enumDefaults = array('direction'=>'outbound','communication_type'=>'note');
