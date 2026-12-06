@@ -76,7 +76,9 @@ function sa_post_one($row, $dateDisplay) {
     $storeSafe = sa_escape($store);
     $itemResult = sa_query("SELECT itemcode, descrip, averagestock, postinggroup, partperunit
         FROM stockmaster WHERE itemcode='$itemSafe' AND COALESCE(inactive,0)=0
-          AND COALESCE(isstock_3,0)=0 LIMIT 1 FOR UPDATE");
+          AND COALESCE(isstock_3,0)=0
+          AND NOT EXISTS (SELECT 1 FROM productionunit pu WHERE pu.itemcode=stockmaster.itemcode)
+        LIMIT 1 FOR UPDATE");
     $stock = DB_fetch_array($itemResult);
     if (!$stock) throw new Exception('Stock item '.$item.' is missing, inactive, or not eligible for store stock adjustment.');
     $storeResult = sa_query("SELECT code FROM stores WHERE code='$storeSafe' LIMIT 1");
