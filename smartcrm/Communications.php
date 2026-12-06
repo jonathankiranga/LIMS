@@ -281,7 +281,7 @@ function loadCommunications() {
                     <div class="subject">${c.subject || 'No subject'}</div>
                     <div class="content">${c.content || ''}</div>
                     <div class="meta">
-                        <span>By: ${c.created_by || 'System'}</span>
+                        <span>By: ${c.created_by_name || c.created_by || 'Unknown (legacy record)'}</span>
                         <span>${c.posting_date || c.created_at || ''}</span>
                         ${c.duration_seconds ? '<span>Duration: ' + c.duration_seconds + 's</span>' : ''}
                         ${c.outcome ? '<span>Outcome: ' + c.outcome + '</span>' : ''}
