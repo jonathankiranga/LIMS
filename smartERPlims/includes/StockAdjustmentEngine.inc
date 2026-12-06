@@ -18,7 +18,7 @@ function sa_query($sql) {
 function sa_balance($item, $store, $lock) {
     $suffix = $lock ? ' FOR UPDATE' : '';
     $sql = "SELECT COALESCE(SUM(COALESCE(fulqty,0)*COALESCE(PartPerUnit,1)+COALESCE(loosqty,0)),0) AS qty
-            FROM stockledger WHERE itemcode='".sa_escape($item)."' AND store='".sa_escape($store)."'";
+            FROM stockledger WHERE itemcode='".sa_escape($item)."' AND store='".sa_escape($store)."'".$suffix;
     $r = sa_query($sql);
     $row = DB_fetch_array($r);
     return (float)$row['qty'];
@@ -157,7 +157,13 @@ function sa_post_one($row, $dateDisplay) {
              '".sa_escape($debit)."','".sa_escape($credit)."','',".abs($glVariance).",0,'$currency',1,
              '".sa_escape('Stock adjustment '.$docNo.' - '.$stock['descrip'].' ('.$store.')')."')");
     }
-    sa_query("UPDATE stockmaster SET averagestock=$unitAverage WHERE itemcode='$itemSafe'");
+            $globalCostResult = sa_query("SELECT COALESCE(SUM((COALESCE(StockIn,0)-COALESCE(StockOut,0))*COALESCE(cost,0)),0) AS total_value,
+            COALESCE(SUM(COALESCE(StockIn,0)-COALESCE(StockOut,0)),0) AS total_qty
+            FROM stockregister WHERE itemcode='$itemSafe' AND (COALESCE(StockIn,0)-COALESCE(StockOut,0))>0");
+        $globalCostRow = DB_fetch_array($globalCostResult);
+        $globalAverageCost = ((float)$globalCostRow['total_qty'] > 0)
+            ? ((float)$globalCostRow['total_value'] / (float)$globalCostRow['total_qty']) : 0;
+        sa_query("UPDATE stockmaster SET averagestock=$globalAverageCost WHERE itemcode='$itemSafe'");
     sa_query("INSERT INTO stockadjustment_audit
         (document_no,journal_no,itemcode,store_code,adjustment_type,description,quantity_before,counted_quantity,
          quantity_delta,value_before,value_after,unit_cost,reason,created_by,created_at)
