@@ -482,7 +482,7 @@ echo '<style>
 echo '<section class="sa-panel"><h3>Manual adjustment</h3>';
 echo '<form method="post" action="'.sa_h($_SERVER['PHP_SELF']).'"><input type="hidden" name="FormID" value="'.sa_h($_SESSION['FormID']).'">';
 echo '<div class="sa-grid"><input type="hidden" name="refresh_balance" value="1">';
-$selectedItem = isset($_POST['itemcode']) ? trim($_POST['itemcode']) : '';
+$selectedItem = isset($_POST['itemcode']) ? trim($_POST['itemcode']) : (isset($_GET['StockID']) ? trim((string)$_GET['StockID']) : '');
 $selectedStore = isset($_POST['store']) ? trim($_POST['store']) : '';
 $selectedItemLabel = '';
 foreach ($items as $item) {
