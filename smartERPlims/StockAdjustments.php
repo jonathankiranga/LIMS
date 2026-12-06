@@ -379,7 +379,6 @@ if (isset($_POST['post_manual']) || isset($_POST['post_import']) || isset($_POST
             }
         }
     }
-}
 
 echo '<div class="container-fluid sa-page">';
 echo '<div class="sa-heading"><div><h2>Stock Adjustments</h2><p>Correct physical quantities by store, with valuation and posting controls.</p></div>';
