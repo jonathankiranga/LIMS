@@ -180,6 +180,7 @@ CREATE TABLE IF NOT EXISTS crm_communications (
     attachments JSON DEFAULT NULL,
     metadata JSON DEFAULT NULL,
     created_by VARCHAR(50) DEFAULT NULL,
+    posting_date DATE NOT NULL DEFAULT (CURRENT_DATE),
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_lead (lead_id),
     INDEX idx_opportunity (opportunity_id),
