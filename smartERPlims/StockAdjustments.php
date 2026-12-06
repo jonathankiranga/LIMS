@@ -399,11 +399,13 @@ echo '<div class="sa-heading"><div><h2>Stock Adjustments</h2><p>Correct physical
 echo '<a class="btn btn-default" href="'.sa_h($_SERVER['PHP_SELF']).'?download_template=1">Download CSV template</a></div>';
 if ($message !== '') echo '<div class="alert alert-'.($messageType==='success'?'success':($messageType==='error'?'danger':'info')).'">'.sa_h($message).'</div>';
 
-echo '<script>
+?>
+<script>
+var saStockItems = <?php echo json_encode($items, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 function saFilterStockCategories() {
     var category = document.getElementById('sa_category_filter').value;
     var list = document.getElementById('sa_stock_items');
-    var items = <?php echo json_encode($items, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+    var items = saStockItems;
     list.innerHTML = '';
     items.forEach(function(item) {
         if (category !== '' && String(item.category) !== category) return;
@@ -431,7 +433,9 @@ function saSelectStockItem(input) {
     document.getElementById("sa_itemcode").value = code;
     if (code) input.form.submit();
 }
-</script>';
+</script>
+<?php
+
 echo '<style>
 .sa-page{padding:12px 18px}.sa-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:12px 0 22px}.sa-heading h2{margin:0 0 5px;font-weight:600}.sa-heading p{margin:0;color:#687386}.sa-panel{background:#fff;border:1px solid #dfe4ea;border-radius:9px;padding:20px;margin-bottom:20px;box-shadow:0 2px 7px rgba(20,35,55,.04)}.sa-panel h3{font-size:17px;font-weight:600;margin:0 0 17px}.sa-grid{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:15px}.sa-field label{display:block;font-weight:600;margin-bottom:6px}.sa-field input,.sa-field select{width:100%;min-height:38px;border:1px solid #cbd3dd;border-radius:5px;padding:7px 9px}.sa-field-full{grid-column:1/-1}.sa-help{font-size:12px;color:#6b7280;margin-top:5px}.sa-preview{font-size:12px}.sa-status{font-weight:600}.sa-table-wrap{overflow-x:auto}.sa-table-wrap table{min-width:760px}.sa-actions{display:flex;gap:8px;align-items:center;margin-top:16px}.sa-kpis{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}.sa-kpi{background:#f5f7fa;border-radius:6px;padding:10px 14px}.sa-kpi strong{display:block;font-size:16px}@media(max-width:800px){.sa-grid{grid-template-columns:1fr}.sa-heading{align-items:flex-start;flex-direction:column}}
 </style>';
