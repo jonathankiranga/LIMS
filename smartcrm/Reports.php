@@ -43,11 +43,11 @@ unset($extraCrumb);
     <div class="report-table-wrap">
         <table class="report-table">
             <thead><tr>
-                <th>Date / Time</th><th>Type</th><th>Direction</th><th>Subject</th><th>Full Details</th>
+                <th>Posting Date</th><th>Type</th><th>Direction</th><th>Subject</th><th>Full Details</th>
                 <th>Lead / Company</th><th>Contact Person</th><th>Email</th><th>Phone</th><th>Industry</th>
                 <th>Opportunity</th><th>Expected Business Value (Log)</th><th>Opportunity Expected Value</th><th>Stage at Log</th><th>Current Stage</th>
                 <th>Contact ID</th><th>Linked Contact</th><th>Task ID</th><th>From Email</th><th>To Email</th><th>From Phone</th><th>To Phone</th>
-                <th>Duration</th><th>Outcome</th><th>Result</th><th>Next Action</th><th>Next Follow-up</th><th>Logged By</th><th>Attachments (JSON)</th><th>Metadata (JSON)</th><th>Log ID</th>
+                <th>Duration</th><th>Outcome</th><th>Result</th><th>Next Action</th><th>Next Follow-up</th><th>Logged By</th><th>Actions</th><th>Attachments (JSON)</th><th>Metadata (JSON)</th><th>Log ID</th>
             </tr></thead>
             <tbody id="reportRows"><tr><td colspan="31" class="report-muted">Loading…</td></tr></tbody>
         </table>
@@ -88,7 +88,7 @@ function loadCommunicationsReport() {
         }
         body.innerHTML = rows.map(function(row) {
             var values = [
-                row.created_at, row.communication_type, row.direction, row.subject, row.content,
+                row.posting_date, row.communication_type, row.direction, row.subject, row.content,
                 row.lead_company, row.lead_contact, row.lead_email, row.lead_phone, row.lead_industry,
                 row.opportunity_name, row.expected_business_value, row.opportunity_expected_value,
                 row.logged_pipeline_stage, row.current_opportunity_stage, row.contact_id, row.linked_contact_company,
@@ -97,7 +97,9 @@ function loadCommunicationsReport() {
                 row.outcome, row.result, row.next_action, row.next_followup, row.created_by,
                 row.attachments, row.metadata, row.id
             ];
-            return '<tr>' + values.map(function(value) { return '<td>' + reportEscape(value) + '</td>'; }).join('') + '</tr>';
+            var cells = values.map(function(value) { return '<td>' + reportEscape(value) + '</td>'; });
+            cells.splice(28, 0, '<td><a class="report-btn" style="display:inline-block;text-decoration:none;padding:6px 10px;" href="Communications.php?edit_id=' + encodeURIComponent(row.id) + '">Open Log</a></td>');
+            return '<tr>' + cells.join('') + '</tr>';
         }).join('');
     })
     .catch(function(error) {
