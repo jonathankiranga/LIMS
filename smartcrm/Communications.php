@@ -232,7 +232,7 @@ function loadCommunications() {
                 <div class="content">${c.content || ''}</div>
                 <div class="meta">
                     <span>By: ${c.created_by || 'System'}</span>
-                    <span>${c.created_at || ''}</span>
+                    <span>${c.posting_date || c.created_at || ''}</span>
                     ${c.duration_seconds ? '<span>Duration: ' + c.duration_seconds + 's</span>' : ''}
                     ${c.outcome ? '<span>Outcome: ' + c.outcome + '</span>' : ''}
                     ${c.expected_business_value !== null && c.expected_business_value !== '' ? '<span>Expected Business Value: ' + c.expected_business_value + '</span>' : ''}
@@ -293,7 +293,8 @@ function openCommunicationForEdit(id) {
 }
 
 function closeCommModal() {
-    document.getElementById('commModal').classList.remove('show');\n    document.querySelector('#commForm button[type="submit"]').textContent = 'Save';
+    document.getElementById('commModal').classList.remove('show');
+    document.querySelector('#commForm button[type="submit"]').textContent = 'Save';
 }
 
 document.getElementById('commForm').addEventListener('submit', function(e) {
@@ -334,6 +335,8 @@ function loadCommunicationPipelineStages() {
 document.addEventListener('DOMContentLoaded', function() {
     loadEntityList();
     loadCommunicationPipelineStages();
+    var editId = new URLSearchParams(window.location.search).get('edit_id');
+    if (editId) { openCommunicationForEdit(editId); }
 });
 </script>
 
