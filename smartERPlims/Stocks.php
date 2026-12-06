@@ -72,9 +72,9 @@ if(isset($_POST['submit'])){
             ,`subunits` = '%s'
             ,`partperunit` = %f
             ,`inactive` = '%s'
-            ,`container`='%s'
+            ,`container`='0'
             ,`sellingprice`= %f
-            ,production='%s'
+            ,production='0'
             ,requireserial='%s'
         WHERE `itemcode` = '%s' ",
                $_POST['isstock'] ?? 0 ,$_POST['isstock_1'] ?? 0,
