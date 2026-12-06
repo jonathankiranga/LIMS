@@ -385,6 +385,20 @@ echo '<div class="sa-heading"><div><h2>Stock Adjustments</h2><p>Correct physical
 echo '<a class="btn btn-default" href="'.sa_h($_SERVER['PHP_SELF']).'?download_template=1">Download CSV template</a></div>';
 if ($message !== '') echo '<div class="alert alert-'.($messageType==='success'?'success':($messageType==='error'?'danger':'info')).'">'.sa_h($message).'</div>';
 
+echo '<script>
+function saSelectStockItem(input) {
+    var list = document.getElementById("sa_stock_items");
+    var code = "";
+    for (var i = 0; i < list.options.length; i++) {
+        if (list.options[i].value === input.value) {
+            code = list.options[i].getAttribute("data-code") || "";
+            break;
+        }
+    }
+    document.getElementById("sa_itemcode").value = code;
+    if (code) input.form.submit();
+}
+</script>';
 echo '<style>
 .sa-page{padding:12px 18px}.sa-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:12px 0 22px}.sa-heading h2{margin:0 0 5px;font-weight:600}.sa-heading p{margin:0;color:#687386}.sa-panel{background:#fff;border:1px solid #dfe4ea;border-radius:9px;padding:20px;margin-bottom:20px;box-shadow:0 2px 7px rgba(20,35,55,.04)}.sa-panel h3{font-size:17px;font-weight:600;margin:0 0 17px}.sa-grid{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:15px}.sa-field label{display:block;font-weight:600;margin-bottom:6px}.sa-field input,.sa-field select{width:100%;min-height:38px;border:1px solid #cbd3dd;border-radius:5px;padding:7px 9px}.sa-field-full{grid-column:1/-1}.sa-help{font-size:12px;color:#6b7280;margin-top:5px}.sa-preview{font-size:12px}.sa-status{font-weight:600}.sa-table-wrap{overflow-x:auto}.sa-table-wrap table{min-width:760px}.sa-actions{display:flex;gap:8px;align-items:center;margin-top:16px}.sa-kpis{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}.sa-kpi{background:#f5f7fa;border-radius:6px;padding:10px 14px}.sa-kpi strong{display:block;font-size:16px}@media(max-width:800px){.sa-grid{grid-template-columns:1fr}.sa-heading{align-items:flex-start;flex-direction:column}}
 </style>';
@@ -394,9 +408,17 @@ echo '<form method="post" action="'.sa_h($_SERVER['PHP_SELF']).'"><input type="h
 echo '<div class="sa-grid"><input type="hidden" name="refresh_balance" value="1">';
 $selectedItem = isset($_POST['itemcode']) ? trim($_POST['itemcode']) : '';
 $selectedStore = isset($_POST['store']) ? trim($_POST['store']) : '';
-echo '<div class="sa-field"><label>Stock item</label><select name="itemcode" required onchange="this.form.submit()"><option value="">Select stock item</option>';
-foreach ($items as $item) echo '<option value="'.sa_h($item['itemcode']).'" '.($selectedItem===$item['itemcode']?'selected':'').'>'.sa_h($item['descrip']).' — '.sa_h($item['itemcode']).'</option>';
-echo '</select></div>';
+$selectedItemLabel = '';
+foreach ($items as $item) {
+    if ($selectedItem === $item['itemcode']) {
+        $selectedItemLabel = $item['descrip'].' — '.$item['itemcode'];
+        break;
+    }
+}
+echo '<div class="sa-field"><label>Search stock item</label><input type="text" id="sa_item_search" list="sa_stock_items" autocomplete="off" value="'.sa_h($selectedItemLabel).'" placeholder="Type stock description or code" onchange="saSelectStockItem(this)" required>';
+echo '<datalist id="sa_stock_items">';
+foreach ($items as $item) echo '<option value="'.sa_h($item['descrip'].' — '.$item['itemcode']).'" data-code="'.sa_h($item['itemcode']).'"></option>';
+echo '</datalist><input type="hidden" name="itemcode" id="sa_itemcode" value="'.sa_h($selectedItem).'"></div>';
 echo '<div class="sa-field"><label>Store</label><select name="store" required onchange="this.form.submit()"><option value="">Select store</option>';
 foreach ($stores as $store) echo '<option value="'.sa_h($store['code']).'" '.($selectedStore===$store['code']?'selected':'').'>'.sa_h($store['Storename']).' ('.sa_h($store['code']).')</option>';
 echo '</select></div>';
