@@ -194,18 +194,6 @@ CREATE TABLE IF NOT EXISTS crm_communications (
     FOREIGN KEY (pipeline_stage_id) REFERENCES crm_pipeline_stages(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Immutable audit history for one-time assignment of previously unassigned communication logs.
-CREATE TABLE IF NOT EXISTS crm_communication_log_assignments (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    communication_id INT NOT NULL,
-    assigned_user_id VARCHAR(50) NOT NULL,
-    assigned_by VARCHAR(50) NOT NULL,
-    assigned_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_communication_log_assignment (communication_id),
-    INDEX idx_assigned_user (assigned_user_id),
-    INDEX idx_assigned_by (assigned_by)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
 -- ============================================
 -- AUTOMATION RULES
 -- ============================================
