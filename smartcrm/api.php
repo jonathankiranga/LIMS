@@ -1880,7 +1880,7 @@ if ($action === 'updateCommunication') {
     }
     $updateScope = crm_scope_owner_clause('created_by');
     $SQL = "UPDATE crm_communications SET " . implode(', ', $updates)
-        . " WHERE id=" . $id . ($scopeClause !== '' ? " AND " . $scopeClause : "");
+        . " WHERE id=" . $id . ($updateScope !== '' ? " AND " . $updateScope : "");
     if (DB_query($SQL, $db, '', '', false, false) === false) {
         log_api_error('updateCommunication failed', array('id' => $id, 'errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
         echo json_encode(array('error' => 'Unable to update communication'));
