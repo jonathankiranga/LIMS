@@ -563,13 +563,28 @@ if ($action === 'assignCommunicationLog') {
         exit;
     }
 
+    $lockSQL = "SELECT id, created_by FROM crm_communications WHERE id=" . $communicationId . " FOR UPDATE";
+    $lockResult = DB_query($lockSQL, $db, '', '', false, false);
+    if ($lockResult === false || DB_num_rows($lockResult) === 0) {
+        $db->rollback();
+        http_response_code(404);
+        echo json_encode(array('error' => 'Communication log not found'));
+        exit;
+    }
+    $lockedLog = DB_fetch_array($lockResult);
+    if (isset($lockedLog['created_by']) && trim((string)$lockedLog['created_by']) !== '') {
+        $db->rollback();
+        http_response_code(409);
+        echo json_encode(array('error' => 'This log has already been assigned and is read-only'));
+        exit;
+    }
+
     $SQL = "UPDATE crm_communications SET created_by='" . $safeUserId . "'
             WHERE id=" . $communicationId . "
               AND (created_by IS NULL OR TRIM(created_by)='')";
-    if (DB_query($SQL, $db, '', '', false, false) === false || $db->affected_rows !== 1) {
+    if (DB_query($SQL, $db, '', '', false, false) === false) {
         $db->rollback();
-        http_response_code(409);
-        echo json_encode(array('error' => 'This log is already assigned or no longer exists. Refresh the list.'));
+        echo json_encode(array('error' => 'Unable to assign communication log'));
         exit;
     }
 
