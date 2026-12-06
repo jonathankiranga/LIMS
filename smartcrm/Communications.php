@@ -182,27 +182,69 @@ let currentEntityType = 'lead';
 
 function switchEntityType() {
     currentEntityType = document.getElementById('entityType').value;
+    var select = document.getElementById('entityId');
+    select.innerHTML = '<option value="">Loading...</option>';
+    select.disabled = true;
+    document.getElementById('commTimeline').innerHTML =
+        '<div style="text-align:center; padding:40px;">Select an entity to view communications</div>';
     loadEntityList();
 }
 
 function loadEntityList() {
-    const type = currentEntityType;
-    let action = type === 'lead' ? 'listLeads' : (type === 'opportunity' ? 'listOpportunities' : 'listContacts');
-    
-    fetch('api.php?action=' + action)
-    .then(r => r.json())
-    .then(res => {
-        const select = document.getElementById('entityId');
-        select.innerHTML = '<option value="">Select...</option>';
-        if (res.data) {
-            res.data.forEach(e => {
-                const opt = document.createElement('option');
-                opt.value = e.id;
-                const label = e.company_name || e.opportunity_name || e.name || 'Entity #' + e.id;
-                opt.textContent = e.owner ? label + ' (' + e.owner + ')' : label;
-                select.appendChild(opt);
-            });
+    const type = document.getElementById('entityType').value;
+    const actions = {
+        lead: 'listLeads',
+        opportunity: 'listOpportunities',
+        contact: 'listContacts'
+    };
+    const action = actions[type];
+    const select = document.getElementById('entityId');
+
+    if (!action) {
+        select.innerHTML = '<option value="">Unsupported entity type</option>';
+        select.disabled = true;
+        return;
+    }
+
+    select.disabled = true;
+    select.innerHTML = '<option value="">Loading...</option>';
+
+    fetch('api.php?action=' + encodeURIComponent(action), {cache: 'no-store'})
+    .then(function(response) {
+        if (!response.ok) throw new Error('Server returned HTTP ' + response.status);
+        return response.json();
+    })
+    .then(function(res) {
+        if (!res || !Array.isArray(res.data)) {
+            throw new Error((res && res.error) ? res.error : 'The server returned an invalid entity list');
         }
+
+        select.innerHTML = '';
+        var placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = res.data.length ? 'Select...' : 'No records available';
+        select.appendChild(placeholder);
+
+        res.data.forEach(function(entity) {
+            if (!entity || entity.id === undefined || entity.id === null) return;
+            var option = document.createElement('option');
+            option.value = entity.id;
+            var label = entity.company_name || entity.opportunity_name || entity.name ||
+                ('Entity #' + entity.id);
+            var owner = entity.owner || entity.assigned_to || '';
+            option.textContent = owner ? label + ' (' + owner + ')' : label;
+            select.appendChild(option);
+        });
+
+        select.disabled = false;
+    })
+    .catch(function(error) {
+        select.innerHTML = '<option value="">Unable to load records</option>';
+        select.disabled = true;
+        document.getElementById('commTimeline').innerHTML =
+            '<div style="text-align:center; padding:40px; color:#b42318;">' +
+            'Unable to load ' + type + ': ' + error.message + '</div>';
+        if (typeof toastError === 'function') toastError('Unable to load ' + type + ': ' + error.message);
     });
 }
 
@@ -210,40 +252,55 @@ function loadCommunications() {
     const entityType = document.getElementById('entityType').value;
     const entityId = document.getElementById('entityId').value;
     const timeline = document.getElementById('commTimeline');
-    
+
     if (!entityId) {
-        timeline.innerHTML = '<div style="text-align:center; padding: 40px;">Select an entity to view communications</div>';
+        timeline.innerHTML = '<div style="text-align:center; padding:40px;">Select an entity to view communications</div>';
         return;
     }
-    
-    const params = entityType + '_id=' + entityId;
-    fetch('api.php?action=listCommunications&' + params)
-    .then(r => r.json())
-    .then(res => {
-        if (!res.data || res.data.length === 0) {
-            timeline.innerHTML = '<div style="text-align:center; padding: 40px;">No communications found</div>';
+
+    const params = new URLSearchParams();
+    params.set(entityType + '_id', entityId);
+    timeline.innerHTML = '<div style="text-align:center; padding:40px;">Loading communications...</div>';
+
+    fetch('api.php?action=listCommunications&' + params.toString(), {cache: 'no-store'})
+    .then(function(response) {
+        if (!response.ok) throw new Error('Server returned HTTP ' + response.status);
+        return response.json();
+    })
+    .then(function(res) {
+        if (!res || res.error) throw new Error((res && res.error) || 'Unable to load communications');
+        if (!Array.isArray(res.data) || res.data.length === 0) {
+            timeline.innerHTML = '<div style="text-align:center; padding:40px;">No communications found</div>';
             return;
         }
-        timeline.innerHTML = res.data.map(c => `
-            <div class="comm-item type-${c.communication_type}">
-                <span class="type-badge ${c.communication_type}">${c.communication_type}</span>
-                <span class="direction-badge ${c.direction}">${c.direction}</span>
-                <div class="subject">${c.subject || 'No subject'}</div>
-                <div class="content">${c.content || ''}</div>
-                <div class="meta">
-                    <span>By: ${c.created_by || 'System'}</span>
-                    <span>${c.posting_date || c.created_at || ''}</span>
-                    ${c.duration_seconds ? '<span>Duration: ' + c.duration_seconds + 's</span>' : ''}
-                    ${c.outcome ? '<span>Outcome: ' + c.outcome + '</span>' : ''}
-                    ${c.expected_business_value !== null && c.expected_business_value !== '' ? '<span>Expected Business Value: ' + c.expected_business_value + '</span>' : ''}
-                    ${c.pipeline_stage_name ? '<span>Pipeline Stage: ' + c.pipeline_stage_name + '</span>' : ''}
+        timeline.innerHTML = res.data.map(function(c) {
+            return `
+                <div class="comm-item type-${c.communication_type}">
+                    <span class="type-badge ${c.communication_type}">${c.communication_type}</span>
+                    <span class="direction-badge ${c.direction}">${c.direction}</span>
+                    <div class="subject">${c.subject || 'No subject'}</div>
+                    <div class="content">${c.content || ''}</div>
+                    <div class="meta">
+                        <span>By: ${c.created_by || 'System'}</span>
+                        <span>${c.posting_date || c.created_at || ''}</span>
+                        ${c.duration_seconds ? '<span>Duration: ' + c.duration_seconds + 's</span>' : ''}
+                        ${c.outcome ? '<span>Outcome: ' + c.outcome + '</span>' : ''}
+                        ${c.expected_business_value !== null && c.expected_business_value !== '' ? '<span>Expected Business Value: ' + c.expected_business_value + '</span>' : ''}
+                        ${c.pipeline_stage_name ? '<span>Pipeline Stage: ' + c.pipeline_stage_name + '</span>' : ''}
+                    </div>
                 </div>
-            </div>
-        `).join('');
+            `;
+        }).join('');
+    })
+    .catch(function(error) {
+        timeline.innerHTML = '<div style="text-align:center; padding:40px; color:#b42318;">' +
+            'Unable to load communications: ' + error.message + '</div>';
     });
 }
 
-let communicationEditMode = false;\n\nfunction openCommModal(type) {
+let communicationEditMode = false;
+
+function openCommModal(type) {
     const entityType = document.getElementById('entityType').value;
     const entityId = document.getElementById('entityId').value;
     
