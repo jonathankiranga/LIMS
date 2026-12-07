@@ -83,6 +83,64 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
     .pipeline-column { padding: 8px; }
     .opp-card { padding: 8px; }
 }
+
+/* Compact opportunity Kanban: reduce board and card dimensions by approximately 20%. */
+.pipeline-board {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr));
+    gap: 10px;
+    padding-bottom: 10px;
+}
+.pipeline-column {
+    padding: 8px;
+    border-radius: 6px;
+}
+.pipeline-column h3 {
+    margin-bottom: 6px;
+    font-size: 10.5px;
+    gap: 5px;
+}
+.pipeline-column .count {
+    padding: 2px 6px;
+    font-size: 9px;
+}
+.pipeline-column .value {
+    font-size: 9px;
+    margin-bottom: 6px;
+}
+.pipeline-cards {
+    min-height: 88px;
+}
+.opp-card {
+    padding: 7px;
+    border-radius: 5px;
+    margin-bottom: 6px;
+}
+.opp-card .name {
+    font-size: 10px;
+    margin-bottom: 3px;
+}
+.opp-card .company {
+    font-size: 8px;
+}
+.opp-card .value {
+    font-size: 10.5px;
+    margin-top: 4px;
+}
+.opp-card .date {
+    font-size: 8px;
+}
+.opp-card .probability {
+    font-size: 8px;
+    padding: 2px 4px;
+}
+@media (max-width: 700px) {
+    .pipeline-board {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+        gap: 6px;
+    }
+    .pipeline-column { padding: 6px; }
+    .opp-card { padding: 6px; }
+}
 .funnel-summary { display: flex; justify-content: space-between; padding: 10px 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; color: white; margin-bottom: 20px; }
 .funnel-summary .item { text-align: center; }
 .funnel-summary .item .label { font-size: 12px; opacity: 0.9; }
