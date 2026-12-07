@@ -106,7 +106,7 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
         <h2><?php echo _('Opportunity Pipeline'); ?></h2>
         <div class="crm-filters">
             <select id="scopeFilter" onchange="onScopeChange()">
-                <?php echo crm_scope_options('My Opportunities', 'All Opportunities'); ?>
+                <?php echo crm_scope_options('My Opportunities', 'All Opportunities', 'Unassigned Opportunities'); ?>
             </select>
         </div>
         <button class="btn-success" onclick="openOppModal()">+ New Opportunity</button>
