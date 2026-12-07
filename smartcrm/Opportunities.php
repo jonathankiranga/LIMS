@@ -28,19 +28,61 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
 .stat-card { background: white; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); min-width: 150px; }
 .stat-card h4 { margin: 0 0 5px 0; color: #6c757d; font-size: 12px; text-transform: uppercase; }
 .stat-card .value { font-size: 24px; font-weight: bold; color: #2c3e50; }
-.pipeline-board { display: flex; gap: 15px; overflow-x: auto; padding-bottom: 20px; }
-.pipeline-column { min-width: 280px; background: #f8f9fa; border-radius: 8px; padding: 15px; flex-shrink: 0; }
-.pipeline-column h3 { margin: 0 0 10px 0; font-size: 14px; color: #2c3e50; display: flex; justify-content: space-between; align-items: center; }
-.pipeline-column .count { background: #e9ecef; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
-.pipeline-column .value { font-size: 12px; color: #27ae60; font-weight: 600; }
-.pipeline-cards { min-height: 200px; }
-.opp-card { background: white; padding: 12px; border-radius: 6px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); cursor: pointer; transition: transform 0.2s; }
+.pipeline-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    padding-bottom: 12px;
+    overflow-x: hidden;
+    align-items: start;
+}
+.pipeline-column {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 10px;
+}
+.pipeline-column h3 {
+    margin: 0 0 7px 0;
+    font-size: 13px;
+    line-height: 1.25;
+    color: #2c3e50;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    overflow-wrap: anywhere;
+}
+.pipeline-column .count { background: #e9ecef; padding: 2px 7px; border-radius: 10px; font-size: 11px; flex: 0 0 auto; }
+.pipeline-column .value { font-size: 11px; color: #27ae60; font-weight: 600; margin-bottom: 7px; overflow-wrap: anywhere; }
+.pipeline-cards { min-height: 110px; min-width: 0; }
+.opp-card {
+    box-sizing: border-box;
+    min-width: 0;
+    background: white;
+    padding: 9px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    cursor: pointer;
+    transition: transform 0.2s;
+}
 .opp-card:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
-.opp-card .name { font-weight: 600; color: #2c3e50; margin-bottom: 5px; }
-.opp-card .company { font-size: 12px; color: #6c757d; }
-.opp-card .value { font-size: 16px; font-weight: bold; color: #27ae60; margin-top: 8px; }
-.opp-card .date { font-size: 11px; color: #adb5bd; }
-.opp-card .probability { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #e9ecef; }
+.opp-card .name { font-size: 12px; line-height: 1.35; font-weight: 600; color: #2c3e50; margin-bottom: 4px; overflow-wrap: anywhere; }
+.opp-card .company { font-size: 10px; line-height: 1.3; color: #6c757d; overflow-wrap: anywhere; }
+.opp-card .value { font-size: 13px; line-height: 1.3; font-weight: bold; color: #27ae60; margin-top: 5px; overflow-wrap: anywhere; }
+.opp-card .date { font-size: 10px; color: #adb5bd; text-align: right; overflow-wrap: anywhere; }
+.opp-card .probability { font-size: 10px; padding: 2px 5px; border-radius: 4px; background: #e9ecef; flex: 0 0 auto; }
+@media (max-width: 700px) {
+    .crm-container { padding: 12px; }
+    .pipeline-board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 8px; }
+    .pipeline-column { padding: 8px; }
+    .opp-card { padding: 8px; }
+}
 .funnel-summary { display: flex; justify-content: space-between; padding: 10px 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; color: white; margin-bottom: 20px; }
 .funnel-summary .item { text-align: center; }
 .funnel-summary .item .label { font-size: 12px; opacity: 0.9; }
