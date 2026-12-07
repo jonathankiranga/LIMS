@@ -1472,8 +1472,8 @@ if ($action === 'listOpportunities') {
         $whereParts[] = "o.assigned_to='" . DB_escape_string($assignedTo) . "'";
     }
     $ownerClause = $mineOnly
-        ? crm_owner_clause(crm_user_id(), 'o.assigned_to', false)
-        : crm_scope_owner_clause('o.assigned_to');
+        ? crm_owner_clause(crm_user_id(), 'o.created_by', false)
+        : crm_scope_owner_clause('o.created_by');
     if ($ownerClause !== '') {
         $whereParts[] = $ownerClause;
     }
@@ -1527,7 +1527,7 @@ if ($action === 'getOpportunity') {
     $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability 
             FROM crm_opportunities o 
             LEFT JOIN crm_pipeline_stages s ON o.pipeline_stage_id = s.id "
-        . crm_scope_where(array('o.id=' . $id, crm_scope_owner_clause('o.assigned_to')))
+        . crm_scope_where(array('o.id=' . $id, crm_scope_owner_clause('o.created_by')))
         . ' LIMIT 1';
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false || DB_num_rows($Result) === 0) {
@@ -1675,7 +1675,7 @@ if ($action === 'listPipelineStages') {
 }
 
 if ($action === 'getPipelineStats') {
-    $ownerClause = crm_scope_owner_clause('o.assigned_to');
+    $ownerClause = crm_scope_owner_clause('o.created_by');
     $joinCondition = 's.id = o.pipeline_stage_id';
     if ($ownerClause !== '') {
         $joinCondition .= ' AND ' . $ownerClause;
@@ -1696,7 +1696,7 @@ if ($action === 'getPipelineStats') {
 
     // Closed-won value is based on the recorded closed_value. Fall back to
     // expected_value for older Won opportunities whose closed_value is NULL.
-    $wonWhere = crm_scope_where(array("LOWER(s.stage_name) LIKE '%won%'", crm_scope_owner_clause('o.assigned_to')));
+    $wonWhere = crm_scope_where(array("LOWER(s.stage_name) LIKE '%won%'", crm_scope_owner_clause('o.created_by')));
     $wonSQL = "SELECT COALESCE(SUM(COALESCE(o.closed_value, o.expected_value, 0)), 0) AS won_business_value
                FROM crm_opportunities o
                INNER JOIN crm_pipeline_stages s ON s.id = o.pipeline_stage_id
@@ -2001,7 +2001,7 @@ if ($action === 'saveCommunication') {
         echo json_encode(array('error'=>'Unable to start transaction; communication was not saved')); exit;
     }
     if ($opportunityId > 0) {
-        $scopeClause = crm_scope_owner_clause('o.assigned_to');
+        $scopeClause = crm_scope_owner_clause('o.created_by');
         $checkSQL = "SELECT o.id,o.pipeline_stage_id FROM crm_opportunities o WHERE o.id=".$opportunityId
             . ($scopeClause !== '' ? " AND ".$scopeClause : "") . " FOR UPDATE";
         $check = DB_query($checkSQL,$db,'','',false,false);
@@ -2435,7 +2435,7 @@ if ($action === 'getWeeklyReport') {
     $safeEnd = DB_escape_string($weekEnd);
     $taskOwnerClause = crm_scope_owner_clause('TaskOwner');
     $leadOwnerClause = crm_scope_owner_clause('assigned_to');
-    $oppOwnerClause = crm_scope_owner_clause('o.assigned_to');
+    $oppOwnerClause = crm_scope_owner_clause('o.created_by');
     
     $tasksResult = DB_query("SELECT pkey, Taskname, Status, TaskOwner, datedue, taskdetails 
                             FROM tasks WHERE datecreated BETWEEN '$safeStart' AND '$safeEnd 23:59:59'"

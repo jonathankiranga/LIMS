@@ -33,7 +33,7 @@ unset($extraCrumb);
         <button class="report-btn excel" type="button" onclick="exportCommunicationsExcel()">Export to Excel (.xlsx)</button>
     </div>
     <div class="report-filters">
-        <div><label for="reportScope">Communications</label><select id="reportScope" onchange="changeReportScope(this.value)" style="padding:9px;border:1px solid #ccd3da;border-radius:4px;"><?php echo crm_scope_options('My Communications', 'All Communications'); ?></select></div>
+        <div><label for="reportScope">Communications</label><select id="reportScope" onchange="changeReportScope(this.value)" style="padding:9px;border:1px solid #ccd3da;border-radius:4px;"><?php echo crm_scope_options('My Communications', 'All Communications', 'Unassigned Communications'); ?></select></div>
         <div><label for="fromDate">From date</label><input type="date" id="fromDate"></div>
         <div><label for="toDate">To date</label><input type="date" id="toDate"></div>
         <button class="report-btn" type="button" onclick="loadCommunicationsReport()">Run Report</button>

@@ -1,27 +1,15 @@
 <?php
 
-/* Shared "My records" scope for the Smarternow CRM modules.
+/* Shared ownership scope for CRM records.
  *
- * The dashboard, leads, opportunities and communications screens are each
- * loaded into their own iframe, so the scope is kept in a cookie rather than
- * a query string: a single choice then applies across every screen without
- * having to be re-selected on each one.
+ * Scope values:
+ *   my          -> created/owned by the logged-in user
+ *   unassigned  -> NULL or empty owner
+ *   all         -> no ownership restriction
  *
- * Recognised values are the task scope vocabulary used by the kanban
- * (see api.php listTasks) plus the plain ownership toggle:
- *
- *   my, mine, me, my-stalled, my-due  -> scope to the logged in user
- *   all, stalled, due                 -> no ownership restriction
- *   anything else / unset             -> scope to the logged in user
- *
- * Unrecognised values fall back to "my" rather than "all" so that a malformed
- * request hides records instead of exposing them.
- *
- * Records with a NULL or empty owner stay visible to everybody, so unclaimed
- * leads and opportunities and contacts created before ownership was recorded
- * do not silently disappear.
+ * Legacy task scopes (stalled/due and my-stalled/my-due) retain their
+ * previous ownership interpretation.
  */
-
 if (!defined('CRM_SCOPE_COOKIE')) {
     define('CRM_SCOPE_COOKIE', 'crm_scope');
 }
@@ -63,6 +51,9 @@ function crm_scope()
     if (crm_scope_is_mine($scopeRaw)) {
         return 'my';
     }
+    if (in_array($scopeRaw, array('unassigned', 'unassigned-records', 'unclaimed'), true)) {
+        return 'unassigned';
+    }
 
     return in_array($scopeRaw, array('all', 'stalled', 'due'), true) ? 'all' : 'my';
 }
@@ -91,17 +82,36 @@ function crm_owner_clause($user, $column, $includeUnassigned = true)
     return $clause;
 }
 
-/* Condition matching records owned by the current user, or unowned.
- * Returns '' when ownership should not restrict the query. */
+/* Builds the ownership predicate for the selected scope.
+ * My is strict: unassigned records are not included.
+ * Unassigned matches NULL and empty-string owners.
+ * All returns no predicate.
+ */
 function crm_scope_owner_clause($column)
 {
-    return crm_owner_clause(crm_scope_user(), $column, true);
+    if ($column === '') {
+        return '';
+    }
+
+    $scope = crm_scope();
+    if ($scope === 'all') {
+        return '';
+    }
+    if ($scope === 'unassigned') {
+        return '(' . $column . ' IS NULL OR ' . $column . " = '')";
+    }
+
+    $user = crm_user_id();
+    if ($user === '') {
+        return '1=0';
+    }
+    return crm_owner_clause($user, $column, false);
 }
 
-/* Condition matching records owned by the current user only. */
+/* Compatibility helper for callers that explicitly need strict ownership. */
 function crm_scope_owner_strict_clause($column)
 {
-    return crm_owner_clause(crm_scope_user(), $column, false);
+    return crm_scope_owner_clause($column);
 }
 
 /* Assembles a WHERE clause from condition fragments, or '' when there are none. */
@@ -116,11 +126,13 @@ function crm_scope_where(array $conditions)
     return empty($kept) ? '' : ' WHERE ' . implode(' AND ', $kept);
 }
 
-/* <option> markup for a My/All toggle, with the active scope preselected. */
-function crm_scope_options($mineLabel, $allLabel)
+/* Option markup shared by the CRM ownership filters. */
+function crm_scope_options($mineLabel, $allLabel, $unassignedLabel = 'Unassigned')
 {
     $current = crm_scope();
-    $html  = '<option value="my"' . ($current === 'my' ? ' selected' : '') . '>'
+    $html  = '<option value="unassigned"' . ($current === 'unassigned' ? ' selected' : '') . '>'
+        . htmlspecialchars($unassignedLabel, ENT_QUOTES) . '</option>';
+    $html .= '<option value="my"' . ($current === 'my' ? ' selected' : '') . '>'
         . htmlspecialchars($mineLabel, ENT_QUOTES) . '</option>';
     $html .= '<option value="all"' . ($current === 'all' ? ' selected' : '') . '>'
         . htmlspecialchars($allLabel, ENT_QUOTES) . '</option>';
