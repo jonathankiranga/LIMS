@@ -30,7 +30,7 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
 .stat-card .value { font-size: 24px; font-weight: bold; color: #2c3e50; }
 .pipeline-board {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr));
     gap: 12px;
     width: 100%;
     min-width: 0;
@@ -79,7 +79,7 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
 .opp-card .probability { font-size: 10px; padding: 2px 5px; border-radius: 4px; background: #e9ecef; flex: 0 0 auto; }
 @media (max-width: 700px) {
     .crm-container { padding: 12px; }
-    .pipeline-board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 8px; }
+    .pipeline-board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); gap: 8px; }
     .pipeline-column { padding: 8px; }
     .opp-card { padding: 8px; }
 }
