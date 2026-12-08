@@ -162,18 +162,6 @@ foreach($departments as $dept) {
     echo '<option value="' . $dept['code'] . '"' . $selected . '>' . $dept['name'] . '</option>';
 }
 echo '</select></div>';
-echo '<div class="form-group mr-2">';
-echo '<label class="mr-2">Employee:</label>';
-echo '<select name="filter_employee" class="form-control" style="min-width:260px;">';
-echo '<option value="">All Employees</option>';
-$employee_options = DB_query("SELECT pf_no, TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) AS emp_name FROM prlemployeemaster WHERE (dateterminated IS NULL OR dateterminated > CURDATE()) AND COALESCE(Inactive, 0) = 0 ORDER BY fname, mname, lname", $db);
-while($employee_option = DB_fetch_array($employee_options)) {
-    $option_value = $employee_option['pf_no'];
-    $option_label = trim($employee_option['emp_name']) . ' (' . $option_value . ')';
-    $selected = ($option_value == $_POST['filter_employee']) ? ' selected' : '';
-    echo '<option value="' . htmlspecialchars($option_value, ENT_QUOTES, 'UTF-8') . '"' . $selected . '>' . htmlspecialchars($option_label, ENT_QUOTES, 'UTF-8') . '</option>';
-}
-echo '</select></div>';
 echo '<button type="submit" class="btn btn-primary">' . _('Filter') . '</button>';
 echo '</form>';
 
@@ -182,11 +170,6 @@ $dept_filter = '';
 if(!empty($_POST['filter_dept'])) {
     $dept_filter = " AND e.department = " . (int)$_POST['filter_dept'];
 }
-$employee_filter = '';
-if(!empty($_POST['filter_employee'])) {
-    $employee_filter = " AND e.pf_no = '" . DB_escape_string($_POST['filter_employee']) . "'";
-}
-
 echo '<div class="table-responsive mt-3">';
 echo '<table class="table table-bordered table-striped table-hover datatable">';
 echo '<thead class="thead-dark"><tr>';
@@ -209,7 +192,6 @@ $sql = "SELECT DISTINCT e.pf_no,
         WHERE (e.dateterminated IS NULL OR e.dateterminated > CURDATE())
         AND COALESCE(e.Inactive, 0) = 0
         $dept_filter
-        $employee_filter
         ORDER BY d.name, emp_name";
 $emp_result = DB_query($sql, $db);
 $employee_count = DB_num_rows($emp_result);
@@ -307,6 +289,27 @@ echo '</div>';
 
 echo '<div role="tabpanel" class="tab-pane" id="reports">';
 echo '<div class="mt-3">';
+echo '<form method="post" class="form-inline mb-3">';
+echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />';
+echo '<input type="hidden" name="leave_year" value="' . (int)$_POST['leave_year'] . '" />';
+echo '<label class="mr-2">Employee:</label>';
+echo '<select name="summary_employee" class="form-control mr-2" style="min-width:260px;">';
+echo '<option value="">All Employees (Organisation-wide)</option>';
+$summary_employee_options = DB_query("SELECT pf_no, TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) AS emp_name FROM prlemployeemaster ORDER BY fname, mname, lname", $db);
+while($summary_employee_option = DB_fetch_array($summary_employee_options)) {
+    $summary_pfno = $summary_employee_option['pf_no'];
+    $summary_label = trim($summary_employee_option['emp_name']) . ' (' . $summary_pfno . ')';
+    $summary_selected = (isset($_POST['summary_employee']) && $_POST['summary_employee'] == $summary_pfno) ? ' selected' : '';
+    echo '<option value="' . htmlspecialchars($summary_pfno, ENT_QUOTES, 'UTF-8') . '"' . $summary_selected . '>' . htmlspecialchars($summary_label, ENT_QUOTES, 'UTF-8') . '</option>';
+}
+echo '</select>';
+echo '<button type="submit" class="btn btn-primary">' . _('View Summary') . '</button>';
+echo '</form>';
+
+$summary_employee_filter = '';
+if(isset($_POST['summary_employee']) && $_POST['summary_employee'] !== '') {
+    $summary_employee_filter = " AND lb.pfno = '" . DB_escape_string($_POST['summary_employee']) . "'";
+}
 
 $summary_sql = "SELECT 
     lt.leavetype_name,
@@ -321,6 +324,7 @@ $summary_sql = "SELECT
     FROM prlleavebalances lb
     INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
     WHERE lb.year = $year AND lt.active = 1
+    $summary_employee_filter
     GROUP BY lb.leavetype_id, lt.leavetype_name, lt.entitlement_unit, lt.pay_percentage
     ORDER BY lt.sort_order";
 
