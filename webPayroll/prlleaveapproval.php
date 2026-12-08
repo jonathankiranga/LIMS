@@ -8,11 +8,14 @@ include('ExtFunc/Payrollfunctions.php');
 $PageSecurity = 1;
 
 if(isset($_POST['approve_leave'])) {
-    $ref = $_POST['application_ref'];
-    $status = $_POST['new_status'];
-    $comments = $_POST['approval_comments'];
-    $pfno = $_SESSION['pfno'] ?? $_SESSION['UserID'];
-    
+    $ref = addslashes($_POST['application_ref']);
+    $status = strtoupper($_POST['new_status']);
+    $comments = addslashes($_POST['approval_comments']);
+    $pfno = addslashes($_SESSION['pfno'] ?? $_SESSION['UserID']);
+
+    if(!in_array($status, array('APPROVED', 'REJECTED'))) {
+        prnMsg(_('Invalid leave approval action'), 'error');
+    } else {
     $sql = sprintf("UPDATE prlleaveapprovaltrans 
                     SET approval_status = '%s', 
                         approval_date = NOW(), 
@@ -63,6 +66,7 @@ if(isset($_POST['approve_leave'])) {
     }
     
     prnMsg(_('Leave application updated successfully'), 'success');
+    }
 }
 
 function sendApprovalNotification($ref, $status, $db, $comments = '') {
