@@ -12,14 +12,15 @@ if(isset($_POST['process_carryover'])) {
     $from_year = (int)$_POST['carryover_year'];
     $to_year = $from_year + 1;
 
-    $employees_sql = "SELECT lb.pfno, lb.leavetype_id, lb.available_days,
+    $employees_sql = "SELECT lb.pfno, lb.leavetype_id,
+                             GREATEST(0, lb.entitled_days - GREATEST(0, lb.used_days + lb.pending_days + lb.encashed_days - lb.carried_over_days)) AS current_year_available,
                              lt.max_carryover_days, lt.allow_carryover, lt.default_quantity,
                              lt.pro_rata_applicable, lt.entitlement_unit, e.dateemployed
                       FROM prlleavebalances lb
                       INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
                       INNER JOIN prlemployeemaster e ON lb.pfno = e.pf_no
                       WHERE lb.year = $from_year
-                        AND lb.available_days > 0
+                        AND GREATEST(0, lb.entitled_days - GREATEST(0, lb.used_days + lb.pending_days + lb.encashed_days - lb.carried_over_days)) > 0
                         AND lt.allow_carryover = 1
                         AND lt.active = 1
                         AND NOT EXISTS (
@@ -34,7 +35,7 @@ if(isset($_POST['process_carryover'])) {
     $processed = 0;
     while($row = DB_fetch_array($result)) {
         $max_allowed = (float)$row['max_carryover_days'];
-        $carryover_quantity = $max_allowed > 0 ? min((float)$row['available_days'], $max_allowed) : (float)$row['available_days'];
+        $carryover_quantity = $max_allowed > 0 ? min((float)$row['current_year_available'], $max_allowed) : (float)$row['current_year_available'];
 
         if($carryover_quantity > 0) {
             $check_sql = "SELECT balance_id FROM prlleavebalances
