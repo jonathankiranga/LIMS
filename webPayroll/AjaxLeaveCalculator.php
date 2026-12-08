@@ -139,15 +139,15 @@ function checkMedicalCertRequired($db, $leavetype_id, $days) {
     $requires_cert = false;
     $message = '';
     
-    if($lt['requires_medical_certificate'] && $days > 3) {
+    if($lt['requires_medical_certificate']) {
         $requires_cert = true;
-        $message = $lt['leavetype_name'] . ' exceeding 3 days requires a medical certificate as per Kenyan Employment Act.';
+        $message = $lt['leavetype_name'] . ' requires supporting medical documentation under the configured leave policy.';
     }
     
     if($lt['leavetype_code'] == 'SICK_FULL' || $lt['leavetype_code'] == 'SICK_HALF') {
-        if($days > 3) {
+        if($lt['requires_medical_certificate']) {
             $requires_cert = true;
-            $message = 'Sick leave exceeding 3 days requires a medical certificate as per Kenyan Employment Act Section 30.';
+            $message = 'Sick leave requires supporting medical documentation under the configured leave policy.';
         }
     }
     
