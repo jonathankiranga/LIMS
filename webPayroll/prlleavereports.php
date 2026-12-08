@@ -96,10 +96,10 @@ function printLeaveSummaryReport($pdf, $year, $db) {
 }
 
 function printLeaveLiabilityReport($pdf, $year, $db) {
-    global $Left_Margin, $Right_Margin, $Top_Margin, $Bottom_Margin, $PageWidth, $YPos;
-    
+    global $Left_Margin, $Right_Margin, $Top_Margin, $Bottom_Margin, $Page_Height, $YPos;
+
     $pdf->addInfo('Title', _('Leave Liability Report'));
-    
+
     $sql = "SELECT e.pf_no, CONCAT(e.fname, ' ', e.mname, ' ', e.lname) as emp_name,
             e.basicpay, d.name as dept_name,
             SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS' THEN GREATEST(0, lb.available_days) ELSE 0 END) as total_available,
@@ -114,46 +114,67 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
             HAVING total_available > 0
             ORDER BY d.name, emp_name";
     $result = DB_query($sql, $db);
-    
-    $YPos -= 20;
-    $pdf->addTextWrap($Left_Margin, $YPos, $PageWidth, 12, 'LEAVE LIABILITY REPORT - ' . $year, 'center');
+
+    $headers = array('PF No', 'Employee', 'Department', 'Working Days', 'Daily Rate', 'Liability (KES)');
+    $headerPositions = array(0, 50, 150, 210, 250, 300);
+
+    /*
+     * PDFStarter disables TCPDF automatic page breaks. This report therefore
+     * manages page breaks itself. PDF coordinates start at the bottom-left,
+     * so the first printable Y position is Page_Height - Top_Margin.
+     */
+    $YPos = $Page_Height - $Top_Margin - 20;
+
+    $pdf->addTextWrap($Left_Margin, $YPos, $Page_Height, 12, 'LEAVE LIABILITY REPORT - ' . $year, 'center');
     $YPos -= 15;
-    $pdf->addTextWrap($Left_Margin, $YPos, $PageWidth, 10, 'As of: ' . date('d/m/Y'), 'center');
+    $pdf->addTextWrap($Left_Margin, $YPos, $Page_Height, 10, 'As of: ' . date('d/m/Y'), 'center');
     $YPos -= 25;
-    
-    $headers = ['PF No', 'Employee', 'Department', 'Working Days', 'Daily Rate', 'Liability (KES)'];
-    $pdf->setFillColor(0, 123, 255);
-    $pdf->setTextColor(255, 255, 255);
+
+    $pdf->setTextColor(0, 0, 0);
     $pdf->SetFont('Helvetica', 'B', 8);
-    
-    $headerPositions = [0, 50, 150, 210, 250, 300];
     foreach($headers as $i => $header) {
         $pdf->addText($Left_Margin + $headerPositions[$i], $YPos, 8, $header);
     }
     $YPos -= 12;
-    
+
     $pdf->setTextColor(0, 0, 0);
     $pdf->SetFont('Helvetica', '', 8);
     $total_liability = 0;
-    
+
     while($row = DB_fetch_array($result)) {
-        if($YPos < $Bottom_Margin + 20) {
+        if($YPos < $Bottom_Margin + 30) {
             $pdf->newPage();
-            $YPos = $Top_Margin;
+            $YPos = $Page_Height - $Top_Margin - 20;
+
+            $pdf->addTextWrap($Left_Margin, $YPos, $Page_Height, 12, 'LEAVE LIABILITY REPORT - ' . $year . ' (CONTINUED)', 'center');
+            $YPos -= 25;
+
+            $pdf->SetFont('Helvetica', 'B', 8);
+            foreach($headers as $i => $header) {
+                $pdf->addText($Left_Margin + $headerPositions[$i], $YPos, 8, $header);
+            }
+            $YPos -= 12;
+            $pdf->SetFont('Helvetica', '', 8);
         }
-        
+
         $pdf->addText($Left_Margin, $YPos, 8, $row['pf_no']);
         $pdf->addText($Left_Margin + 50, $YPos, 8, substr($row['emp_name'], 0, 20));
         $pdf->addText($Left_Margin + 150, $YPos, 8, substr($row['dept_name'] ?: '-', 0, 15));
         $pdf->addText($Left_Margin + 210, $YPos, 8, number_format($row['total_available'], 1));
         $pdf->addText($Left_Margin + 250, $YPos, 8, number_format($row['basicpay'] / 30, 2));
         $pdf->addText($Left_Margin + 300, $YPos, 8, number_format($row['liability_value'], 2));
-        
-        $total_liability += $row['liability_value'];
+
+        $total_liability += (float)$row['liability_value'];
         $YPos -= 10;
     }
-    
-    $YPos -= 10;
+
+    if($YPos < $Bottom_Margin + 30) {
+        $pdf->newPage();
+        $YPos = $Page_Height - $Top_Margin - 20;
+    } else {
+        $YPos -= 10;
+    }
+
     $pdf->SetFont('Helvetica', 'B', 10);
     $pdf->addText($Left_Margin + 200, $YPos, 10, 'TOTAL LIABILITY:');
     $pdf->addText($Left_Margin + 300, $YPos, 10, number_format($total_liability, 2) . ' KES');
