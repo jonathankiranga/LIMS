@@ -5,6 +5,35 @@ $action = isset($_GET['action']) ? $_GET['action'] : '';
 $message = '';
 $error = '';
 
+/* Refresh the idle timer for every request in an authenticated portal session. */
+if(!empty($_SESSION['portal_pfno'])) {
+    $_SESSION['portal_last_activity'] = time();
+}
+
+/* A signed email link opens only the employee identified by its PF number. */
+if(isset($_GET['emp']) && isset($_GET['token']) &&
+   is_string($_GET['emp']) && is_string($_GET['token'])) {
+    $linkPfno = trim($_GET['emp']);
+    $linkToken = trim($_GET['token']);
+    $configFile = dirname(__FILE__) . '/Mailer/EmailConfig.php';
+    $mailConfig = is_file($configFile) && is_readable($configFile) ? require $configFile : array();
+    $linkSecret = isset($mailConfig['leave_link_secret']) ? trim((string)$mailConfig['leave_link_secret']) : '';
+    $expectedToken = ($linkPfno !== '' && strlen($linkSecret) >= 32)
+        ? hash_hmac('sha256', $linkPfno, $linkSecret) : '';
+    if($expectedToken !== '' && hash_equals($expectedToken, $linkToken)) {
+        $linkedEmployee = portal_employee_active($linkPfno);
+        if($linkedEmployee) {
+            session_regenerate_id(true);
+            $_SESSION['portal_pfno'] = $linkedEmployee['pf_no'];
+            $_SESSION['portal_last_activity'] = time();
+            unset($_SESSION['portal_session_expired']);
+            header('Location: ' . portal_url());
+            exit;
+        }
+    }
+    $error = 'This employee leave link is invalid, or the employee record is inactive. Ask HR to resend the link.';
+}
+
 function portal_employee_active($pfno) {
     global $db;
     $safe = DB_escape_string($pfno);
@@ -208,7 +237,13 @@ if(isset($_GET['action']) && $_GET['action'] === 'logout') {
 $employee = false;
 if(!empty($_SESSION['portal_pfno'])) {
     $employee = portal_employee_active($_SESSION['portal_pfno']);
-    if(!$employee) unset($_SESSION['portal_pfno']);
+    if(!$employee) {
+        unset($_SESSION['portal_pfno'], $_SESSION['portal_last_activity']);
+    }
+}
+if(!empty($_SESSION['portal_session_expired'])) {
+    $error = 'Your leave portal session expired after five minutes of inactivity. Reopen the link in your email to continue.';
+    unset($_SESSION['portal_session_expired']);
 }
 
 if($employee && isset($_POST['submit_leave'])) {
@@ -369,7 +404,7 @@ if($employee) {
 </head>
 <body>
 <header class="top"><div><strong><?php echo portal_h($portalCompanyName); ?></strong><div class="muted" style="color:#d6e0ea">Employee Leave Portal</div></div>
-<?php if($employee): ?><div><?php echo portal_h($employee['fname'].' '.$employee['lname']); ?> &nbsp; <a href="<?php echo portal_h(portal_url('action=logout')); ?>">Sign out</a></div><?php endif; ?></header>
+<?php if($employee): ?><div><?php echo portal_h($employee['fname'].' '.$employee['lname']); ?> &nbsp; <a href="<?php echo portal_h(portal_url('action=logout')); ?>">Close portal</a></div><?php endif; ?></header>
 <main class="wrap">
 <?php if($message !== ''): ?><div class="alert success"><?php echo portal_h($message); ?></div><?php endif; ?>
 <?php if($error !== ''): ?><div class="alert error"><?php echo portal_h($error); ?></div><?php endif; ?>
@@ -385,13 +420,7 @@ if($employee) {
 <button class="btn" name="activate_account" value="1">Activate account</button></form>
 <?php endif; ?></section>
 <?php elseif(!$employee): ?>
-<section class="card login"><h2>Employee sign in</h2><p class="muted">Sign in using your payroll number, registered email address and portal password.</p>
-<form method="post" action="<?php echo portal_h(portal_url()); ?>">
-<input type="hidden" name="portal_csrf" value="<?php echo portal_h($_SESSION['portal_csrf']); ?>">
-<div class="field"><label>Payroll number</label><input type="text" name="pf_no" autocomplete="username" required></div>
-<div class="field"><label>Registered email address</label><input type="email" name="email" autocomplete="email" required></div>
-<div class="field"><label>Password</label><input type="password" name="password" autocomplete="current-password" required></div>
-<button class="btn" name="portal_login" value="1">Sign in</button></form>
+<section class="card login"><h2>Employee access required</h2><p class="muted">Open the personal leave portal link sent to your email address. If you need access, contact HR and request that the link be resent.</p>
 </section>
 <?php else: ?>
 <section class="card"><h2>My leave balances — <?php echo $year; ?></h2><div class="grid">
