@@ -127,7 +127,7 @@ $employees = GetEmployees();
                                    class="employee-edit-icon" title="<?php echo _('Edit'); ?>"
                                    aria-label="<?php echo _('Edit employee'); ?>"
                                    style="display:inline-block; color:#555; background:transparent; border:0; padding:4px 6px; text-decoration:none;">
-                                    <span class="glyphicon glyphicon-pencil" aria-hidden="true"></span>
+                                    <i class="fas fa-edit" aria-hidden="true"></i>
                                 </a>
                             </td>
                         </tr>
