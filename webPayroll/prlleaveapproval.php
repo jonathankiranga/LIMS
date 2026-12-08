@@ -216,8 +216,9 @@ if(isset($_GET['view'])) {
         echo '</tbody></table>';
         
         $can_approve = false;
-        $pending_approval = DB_query("SELECT approval_id FROM prlleaveapprovaltrans 
-                                       WHERE application_ref = '$ref' AND approver_pfno = '$approver_pfno' AND approval_status = 'PENDING'", $db);
+        $pending_approval = DB_query("SELECT approval_id FROM prlleaveapprovaltrans
+                                       WHERE application_ref = '$ref' AND approver_pfno = '$approver_pfno' AND approval_status = 'PENDING'
+                                       AND sequence_order = (SELECT MIN(sequence_order) FROM (SELECT sequence_order FROM prlleaveapprovaltrans WHERE application_ref = '$ref' AND approval_status = 'PENDING') AS pending_levels)", $db);
         if(DB_num_rows($pending_approval) > 0) {
             $can_approve = true;
         }
@@ -247,7 +248,7 @@ if(isset($_GET['view'])) {
     $status_filter = '';
     switch($filter_status) {
         case 'pending':
-            $status_filter = "AND lat.approver_pfno = '$approver_pfno' AND lat.approval_status = 'PENDING'";
+            $status_filter = "AND lat.approver_pfno = '$approver_pfno' AND lat.approval_status = 'PENDING' AND lat.sequence_order = (SELECT MIN(sequence_order) FROM (SELECT sequence_order FROM prlleaveapprovaltrans WHERE application_ref = la.application_ref AND approval_status = 'PENDING') AS pending_levels)";
             break;
         case 'approved':
             $status_filter = "AND la.status IN ('APPROVED', 'COMPLETED')";
