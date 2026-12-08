@@ -8,27 +8,51 @@ include('ExtFunc/Payrollfunctions.php');
 $PageSecurity = 1;
 
 /*
- * Employee self-service accounts are linked through www_users.payrollid.
- * Always use that server-side mapping for the employee's own leave request.
- * Never allow GET or POST values to override the linked employee number.
+ * Employee identity comes from prlemployeemaster.pf_no, never from
+ * www_users.payrollid. A mailed link carries an HMAC signed employee number.
+ * The signed token is checked again on form submission so the hidden employee
+ * number cannot be changed in the browser.
  */
-$loggedInEmployeePfno = isset($_SESSION['payrollid']) ? trim((string)$_SESSION['payrollid']) : '';
+$leaveLinkConfigFile = dirname(__FILE__) . '/Mailer/EmailConfig.php';
+$leaveLinkConfig = is_file($leaveLinkConfigFile) && is_readable($leaveLinkConfigFile)
+    ? require $leaveLinkConfigFile : array();
+$leaveLinkSecret = isset($leaveLinkConfig['leave_link_secret'])
+    ? trim((string)$leaveLinkConfig['leave_link_secret']) : '';
 
-if($loggedInEmployeePfno !== '') {
-    $_POST['selected_pfno'] = $loggedInEmployeePfno;
-    $emp_pfno = $loggedInEmployeePfno;
+$requestPfno = isset($_GET['emp']) ? trim((string)$_GET['emp']) :
+    (isset($_POST['leave_link_emp']) ? trim((string)$_POST['leave_link_emp']) : '');
+$requestToken = isset($_GET['token']) ? trim((string)$_GET['token']) :
+    (isset($_POST['leave_link_token']) ? trim((string)$_POST['leave_link_token']) : '');
+$hasValidLeaveLink = false;
+
+if($requestPfno !== '' && $requestToken !== '' && strlen($leaveLinkSecret) >= 32) {
+    $expectedToken = hash_hmac('sha256', $requestPfno, $leaveLinkSecret);
+    $hasValidLeaveLink = function_exists('hash_equals')
+        ? hash_equals($expectedToken, $requestToken)
+        : ($expectedToken === $requestToken);
+}
+
+if($requestToken !== '' && !$hasValidLeaveLink) {
+    prnMsg(_('This employee leave link is invalid or has been altered. Request a new link from HR.'), 'error');
+    $emp_pfno = '';
+} elseif($hasValidLeaveLink) {
+    $emp_pfno = $requestPfno;
+    $_POST['selected_pfno'] = $emp_pfno;
 } else {
-    // Accounts without an employee link (for example, authorised HR users)
-    // retain the existing employee-selection workflow.
-    if(isset($_GET['emp'])) {
-        $_POST['selected_pfno'] = $_GET['emp'];
-    }
-
+    // HR users without an emailed employee link retain the employee selector.
+    $emp_pfno = isset($_POST['selected_pfno']) ? trim((string)$_POST['selected_pfno']) : '';
     if(isset($_SESSION['pfno']) && trim((string)$_SESSION['pfno']) !== '') {
-        $_POST['selected_pfno'] = $_SESSION['pfno'];
+        $emp_pfno = trim((string)$_SESSION['pfno']);
+        $_POST['selected_pfno'] = $emp_pfno;
     }
+}
 
-    $emp_pfno = isset($_POST['selected_pfno']) ? $_POST['selected_pfno'] : '';
+if(isset($_POST['submit_application'])) {
+    if(!$hasValidLeaveLink || !isset($_POST['selected_pfno']) ||
+       trim((string)$_POST['selected_pfno']) !== $emp_pfno) {
+        prnMsg(_('A valid employee-specific leave portal link is required to submit this employee application. Open the original link sent by HR.'), 'error');
+        unset($_POST['submit_application']);
+    }
 }
 
 echo '<link rel="stylesheet" href="' . $RootPath . '/css/smartpayroll.css">';
@@ -469,6 +493,10 @@ $current_year = date('Y');
                         <form method="post" id="leaveApplicationForm">
                             <input type="hidden" name="FormID" value="<?php echo $_SESSION['FormID']; ?>" />
                             <input type="hidden" name="selected_pfno" value="<?php echo $emp_pfno; ?>" />
+                            <?php if($hasValidLeaveLink): ?>
+                                <input type="hidden" name="leave_link_emp" value="<?php echo htmlspecialchars($emp_pfno, ENT_QUOTES, 'UTF-8'); ?>" />
+                                <input type="hidden" name="leave_link_token" value="<?php echo htmlspecialchars($requestToken, ENT_QUOTES, 'UTF-8'); ?>" />
+                            <?php endif; ?>
 
                             <div class="sp-form-group">
                                 <label class="sp-label"><?php echo _('Leave Type'); ?> *</label>
