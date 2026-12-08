@@ -10,7 +10,6 @@ if (isset($_POST['UserID']) AND isset($_POST['ID'])){
 include('includes/session.inc');
 include('includes/MainMenuLinksArray.php');
 include('ExtFunc/ComboBox.inc');
-require_once('Mailer/CustomMailerclass.php');
 
 
 $PDFLanguages = array(_('Latin Western Languages'),
@@ -45,53 +44,6 @@ if (isset($_GET['SelectedUser'])){
 	$SelectedUser = $_GET['SelectedUser'];
 } elseif (isset($_POST['SelectedUser'])){
 	$SelectedUser = $_POST['SelectedUser'];
-}
-
-if (isset($_POST['resend_employee_link'])) {
-    $targetUser = isset($_POST['ResendUserID']) ? DB_escape_string($_POST['ResendUserID']) : '';
-    $linkResult = DB_query("SELECT userid, realname, email, payrollid FROM www_users WHERE userid = '" . $targetUser . "' LIMIT 1", $db);
-    $linkUser = DB_fetch_array($linkResult);
-
-    if (!$linkUser) {
-        prnMsg(_('The selected user account could not be found.'), 'error');
-    } elseif (trim($linkUser['email']) == '' || !filter_var(trim($linkUser['email']), FILTER_VALIDATE_EMAIL)) {
-        prnMsg(_('The user does not have a valid email address. Update the email address before resending.'), 'error');
-    } elseif (trim($linkUser['payrollid']) == '') {
-        prnMsg(_('No Employee ID is linked to this user account. Set the Employee ID before sending the portal link.'), 'error');
-    } else {
-        $recipientName = htmlspecialchars($linkUser['realname'], ENT_QUOTES, 'UTF-8');
-        $payrollId = htmlspecialchars($linkUser['payrollid'], ENT_QUOTES, 'UTF-8');
-        $portalUrl = 'https://payroll.erplabworks.co.ke/prlleaveapplication.php';
-        $subject = _('Your Payroll Employee Portal Link');
-        $body = '<p>Dear ' . $recipientName . ',</p>'
-              . '<p>You can access the Payroll Employee Portal using the link below:</p>'
-              . '<p><a href="' . $portalUrl . '">' . $portalUrl . '</a></p>'
-              . '<p><strong>Your Payroll ID:</strong> ' . $payrollId . '</p>'
-              . '<p>Please sign in using your existing payroll username and password. Your employee record is linked to this Payroll ID, so you will not need to select yourself when applying for leave.</p>'
-              . '<p>If you have difficulty signing in, contact your payroll administrator.</p>';
-        try {
-            $mailer = new MyMailer();
-            if ($mailer->sendmail(trim($linkUser['email']), $subject, $body)) {
-                prnMsg(
-                    _('The employee portal email was accepted by the SMTP server for ') .
-                    htmlspecialchars($linkUser['email'], ENT_QUOTES, 'UTF-8') . '.',
-                    'success'
-                );
-            } else {
-                prnMsg(
-                    _('The employee portal email could not be sent. SMTP error: ') .
-                    htmlspecialchars($mailer->lastError, ENT_QUOTES, 'UTF-8'),
-                    'error'
-                );
-            }
-        } catch (Exception $e) {
-            prnMsg(
-                _('The employee portal email could not be sent. ') .
-                htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'),
-                'error'
-            );
-        }
-    }
 }
 
 if (isset($_POST['submit'])) {
