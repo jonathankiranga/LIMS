@@ -228,7 +228,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
             <div class="form-group">
                 <label>Excel File (.xlsx, .xls) *</label>
                 <input type="file" id="importFile" name="importFile" accept=".xlsx,.xls" required>
-                <small style="color: #666;">Required columns: <strong>company_name</strong>. Optional: contact_name, email, phone, mobile, website, industry, source, status, lead_score, notes, address, city, country, pin_vat, next_followup</small>
+                <small style="color: #666;">Required columns: <strong>company_name</strong>. Optional: contact_name, email, phone, mobile, website, industry, source, status, lead_score, notes, city, country, pin_vat, next_followup</small>
                 <br>
                 <button type="button" class="btn-secondary" onclick="downloadImportTemplate()" style="margin-top: 5px;">Download Template</button>
             </div>
@@ -458,13 +458,13 @@ function downloadImportTemplate() {
     const headers = [
         'company_name', 'contact_name', 'email', 'phone', 'mobile', 
         'website', 'industry', 'source', 'status', 'lead_score', 
-        'notes', 'address', 'city', 'country', 'pin_vat', 'next_followup'
+        'notes', 'city', 'country', 'pin_vat', 'next_followup'
     ];
     
     const sampleRow = [
         'Acme Corporation', 'John Doe', 'john@acme.com', '+1-555-0100', '+1-555-0101',
         'https://acme.com', 'Manufacturing', 'Website', 'new', '50',
-        'Interested in enterprise solution', '123 Main St', 'New York', 'USA', 'VAT123456', '2026-09-15'
+        'Interested in enterprise solution', 'New York', 'USA', 'VAT123456', '2026-09-15'
     ];
     
     // Create CSV content (Excel can open CSV)
@@ -475,7 +475,7 @@ function downloadImportTemplate() {
     const sampleRow2 = [
         'Beta Industries', 'Jane Smith', 'jane@beta.com', '+1-555-0200', '+1-555-0201',
         'https://beta.com', 'Technology', 'Referral', 'contacted', '75',
-        'Follow up next week', '456 Oak Ave', 'San Francisco', 'USA', 'VAT789012', '2026-09-20'
+        'Follow up next week', 'San Francisco', 'USA', 'VAT789012', '2026-09-20'
     ];
     csvContent += sampleRow2.map(v => '"' + v.replace(/"/g, '""') + '"').join(',') + '\n';
     
