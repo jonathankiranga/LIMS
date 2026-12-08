@@ -95,6 +95,55 @@
         text-align: center;
         margin-bottom: 20px;
     }
+
+/* Payroll-wide neutral action controls and visible Bootstrap Glyphicons */
+.sp-btn,
+.sp-btn-primary,.sp-btn-success,.sp-btn-danger,.sp-btn-warning,.sp-btn-secondary,.sp-btn-outline,
+.btn,.btn-primary,.btn-success,.btn-danger,.btn-warning,.btn-info,.btn-secondary {
+    background: transparent !important;
+    background-image: none !important;
+    color: #35485b !important;
+    border: 1px solid #cbd4de !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+}
+.sp-btn:hover,.sp-btn-primary:hover,.sp-btn-success:hover,.sp-btn-danger:hover,.sp-btn-warning:hover,.sp-btn-secondary:hover,.sp-btn-outline:hover,
+.btn:hover,.btn-primary:hover,.btn-success:hover,.btn-danger:hover,.btn-warning:hover,.btn-info:hover,.btn-secondary:hover {
+    background: #edf2f7 !important;
+    color: #173f63 !important;
+    border-color: #9eafc1 !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+.sp-btn:focus,.btn:focus {outline:2px solid #8ba9c5 !important;outline-offset:2px;}
+.sp-btn .glyphicon,.btn .glyphicon,
+.sp-btn i[class*="fa-"],.btn i[class*="fa-"] {
+    font-size: 23px !important;
+    line-height: 1.1;
+    vertical-align: middle;
+}
+.sp-btn-sm .glyphicon,.btn-sm .glyphicon,
+.sp-btn-sm i[class*="fa-"],.btn-sm i[class*="fa-"] {font-size:22px !important;}
+.sp-btn-sm,.btn-sm {min-width:40px;min-height:40px;padding:6px 9px;}
+/* Render common legacy Font Awesome action classes using the loaded Glyphicon font. */
+.sp-btn .fa-edit:before,.btn .fa-edit:before {content:"\\270f";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-pencil:before,.btn .fa-pencil:before {content:"\\270f";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-trash:before,.btn .fa-trash:before {content:"\\e020";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-times:before,.btn .fa-times:before {content:"\\e014";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-close:before,.btn .fa-close:before {content:"\\e014";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-save:before,.btn .fa-save:before {content:"\\e172";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-floppy-disk:before,.btn .fa-floppy-disk:before {content:"\\e172";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-check:before,.btn .fa-check:before {content:"\\e013";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-eye:before,.btn .fa-eye:before {content:"\\e105";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-arrow-left:before,.btn .fa-arrow-left:before {content:"\\e091";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-arrow-right:before,.btn .fa-arrow-right:before {content:"\\e092";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-refresh:before,.btn .fa-refresh:before,
+.sp-btn .fa-sync:before,.btn .fa-sync:before,
+.sp-btn .fa-sync-alt:before,.btn .fa-sync-alt:before {content:"\\e031";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-print:before,.btn .fa-print:before {content:"\\e045";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-plus:before,.btn .fa-plus:before {content:"\\002b";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-lock:before,.btn .fa-lock:before {content:"\\e033";font-family:"Glyphicons Halflings" !important;}
+
 </style>
 <?php
         echo '<script type="text/javascript" src = "'.$RootPath.'/Javascripts/jquery.min.js"></script>
