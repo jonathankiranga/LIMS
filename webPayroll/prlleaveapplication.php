@@ -189,6 +189,10 @@ if(isset($_POST['submit_application'])) {
         $employee_row = DB_fetch_array($employee_result);
         $service_start = new DateTime($employee_row['dateemployed']);
         $application_start = new DateTime($_POST['from_date']);
+        if($application_start < $service_start) {
+            prnMsg(_('Sick leave cannot be recorded before the employee\'s start date.'), 'error');
+            $errors++;
+        }
         $service_diff = $service_start->diff($application_start);
         $service_months = ($service_diff->y * 12) + $service_diff->m;
         if($service_months < 2) {
