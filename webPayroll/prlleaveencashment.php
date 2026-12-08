@@ -141,19 +141,29 @@ echo '<tr><th colspan="2">' . _('New Encashment Request') . '</th></tr>';
 echo '<tr><td>' . _('Employee') . '</td><td>';
 echo '<select name="pfno" class="form-control select2" required>';
 echo '<option value="">-- Select Employee --</option>';
-$employee_result = DB_query("SELECT pf_no, fname, mname, lname
+$employee_result = DB_query("SELECT pf_no, fname, mname, lname, Inactive
                              FROM prlemployeemaster
-                             WHERE COALESCE(Inactive, 0) = 0
                              ORDER BY fname, mname, lname, pf_no", $db);
 $employee_count = 0;
+$total_employee_count = 0;
 while($emp = DB_fetch_array($employee_result)) {
+    $total_employee_count++;
+    /* NULL and 0 both represent active employees in prlemployeemaster. */
+    if($emp['Inactive'] !== null && (int)$emp['Inactive'] !== 0) {
+        continue;
+    }
     $employee_count++;
     $emp_name = trim($emp['fname'] . ' ' . $emp['mname'] . ' ' . $emp['lname']);
     echo '<option value="' . htmlspecialchars($emp['pf_no'], ENT_QUOTES, 'UTF-8') . '">' .
          htmlspecialchars($emp['pf_no'] . ' - ' . $emp_name, ENT_QUOTES, 'UTF-8') . '</option>';
 }
 if($employee_count == 0) {
-    echo '<option value="" disabled>No active employees found</option>';
+    $database_result = DB_query("SELECT DATABASE() AS database_name", $db);
+    $database_row = DB_fetch_array($database_result);
+    $connected_database = isset($database_row['database_name']) ? $database_row['database_name'] : 'unknown';
+    echo '<option value="" disabled>No active employees found in ' .
+         htmlspecialchars($connected_database, ENT_QUOTES, 'UTF-8') .
+         ' (employee records: ' . (int)$total_employee_count . ')</option>';
 }
 echo '</select>';
 echo '</td></tr>';
