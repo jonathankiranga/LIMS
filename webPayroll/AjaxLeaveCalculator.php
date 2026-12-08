@@ -83,51 +83,47 @@ function getLeaveBalance($db, $pfno, $year) {
     echo json_encode(['success' => true, 'data' => $balances]);
 }
 
+function isConfiguredLeaveWorkingDay($db, $date) {
+    $dow = (int)date('w', strtotime($date));
+    $day_result = DB_query("SELECT is_working_day FROM prlweekends WHERE day_number = $dow AND active = 1 LIMIT 1", $db);
+    $day = DB_fetch_array($day_result);
+    $working = $day ? ((int)$day['is_working_day'] === 1) : ($dow != 0 && $dow != 6);
+    if(!$working) return false;
+    $holiday_result = DB_query("SELECT holiday_id FROM prlkenyaholidays WHERE holiday_date = '$date' AND active = 1 LIMIT 1", $db);
+    return DB_num_rows($holiday_result) == 0;
+}
+
 function calculateDates($db, $from_date, $days) {
-    if(empty($from_date) || empty($days) || $days < 1) {
-        echo json_encode(['success' => false, 'message' => 'Invalid parameters']);
+    $start = DateTime::createFromFormat('Y-m-d', $from_date);
+    $days = (int)$days;
+    if(!$start || $start->format('Y-m-d') !== $from_date || $days < 1 || $days > 366) {
+        echo json_encode(array('success' => false, 'message' => 'Invalid start date or number of leave days'));
         return;
     }
-    
-    $from_ts = strtotime($from_date);
-    $days = (int)$days;
-    $working_days_counted = 0;
-    $current_ts = $from_ts;
-    
-    $holidays_result = DB_query("SELECT holiday_date FROM prlkenyaholidays WHERE year = " . date('Y', $from_ts), $db);
-    $holidays = [];
-    while($row = DB_fetch_array($holidays_result)) {
-        $holidays[] = $row['holiday_date'];
+    $current = clone $start;
+    $count = 0;
+    $guard = 0;
+    while($count < $days && $guard < 740) {
+        if(isConfiguredLeaveWorkingDay($db, $current->format('Y-m-d'))) $count++;
+        if($count < $days) $current->modify('+1 day');
+        $guard++;
     }
-    
-    while($working_days_counted < $days) {
-        $day_of_week = date('w', $current_ts);
-        $current_date = date('Y-m-d', $current_ts);
-        
-        if($day_of_week != 0 && $day_of_week != 6 && !in_array($current_date, $holidays)) {
-            $working_days_counted++;
-        }
-        
-        if($working_days_counted < $days) {
-            $current_ts = strtotime('+1 day', $current_ts);
-        }
+    if($count != $days) {
+        echo json_encode(array('success' => false, 'message' => 'Unable to calculate leave dates'));
+        return;
     }
-    
-    $to_ts = $current_ts;
-    $return_ts = strtotime('+1 day', $to_ts);
-    
-    while(date('w', $return_ts) == 0 || date('w', $return_ts) == 6) {
-        $return_ts = strtotime('+1 day', $return_ts);
+    $to_date = $current->format('Y-m-d');
+    $current->modify('+1 day');
+    $guard = 0;
+    while(!isConfiguredLeaveWorkingDay($db, $current->format('Y-m-d')) && $guard < 740) {
+        $current->modify('+1 day');
+        $guard++;
     }
-    
-    echo json_encode([
-        'success' => true,
-        'to_date' => date('Y-m-d', $to_ts),
-        'to_date_display' => date('d/m/Y', $to_ts),
-        'return_date' => date('Y-m-d', $return_ts),
-        'return_date_display' => date('d/m/Y', $return_ts),
-        'working_days' => $days
-    ]);
+    echo json_encode(array('success' => true, 'to_date' => $to_date,
+        'to_date_display' => date('d/m/Y', strtotime($to_date)),
+        'return_date' => $current->format('Y-m-d'),
+        'return_date_display' => $current->format('d/m/Y'),
+        'working_days' => $days));
 }
 
 function checkMedicalCertRequired($db, $leavetype_id, $days) {
@@ -257,43 +253,29 @@ function getProRata($db, $pfno, $leavetype_id, $year) {
 }
 
 function calculateWorkingDays($db, $from_date, $to_date) {
-    if(empty($from_date) || empty($to_date)) {
-        echo json_encode(['success' => false, 'message' => 'Invalid dates']);
+    $start = DateTime::createFromFormat('Y-m-d', $from_date);
+    $end = DateTime::createFromFormat('Y-m-d', $to_date);
+    if(!$start || !$end || $start->format('Y-m-d') !== $from_date || $end->format('Y-m-d') !== $to_date || $start > $end) {
+        echo json_encode(array('success' => false, 'message' => 'Invalid date range'));
         return;
     }
-    
-    $from_ts = strtotime($from_date);
-    $to_ts = strtotime($to_date);
-    $working_days = 0;
-    $holidays_list = [];
-    $weekends = [];
-    
-    $holidays_result = DB_query("SELECT holiday_date FROM prlkenyaholidays WHERE year = " . date('Y', $from_ts), $db);
-    while($row = DB_fetch_array($holidays_result)) {
-        $holidays_list[] = $row['holiday_date'];
+    $working = 0;
+    $weekends = 0;
+    $holidays = 0;
+    while($start <= $end) {
+        $date = $start->format('Y-m-d');
+        $dow = (int)$start->format('w');
+        $day_result = DB_query("SELECT is_working_day FROM prlweekends WHERE day_number = $dow AND active = 1 LIMIT 1", $db);
+        $day = DB_fetch_array($day_result);
+        $is_weekend = $day ? ((int)$day['is_working_day'] === 0) : ($dow == 0 || $dow == 6);
+        $holiday_result = DB_query("SELECT holiday_id FROM prlkenyaholidays WHERE holiday_date = '$date' AND active = 1 LIMIT 1", $db);
+        $is_holiday = DB_num_rows($holiday_result) > 0;
+        if($is_holiday) $holidays++;
+        elseif($is_weekend) $weekends++;
+        else $working++;
+        $start->modify('+1 day');
     }
-    
-    while($from_ts <= $to_ts) {
-        $day_of_week = date('w', $from_ts);
-        $current_date = date('Y-m-d', $from_ts);
-        
-        if($day_of_week == 0 || $day_of_week == 6) {
-            $weekends[] = $current_date;
-        } elseif(in_array($current_date, $holidays_list)) {
-            $holidays_list = array_diff($holidays_list, [$current_date]);
-        } else {
-            $working_days++;
-        }
-        
-        $from_ts = strtotime('+1 day', $from_ts);
-    }
-    
-    echo json_encode([
-        'success' => true,
-        'working_days' => $working_days,
-        'weekends_count' => count($weekends),
-        'holidays_count' => count($holidays_list)
-    ]);
+    echo json_encode(array('success' => true, 'working_days' => $working, 'weekends_count' => $weekends, 'holidays_count' => $holidays));
 }
 
 function getUpcomingHolidays($db) {
