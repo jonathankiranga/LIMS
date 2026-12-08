@@ -26,9 +26,12 @@ if(isset($_POST['assign_leave'])) {
         $year_end = mktime(0, 0, 0, 12, 31, $year);
         
         $months_worked = 12;
-        if($emp_start > $year_start && $emp_start < $year_end) {
-            $months_worked = 12 - (int)date('n', $emp_start) + 1;
+        if(!$emp_start || $emp_start > $year_end) {
+            $months_worked = 0;
+        } elseif($emp_start > $year_start) {
+            $months_worked = 12 - (int)date('n', $emp_start) + ((int)date('j', $emp_start) == 1 ? 1 : 0);
         }
+        $months_worked = max(0, min(12, $months_worked));
         
         foreach($leave_types as $lt) {
             $entitled = $lt['default_days'];
