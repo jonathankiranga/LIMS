@@ -41,7 +41,7 @@ if(isset($_POST['approve_leave'])) {
         $app = DB_fetch_array($app_result);
         
         DB_query("UPDATE prlleavebalances SET pending_days = GREATEST(0, pending_days - " . (float)$app['applied_days'] . "),
-                 available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days)
+                 available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - encashed_days)
                  WHERE pfno = '" . $app['pfno'] . "' AND leavetype_id = " . (int)$app['leavetype_id'] . " AND year = " . (int)$app['year'], $db);
     } else {
         $pending_result = DB_query("SELECT approval_id FROM prlleaveapprovaltrans WHERE application_ref = '$ref' AND approval_status = 'PENDING'", $db);
