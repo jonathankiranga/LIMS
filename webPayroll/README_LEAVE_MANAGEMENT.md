@@ -183,3 +183,30 @@ For issues or enhancements, please contact the development team.
 **Version**: 1.0  
 **Date**: April 2026  
 **Compatible with**: SmartNow Payroll / webERP
+
+
+## Employee Leave Portal
+
+Employees use a separate self-service portal at `employeeportal.php`. It has its own PHP session and does not expose payroll administration menus or the payroll administrator login.
+
+### Employee onboarding
+- When HR creates an employee with a valid email address, the system creates a portal invitation and emails a single-use activation URL.
+- Activation tokens are generated with a cryptographically secure random source, stored only as SHA-256 hashes and expire after 48 hours.
+- Employees set their own password during activation. Passwords are stored using PHP `password_hash()` and checked with `password_verify()`.
+- The invitation email uses the configured payroll SMTP account and replies to the configured mailbox.
+- If the employee has no valid email, the invitation table is unavailable, or SMTP delivery fails, HR receives a warning. The employee master record is not rolled back by an email delivery failure.
+
+### Employee self-service
+- Sign in using the email address registered in the employee master and the password created during activation.
+- View current-year leave entitlements, used, pending and available balances.
+- Submit leave applications with the leave type, start date, quantity, reason and supporting certificate/document references.
+- View the employee's own application history, dates, expected return date and approval status.
+- Applications reserve leave balance and enter the configured approval workflow.
+- Employee access is denied when the employee is inactive or has reached their termination date.
+
+### Deployment
+Run `SQL/employee_leave_portal.sql` once in each payroll company database before creating employee portal invitations. The employee portal URL is:
+
+`https://your-payroll-host/employeeportal.php?company=your_company_database`
+
+The actual company database value is included automatically in each invitation URL. The company must be present in the installation's `CompanyList` configuration and its company directory must exist.
