@@ -109,7 +109,7 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
             LEFT JOIN prlleavebalances lb ON e.pf_no = lb.pfno AND lb.year = $year
             LEFT JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
             WHERE (e.dateterminated IS NULL OR e.dateterminated > CURDATE())
-            AND e.Inactive = 0
+            AND COALESCE(e.Inactive, 0) = 0
             GROUP BY e.pf_no, e.basicpay, d.name
             HAVING total_available > 0
             ORDER BY d.name, emp_name";
@@ -340,7 +340,7 @@ $liability_sql = "SELECT
     INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
     WHERE lb.year = $year AND lb.available_days > 0 AND lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS'
     AND (e.dateterminated IS NULL OR e.dateterminated > CURDATE())
-    AND e.Inactive = 0";
+    AND COALESCE(e.Inactive, 0) = 0";
 $liability_result = DB_query($liability_sql, $db);
 $liability = DB_fetch_array($liability_result);
 
