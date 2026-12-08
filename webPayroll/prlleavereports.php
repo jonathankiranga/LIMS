@@ -103,7 +103,7 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
     $sql = "SELECT e.pf_no, CONCAT(e.fname, ' ', e.mname, ' ', e.lname) as emp_name,
             e.basicpay, d.name as dept_name,
             SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS' THEN GREATEST(0, lb.available_days) ELSE 0 END) as total_available,
-            (SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS' THEN GREATEST(0, lb.available_days) ELSE 0 END) * (e.basicpay / 30)) as liability_value
+            (SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS' THEN GREATEST(0, lb.available_days) * (lt.pay_percentage / 100) ELSE 0 END) * (e.basicpay / 30)) as liability_value
             FROM prlemployeemaster e
             LEFT JOIN prldepartments d ON e.department = d.code
             LEFT JOIN prlleavebalances lb ON e.pf_no = lb.pfno AND lb.year = $year
@@ -332,7 +332,7 @@ echo '</div>';
 echo '<hr/><h4>' . _('Leave Liability Summary - ') . $year . '</h4>';
 
 $liability_sql = "SELECT 
-    SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS' THEN GREATEST(0, lb.available_days) * (e.basicpay / 30) ELSE 0 END) as total_liability,
+    SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS' THEN GREATEST(0, lb.available_days) * (e.basicpay / 30) * (lt.pay_percentage / 100) ELSE 0 END) as total_liability,
     SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS' THEN GREATEST(0, lb.available_days) ELSE 0 END) as total_days,
     COUNT(DISTINCT lb.pfno) as employees
     FROM prlleavebalances lb
@@ -350,7 +350,7 @@ echo '<div class="card text-white bg-primary mb-3">';
 echo '<div class="card-body">';
 echo '<h5 class="card-title">Total Liability</h5>';
 echo '<h2>KES ' . number_format($liability['total_liability'] ?: 0, 2) . '</h2>';
-echo '<p class="card-text">Indicative estimate using basic pay / 30. Confirm the approved daily-rate policy before payment.</p>';
+echo '<p class="card-text">Indicative estimate using basic pay / 30, adjusted by the leave type's pay percentage. Confirm the approved daily-rate policy before payment.</p>';
 echo '</div></div>';
 echo '</div>';
 echo '<div class="col-md-4">';
