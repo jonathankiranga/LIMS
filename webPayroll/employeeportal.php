@@ -8,7 +8,7 @@ $error = '';
 function portal_employee_active($pfno) {
     global $db;
     $safe = DB_escape_string($pfno);
-    $result = DB_query("SELECT pf_no, fname, mname, lname, email, department, dateemployed, dateterminated, Inactive
+    $result = DB_query("SELECT pf_no, fname, mname, lname, email, department, dateemployed, dateterminated, Inactive, status
                         FROM prlemployeemaster
                         WHERE pf_no = '$safe' AND COALESCE(Inactive,0) = 0
                           AND (dateterminated IS NULL OR dateterminated = '0000-00-00' OR dateterminated >= CURDATE())
@@ -224,13 +224,68 @@ if($employee && isset($_POST['submit_leave'])) {
         if(!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || strtotime($from) === false) $errors[] = 'Enter a valid leave start date.';
         if($quantity <= 0 || $quantity > 366) $errors[] = 'Enter a valid leave quantity.';
         if($leaveType && $leaveType['requires_medical_certificate'] && ($medicalNo === '' || $medicalDate === '')) $errors[] = 'A medical certificate reference and date are required.';
+        if($leaveType && $leaveType['requires_handover'] && empty($_POST['handover_to'])) $errors[] = 'Select the employee who will receive your handover.';
         if($leaveType && $leaveType['leavetype_code'] === 'PATERNITY' && $reason === '') $errors[] = 'Enter the birth-evidence reference in the notes.';
         if($leaveType && $leaveType['leavetype_code'] === 'PRE_ADOPTIVE' && $reason === '') $errors[] = 'Enter the adoption placement document references in the notes.';
         if($leaveType && $leaveType['leavetype_code'] === 'MATERNITY' && strtotime($from) < strtotime('+7 days') && $reason === '') $errors[] = 'Explain the circumstances for shorter maternity notice.';
         if($leaveType && $leaveType['leavetype_code'] === 'PRE_ADOPTIVE' && strtotime($from) < strtotime('+14 days')) $errors[] = 'Pre-adoptive leave requires at least 14 days notice.';
+        if($leaveType && $leaveType['gender_applicable'] === 'FEMALE' && !in_array($employee['status'], array('Mrs','Ms'))) $errors[] = 'This leave type is not available for the employee salutation recorded by HR. Contact HR if the employee record needs correction.';
+        if($leaveType && $leaveType['gender_applicable'] === 'MALE' && $employee['status'] !== 'Mr') $errors[] = 'This leave type is not available for the employee salutation recorded by HR. Contact HR if the employee record needs correction.';
         if($leaveType && in_array($leaveType['leavetype_code'], array('SICK_FULL','SICK_HALF')) && $from > date('Y-m-d')) $errors[] = 'Sick leave cannot start on a future date.';
         if($leaveType && !in_array($leaveType['leavetype_code'], array('SICK_FULL','SICK_HALF')) && $from < date('Y-m-d')) $errors[] = 'Only sick leave can be backdated.';
-        if($leaveType && in_array($leaveType['leavetype_code'], array('SICK_FULL','SICK_HALF')) && $from < date('Y-m-d', strtotime($employee['dateemployed']))) $errors[] = 'Sick leave cannot be recorded before employment.';
+        if($leaveType && $from < date('Y-m-d', strtotime($employee['dateemployed']))) $errors[] = 'Leave cannot be recorded before the employee start date.';
+        if($leaveType && (int)$leaveType['min_service_months'] > 0) {
+            $hireDate = new DateTime($employee['dateemployed']);
+            $leaveStart = new DateTime($from);
+            $serviceMonths = ($hireDate->diff($leaveStart)->y * 12) + $hireDate->diff($leaveStart)->m;
+            if($serviceMonths < (int)$leaveType['min_service_months']) $errors[] = 'The minimum service requirement for this leave type has not been met.';
+        }
+        $handoverTo = trim(isset($_POST['handover_to']) ? $_POST['handover_to'] : '');
+        if($leaveType && $leaveType['requires_handover'] && $handoverTo !== '') {
+            $safeHandover = DB_escape_string($handoverTo);
+            $handoverResult = DB_query("SELECT pf_no FROM prlemployeemaster
+                                        WHERE pf_no = '$safeHandover' AND pf_no <> '$safePfno'
+                                          AND COALESCE(Inactive,0) = 0
+                                          AND (dateterminated IS NULL OR dateterminated >= CURDATE())
+                                        LIMIT 1", $db);
+            if(!$handoverResult || DB_num_rows($handoverResult) === 0) $errors[] = 'Select a valid active colleague for the handover.';
+        }
+        if($leaveType && in_array($leaveType['leavetype_code'], array('SICK_FULL','SICK_HALF')) && $from >= date('Y-m-d', strtotime($employee['dateemployed'] . ' +2 months'))) {
+            $hireDate = new DateTime($employee['dateemployed']);
+            $leaveStart = new DateTime($from);
+            $periodStart = clone $hireDate;
+            while($periodStart > $leaveStart) $periodStart->modify('-1 year');
+            while((clone $periodStart)->modify('+1 year') <= $leaveStart) $periodStart->modify('+1 year');
+            $periodEnd = clone $periodStart;
+            $periodEnd->modify('+1 year');
+            $periodStartSql = $periodStart->format('Y-m-d');
+            $periodEndSql = $periodEnd->format('Y-m-d');
+            $sickResult = DB_query("SELECT lt.leavetype_code,
+                                           SUM(CASE WHEN la.status IN ('APPROVED','COMPLETED') THEN la.applied_days ELSE 0 END) AS used_quantity,
+                                           SUM(CASE WHEN la.status IN ('PENDING','PENDING_HOD','PENDING_HR') THEN la.applied_days ELSE 0 END) AS pending_quantity
+                                    FROM prlleaveapplications la
+                                    INNER JOIN prlleavetypes lt ON la.leavetype_id = lt.leavetype_id
+                                    WHERE la.pfno = '$safePfno'
+                                      AND lt.leavetype_code IN ('SICK_FULL','SICK_HALF')
+                                      AND la.from_date >= '$periodStartSql' AND la.from_date < '$periodEndSql'
+                                      AND la.status IN ('APPROVED','COMPLETED','PENDING','PENDING_HOD','PENDING_HR')
+                                    GROUP BY lt.leavetype_code", $db);
+            $sick = array('SICK_FULL'=>array('used'=>0,'pending'=>0),'SICK_HALF'=>array('used'=>0,'pending'=>0));
+            while($sickResult && ($sickRow = DB_fetch_array($sickResult))) {
+                $sick[$sickRow['leavetype_code']]['used'] = (float)$sickRow['used_quantity'];
+                $sick[$sickRow['leavetype_code']]['pending'] = (float)$sickRow['pending_quantity'];
+            }
+            if($leaveType['leavetype_code'] === 'SICK_FULL' &&
+               $sick['SICK_FULL']['used'] + $sick['SICK_FULL']['pending'] + $quantity > 7.00) {
+                $errors[] = 'The seven-day full-pay sick leave limit for this 12-month service period would be exceeded.';
+            }
+            if($leaveType['leavetype_code'] === 'SICK_HALF') {
+                if($sick['SICK_FULL']['used'] < 7.00) $errors[] = 'Half-pay sick leave is available only after seven full-pay sick-leave days have been approved and exhausted.';
+                elseif($sick['SICK_HALF']['used'] + $sick['SICK_HALF']['pending'] + $quantity > 7.00) $errors[] = 'The additional seven-day half-pay sick leave limit would be exceeded.';
+            }
+        } elseif($leaveType && in_array($leaveType['leavetype_code'], array('SICK_FULL','SICK_HALF'))) {
+            $errors[] = 'Statutory sick leave becomes available after two consecutive months of service.';
+        }
         $year = (int)date('Y', strtotime($from));
         $balanceResult = DB_query("SELECT entitled_days, carried_over_days, used_days, pending_days, encashed_days
                                    FROM prlleavebalances WHERE pfno = '$safePfno' AND leavetype_id = $typeId AND year = $year LIMIT 1", $db);
@@ -244,6 +299,7 @@ if($employee && isset($_POST['submit_leave'])) {
             $appRef = 'LV' . date('Ymd') . strtoupper(substr(bin2hex(random_bytes(5)), 0, 6));
             $safeRef = DB_escape_string($appRef);
             $safeReason = DB_escape_string($reason);
+            $safeHandoverSql = $handoverTo !== '' ? "'" . DB_escape_string($handoverTo) . "'" : 'NULL';
             $safeMedicalNo = $medicalNo !== '' ? "'" . DB_escape_string($medicalNo) . "'" : 'NULL';
             $safeMedicalDate = $medicalDate !== '' ? "'" . DB_escape_string($medicalDate) . "'" : 'NULL';
             $payPercentage = (float)$leaveType['pay_percentage'];
@@ -254,7 +310,7 @@ if($employee && isset($_POST['submit_leave'])) {
                 (application_ref, pfno, leavetype_id, applied_days, from_date, to_date,
                  expected_return_date, handover_to, reason, medical_certificate_no, medical_certificate_date,
                  status, is_paid, pay_percentage, year, created_by, requires_hr_approval)
-                VALUES ('%s','%s',%d,%.2f,'%s','%s','%s',NULL,'%s',%s,%s,'PENDING',%d,%.2f,%d,'%s',%d)",
+                VALUES ('%s','%s',%d,%.2f,'%s','%s','%s',%s,'%s',%s,%s,'PENDING',%d,%.2f,%d,'%s',%d)",
                 $safeRef, $safePfno, $typeId, $quantity, DB_escape_string($from),
                 DB_escape_string($dateRange['to_date']), DB_escape_string($dateRange['return_date']),
                 $safeReason, $safeMedicalNo, $safeMedicalDate, $paid, $payPercentage,
@@ -344,7 +400,7 @@ if($employee) {
 <?php while($type = DB_fetch_array($typeResult)): ?><option value="<?php echo (int)$type['leavetype_id']; ?>"><?php echo portal_h($type['leavetype_name'].' — '.strtolower(str_replace('_',' ',$type['entitlement_unit'])).' — '.$type['pay_percentage'].'% pay'); ?></option><?php endwhile; ?>
 </select></div><div class="field"><label>Start date</label><input type="date" name="from_date" min="<?php echo date('Y-m-d'); ?>" required></div><div class="field"><label>Quantity</label><input type="number" name="quantity" min="1" max="366" step="1" value="1" required></div></div>
 <div class="grid"><div class="field"><label>Medical certificate reference (if required)</label><input type="text" name="medical_certificate_no"></div><div class="field"><label>Medical certificate date</label><input type="date" name="medical_certificate_date"></div></div>
-<div class="field"><label>Reason / supporting document references</label><textarea name="reason" rows="3"></textarea></div>
+<div class="field"><label>Handover to (if required)</label><input type="text" name="handover_to" placeholder="Colleague payroll number"></div><div class="field"><label>Reason / supporting document references</label><textarea name="reason" rows="3"></textarea></div>
 <button class="btn" type="submit" name="submit_leave" value="1">Submit leave application</button></form></section>
 <section class="card"><h2>My leave applications</h2><div style="overflow-x:auto"><table><thead><tr><th>Reference</th><th>Leave type</th><th>Dates</th><th>Quantity</th><th>Status</th><th>Submitted</th></tr></thead><tbody>
 <?php if(DB_num_rows($applicationResult) === 0): ?><tr><td colspan="6" class="muted">No leave applications found.</td></tr><?php else: while($app = DB_fetch_array($applicationResult)): ?><tr><td><?php echo portal_h($app['application_ref']); ?></td><td><?php echo portal_h($app['leavetype_name']); ?></td><td><?php echo portal_h($app['from_date'].' to '.$app['to_date']); ?><br><small class="muted">Return: <?php echo portal_h($app['expected_return_date']); ?></small></td><td><?php echo number_format((float)$app['applied_days'],2); ?> <?php echo portal_h(strtolower(str_replace('_',' ',$app['entitlement_unit']))); ?></td><td><span class="pill"><?php echo portal_h($app['status']); ?></span></td><td><?php echo portal_h($app['created_at']); ?></td></tr><?php endwhile; endif; ?></tbody></table></div></section>
