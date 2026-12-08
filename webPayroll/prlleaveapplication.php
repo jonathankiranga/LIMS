@@ -154,7 +154,7 @@ if(isset($_POST['submit_application'])) {
         
         DB_query($sql, $db);
         
-        DB_query("UPDATE prlleavebalances SET pending_days = pending_days + " . (int)$_POST['no_of_days'] . "
+        DB_query("UPDATE prlleavebalances SET pending_days = pending_days + " . (int)$_POST['no_of_days'] . ", available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - " . (int)$_POST['no_of_days'] . ")
                   WHERE pfno = '" . $_POST['selected_pfno'] . "' AND leavetype_id = " . (int)$_POST['leavetype_id'] . " AND year = $year", $db);
         
         createApprovalWorkflow($app_ref, $_POST['selected_pfno'], (int)$_POST['leavetype_id'], $_POST['no_of_days'], $db);
@@ -174,19 +174,24 @@ function createApprovalWorkflow($app_ref, $pfno, $leavetype_id, $days_applied, $
     
     $level = 1;
     $requires_hr = false;
-    
+    $hr_added = false;
+
     while($workflow = DB_fetch_array($workflow_result)) {
         $approver_pfno = null;
-        
         if($workflow['approver_type'] == 'HOD') {
             $dept = GetDepartment($emp_dept);
-            if($dept && !empty($dept['hod'])) {
-                $approver_pfno = $dept['hod'];
-            }
+            if($dept && !empty($dept['hod'])) $approver_pfno = $dept['hod'];
+        } elseif($workflow['approver_type'] == 'HR') {
+            $hr_result = DB_query("SELECT e.pf_no FROM prlemployeemaster e INNER JOIN prlpositions p ON e.position = p.code WHERE (p.name LIKE '%HR%' OR p.name LIKE '%Human Resource%') AND (e.dateterminated IS NULL OR e.dateterminated > CURDATE()) AND e.Inactive = 0 ORDER BY e.pf_no LIMIT 1", $db);
+            if($hr = DB_fetch_array($hr_result)) $approver_pfno = $hr['pf_no'];
+            if($approver_pfno) $hr_added = true;
+        } elseif($workflow['approver_type'] == 'MANAGER') {
+            $manager_result = DB_query("SELECT e.pf_no FROM prlemployeemaster e INNER JOIN prlpositions p ON e.position = p.code WHERE e.department = " . (int)$emp_dept . " AND p.name LIKE '%Manager%' AND e.pf_no <> '" . addslashes($pfno) . "' AND (e.dateterminated IS NULL OR e.dateterminated > CURDATE()) AND e.Inactive = 0 ORDER BY e.pf_no LIMIT 1", $db);
+            if($manager = DB_fetch_array($manager_result)) $approver_pfno = $manager['pf_no'];
         } elseif($workflow['approver_type'] == 'SPECIFIC_USER' && !empty($workflow['approver_pfno'])) {
             $approver_pfno = $workflow['approver_pfno'];
         }
-        
+
         if($approver_pfno) {
             $sql = sprintf("INSERT INTO prlleaveapprovaltrans 
                 (application_ref, approval_level, approver_pfno, department, approval_status, sequence_order)
@@ -207,7 +212,7 @@ function createApprovalWorkflow($app_ref, $pfno, $leavetype_id, $days_applied, $
         $requires_hr = true;
     }
     
-    if($requires_hr) {
+    if($requires_hr && !$hr_added) {
         $hr_result = DB_query("SELECT e.pf_no FROM prlemployeemaster e
                               INNER JOIN prlpositions p ON e.position = p.code
                               WHERE p.name LIKE '%HR%' OR p.name LIKE '%Human Resource%' OR p.name LIKE '%Director%'
