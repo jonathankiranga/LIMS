@@ -249,9 +249,9 @@ if(isset($_POST['submit_application'])) {
         $sql = sprintf("INSERT INTO prlleaveapplications 
             (application_ref, pfno, leavetype_id, applied_days, from_date, to_date, 
              expected_return_date, handover_to, reason, medical_certificate_no, medical_certificate_date,
-             status, is_paid, year, created_by, requires_hr_approval)
+             status, is_paid, pay_percentage, year, created_by, requires_hr_approval)
             VALUES ('%s', '%s', %d, %.2f, '%s', '%s', '%s', %s, '%s', %s, %s, 
-                    'PENDING', %d, %d, '%s', %d)",
+                    'PENDING', %d, %.2f, %d, '%s', %d)",
             $app_ref,
             $_POST['selected_pfno'],
             (int)$_POST['leavetype_id'],
@@ -264,6 +264,7 @@ if(isset($_POST['submit_application'])) {
             !empty($_POST['medical_cert_no']) ? "'" . $_POST['medical_cert_no'] . "'" : 'NULL',
             !empty($_POST['medical_cert_date']) ? "'" . $_POST['medical_cert_date'] . "'" : 'NULL',
             $leavetype['paid_leave'] ? 1 : 0,
+            (float)$leavetype['pay_percentage'],
             $year,
             $_SESSION['UserID'],
             ($leavetype['requires_medical_certificate']) ? 1 : 0
