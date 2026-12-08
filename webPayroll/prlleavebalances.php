@@ -167,9 +167,9 @@ echo '<th>' . _('PF No') . '</th>';
 echo '<th>' . _('Employee Name') . '</th>';
 echo '<th>' . _('Department') . '</th>';
 foreach(['ANNUAL', 'MATERNITY', 'PATERNITY', 'SICK_FULL', 'SICK_HALF', 'COMPASSIONATE', 'STUDY'] as $code) {
-    $lt_result = DB_query("SELECT leavetype_name_short, color_code FROM prlleavetypes WHERE leavetype_code = '$code'", $db);
+    $lt_result = DB_query("SELECT leavetype_name_short, color_code, entitlement_unit FROM prlleavetypes WHERE leavetype_code = '$code'", $db);
     if($lt = DB_fetch_array($lt_result)) {
-        echo '<th style="background-color: ' . $lt['color_code'] . '; color: white;">' . _($lt['leavetype_name_short']) . '</th>';
+        echo '<th style="background-color: ' . $lt['color_code'] . '; color: white;" title="' . strtolower(str_replace('_', ' ', $lt['entitlement_unit'])) . '">' . _($lt['leavetype_name_short']) . '<br><small>' . strtolower(str_replace('_', ' ', $lt['entitlement_unit'])) . '</small></th>';
     }
 }
 echo '<th>' . _('Actions') . '</th>';
@@ -276,6 +276,7 @@ echo '<div class="mt-3">';
 
 $summary_sql = "SELECT 
     lt.leavetype_name,
+    lt.entitlement_unit,
     COUNT(DISTINCT lb.pfno) as employees,
     SUM(lb.entitled_days) as total_entitled,
     SUM(lb.carried_over_days) as total_carried,
@@ -285,7 +286,7 @@ $summary_sql = "SELECT
     FROM prlleavebalances lb
     INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
     WHERE lb.year = $year AND lt.active = 1
-    GROUP BY lb.leavetype_id, lt.leavetype_name
+    GROUP BY lb.leavetype_id, lt.leavetype_name, lt.entitlement_unit
     ORDER BY lt.sort_order";
 
 $summary_result = DB_query($summary_sql, $db);
@@ -295,6 +296,7 @@ echo '<div class="table-responsive">';
 echo '<table class="table table-bordered table-striped">';
 echo '<thead class="thead-dark"><tr>';
 echo '<th>' . _('Leave Type') . '</th>';
+echo '<th>' . _('Unit') . '</th>';
 echo '<th>' . _('Employees') . '</th>';
 echo '<th>' . _('Entitled') . '</th>';
 echo '<th>' . _('Carried Over') . '</th>';
@@ -303,35 +305,18 @@ echo '<th>' . _('Pending') . '</th>';
 echo '<th>' . _('Available') . '</th>';
 echo '</tr></thead><tbody>';
 
-$totals = ['employees' => 0, 'entitled' => 0, 'carried' => 0, 'used' => 0, 'pending' => 0, 'available' => 0];
 while($row = DB_fetch_array($summary_result)) {
     echo '<tr>';
     echo '<td><strong>' . $row['leavetype_name'] . '</strong></td>';
+    echo '<td>' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '</td>';
     echo '<td class="text-center">' . $row['employees'] . '</td>';
-    echo '<td class="text-right">' . number_format($row['total_entitled'], 1) . '</td>';
-    echo '<td class="text-right">' . number_format($row['total_carried'], 1) . '</td>';
-    echo '<td class="text-right">' . number_format($row['total_used'], 1) . '</td>';
-    echo '<td class="text-right">' . number_format($row['total_pending'], 1) . '</td>';
-    echo '<td class="text-right"><strong>' . number_format($row['total_available'], 1) . '</strong></td>';
+    echo '<td class="text-right">' . number_format($row['total_entitled'], 2) . '</td>';
+    echo '<td class="text-right">' . number_format($row['total_carried'], 2) . '</td>';
+    echo '<td class="text-right">' . number_format($row['total_used'], 2) . '</td>';
+    echo '<td class="text-right">' . number_format($row['total_pending'], 2) . '</td>';
+    echo '<td class="text-right"><strong>' . number_format($row['total_available'], 2) . '</strong></td>';
     echo '</tr>';
-    
-    $totals['employees'] += $row['employees'];
-    $totals['entitled'] += $row['total_entitled'];
-    $totals['carried'] += $row['total_carried'];
-    $totals['used'] += $row['total_used'];
-    $totals['pending'] += $row['total_pending'];
-    $totals['available'] += $row['total_available'];
 }
-
-echo '<tr class="table-primary">';
-echo '<td><strong>TOTAL</strong></td>';
-echo '<td class="text-center"><strong>' . $totals['employees'] . '</strong></td>';
-echo '<td class="text-right"><strong>' . number_format($totals['entitled'], 1) . '</strong></td>';
-echo '<td class="text-right"><strong>' . number_format($totals['carried'], 1) . '</strong></td>';
-echo '<td class="text-right"><strong>' . number_format($totals['used'], 1) . '</strong></td>';
-echo '<td class="text-right"><strong>' . number_format($totals['pending'], 1) . '</strong></td>';
-echo '<td class="text-right"><strong>' . number_format($totals['available'], 1) . '</strong></td>';
-echo '</tr>';
 echo '</tbody></table>';
 echo '</div>';
 echo '</div>';
