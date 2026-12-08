@@ -552,7 +552,7 @@ $current_year = date('Y');
                     </div>
                     <div class="sp-card-body sp-p-0">
                         <?php
-                        $sql = "SELECT lt.leavetype_name, lt.color_code, lt.leavetype_code, lt.entitlement_unit, lb.available_days, lb.entitled_days, lb.used_days, lb.pending_days
+                        $sql = "SELECT lt.leavetype_name, lt.color_code, lt.leavetype_code, lt.entitlement_unit, lt.pay_percentage, lb.available_days, lb.entitled_days, lb.used_days, lb.pending_days
                                 FROM prlleavetypes lt
                                 LEFT JOIN prlleavebalances lb ON lt.leavetype_id = lb.leavetype_id 
                                     AND lb.pfno = '$emp_pfno' AND lb.year = $current_year
