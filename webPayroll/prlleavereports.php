@@ -116,7 +116,8 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
     $result = DB_query($sql, $db);
 
     $headers = array('PF No', 'Employee', 'Department', 'Working Days', 'Daily Rate', 'Liability (KES)');
-    $headerPositions = array(0, 50, 150, 210, 250, 300);
+    // Wider gaps around the numeric leave-liability columns improve readability.
+    $headerPositions = array(0, 50, 150, 220, 300, 390);
 
     /*
      * PDFStarter disables TCPDF automatic page breaks. This report therefore
@@ -133,9 +134,17 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
     $pdf->setTextColor(0, 0, 0);
     $pdf->SetFont('Helvetica', 'B', 8);
     foreach($headers as $i => $header) {
-        $pdf->addText($Left_Margin + $headerPositions[$i], $YPos, 8, $header);
+        if($i == 3) {
+            $pdf->addText($Left_Margin + $headerPositions[$i], $YPos + 4, 8, 'Working');
+            $pdf->addText($Left_Margin + $headerPositions[$i], $YPos - 5, 8, 'Days');
+        } elseif($i == 4) {
+            $pdf->addText($Left_Margin + $headerPositions[$i], $YPos + 4, 8, 'Daily');
+            $pdf->addText($Left_Margin + $headerPositions[$i], $YPos - 5, 8, 'Rate');
+        } else {
+            $pdf->addText($Left_Margin + $headerPositions[$i], $YPos, 8, $header);
+        }
     }
-    $YPos -= 12;
+    $YPos -= 22;
 
     $pdf->setTextColor(0, 0, 0);
     $pdf->SetFont('Helvetica', '', 8);
@@ -151,18 +160,26 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
 
             $pdf->SetFont('Helvetica', 'B', 8);
             foreach($headers as $i => $header) {
-                $pdf->addText($Left_Margin + $headerPositions[$i], $YPos, 8, $header);
+                if($i == 3) {
+                    $pdf->addText($Left_Margin + $headerPositions[$i], $YPos + 4, 8, 'Working');
+                    $pdf->addText($Left_Margin + $headerPositions[$i], $YPos - 5, 8, 'Days');
+                } elseif($i == 4) {
+                    $pdf->addText($Left_Margin + $headerPositions[$i], $YPos + 4, 8, 'Daily');
+                    $pdf->addText($Left_Margin + $headerPositions[$i], $YPos - 5, 8, 'Rate');
+                } else {
+                    $pdf->addText($Left_Margin + $headerPositions[$i], $YPos, 8, $header);
+                }
             }
-            $YPos -= 12;
+            $YPos -= 22;
             $pdf->SetFont('Helvetica', '', 8);
         }
 
         $pdf->addText($Left_Margin, $YPos, 8, $row['pf_no']);
         $pdf->addText($Left_Margin + 50, $YPos, 8, substr($row['emp_name'], 0, 20));
         $pdf->addText($Left_Margin + 150, $YPos, 8, substr($row['dept_name'] ?: '-', 0, 15));
-        $pdf->addText($Left_Margin + 210, $YPos, 8, number_format($row['total_available'], 1));
-        $pdf->addText($Left_Margin + 250, $YPos, 8, number_format($row['basicpay'] / 30, 2));
-        $pdf->addText($Left_Margin + 300, $YPos, 8, number_format($row['liability_value'], 2));
+        $pdf->addText($Left_Margin + 220, $YPos, 8, number_format($row['total_available'], 1));
+        $pdf->addText($Left_Margin + 300, $YPos, 8, number_format($row['basicpay'] / 30, 2));
+        $pdf->addText($Left_Margin + 390, $YPos, 8, number_format($row['liability_value'], 2));
 
         $total_liability += (float)$row['liability_value'];
         $YPos -= 10;
@@ -176,8 +193,8 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
     }
 
     $pdf->SetFont('Helvetica', 'B', 10);
-    $pdf->addText($Left_Margin + 200, $YPos, 10, 'TOTAL LIABILITY:');
-    $pdf->addText($Left_Margin + 300, $YPos, 10, number_format($total_liability, 2) . ' KES');
+    $pdf->addText($Left_Margin + 290, $YPos, 10, 'TOTAL LIABILITY:');
+    $pdf->addText($Left_Margin + 390, $YPos, 10, number_format($total_liability, 2) . ' KES');
 }
 
 function printLeaveCalendarReport($pdf, $year, $db) {
