@@ -22,7 +22,9 @@ class MyMailer
             );
         }
 
-        define('PAYROLL_MAILER_CONFIG', true);
+        if (!defined('PAYROLL_MAILER_CONFIG')) {
+            define('PAYROLL_MAILER_CONFIG', true);
+        }
         $config = require $configFile;
 
         if (!is_array($config)) {
