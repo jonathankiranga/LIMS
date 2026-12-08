@@ -89,14 +89,28 @@ if(isset($_POST['process_carryover'])) {
 }
 if(isset($_POST['expire_carryover'])) {
     $expiry_year = (int)$_POST['expire_year'];
-    
-    DB_query("UPDATE prlleavecarrovers 
-              SET status = 'EXPIRED', days_forfeited = days_carried - days_used
-              WHERE to_year = $expiry_year AND status = 'ACTIVE' AND expiry_date < CURDATE()", $db);
-    
-    prnMsg(_('Expired carryover records processed'), 'success');
+    $expired_result = DB_query("SELECT * FROM prlleavecarrovers
+                                WHERE to_year = $expiry_year
+                                  AND status = 'ACTIVE'
+                                  AND expiry_date < CURDATE()", $db);
+    $expired_count = 0;
+    while($expired = DB_fetch_array($expired_result)) {
+        $remaining = max(0, (float)$expired['days_carried'] - (float)$expired['days_used'] - (float)$expired['days_forfeited']);
+        $pfno = addslashes($expired['pfno']);
+        $leavetype_id = (int)$expired['leavetype_id'];
+        if($remaining > 0) {
+            DB_query("UPDATE prlleavebalances
+                      SET carried_over_days = GREATEST(0, carried_over_days - $remaining),
+                          available_days = GREATEST(0, entitled_days + GREATEST(0, carried_over_days - $remaining) - used_days - pending_days - encashed_days)
+                      WHERE pfno = '$pfno' AND leavetype_id = $leavetype_id AND year = $expiry_year", $db);
+        }
+        DB_query("UPDATE prlleavecarrovers
+                  SET status = 'EXPIRED', days_forfeited = days_forfeited + $remaining
+                  WHERE carryover_id = " . (int)$expired['carryover_id'] . " AND status = 'ACTIVE'", $db);
+        $expired_count++;
+    }
+    prnMsg(sprintf(_('Expired %d carryover records and released unused balances'), $expired_count), 'success');
 }
-
 if(isset($_GET['delete'])) {
     $carryover_id = (int)$_GET['delete'];
     $carryover_result = DB_query("SELECT * FROM prlleavecarrovers WHERE carryover_id = $carryover_id", $db);
