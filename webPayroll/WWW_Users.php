@@ -10,6 +10,7 @@ if (isset($_POST['UserID']) AND isset($_POST['ID'])){
 include('includes/session.inc');
 include('includes/MainMenuLinksArray.php');
 include('ExtFunc/ComboBox.inc');
+require_once('Mailer/CustomMailerclass.php');
 
 
 $PDFLanguages = array(_('Latin Western Languages'),
@@ -68,9 +69,28 @@ if (isset($_POST['resend_employee_link'])) {
               . '<p><strong>Your Payroll ID:</strong> ' . $payrollId . '</p>'
               . '<p>Please sign in using your existing payroll username and password. Your employee record is linked to this Payroll ID, so you will not need to select yourself when applying for leave.</p>'
               . '<p>If you have difficulty signing in, contact your payroll administrator.</p>';
-        $mailer = new MyMailer();
-        $mailer->sendmail(trim($linkUser['email']), $subject, $body);
-        prnMsg(_('The employee portal email has been submitted to the configured mail service for ') . htmlspecialchars($linkUser['email'], ENT_QUOTES, 'UTF-8') . '.', 'info');
+        try {
+            $mailer = new MyMailer();
+            if ($mailer->sendmail(trim($linkUser['email']), $subject, $body)) {
+                prnMsg(
+                    _('The employee portal email was accepted by the SMTP server for ') .
+                    htmlspecialchars($linkUser['email'], ENT_QUOTES, 'UTF-8') . '.',
+                    'success'
+                );
+            } else {
+                prnMsg(
+                    _('The employee portal email could not be sent. SMTP error: ') .
+                    htmlspecialchars($mailer->lastError, ENT_QUOTES, 'UTF-8'),
+                    'error'
+                );
+            }
+        } catch (Exception $e) {
+            prnMsg(
+                _('The employee portal email could not be sent. ') .
+                htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'),
+                'error'
+            );
+        }
     }
 }
 
