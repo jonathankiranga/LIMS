@@ -142,7 +142,10 @@ if(isset($_GET['action']) && $_GET['action'] === 'activate') {
                               INNER JOIN prlemployeemaster e ON e.pf_no = u.pf_no
                               WHERE u.activation_token_hash = '$safeHash'
                                 AND u.activation_expires >= NOW()
-                                AND u.is_active = 1 LIMIT 1", $db, '', '', false, false);
+                                AND u.is_active = 1
+                                AND COALESCE(e.Inactive,0) = 0
+                                AND (e.dateterminated IS NULL OR e.dateterminated = '0000-00-00' OR e.dateterminated >= CURDATE())
+                              LIMIT 1", $db, '', '', false, false);
     $invite = $inviteResult ? DB_fetch_array($inviteResult) : false;
     if(!$invite) {
         $error = 'This activation link is invalid or has expired. Ask HR to issue a new invitation.';
