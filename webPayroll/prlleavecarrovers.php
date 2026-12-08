@@ -57,7 +57,9 @@ if(isset($_POST['process_carryover'])) {
                     $yearStart = strtotime($to_year . '-01-01');
                     $yearEnd = strtotime($to_year . '-12-31');
                     $empStart = !empty($row['dateemployed']) ? strtotime($row['dateemployed']) : false;
-                    if(!$empStart || $empStart > $yearEnd) {
+                    if(!$empStart) {
+                        $monthsWorked = 12;
+                    } elseif($empStart > $yearEnd) {
                         $monthsWorked = 0;
                     } elseif($empStart <= $yearStart) {
                         $monthsWorked = 12;
