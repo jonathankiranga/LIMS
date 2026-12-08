@@ -82,8 +82,9 @@ if(isset($_POST['send_leave_portal_link'])) {
             } else {
                 $employeePfno = trim($linkEmployee['pf_no']);
                 $token = hash_hmac('sha256', $employeePfno, $linkSecret);
-                $portalUrl = 'https://payroll.erplabworks.co.ke/prlleaveapplication.php?emp=' .
-                    rawurlencode($employeePfno) . '&token=' . rawurlencode($token);
+                $portalUrl = 'https://payroll.erplabworks.co.ke/employeeportal.php?company=' .
+                    rawurlencode(isset($_SESSION['DatabaseName']) ? $_SESSION['DatabaseName'] : '') .
+                    '&emp=' . rawurlencode($employeePfno) . '&token=' . rawurlencode($token);
                 $recipientName = trim($linkEmployee['fname'] . ' ' . $linkEmployee['mname'] . ' ' . $linkEmployee['lname']);
                 $safeName = htmlspecialchars($recipientName, ENT_QUOTES, 'UTF-8');
                 $safeId = htmlspecialchars($employeePfno, ENT_QUOTES, 'UTF-8');
@@ -93,7 +94,7 @@ if(isset($_POST['send_leave_portal_link'])) {
                     '<p>Use the link below to open your employee leave application portal:</p>' .
                     '<p><a href="' . $safeUrl . '">Open Leave Application Portal</a></p>' .
                     '<p><strong>Payroll ID:</strong> ' . $safeId . '</p>' .
-                    '<p>Please sign in to the payroll system when prompted. Your employee record will be selected automatically; you do not need to select yourself.</p>' .
+                    '<p>You will be taken directly to your personal leave portal. No username or password is required for this email link. For security, the portal closes after five minutes of inactivity.</p>' .
                     '<p>If you did not expect this email, contact your HR department.</p>';
 
                 $mailer = new MyMailer();
