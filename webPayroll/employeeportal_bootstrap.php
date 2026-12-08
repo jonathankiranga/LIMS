@@ -24,6 +24,11 @@ if($allowedCompany === '') {
     exit('The employee portal company database is not configured.');
 }
 
+ini_set('session.use_strict_mode', '1');
+ini_set('session.cookie_httponly', '1');
+if(!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') {
+    ini_set('session.cookie_secure', '1');
+}
 session_name('EmployeeLeavePortal');
 session_start();
 if(!isset($_SESSION['portal_database']) || $_SESSION['portal_database'] !== $allowedCompany) {
