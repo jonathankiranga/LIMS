@@ -567,8 +567,8 @@ $current_year = date('Y');
                     <div>
                         <strong><?php echo _('Quick Tips'); ?></strong>
                         <ul style="margin: 8px 0 0; padding-left: 20px;">
-                            <li><?php echo _('Weekends are excluded from leave days'); ?></li>
-                            <li><?php echo _('Public holidays within leave period are excluded'); ?></li>
+                            <li><?php echo _('Working days, calendar days or calendar months are applied according to the selected leave type'); ?></li>
+                            <li><?php echo _('Public holidays are excluded only when calculating working-day leave'); ?></li>
                             <li><?php echo _('Provide a medical certificate where required by the selected leave type and statutory rules.'); ?></li>
                         </ul>
                     </div>
@@ -587,21 +587,22 @@ function calculateEndDate() {
         $.ajax({
             url: "<?php echo $RootPath; ?>/AjaxLeaveCalculator.php",
             type: "POST",
+            dataType: "json",
             data: {
                 action: "calculateDates",
                 from_date: fromDate,
                 days: days,
                 leavetype_id: $("#leavetype_id").val()
             },
-            success: function(response) {
-                var data = JSON.parse(response);
+            success: function(data) {
                 $("#to_date_display").val(data.to_date_display);
                 $("#to_date").val(data.to_date);
                 $("#return_date_display").val(data.return_date_display);
                 
                 var balance = parseFloat($("#leavetype_id option:selected").data("balance")) || 0;
+                var unit = ($("#leavetype_id option:selected").data("unit") || "WORKING_DAYS").toString().toLowerCase().replace(/_/g, " ");
                 if(days > balance) {
-                    $("#ajaxMessage").html('<div class="sp-alert sp-alert-warning"><i class="fas fa-exclamation-triangle"></i> Insufficient balance. You have only ' + balance + ' days available.</div>');
+                    $("#ajaxMessage").html('<div class="sp-alert sp-alert-warning"><i class="fas fa-exclamation-triangle"></i> Insufficient balance. You have only ' + balance + ' ' + unit + ' available.</div>');
                 } else {
                     $("#ajaxMessage").html('');
                 }
@@ -613,14 +614,16 @@ function calculateEndDate() {
 function updateBalance() {
     var selected = $("#leavetype_id option:selected");
     var balance = parseFloat(selected.data("balance")) || 0;
-    var days = parseInt($("#no_of_days").val()) || 0;
-    
-    if(days > balance && balance >= 0) {
-        $("#ajaxMessage").html('<div class="sp-alert sp-alert-warning"><i class="fas fa-exclamation-triangle"></i> Insufficient balance. You have only ' + balance + ' days available.</div>');
+    var quantity = parseFloat($("#no_of_days").val()) || 0;
+    var unit = (selected.data("unit") || "WORKING_DAYS").toString().toLowerCase().replace(/_/g, " ");
+
+    $("#quantityLabel").text("Leave quantity (" + unit + ") *");
+    if(quantity > balance && balance >= 0) {
+        $("#ajaxMessage").html('<div class="sp-alert sp-alert-warning"><i class="fas fa-exclamation-triangle"></i> Insufficient balance. You have only ' + balance + ' ' + unit + ' available.</div>');
     } else {
         $("#ajaxMessage").html('');
     }
-    
+
     checkMedicalCertRequirement();
 }
 
@@ -646,6 +649,7 @@ function checkMedicalCertRequirement() {
 }
 
 $("#leavetype_id, #no_of_days").on("change", function() {
+    updateBalance();
     checkMedicalCertRequirement();
     calculateEndDate();
 });
