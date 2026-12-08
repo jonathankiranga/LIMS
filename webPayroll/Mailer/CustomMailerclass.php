@@ -17,9 +17,8 @@ class MyMailer
         $configFile = dirname(__FILE__) . '/EmailConfig.php';
 
         if (!is_file($configFile) || !is_readable($configFile)) {
-            throw new RuntimeException(
-                'SMTP configuration file is missing. Create Mailer/EmailConfig.php from Mailer/EmailConfig.example.php.'
-            );
+            $this->lastError = 'SMTP configuration file is missing. Create Mailer/EmailConfig.php from Mailer/EmailConfig.example.php.';
+            return;
         }
 
         if (!defined('PAYROLL_MAILER_CONFIG')) {
@@ -28,13 +27,15 @@ class MyMailer
         $config = require $configFile;
 
         if (!is_array($config)) {
-            throw new RuntimeException('SMTP configuration file must return a PHP array.');
+            $this->lastError = 'SMTP configuration file must return a PHP array.';
+            return;
         }
 
         $required = array('host', 'port', 'username', 'password', 'from_email');
         foreach ($required as $key) {
             if (!isset($config[$key]) || trim((string)$config[$key]) === '') {
-                throw new RuntimeException('SMTP configuration is incomplete: ' . $key . ' is required.');
+                $this->lastError = 'SMTP configuration is incomplete: ' . $key . ' is required.';
+                return;
             }
         }
 
@@ -45,16 +46,18 @@ class MyMailer
             ? strtolower(trim($config['encryption']))
             : 'tls';
         $this->config['from_name'] = isset($config['from_name']) && trim($config['from_name']) !== ''
-            ? $config['from_name']
-            : 'Payroll';
+            ? $config['from_name'] : 'Payroll';
         $this->config['timeout'] = isset($config['timeout']) ? (int)$config['timeout'] : 30;
 
         if (!in_array($this->config['encryption'], array('', 'tls', 'ssl'), true)) {
-            throw new RuntimeException('SMTP encryption must be tls, ssl, or an empty string.');
+            $this->lastError = 'SMTP encryption must be tls, ssl, or an empty string.';
+            $this->config = array();
+            return;
         }
 
         if ($this->config['port'] < 1 || $this->config['port'] > 65535) {
-            throw new RuntimeException('SMTP port is invalid.');
+            $this->lastError = 'SMTP port is invalid.';
+            $this->config = array();
         }
     }
 
@@ -65,6 +68,12 @@ class MyMailer
      */
     public function sendmail($recipientEmail, $subject, $body, $attachmentPath = '')
     {
+        if ($this->lastError !== '' || empty($this->config)) {
+            if ($this->lastError === '') {
+                $this->lastError = 'SMTP configuration is unavailable.';
+            }
+            return false;
+        }
         $this->lastError = '';
 
         if (!filter_var($recipientEmail, FILTER_VALIDATE_EMAIL)) {
