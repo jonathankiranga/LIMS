@@ -446,7 +446,7 @@ $current_year = date('Y');
                                     while($row = DB_fetch_array($result)) {
                                         $available = $row['available_days'] ?: 0;
                                         echo '<option value="' . $row['leavetype_id'] . '" data-balance="' . $available . '" data-code="' . $row['leavetype_code'] . '" data-unit="' . $row['entitlement_unit'] . '">';
-                                        echo $row['leavetype_name'] . ' (Available: ' . $available . ' ' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . ')';
+                                        echo $row['leavetype_name'] . ' (Available: ' . number_format((float)$available, 2) . ' ' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '; Pay: ' . number_format((float)$row['pay_percentage'], 0) . '%)';
                                         echo '</option>';
                                     }
                                     ?>
