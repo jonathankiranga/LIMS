@@ -144,6 +144,33 @@
 .sp-btn .fa-plus:before,.btn .fa-plus:before {content:"\\002b";font-family:"Glyphicons Halflings" !important;}
 .sp-btn .fa-lock:before,.btn .fa-lock:before {content:"\\e033";font-family:"Glyphicons Halflings" !important;}
 
+
+/* Additional Payroll action-to-Glyphicon mappings */
+.sp-btn .fa-calculator:before,.btn .fa-calculator:before {content:"\\e032";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-calendar:before,.btn .fa-calendar:before,
+.sp-btn .fa-calendar-alt:before,.btn .fa-calendar-alt:before,
+.sp-btn .fa-calendar-plus:before,.btn .fa-calendar-plus:before,
+.sp-btn .fa-calendar-check:before,.btn .fa-calendar-check:before {content:"\\e109";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-download:before,.btn .fa-download:before {content:"\\e025";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-upload:before,.btn .fa-upload:before {content:"\\e027";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-file-pdf:before,.btn .fa-file-pdf:before,
+.sp-btn .fa-file-excel:before,.btn .fa-file-excel:before,
+.sp-btn .fa-file-invoice:before,.btn .fa-file-invoice:before,
+.sp-btn .fa-file-csv:before,.btn .fa-file-csv:before {content:"\\e022";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-envelope:before,.btn .fa-envelope:before {content:"\\2709";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-user:before,.btn .fa-user:before,
+.sp-btn .fa-user-plus:before,.btn .fa-user-plus:before,
+.sp-btn .fa-users:before,.btn .fa-users:before {content:"\\e008";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-cogs:before,.btn .fa-cogs:before {content:"\\e019";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-paper-plane:before,.btn .fa-paper-plane:before {content:"\\e171";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-play:before,.btn .fa-play:before {content:"\\e072";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-pause:before,.btn .fa-pause:before {content:"\\e073";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-bell:before,.btn .fa-bell:before {content:"\\e123";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-question-circle:before,.btn .fa-question-circle:before {content:"\\e085";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-info-circle:before,.btn .fa-info-circle:before {content:"\\e086";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-clock:before,.btn .fa-clock:before {content:"\\e023";font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-phone:before,.btn .fa-phone:before {content:"\\e183";font-family:"Glyphicons Halflings" !important;}
+
 </style>
 <?php
         echo '<script type="text/javascript" src = "'.$RootPath.'/Javascripts/jquery.min.js"></script>
