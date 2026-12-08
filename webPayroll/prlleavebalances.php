@@ -166,7 +166,7 @@ echo '<thead class="thead-dark"><tr>';
 echo '<th>' . _('PF No') . '</th>';
 echo '<th>' . _('Employee Name') . '</th>';
 echo '<th>' . _('Department') . '</th>';
-foreach(['ANNUAL', 'MATERNITY', 'PATERNITY', 'SICK_FULL', 'SICK_HALF', 'COMPASSIONATE', 'STUDY'] as $code) {
+foreach(['ANNUAL', 'MATERNITY', 'PATERNITY', 'SICK_FULL', 'SICK_HALF', 'PRE_ADOPTIVE', 'COMPASSIONATE', 'STUDY'] as $code) {
     $lt_result = DB_query("SELECT leavetype_name_short, color_code, entitlement_unit FROM prlleavetypes WHERE leavetype_code = '$code'", $db);
     if($lt = DB_fetch_array($lt_result)) {
         echo '<th style="background-color: ' . $lt['color_code'] . '; color: white;" title="' . strtolower(str_replace('_', ' ', $lt['entitlement_unit'])) . '">' . _($lt['leavetype_name_short']) . '<br><small>' . strtolower(str_replace('_', ' ', $lt['entitlement_unit'])) . '</small></th>';
@@ -193,7 +193,7 @@ while($emp = DB_fetch_array($emp_result)) {
     echo '<td>' . $emp['emp_name'] . '</td>';
     echo '<td>' . ($emp['dept_name'] ?: '-') . '</td>';
     
-    $leave_types_result = DB_query("SELECT leavetype_id, leavetype_code, color_code FROM prlleavetypes WHERE active = 1 AND leavetype_code IN ('ANNUAL', 'MATERNITY', 'PATERNITY', 'SICK_FULL', 'SICK_HALF', 'COMPASSIONATE', 'STUDY') ORDER BY sort_order", $db);
+    $leave_types_result = DB_query("SELECT leavetype_id, leavetype_code, color_code FROM prlleavetypes WHERE active = 1 AND leavetype_code IN ('ANNUAL', 'MATERNITY', 'PATERNITY', 'SICK_FULL', 'SICK_HALF', 'PRE_ADOPTIVE', 'COMPASSIONATE', 'STUDY') ORDER BY sort_order", $db);
     
     while($lt = DB_fetch_array($leave_types_result)) {
         $bal_sql = "SELECT entitled_days, carried_over_days, used_days, pending_days, available_days, balance_id
