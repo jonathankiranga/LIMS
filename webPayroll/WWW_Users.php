@@ -207,23 +207,23 @@ if (!isset($SelectedUser)) {
 
 /* If its the first time the page has been displayed with no parameters then none of the above are true and the list of Users will be displayed with links to delete or edit each. These will call the same page again and allow update/input or deletion of the records*/
 
-	$sql = "SELECT [userid]
-      ,[password]
-      ,[realname]
-      ,[payrollid]
-      ,[phone]
-      ,[email]
-      ,[fullaccess]
-      ,[lastvisitdate]
-      ,[branchcode]
-      ,[departcode]
-      ,[pagesize]
-      ,[modulesallowed]
-      ,[blocked]
-      ,[displayrecordsmax]
-      ,[theme]
-      ,[language]
-      ,[pdflanguage]
+	$sql = "SELECT userid,
+      password,
+      realname,
+      payrollid,
+      phone,
+      email,
+      fullaccess,
+      lastvisitdate,
+      branchcode,
+      departcode,
+      pagesize,
+      modulesallowed,
+      blocked,
+      displayrecordsmax,
+      theme,
+      language,
+      pdflanguage
       FROM www_users";
 	$result = DB_query($sql,$db);
 
@@ -306,10 +306,10 @@ echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />'
 if (isset($SelectedUser)) {
 //editing an existing User
 
-       $sql = "SELECT [userid] ,[password]  ,[realname] ,[payrollid]
-      ,[phone] ,[email] ,[fullaccess] ,[lastvisitdate] ,[branchcode]
-      ,[pagesize] ,[modulesallowed] ,[blocked] ,[displayrecordsmax]
-      ,[theme] ,[language] ,[pdflanguage]
+       $sql = "SELECT userid, password, realname, payrollid,
+      phone, email, fullaccess, lastvisitdate, branchcode,
+      pagesize, modulesallowed, blocked, displayrecordsmax,
+      theme, language, pdflanguage
     FROM www_users WHERE userid='" . $SelectedUser . "'";
 
 	$result = DB_query($sql, $db);
