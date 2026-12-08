@@ -46,9 +46,9 @@ if(isset($_POST['submit_encashment'])) {
 
             $ref = 'EN' . date('Ymd') . strtoupper(substr(uniqid(), -6));
             $sql = sprintf("INSERT INTO prlleaveencashments
-                (encashment_ref, pfno, leavetype_id, days_encashed, daily_rate, gross_amount, status, request_date)
-                VALUES ('%s', '%s', %d, %.2f, %.2f, %.2f, 'PENDING', CURDATE())",
-                $ref, $pfno, $leavetype_id, $requested_quantity, $daily_rate, $gross_amount
+                (encashment_ref, pfno, leavetype_id, days_encashed, daily_rate, gross_amount, tax_deducted, net_amount, status, request_date)
+                VALUES ('%s', '%s', %d, %.2f, %.2f, %.2f, 0, %.2f, 'PENDING', CURDATE())",
+                $ref, $pfno, $leavetype_id, $requested_quantity, $daily_rate, $gross_amount, $gross_amount
             );
             DB_query($sql, $db);
 
