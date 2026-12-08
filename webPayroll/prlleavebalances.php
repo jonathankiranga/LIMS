@@ -88,13 +88,19 @@ function syncLeaveBalances($db, $year) {
                 AND la.status IN ('APPROVED', 'COMPLETED')
             ), 0),
             pending_days = COALESCE((
-                SELECT SUM(la.applied_days) 
-                FROM prlleaveapplications la 
-                WHERE la.pfno = lb.pfno 
-                AND la.leavetype_id = lb.leavetype_id 
-                AND la.year = lb.year 
+                SELECT SUM(la.applied_days) FROM prlleaveapplications la
+                WHERE la.pfno = lb.pfno AND la.leavetype_id = lb.leavetype_id AND la.year = lb.year
                 AND la.status IN ('PENDING', 'PENDING_HOD', 'PENDING_HR')
-            ), 0)
+            ), 0),
+            available_days = GREATEST(0, lb.entitled_days + lb.carried_over_days - COALESCE((
+                SELECT SUM(la.applied_days) FROM prlleaveapplications la
+                WHERE la.pfno = lb.pfno AND la.leavetype_id = lb.leavetype_id AND la.year = lb.year
+                AND la.status IN ('APPROVED', 'COMPLETED')
+            ), 0) - COALESCE((
+                SELECT SUM(la.applied_days) FROM prlleaveapplications la
+                WHERE la.pfno = lb.pfno AND la.leavetype_id = lb.leavetype_id AND la.year = lb.year
+                AND la.status IN ('PENDING', 'PENDING_HOD', 'PENDING_HR')
+            ), 0))
             WHERE lb.year = $year AND lb.leavetype_id = " . $lt['leavetype_id'];
         DB_query($sql, $db);
     }
