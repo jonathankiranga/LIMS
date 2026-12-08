@@ -22,7 +22,7 @@ switch($action) {
         break;
     
     case 'calculateDates':
-        calculateDates($db, $_POST['from_date'] ?? '', $_POST['days'] ?? 1);
+        calculateDates($db, $_POST['from_date'] ?? '', $_POST['days'] ?? 1, $_POST['leavetype_id'] ?? 0);
         break;
     
     case 'checkEligibility':
@@ -93,37 +93,84 @@ function isConfiguredLeaveWorkingDay($db, $date) {
     return DB_num_rows($holiday_result) == 0;
 }
 
-function calculateDates($db, $from_date, $days) {
+function addLeaveCalendarMonths($dateString, $months) {
+    $date = new DateTime($dateString);
+    $day = (int)$date->format('j');
+    $monthIndex = ((int)$date->format('Y')) * 12 + ((int)$date->format('n') - 1) + (int)$months;
+    $year = (int)floor($monthIndex / 12);
+    $month = ($monthIndex % 12) + 1;
+    $lastDay = cal_days_in_month(CAL_GREGORIAN, $month, $year);
+    return sprintf('%04d-%02d-%02d', $year, $month, min($day, $lastDay));
+}
+
+function nextConfiguredWorkingDay($db, $date) {
+    $date = new DateTime($date);
+    $guard = 0;
+    while(!isConfiguredLeaveWorkingDay($db, $date->format('Y-m-d')) && $guard < 740) {
+        $date->modify('+1 day');
+        $guard++;
+    }
+    return $guard < 740 ? $date->format('Y-m-d') : false;
+}
+
+function calculateDates($db, $from_date, $quantity, $leavetype_id) {
     $start = DateTime::createFromFormat('Y-m-d', $from_date);
-    $days = (int)$days;
-    if(!$start || $start->format('Y-m-d') !== $from_date || $days < 1 || $days > 366) {
-        echo json_encode(array('success' => false, 'message' => 'Invalid start date or number of leave days'));
+    $quantity = (int)$quantity;
+    $leavetype_id = (int)$leavetype_id;
+    if(!$start || $start->format('Y-m-d') !== $from_date || $quantity < 1 || $quantity > 366 || $leavetype_id < 1) {
+        echo json_encode(array('success' => false, 'message' => 'Invalid start date, leave type or entitlement quantity'));
         return;
     }
+
+    $typeResult = DB_query("SELECT entitlement_unit FROM prlleavetypes WHERE leavetype_id = $leavetype_id AND active = 1", $db);
+    $type = DB_fetch_array($typeResult);
+    if(!$type) {
+        echo json_encode(array('success' => false, 'message' => 'Leave type not found'));
+        return;
+    }
+
+    $unit = $type['entitlement_unit'];
     $current = clone $start;
-    $count = 0;
-    $guard = 0;
-    while($count < $days && $guard < 740) {
-        if(isConfiguredLeaveWorkingDay($db, $current->format('Y-m-d'))) $count++;
-        if($count < $days) $current->modify('+1 day');
-        $guard++;
-    }
-    if($count != $days) {
-        echo json_encode(array('success' => false, 'message' => 'Unable to calculate leave dates'));
+    if($unit == 'WORKING_DAYS') {
+        $count = 0;
+        $guard = 0;
+        while($count < $quantity && $guard < 740) {
+            if(isConfiguredLeaveWorkingDay($db, $current->format('Y-m-d'))) $count++;
+            if($count < $quantity) $current->modify('+1 day');
+            $guard++;
+        }
+        if($count != $quantity) {
+            echo json_encode(array('success' => false, 'message' => 'Unable to calculate leave dates'));
+            return;
+        }
+        $endDate = $current->format('Y-m-d');
+    } elseif($unit == 'CALENDAR_DAYS') {
+        $current->modify('+' . ($quantity - 1) . ' days');
+        $endDate = $current->format('Y-m-d');
+    } elseif($unit == 'CALENDAR_MONTHS') {
+        $endBoundary = addLeaveCalendarMonths($from_date, $quantity);
+        $current = new DateTime($endBoundary);
+        $current->modify('-1 day');
+        $endDate = $current->format('Y-m-d');
+    } else {
+        echo json_encode(array('success' => false, 'message' => 'Unsupported leave entitlement unit'));
         return;
     }
-    $to_date = $current->format('Y-m-d');
-    $current->modify('+1 day');
-    $guard = 0;
-    while(!isConfiguredLeaveWorkingDay($db, $current->format('Y-m-d')) && $guard < 740) {
-        $current->modify('+1 day');
-        $guard++;
+
+    $returnDate = nextConfiguredWorkingDay($db, date('Y-m-d', strtotime($endDate . ' +1 day')));
+    if(!$returnDate) {
+        echo json_encode(array('success' => false, 'message' => 'Unable to calculate the return date'));
+        return;
     }
-    echo json_encode(array('success' => true, 'to_date' => $to_date,
-        'to_date_display' => date('d/m/Y', strtotime($to_date)),
-        'return_date' => $current->format('Y-m-d'),
-        'return_date_display' => $current->format('d/m/Y'),
-        'working_days' => $days));
+    echo json_encode(array(
+        'success' => true,
+        'to_date' => $endDate,
+        'to_date_display' => date('d/m/Y', strtotime($endDate)),
+        'return_date' => $returnDate,
+        'return_date_display' => date('d/m/Y', strtotime($returnDate)),
+        'quantity' => $quantity,
+        'entitlement_unit' => $unit
+    ));
 }
 
 function checkMedicalCertRequired($db, $leavetype_id, $days) {
@@ -194,7 +241,10 @@ function checkEligibility($db, $pfno, $leavetype_id) {
     }
 
     if($lt['min_service_months'] > 0) {
-        $months_worked = floor((time() - strtotime($lt['dateemployed'])) / (30 * 24 * 60 * 60));
+        $serviceStart = new DateTime($lt['dateemployed']);
+        $serviceEnd = new DateTime(date('Y-m-d'));
+        $serviceDiff = $serviceStart->diff($serviceEnd);
+        $months_worked = ($serviceDiff->y * 12) + $serviceDiff->m;
         if($months_worked < $lt['min_service_months']) {
             $eligible = false;
             $reasons[] = "Requires minimum {$lt['min_service_months']} months of service. You have $months_worked months.";
@@ -211,7 +261,7 @@ function checkEligibility($db, $pfno, $leavetype_id) {
 }
 
 function getProRata($db, $pfno, $leavetype_id, $year) {
-    $sql = "SELECT e.dateemployed, lt.pro_rata_applicable, lt.default_days
+    $sql = "SELECT e.dateemployed, lt.pro_rata_applicable, lt.default_quantity
             FROM prlemployeemaster e
             CROSS JOIN prlleavetypes lt
             WHERE e.pf_no = '$pfno' AND lt.leavetype_id = $leavetype_id";
@@ -222,7 +272,7 @@ function getProRata($db, $pfno, $leavetype_id, $year) {
         echo json_encode([
             'success' => true,
             'pro_rata' => false,
-            'entitled_days' => $data['default_days']
+            'entitled_days' => $data['default_quantity']
         ]);
         return;
     }
