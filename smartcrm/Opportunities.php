@@ -24,6 +24,11 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
 .crm-container { padding: 20px; max-width: 1600px; margin: 0 auto; }
 .crm-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
 .crm-header h2 { margin: 0; color: #2c3e50; }
+.crm-filters { display: flex; align-items: center; gap: 8px; }
+.crm-filters label { display: flex; align-items: center; gap: 8px; color: #6f6c7a; font-size: 13px; font-weight: 600; }
+.crm-filters select { min-width: 210px; padding: 8px 12px; border: 1px solid #e1dfe8; border-radius: 8px; background: #fff; color: #2f2b3a; font-size: 13px; }
+.crm-filters select:focus { border-color: #6b4fd6; outline: none; box-shadow: 0 0 0 2px rgba(107,79,214,0.12); }
+@media (max-width: 700px) { .crm-filters, .crm-filters label { width: 100%; } .crm-filters select { flex: 1; min-width: 0; } }
 .pipeline-stats {
     position: sticky;
     top: 74px;
@@ -148,9 +153,16 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
     <div class="crm-header">
         <h2><?php echo _('Opportunity Pipeline'); ?></h2>
         <div class="crm-filters">
-            <select id="scopeFilter" onchange="onScopeChange()">
-                <?php echo crm_scope_options('My Opportunities', 'All Opportunities', 'Unassigned Opportunities'); ?>
-            </select>
+            <label for="scopeFilter">Scope:
+                <select id="scopeFilter" onchange="onScopeChange()">
+                    <?php $CurrentOpportunityScope = crm_scope(); ?>
+                    <optgroup label="Opportunities">
+                        <option value="my"<?php echo $CurrentOpportunityScope === 'my' ? ' selected' : ''; ?>>My Opportunities</option>
+                        <option value="unassigned"<?php echo $CurrentOpportunityScope === 'unassigned' ? ' selected' : ''; ?>>Unassigned Opportunities</option>
+                        <option value="all"<?php echo $CurrentOpportunityScope === 'all' ? ' selected' : ''; ?>>All Opportunities</option>
+                    </optgroup>
+                </select>
+            </label>
         </div>
         <button class="btn-success" onclick="openOppModal()">+ New Opportunity</button>
     </div>
