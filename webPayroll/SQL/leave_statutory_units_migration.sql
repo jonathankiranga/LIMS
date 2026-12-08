@@ -129,14 +129,16 @@ INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
 INNER JOIN prlemployeemaster e ON lb.pfno = e.pf_no
 SET lb.entitled_days = ROUND((21.00 / 12) *
     CASE
-        WHEN e.dateemployed IS NULL OR e.dateemployed > CONCAT(lb.year, '-12-31') THEN 0
+        WHEN e.dateemployed IS NULL THEN 12
+        WHEN e.dateemployed > CONCAT(lb.year, '-12-31') THEN 0
         WHEN e.dateemployed <= CONCAT(lb.year, '-01-01') THEN 12
         ELSE 12 - MONTH(e.dateemployed) + CASE WHEN DAY(e.dateemployed) = 1 THEN 1 ELSE 0 END
     END, 2),
     lb.available_days = GREATEST(0,
         ROUND((21.00 / 12) *
             CASE
-                WHEN e.dateemployed IS NULL OR e.dateemployed > CONCAT(lb.year, '-12-31') THEN 0
+                WHEN e.dateemployed IS NULL THEN 12
+        WHEN e.dateemployed > CONCAT(lb.year, '-12-31') THEN 0
                 WHEN e.dateemployed <= CONCAT(lb.year, '-01-01') THEN 12
                 ELSE 12 - MONTH(e.dateemployed) + CASE WHEN DAY(e.dateemployed) = 1 THEN 1 ELSE 0 END
             END, 2)
@@ -144,7 +146,8 @@ SET lb.entitled_days = ROUND((21.00 / 12) *
 WHERE lt.leavetype_code = 'ANNUAL'
   AND lb.entitled_days = ROUND((28.00 / 12) *
     CASE
-        WHEN e.dateemployed IS NULL OR e.dateemployed > CONCAT(lb.year, '-12-31') THEN 0
+        WHEN e.dateemployed IS NULL THEN 12
+        WHEN e.dateemployed > CONCAT(lb.year, '-12-31') THEN 0
         WHEN e.dateemployed <= CONCAT(lb.year, '-01-01') THEN 12
         ELSE 12 - MONTH(e.dateemployed) + CASE WHEN DAY(e.dateemployed) = 1 THEN 1 ELSE 0 END
     END);
