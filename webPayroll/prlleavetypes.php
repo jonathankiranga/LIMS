@@ -24,6 +24,8 @@ if(isset($_POST['submit'])) {
                 leavetype_name = '%s',
                 leavetype_name_short = '%s',
                 default_days = %d,
+                entitlement_unit = '%s',
+                default_quantity = %.2f,
                 paid_leave = %d,
                 requires_medical_certificate = %d,
                 requires_approval = %d,
@@ -45,7 +47,9 @@ if(isset($_POST['submit'])) {
                 $_POST['leavetype_code'],
                 $_POST['leavetype_name'],
                 $_POST['leavetype_name_short'],
-                (int)$_POST['default_days'],
+                (int)$_POST['default_quantity'],
+                $_POST['entitlement_unit'],
+                (float)$_POST['default_quantity'],
                 isset($_POST['paid_leave']) ? 1 : 0,
                 isset($_POST['requires_medical_certificate']) ? 1 : 0,
                 isset($_POST['requires_approval']) ? 1 : 0,
@@ -68,11 +72,11 @@ if(isset($_POST['submit'])) {
             $msg = _('Leave type updated successfully');
         } else {
             $sql = sprintf("INSERT INTO prlleavetypes 
-                (leavetype_code, leavetype_name, leavetype_name_short, default_days, paid_leave,
+                (leavetype_code, leavetype_name, leavetype_name_short, default_days, entitlement_unit, default_quantity, paid_leave,
                 requires_medical_certificate, requires_approval, allow_carryover, max_carryover_days,
                 pro_rata_applicable, encashable, max_encashment_days, requires_handover, min_service_months,
                 statutory_leave, can_be_advanced, gender_applicable, color_code, description, sort_order, active)
-                VALUES ('%s', '%s', '%s', %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d, %d, '%s', '%s', '%s', %d, %d)",
+                VALUES ('%s', '%s', '%s', %d, '%s', %.2f, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d, %d, '%s', '%s', '%s', %d, %d)",
                 $_POST['leavetype_code'],
                 $_POST['leavetype_name'],
                 $_POST['leavetype_name_short'],
@@ -171,8 +175,14 @@ if(isset($_GET['edit'])) {
                             <div class="sp-row">
                                 <div class="sp-col-6">
                                     <div class="sp-form-group">
-                                        <label class="sp-label"><?php echo _('Days/Year'); ?></label>
-                                        <input type="number" name="default_days" class="sp-input" value="<?php echo isset($edit_row['default_days']) ? $edit_row['default_days'] : 0; ?>" min="0" />
+                                        <label class="sp-label"><?php echo _('Entitlement Amount'); ?></label>
+                                        <input type="number" name="default_quantity" class="sp-input" value="<?php echo isset($edit_row['default_quantity']) ? $edit_row['default_quantity'] : (isset($edit_row['default_days']) ? $edit_row['default_days'] : 0); ?>" min="0" step="0.01" required />
+                                        <select name="entitlement_unit" class="sp-select">
+                                            <?php $unit = isset($edit_row['entitlement_unit']) ? $edit_row['entitlement_unit'] : 'WORKING_DAYS'; ?>
+                                            <option value="WORKING_DAYS" <?php echo $unit == 'WORKING_DAYS' ? 'selected' : ''; ?>><?php echo _('Working days'); ?></option>
+                                            <option value="CALENDAR_DAYS" <?php echo $unit == 'CALENDAR_DAYS' ? 'selected' : ''; ?>><?php echo _('Calendar days'); ?></option>
+                                            <option value="CALENDAR_MONTHS" <?php echo $unit == 'CALENDAR_MONTHS' ? 'selected' : ''; ?>><?php echo _('Calendar months'); ?></option>
+                                        </select>
                                     </div>
                                 </div>
                                 <div class="sp-col-6">
@@ -251,7 +261,7 @@ if(isset($_GET['edit'])) {
                                 <tr>
                                     <th><?php echo _('Code'); ?></th>
                                     <th><?php echo _('Leave Type'); ?></th>
-                                    <th><?php echo _('Days'); ?></th>
+                                    <th><?php echo _('Entitlement'); ?></th>
                                     <th><?php echo _('Gender'); ?></th>
                                     <th><?php echo _('Status'); ?></th>
                                     <th><?php echo _('Actions'); ?></th>
@@ -268,7 +278,7 @@ if(isset($_GET['edit'])) {
                                 <tr style="border-left-color: <?php echo $color; ?>;">
                                     <td><strong><?php echo $row['leavetype_code']; ?></strong></td>
                                     <td><?php echo $row['leavetype_name']; ?></td>
-                                    <td class="sp-text-center"><?php echo $row['default_days']; ?></td>
+                                    <td class="sp-text-center"><?php echo number_format((float)$row['default_quantity'], 2) . ' ' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])); ?></td>
                                     <td>
                                         <?php 
                                         $gender_icon = $row['gender_applicable'] == 'FEMALE' ? 'fa-venus' : ($row['gender_applicable'] == 'MALE' ? 'fa-mars' : 'fa-users');
