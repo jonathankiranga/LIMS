@@ -20,8 +20,13 @@ if(isset($_POST['approve_leave'])) {
                     WHERE application_ref = '%s' 
                     AND approver_pfno = '%s' 
                     AND approval_status = 'PENDING'
-                    ORDER BY sequence_order ASC LIMIT 1",
-                    $status, $comments, $ref, $pfno);
+                    AND sequence_order = (
+                        SELECT MIN(sequence_order) FROM (
+                            SELECT sequence_order FROM prlleaveapprovaltrans
+                            WHERE application_ref = '%s' AND approval_status = 'PENDING'
+                        ) AS pending_levels
+                    )",
+                    $status, $comments, $ref, $pfno, $ref);
     DB_query($sql, $db);
     
     if($status == 'REJECTED') {
@@ -32,8 +37,9 @@ if(isset($_POST['approve_leave'])) {
         $app_result = DB_query("SELECT pfno, leavetype_id, applied_days, year FROM prlleaveapplications WHERE application_ref = '$ref'", $db);
         $app = DB_fetch_array($app_result);
         
-        DB_query("UPDATE prlleavebalances SET pending_days = pending_days - " . $app['applied_days'] . "
-                 WHERE pfno = '" . $app['pfno'] . "' AND leavetype_id = " . $app['leavetype_id'] . " AND year = " . $app['year'], $db);
+        DB_query("UPDATE prlleavebalances SET pending_days = GREATEST(0, pending_days - " . (float)$app['applied_days'] . "),
+                 available_days = GREATEST(0, entitled_days + carried_over_days - used_days - GREATEST(0, pending_days - " . (float)$app['applied_days'] . "))
+                 WHERE pfno = '" . $app['pfno'] . "' AND leavetype_id = " . (int)$app['leavetype_id'] . " AND year = " . (int)$app['year'], $db);
     } else {
         $pending_result = DB_query("SELECT approval_id FROM prlleaveapprovaltrans WHERE application_ref = '$ref' AND approval_status = 'PENDING'", $db);
         
@@ -44,8 +50,10 @@ if(isset($_POST['approve_leave'])) {
             $app_result = DB_query("SELECT pfno, leavetype_id, applied_days, year FROM prlleaveapplications WHERE application_ref = '$ref'", $db);
             $app = DB_fetch_array($app_result);
             
-            DB_query("UPDATE prlleavebalances SET pending_days = pending_days - " . $app['applied_days'] . ", used_days = used_days + " . $app['applied_days'] . "
-                     WHERE pfno = '" . $app['pfno'] . "' AND leavetype_id = " . $app['leavetype_id'] . " AND year = " . $app['year'], $db);
+            DB_query("UPDATE prlleavebalances SET pending_days = GREATEST(0, pending_days - " . (float)$app['applied_days'] . "),
+                     used_days = used_days + " . (float)$app['applied_days'] . ",
+                     available_days = GREATEST(0, entitled_days + carried_over_days - used_days - " . (float)$app['applied_days'] . " - GREATEST(0, pending_days - " . (float)$app['applied_days'] . "))
+                     WHERE pfno = '" . $app['pfno'] . "' AND leavetype_id = " . (int)$app['leavetype_id'] . " AND year = " . (int)$app['year'], $db);
             
             sendApprovalNotification($ref, 'APPROVED', $db);
         } else {
