@@ -100,8 +100,8 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
     
     $sql = "SELECT e.pf_no, CONCAT(e.fname, ' ', e.mname, ' ', e.lname) as emp_name,
             e.basicpay, d.name as dept_name,
-            SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 THEN GREATEST(0, lb.available_days) ELSE 0 END) as total_available,
-            (SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 THEN GREATEST(0, lb.available_days) ELSE 0 END) * (e.basicpay / 30)) as liability_value
+            SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS' THEN GREATEST(0, lb.available_days) ELSE 0 END) as total_available,
+            (SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS' THEN GREATEST(0, lb.available_days) ELSE 0 END) * (e.basicpay / 30)) as liability_value
             FROM prlemployeemaster e
             LEFT JOIN prldepartments d ON e.department = d.code
             LEFT JOIN prlleavebalances lb ON e.pf_no = lb.pfno AND lb.year = $year
@@ -324,13 +324,13 @@ echo '</div>';
 echo '<hr/><h4>' . _('Leave Liability Summary - ') . $year . '</h4>';
 
 $liability_sql = "SELECT 
-    SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 THEN GREATEST(0, lb.available_days) * (e.basicpay / 30) ELSE 0 END) as total_liability,
-    SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 THEN GREATEST(0, lb.available_days) ELSE 0 END) as total_days,
+    SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS' THEN GREATEST(0, lb.available_days) * (e.basicpay / 30) ELSE 0 END) as total_liability,
+    SUM(CASE WHEN lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS' THEN GREATEST(0, lb.available_days) ELSE 0 END) as total_days,
     COUNT(DISTINCT lb.pfno) as employees
     FROM prlleavebalances lb
     INNER JOIN prlemployeemaster e ON lb.pfno = e.pf_no
     INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
-    WHERE lb.year = $year AND lb.available_days > 0 AND lt.encashable = 1 AND lt.paid_leave = 1
+    WHERE lb.year = $year AND lb.available_days > 0 AND lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS'
     AND (e.dateterminated IS NULL OR e.dateterminated > CURDATE())
     AND e.Inactive = 0";
 $liability_result = DB_query($liability_sql, $db);
