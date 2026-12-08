@@ -16,6 +16,25 @@ $positions = GetPositions();
 $banks = GetBanks();
 $establishments = GetEstablishments();
 
+/*
+ * The employee form is also used for a new, empty record. Initialise optional
+ * controls before any save/update handler reads them, and again after
+ * cleardata()/showemployee() before rendering.
+ */
+$employeeFormFields = array(
+    'pfno', 'status', 'fname', 'mname', 'lname', 'idno', 'pinno',
+    'nssfno', 'nhifno', 'telno', 'email', 'noofhrsperday', 'freqcode',
+    'branch', 'bankaccount', 'bank', 'bankbranch', 'position',
+    'department', 'dob', 'doe', 'dot',
+    'property1', 'property2', 'property3', 'property4', 'property5',
+    'property6', 'property7', 'property8', 'property9', 'property10'
+);
+foreach ($employeeFormFields as $fieldName) {
+    if (!isset($_POST[$fieldName])) {
+        $_POST[$fieldName] = '';
+    }
+}
+
 if(isset($_GET['pfno'])){ 
     cleardata();
     $_POST['pfno'] = $_GET['pfno']; 
@@ -117,6 +136,12 @@ if(isset($_POST['saverecord']) || isset($_POST['submitrecord'])){
 
 if(isset($_POST['pfno']) and !isset($_POST['editpfno'])){
     showemployee(); 
+}
+
+foreach ($employeeFormFields as $fieldName) {
+    if (!isset($_POST[$fieldName])) {
+        $_POST[$fieldName] = '';
+    }
 }
 
 $self = htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES, 'UTF-8');
