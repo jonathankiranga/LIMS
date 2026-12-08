@@ -176,10 +176,11 @@ if(isset($_POST['portal_login'])) {
     } else {
         $email = strtolower(trim($_POST['email']));
         $safeEmail = DB_escape_string($email);
+        $loginPfno = DB_escape_string(trim($_POST['pf_no']));
         $loginResult = DB_query("SELECT u.pf_no, u.password_hash
                                  FROM employee_leave_portal_users u
                                  INNER JOIN prlemployeemaster e ON e.pf_no = u.pf_no
-                                 WHERE LOWER(u.email) = '$safeEmail' AND u.is_active = 1
+                                 WHERE u.pf_no = '$loginPfno' AND LOWER(u.email) = '$safeEmail' AND u.is_active = 1
                                    AND u.password_hash IS NOT NULL
                                    AND COALESCE(e.Inactive,0) = 0
                                    AND (e.dateterminated IS NULL OR e.dateterminated = '0000-00-00' OR e.dateterminated >= CURDATE())
@@ -383,10 +384,11 @@ if($employee) {
 <button class="btn" name="activate_account" value="1">Activate account</button></form>
 <?php endif; ?></section>
 <?php elseif(!$employee): ?>
-<section class="card login"><h2>Employee sign in</h2><p class="muted">Sign in using the email address registered by HR.</p>
+<section class="card login"><h2>Employee sign in</h2><p class="muted">Sign in using your payroll number, registered email address and portal password.</p>
 <form method="post" action="<?php echo portal_h(portal_url()); ?>">
 <input type="hidden" name="portal_csrf" value="<?php echo portal_h($_SESSION['portal_csrf']); ?>">
-<div class="field"><label>Email address</label><input type="email" name="email" autocomplete="username" required></div>
+<div class="field"><label>Payroll number</label><input type="text" name="pf_no" autocomplete="username" required></div>
+<div class="field"><label>Registered email address</label><input type="email" name="email" autocomplete="email" required></div>
 <div class="field"><label>Password</label><input type="password" name="password" autocomplete="current-password" required></div>
 <button class="btn" name="portal_login" value="1">Sign in</button></form>
 </section>
