@@ -139,7 +139,7 @@ echo '</ul>';
 if(isset($_GET['view'])) {
     $ref = $_GET['view'];
     
-    $sql = "SELECT la.*, lt.leavetype_name, lt.leavetype_code, lt.color_code, lt.requires_medical_certificate,
+    $sql = "SELECT la.*, lt.leavetype_name, lt.leavetype_code, lt.color_code, lt.requires_medical_certificate, lt.entitlement_unit,
             CONCAT(e.fname, ' ', e.mname, ' ', e.lname) as emp_name, e.department,
             d.name as dept_name, e.email as emp_email, e.telno
             FROM prlleaveapplications la
