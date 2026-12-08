@@ -112,7 +112,7 @@ if(isset($_POST['submit_application'])) {
     $leavetype_check = DB_query("SELECT * FROM prlleavetypes WHERE leavetype_id = " . (int)$_POST['leavetype_id'], $db);
     $leavetype = DB_fetch_array($leavetype_check);
     
-    if($leavetype['requires_medical_certificate'] && $_POST['no_of_days'] > 3) {
+    if($leavetype['requires_medical_certificate']) {
         if(empty($_POST['medical_cert_no']) || empty($_POST['medical_cert_date'])) {
             prnMsg(_('Medical certificate number and date are REQUIRED for sick leave exceeding 3 days as per Kenyan Employment Act'), 'error');
             $errors++;
@@ -146,10 +146,10 @@ if(isset($_POST['submit_application'])) {
             $_POST['reason'],
             !empty($_POST['medical_cert_no']) ? "'" . $_POST['medical_cert_no'] . "'" : 'NULL',
             !empty($_POST['medical_cert_date']) ? "'" . $_POST['medical_cert_date'] . "'" : 'NULL',
-            $leavetype['requires_medical_certificate'] && $_POST['no_of_days'] > 3 ? 0 : 1,
+            $leavetype['requires_medical_certificate'] ? 0 : 1,
             $year,
             $_SESSION['UserID'],
-            ($leavetype['requires_medical_certificate'] && $_POST['no_of_days'] > 3) ? 1 : 0
+            ($leavetype['requires_medical_certificate']) ? 1 : 0
         );
         
         DB_query($sql, $db);
@@ -391,7 +391,7 @@ $current_year = date('Y');
                                     <i class="fas fa-exclamation-triangle fa-lg"></i>
                                     <div>
                                         <h5><?php echo _('Medical Certificate Required'); ?></h5>
-                                        <p><?php echo _('As per Kenyan Employment Act, sick leave exceeding 3 days requires a medical certificate from a registered medical practitioner.'); ?></p>
+                                        <p><?php echo _('Supporting medical documentation is required for this leave type under the configured leave policy.'); ?></p>
                                         <div class="sp-row">
                                             <div class="sp-col-4">
                                                 <label class="sp-label"><?php echo _('Certificate Number'); ?> *</label>
