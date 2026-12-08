@@ -414,7 +414,7 @@ $current_year = date('Y');
                                 <div class="sp-col-4">
                                     <div class="sp-form-group">
                                         <label class="sp-label"><?php echo _('Start Date'); ?> *</label>
-                                        <input type="date" name="from_date" id="from_date" class="sp-input" required min="<?php echo date('Y-m-d'); ?>" onchange="calculateEndDate();" />
+                                        <input type="date" name="from_date" id="from_date" class="sp-input" required min="<?php echo date('Y-m-d'); ?>" onchange="refreshLeaveBalance(); calculateEndDate();" />
                                     </div>
                                 </div>
                                 <div class="sp-col-4">
@@ -611,6 +611,30 @@ function calculateEndDate() {
     }
 }
 
+function refreshLeaveBalance() {
+    var selectedYear = ($("#from_date").val() || "<?php echo date('Y'); ?>").substring(0, 4);
+    var pfno = $("input[name='selected_pfno']").val();
+    if(!pfno) return;
+    $.ajax({
+        url: "<?php echo $RootPath; ?>/AjaxLeaveCalculator.php",
+        type: "POST",
+        dataType: "json",
+        data: {action: "getLeaveBalance", pfno: pfno, year: selectedYear},
+        success: function(response) {
+            if(!response.success) return;
+            var selectedCode = $("#leavetype_id option:selected").data("code");
+            var selectedBalance = 0;
+            $.each(response.data, function(index, item) {
+                var option = $("#leavetype_id option[data-code='" + item.leavetype_code + "']");
+                option.attr("data-balance", item.available).data("balance", item.available);
+                if(item.leavetype_code === selectedCode) selectedBalance = item.available;
+            });
+            $("#leavetype_id option:selected").attr("data-balance", selectedBalance).data("balance", selectedBalance);
+            updateBalance();
+        }
+    });
+}
+
 function updateBalance() {
     var selected = $("#leavetype_id option:selected");
     var balance = parseFloat(selected.data("balance")) || 0;
@@ -649,6 +673,7 @@ function checkMedicalCertRequirement() {
 }
 
 $("#leavetype_id, #no_of_days").on("change", function() {
+    if(this.id === "leavetype_id") refreshLeaveBalance();
     updateBalance();
     checkMedicalCertRequirement();
     calculateEndDate();
