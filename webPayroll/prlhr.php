@@ -7,6 +7,7 @@ include('ExtFunc/humanresource.inc');
 include('ExtFunc/employeetypes.inc');
 include('ExtFunc/salary.inc');
 include('includes/encrypt.inc');
+require_once('Mailer/CustomMailerclass.php');
 
 echo '<link rel="stylesheet" href="' . $RootPath . '/css/smartpayroll.css">';
 
@@ -30,6 +31,58 @@ if(isset($_GET['editid'])){
 if(isset($_POST['editpfno'])){  
     $_POST['pfno'] = $_POST['editpfno'];
     $PFNO = $_POST['editpfno'];
+}
+
+/* Send the employee leave portal link from the Edit Employee window. */
+if(isset($_POST['send_leave_portal_link'])) {
+    $linkPfno = isset($_POST['editpfno']) ? trim($_POST['editpfno']) : '';
+    if($linkPfno === '') {
+        prnMsg(_('Save or open an employee record before sending the leave portal link.'), 'error');
+    } else {
+        $safePfno = DB_escape_string($linkPfno);
+        $employeeResult = DB_query(
+            "SELECT pf_no, fname, mname, lname, email FROM prlemployeemaster WHERE pf_no = '" . $safePfno . "' LIMIT 1",
+            $db
+        );
+        $linkEmployee = DB_fetch_array($employeeResult);
+
+        if(!$linkEmployee) {
+            prnMsg(_('The employee record could not be found.'), 'error');
+        } elseif(trim($linkEmployee['email']) === '' || !filter_var(trim($linkEmployee['email']), FILTER_VALIDATE_EMAIL)) {
+            prnMsg(_('Enter a valid email address in this employee record before sending the leave portal link.'), 'error');
+        } else {
+            $configFile = dirname(__FILE__) . '/Mailer/EmailConfig.php';
+            $mailConfig = is_file($configFile) && is_readable($configFile) ? require $configFile : array();
+            $linkSecret = isset($mailConfig['leave_link_secret']) ? trim((string)$mailConfig['leave_link_secret']) : '';
+
+            if(strlen($linkSecret) < 32) {
+                prnMsg(_('The leave portal link secret is not configured. Add a random leave_link_secret of at least 32 characters to Mailer/EmailConfig.php.'), 'error');
+            } else {
+                $employeePfno = trim($linkEmployee['pf_no']);
+                $token = hash_hmac('sha256', $employeePfno, $linkSecret);
+                $portalUrl = 'https://payroll.erplabworks.co.ke/prlleaveapplication.php?emp=' .
+                    rawurlencode($employeePfno) . '&token=' . rawurlencode($token);
+                $recipientName = trim($linkEmployee['fname'] . ' ' . $linkEmployee['mname'] . ' ' . $linkEmployee['lname']);
+                $safeName = htmlspecialchars($recipientName, ENT_QUOTES, 'UTF-8');
+                $safeId = htmlspecialchars($employeePfno, ENT_QUOTES, 'UTF-8');
+                $safeUrl = htmlspecialchars($portalUrl, ENT_QUOTES, 'UTF-8');
+                $subject = _('Your Employee Leave Application Portal Link');
+                $body = '<p>Dear ' . $safeName . ',</p>' .
+                    '<p>Use the link below to open your employee leave application portal:</p>' .
+                    '<p><a href="' . $safeUrl . '">Open Leave Application Portal</a></p>' .
+                    '<p><strong>Payroll ID:</strong> ' . $safeId . '</p>' .
+                    '<p>Please sign in to the payroll system when prompted. Your employee record will be selected automatically; you do not need to select yourself.</p>' .
+                    '<p>If you did not expect this email, contact your HR department.</p>';
+
+                $mailer = new MyMailer();
+                if($mailer->sendmail(trim($linkEmployee['email']), $subject, $body)) {
+                    prnMsg(_('Leave portal link sent to ') . htmlspecialchars($linkEmployee['email'], ENT_QUOTES, 'UTF-8') . '.', 'success');
+                } else {
+                    prnMsg(_('Unable to send the leave portal link. SMTP error: ') . htmlspecialchars($mailer->lastError, ENT_QUOTES, 'UTF-8'), 'error');
+                }
+            }
+        }
+    }
 }
 
 if(isset($_POST['saverecord']) || isset($_POST['submitrecord'])){
@@ -320,6 +373,9 @@ $self = htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES, 'UTF-8');
                     <?php else: ?>
                         <button type="submit" name="submitrecord" class="sp-btn sp-btn-primary">
                             <i class="fas fa-save"></i> <?php echo _('Update Employee'); ?>
+                        </button>
+                        <button type="submit" name="send_leave_portal_link" value="1" class="sp-btn sp-btn-secondary" formnovalidate>
+                            <i class="fas fa-envelope"></i> <?php echo _('Send Leave Portal Link'); ?>
                         </button>
                     <?php endif; ?>
                 </div>
