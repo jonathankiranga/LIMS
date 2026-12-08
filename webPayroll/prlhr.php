@@ -39,6 +39,7 @@ if(isset($_POST['saverecord']) || isset($_POST['submitrecord'])){
     if(mb_strlen($_POST['fname']) == 0){ prnMsg(_('Please enter the First Name'), 'warn'); $errors = 1;}
     if(mb_strlen($_POST['idno']) == 0){ prnMsg(_('Please enter the ID'), 'warn'); $errors = 1;}
     if(mb_strlen($_POST['telno']) == 0){ prnMsg(_('Please enter the Telephone No'), 'warn'); $errors = 1;}
+    if(isset($_POST['saverecord']) && !filter_var(trim($_POST['email']), FILTER_VALIDATE_EMAIL)){ prnMsg(_('Enter a valid employee email address. It is required to send the employee leave portal activation link.'), 'warn'); $errors = 1;}
     if(mb_strlen($_POST['dob']) == 0){ prnMsg(_('Please enter the Date of Birth'), 'warn'); $errors = 1;}
     if(mb_strlen($_POST['doe']) == 0){ prnMsg(_('Please enter the Date Employed'), 'warn'); $errors = 1;}
     if($_POST['freqcode'] == '2' || $_POST['freqcode'] == '3'){ 
@@ -277,7 +278,7 @@ $self = htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES, 'UTF-8');
                         <div class="sp-col-6">
                             <div class="sp-form-group">
                                 <label class="sp-label"><?php echo _('Email Address'); ?></label>
-                                <input type="email" name="email" class="sp-input" value="<?php echo $_POST['email']; ?>" />
+                                <input type="email" name="email" class="sp-input" value="<?php echo $_POST['email']; ?>" <?php echo !isset($PFNO) ? 'required' : ''; ?> />
                             </div>
                         </div>
                         <div class="sp-col-3">
