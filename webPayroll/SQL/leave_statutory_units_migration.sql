@@ -98,6 +98,52 @@ ON DUPLICATE KEY UPDATE
     description = VALUES(description),
     active = 1;
 
+-- Correct existing balances created from the previous incorrect statutory defaults.
+-- Only rows that still match the old seeded defaults are changed; manually adjusted
+-- employee balances are preserved. Existing used/pending quantities are retained.
+UPDATE prlleavebalances lb
+INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
+INNER JOIN prlemployeemaster e ON lb.pfno = e.pf_no
+SET lb.entitled_days = ROUND((21.00 / 12) *
+    CASE
+        WHEN e.dateemployed IS NULL OR e.dateemployed > CONCAT(lb.year, '-12-31') THEN 0
+        WHEN e.dateemployed <= CONCAT(lb.year, '-01-01') THEN 12
+        ELSE 12 - MONTH(e.dateemployed) + CASE WHEN DAY(e.dateemployed) = 1 THEN 1 ELSE 0 END
+    END, 2),
+    lb.available_days = GREATEST(0,
+        ROUND((21.00 / 12) *
+            CASE
+                WHEN e.dateemployed IS NULL OR e.dateemployed > CONCAT(lb.year, '-12-31') THEN 0
+                WHEN e.dateemployed <= CONCAT(lb.year, '-01-01') THEN 12
+                ELSE 12 - MONTH(e.dateemployed) + CASE WHEN DAY(e.dateemployed) = 1 THEN 1 ELSE 0 END
+            END, 2)
+        + lb.carried_over_days - lb.used_days - lb.pending_days)
+WHERE lt.leavetype_code = 'ANNUAL'
+  AND lb.entitled_days = ROUND((28.00 / 12) *
+    CASE
+        WHEN e.dateemployed IS NULL OR e.dateemployed > CONCAT(lb.year, '-12-31') THEN 0
+        WHEN e.dateemployed <= CONCAT(lb.year, '-01-01') THEN 12
+        ELSE 12 - MONTH(e.dateemployed) + CASE WHEN DAY(e.dateemployed) = 1 THEN 1 ELSE 0 END
+    END);
+
+UPDATE prlleavebalances lb
+INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
+SET lb.entitled_days = 3.00,
+    lb.available_days = GREATEST(0, 3.00 + lb.carried_over_days - lb.used_days - lb.pending_days)
+WHERE lt.leavetype_code = 'MATERNITY' AND lb.entitled_days = 90.00;
+
+UPDATE prlleavebalances lb
+INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
+SET lb.entitled_days = 14.00,
+    lb.available_days = GREATEST(0, 14.00 + lb.carried_over_days - lb.used_days - lb.pending_days)
+WHERE lt.leavetype_code = 'PATERNITY' AND lb.entitled_days = 10.00;
+
+UPDATE prlleavebalances lb
+INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
+SET lb.entitled_days = 7.00,
+    lb.available_days = GREATEST(0, 7.00 + lb.carried_over_days - lb.used_days - lb.pending_days)
+WHERE lt.leavetype_code IN ('SICK_FULL', 'SICK_HALF') AND lb.entitled_days = 30.00;
+
 -- Ensure the newly added leave type has an approval route.
 INSERT INTO prlleaveworkflows
     (leavetype_id, approval_level, approver_type, requires_all_levels, allow_escalation, escalation_days, active)
