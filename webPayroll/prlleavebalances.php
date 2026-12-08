@@ -505,7 +505,7 @@ $(document).ready(function() {
                 $("#leaveBalancesTable table").DataTable();
             }
             if (window.history && window.history.replaceState) {
-                var query = $.param({year: requestData.year, department: requestData.department});
+                var query = $.param({ajax_filter: 1, year: requestData.year, department: requestData.department});
                 window.history.replaceState(null, "", $form.attr("action") + "?" + query);
             }
         }).fail(function(xhr) {
