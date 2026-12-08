@@ -313,16 +313,12 @@ function showemployee(){
             $_POST['dot'] = '';
         }
            $_POST['position']    = $row['position'];
-           $_POST['properties1'] = $row['properties1'];
-           $_POST['properties2'] = $row['properties2'];
-           $_POST['properties3'] = $row['properties3'];
-           $_POST['properties4'] = $row['properties4'];
-           $_POST['properties5'] = $row['properties5'];
-           $_POST['properties6'] = $row['properties6'];
-           $_POST['properties7'] = $row['properties7'];
-           $_POST['properties8'] = $row['properties8'];
-           $_POST['properties9'] = $row['properties9'];
-           $_POST['properties10'] = $row['properties10'];            
+           // The employee master columns and form controls use property1..property10.
+           // Some installations have fewer configured custom-property columns.
+           for ($propertyNumber = 1; $propertyNumber <= 10; $propertyNumber++) {
+               $propertyKey = 'property' . $propertyNumber;
+               $_POST[$propertyKey] = isset($row[$propertyKey]) ? $row[$propertyKey] : '';
+           }
            $_POST['department']   = $row['department'];
     }
 }
