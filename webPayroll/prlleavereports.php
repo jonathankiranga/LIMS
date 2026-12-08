@@ -350,7 +350,7 @@ echo '<div class="card text-white bg-primary mb-3">';
 echo '<div class="card-body">';
 echo '<h5 class="card-title">Total Liability</h5>';
 echo '<h2>KES ' . number_format($liability['total_liability'] ?: 0, 2) . '</h2>';
-echo '<p class="card-text">Indicative estimate using basic pay / 30, adjusted by the leave type's pay percentage. Confirm the approved daily-rate policy before payment.</p>';
+echo '<p class="card-text">Indicative estimate using basic pay / 30, adjusted by the configured leave-type pay percentage. Confirm the approved daily-rate policy before payment.</p>';
 echo '</div></div>';
 echo '</div>';
 echo '<div class="col-md-4">';
