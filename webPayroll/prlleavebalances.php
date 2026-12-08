@@ -198,10 +198,6 @@ $employee_count = DB_num_rows($emp_result);
 if($employee_count == 0) {
     echo '<tr><td colspan="' . (4 + count($display_leave_types)) . '" class="text-center text-muted py-4">No active employees match this filter. Check employee status, termination date and department assignments.</td></tr>';
 }
-if(!empty($_POST['filter_employee']) && $employee_count > 0) {
-    echo '<tr><td colspan="' . (4 + count($display_leave_types)) . '" class="text-center text-info py-2"><strong>Individual view:</strong> Showing leave balances for the selected employee only. Use the eye button to open the detailed statement.</td></tr>';
-}
-
 while($emp = DB_fetch_array($emp_result)) {
     echo '<tr>';
     echo '<td><strong>' . $emp['pf_no'] . '</strong></td>';
@@ -424,6 +420,10 @@ if(isset($_GET['emp'])) {
     echo '</div></div></div>';
     
     echo '<script>$(document).ready(function() { $("#balanceModal").modal("show"); });</script>';
+}
+
+if(isset($_POST['summary_employee'])) {
+    echo '<script>$(document).ready(function() { $(\'a[href="#reports"]\').tab("show"); });</script>';
 }
 
 echo '<link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.10.24/css/dataTables.bootstrap4.min.css">';
