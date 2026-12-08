@@ -27,6 +27,7 @@ if(isset($_POST['submit'])) {
                 entitlement_unit = '%s',
                 default_quantity = %.2f,
                 paid_leave = %d,
+                pay_percentage = %.2f,
                 requires_medical_certificate = %d,
                 requires_approval = %d,
                 allow_carryover = %d,
@@ -51,6 +52,7 @@ if(isset($_POST['submit'])) {
                 $_POST['entitlement_unit'],
                 (float)$_POST['default_quantity'],
                 isset($_POST['paid_leave']) ? 1 : 0,
+                (float)$_POST['pay_percentage'],
                 isset($_POST['requires_medical_certificate']) ? 1 : 0,
                 isset($_POST['requires_approval']) ? 1 : 0,
                 isset($_POST['allow_carryover']) ? 1 : 0,
@@ -72,11 +74,11 @@ if(isset($_POST['submit'])) {
             $msg = _('Leave type updated successfully');
         } else {
             $sql = sprintf("INSERT INTO prlleavetypes 
-                (leavetype_code, leavetype_name, leavetype_name_short, default_days, entitlement_unit, default_quantity, paid_leave,
+                (leavetype_code, leavetype_name, leavetype_name_short, default_days, entitlement_unit, default_quantity, paid_leave, pay_percentage,
                 requires_medical_certificate, requires_approval, allow_carryover, max_carryover_days,
                 pro_rata_applicable, encashable, max_encashment_days, requires_handover, min_service_months,
                 statutory_leave, can_be_advanced, gender_applicable, color_code, description, sort_order, active)
-                VALUES ('%s', '%s', '%s', %d, '%s', %.2f, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d, %d, '%s', '%s', '%s', %d, %d)",
+                VALUES ( '%s', '%s', '%s', %d, '%s', %.2f, %d, %.2f, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d, %d, '%s', '%s', '%s', %d, %d)",
                 $_POST['leavetype_code'],
                 $_POST['leavetype_name'],
                 $_POST['leavetype_name_short'],
@@ -196,6 +198,12 @@ if(isset($_GET['edit'])) {
                             </div>
 
                             <div class="sp-form-group">
+                                <label class="sp-label"><?php echo _('Pay Percentage'); ?></label>
+                                <input type="number" name="pay_percentage" class="sp-input" value="<?php echo isset($edit_row['pay_percentage']) ? $edit_row['pay_percentage'] : 100; ?>" min="0" max="100" step="0.01" required />
+                                <small class="sp-text-muted"><?php echo _('100 = full pay, 50 = half pay, 0 = unpaid leave.'); ?></small>
+                            </div>
+
+                            <div class="sp-form-group">
                                 <label class="sp-label"><?php echo _('Gender Applicable'); ?></label>
                                 <select name="gender_applicable" class="sp-select">
                                     <option value="ALL" <?php echo (isset($edit_row['gender_applicable']) && $edit_row['gender_applicable'] == 'ALL') ? 'selected' : ''; ?>><?php echo _('All Employees'); ?></option>
@@ -264,6 +272,7 @@ if(isset($_GET['edit'])) {
                                     <th><?php echo _('Code'); ?></th>
                                     <th><?php echo _('Leave Type'); ?></th>
                                     <th><?php echo _('Entitlement'); ?></th>
+                                    <th><?php echo _('Pay %'); ?></th>
                                     <th><?php echo _('Gender'); ?></th>
                                     <th><?php echo _('Status'); ?></th>
                                     <th><?php echo _('Actions'); ?></th>
@@ -281,6 +290,7 @@ if(isset($_GET['edit'])) {
                                     <td><strong><?php echo $row['leavetype_code']; ?></strong></td>
                                     <td><?php echo $row['leavetype_name']; ?></td>
                                     <td class="sp-text-center"><?php echo number_format((float)$row['default_quantity'], 2) . ' ' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])); ?></td>
+                                    <td class="sp-text-center"><?php echo number_format((float)$row['pay_percentage'], 2); ?>%</td>
                                     <td>
                                         <?php 
                                         $gender_icon = $row['gender_applicable'] == 'FEMALE' ? 'fa-venus' : ($row['gender_applicable'] == 'MALE' ? 'fa-mars' : 'fa-users');
