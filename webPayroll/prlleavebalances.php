@@ -41,10 +41,10 @@ if(isset($_POST['assign_leave'])) {
             }
             
             if($entitled > 0) {
-                $sql = sprintf("INSERT INTO prlleavebalances (pfno, leavetype_id, year, entitled_days, carried_over_days, used_days, pending_days)
-                    VALUES ('%s', %d, %d, %.2f, 0, 0, 0)
+                $sql = sprintf("INSERT INTO prlleavebalances (pfno, leavetype_id, year, entitled_days, carried_over_days, used_days, pending_days, available_days)
+                    VALUES ('%s', %d, %d, %.2f, 0, 0, 0, %.2f)
                     ON DUPLICATE KEY UPDATE entitled_days = VALUES(entitled_days), available_days = GREATEST(0, VALUES(entitled_days) + carried_over_days - used_days - pending_days - encashed_days)",
-                    $emp['pf_no'], $lt['leavetype_id'], $year, $entitled
+                    $emp['pf_no'], $lt['leavetype_id'], $year, $entitled, $entitled
                 );
                 DB_query($sql, $db);
                 $assigned++;
