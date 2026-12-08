@@ -30,10 +30,10 @@ Navigate to: **Resource Management → Leave Management**
 |------------|------------------|------------------------------|
 | Annual Leave | 21 | Working days with full pay after each 12 consecutive months of service. Pro-rata accrual is calculated at 1.75 working days per completed month where applicable. |
 | Maternity Leave | 3 | Calendar months with full pay. Female employees only. |
-| Paternity Leave | 14 | Calendar days (two weeks) with full pay. Male employees only. |
+| Paternity Leave | 14 | Calendar days (two weeks) with full pay. Male employees only; the request records a birth-evidence reference. |
 | Sick Leave (Full Pay) | 7 | Calendar days at full pay after two consecutive months of service, within each 12-month service period; medical certificate required. |
 | Sick Leave (Half Pay) | 7 | The next seven calendar days at half pay, available only after the seven full-pay sick-leave days are exhausted in the same 12-month service period. |
-| Pre-Adoptive Leave | 1 | Calendar month with full pay; at least 14 days written notice is enforced and the adoption placement notice/reference must be recorded in Reason / Notes. |
+| Pre-Adoptive Leave | 1 | Calendar month with full pay; at least 14 days' notice is checked and the placement-document reference is recorded in Reason / Notes. HR must retain the required adoption-society documents. |
 | Compassionate Leave | Employer configured | Company policy; not a fixed statutory entitlement under the Employment Act. |
 | Study Leave | Employer configured | Company policy; not a fixed statutory entitlement under the Employment Act. |
 
@@ -148,7 +148,7 @@ Per **Kenya Employment Act 2007**:
 
 1. **Annual Leave (Section 28)**: At least 21 working days with full pay after every 12 consecutive months of service.
 2. **Maternity Leave (Section 29)**: Three calendar months with full pay.
-3. **Paternity Leave (Section 29)**: Two weeks with full pay.
+3. **Paternity Leave (Section 29(8))**: Two weeks with full pay; the Employment (General) Rules require sufficient evidence of the child's birth.
 4. **Pre-Adoptive Leave (Section 29A)**: One month with full pay, subject to at least 14 days' written notice and adoption-society placement documentation.
 5. **Sick Leave (Section 30)**: After two consecutive months of service, seven days with full pay followed by seven days with half pay in each 12 consecutive months of service, subject to a medical certificate.
 6. **Compassionate and Study Leave**: Employer-policy leave types; do not present their configurable defaults as statutory minimums.
