@@ -171,6 +171,13 @@
 .sp-btn .fa-clock:before,.btn .fa-clock:before {content:"\\e023";font-family:"Glyphicons Halflings" !important;}
 .sp-btn .fa-phone:before,.btn .fa-phone:before {content:"\\e183";font-family:"Glyphicons Halflings" !important;}
 
+
+/* Large, consistent glyphs for all icon actions, including legacy anchors. */
+a .glyphicon,button .glyphicon,input + .glyphicon,
+.employee-edit-icon .glyphicon,.sp-leave-action .glyphicon {font-size:23px !important;line-height:1.1;vertical-align:middle;}
+.employee-edit-icon,.sp-leave-action {display:inline-flex !important;align-items:center;justify-content:center;min-width:40px;min-height:40px;text-decoration:none !important;}
+.employee-edit-icon:hover,.sp-leave-action:hover {color:#173f63 !important;background:#edf2f7 !important;border-radius:6px;}
+
 </style>
 <?php
         echo '<script type="text/javascript" src = "'.$RootPath.'/Javascripts/jquery.min.js"></script>
