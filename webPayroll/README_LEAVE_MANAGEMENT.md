@@ -52,13 +52,13 @@ Navigate to: **Resource Management → Leave Management**
 
 ### 3. Key Features
 
-- **Working Days Calculator**: Automatically excludes weekends and public holidays
+- **Unit-Aware Date Calculator**: Applies working days, calendar days or calendar months according to the leave type; weekends and public holidays are excluded only for working-day leave
 - **Pro-Rata Calculation**: Proportional leave for employees joining mid-year
-- **Carryover Limits**: Configurable maximum carryover days (default: 7)
+- **Annual Leave Carryover**: Carries eligible unused current-year entitlement forward for up to 18 months; prior-year carryover is not re-carried and is consumed FIFO
 - **Medical Certificate Tracking**: Driven by leave-type policy and statutory requirements; sick leave requires medical evidence
 - **Multi-Level Approval**: HOD → HR workflow
-- **Leave Encashment**: Process unused leave payments (max 7 days per year)
-- **Leave Liability Reports**: Financial reporting for accrued leave
+- **Leave Encashment**: Reserves working-day balances while requests are pending and deducts them only after approval; limits are configured per leave type
+- **Leave Liability Reports**: Financial reporting limited to encashable working-day balances; calendar-month and calendar-day balances are excluded from day-rate calculations
 - **Gender-Based Eligibility**: Maternity/Paternity leave restrictions
 - **Service Period Requirements**: Minimum service before entitlement
 
@@ -153,7 +153,8 @@ Per **Kenya Employment Act 2007**:
 4. **Pre-Adoptive Leave (Section 29A)**: One month with full pay, subject to at least 14 days' written notice and adoption-society placement documentation.
 5. **Sick Leave (Section 30)**: After two consecutive months of service, seven days with full pay followed by seven days with half pay in each 12 consecutive months of service, subject to a medical certificate.
 6. **Compassionate and Study Leave**: Employer-policy leave types; do not present their configurable defaults as statutory minimums.
-7. **Leave records and payment**: The application stores the selected leave quantity in the configured unit. Reports display the unit and do not aggregate calendar months with days. Each application also stores the applicable pay percentage (including 50% for statutory half-pay sick leave).
+7. **Annual leave carryover (Section 28(4))**: Eligible untaken annual leave is carried forward for use within 18 months after the end of the leave-earning period. The default annual leave type has no arbitrary seven-day carryover cap.
+8. **Leave records and payment**: The application stores the selected leave quantity in the configured unit. Reports display the unit and do not aggregate calendar months with days. Each application also stores the applicable pay percentage (including 50% for statutory half-pay sick leave).
 
 ## Files Modified
 
