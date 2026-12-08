@@ -15,6 +15,13 @@ UPDATE prlleavetypes
 SET default_quantity = default_days,
     entitlement_unit = 'WORKING_DAYS';
 
+-- Existing annual-leave carryover records use the statutory 18-month period
+-- measured from the end of the leave-earning year.
+UPDATE prlleavecarrovers lc
+INNER JOIN prlleavetypes lt ON lc.leavetype_id = lt.leavetype_id
+SET lc.expiry_date = DATE_ADD(CONCAT(lc.from_year, '-12-31'), INTERVAL 18 MONTH)
+WHERE lt.leavetype_code = 'ANNUAL' AND lc.status = 'ACTIVE';
+
 -- Employment Act 2007, sections 28-30.
 UPDATE prlleavetypes
 SET default_days = 21,
