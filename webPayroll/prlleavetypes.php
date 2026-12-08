@@ -16,6 +16,20 @@ if(isset($_POST['submit'])) {
         prnMsg(_('Leave type code is required'), 'error');
         $errors++;
     }
+
+    if(!isset($_POST['default_quantity']) || (float)$_POST['default_quantity'] < 0) {
+        prnMsg(_('Entitlement quantity must be zero or greater'), 'error');
+        $errors++;
+    }
+    if(isset($_POST['entitlement_unit']) && $_POST['entitlement_unit'] != 'WORKING_DAYS'
+       && isset($_POST['default_quantity']) && (float)$_POST['default_quantity'] != floor((float)$_POST['default_quantity'])) {
+        prnMsg(_('Calendar-day and calendar-month entitlements must be whole numbers'), 'error');
+        $errors++;
+    }
+    if(!isset($_POST['pay_percentage']) || (float)$_POST['pay_percentage'] < 0 || (float)$_POST['pay_percentage'] > 100) {
+        prnMsg(_('Pay percentage must be between 0 and 100'), 'error');
+        $errors++;
+    }
     
     if($errors == 0) {
         if(isset($_POST['leavetype_id'])) {
