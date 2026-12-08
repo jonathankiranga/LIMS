@@ -167,9 +167,9 @@ echo '<th>' . _('PF No') . '</th>';
 echo '<th>' . _('Employee Name') . '</th>';
 echo '<th>' . _('Department') . '</th>';
 foreach(['ANNUAL', 'MATERNITY', 'PATERNITY', 'SICK_FULL', 'SICK_HALF', 'PRE_ADOPTIVE', 'COMPASSIONATE', 'STUDY'] as $code) {
-    $lt_result = DB_query("SELECT leavetype_name_short, color_code, entitlement_unit FROM prlleavetypes WHERE leavetype_code = '$code'", $db);
+    $lt_result = DB_query("SELECT leavetype_name_short, color_code, entitlement_unit, pay_percentage FROM prlleavetypes WHERE leavetype_code = '$code'", $db);
     if($lt = DB_fetch_array($lt_result)) {
-        echo '<th style="background-color: ' . $lt['color_code'] . '; color: white;" title="' . strtolower(str_replace('_', ' ', $lt['entitlement_unit'])) . '">' . _($lt['leavetype_name_short']) . '<br><small>' . strtolower(str_replace('_', ' ', $lt['entitlement_unit'])) . '</small></th>';
+        echo '<th style="background-color: ' . $lt['color_code'] . '; color: white;" title="' . strtolower(str_replace('_', ' ', $lt['entitlement_unit'])) . '">' . _($lt['leavetype_name_short']) . '<br><small>' . strtolower(str_replace('_', ' ', $lt['entitlement_unit'])) . ' / ' . number_format((float)$lt['pay_percentage'], 0) . '% pay</small></th>';
     }
 }
 echo '<th>' . _('Actions') . '</th>';
@@ -277,6 +277,7 @@ echo '<div class="mt-3">';
 $summary_sql = "SELECT 
     lt.leavetype_name,
     lt.entitlement_unit,
+    lt.pay_percentage,
     COUNT(DISTINCT lb.pfno) as employees,
     SUM(lb.entitled_days) as total_entitled,
     SUM(lb.carried_over_days) as total_carried,
@@ -286,7 +287,7 @@ $summary_sql = "SELECT
     FROM prlleavebalances lb
     INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
     WHERE lb.year = $year AND lt.active = 1
-    GROUP BY lb.leavetype_id, lt.leavetype_name, lt.entitlement_unit
+    GROUP BY lb.leavetype_id, lt.leavetype_name, lt.entitlement_unit, lt.pay_percentage
     ORDER BY lt.sort_order";
 
 $summary_result = DB_query($summary_sql, $db);
@@ -297,6 +298,7 @@ echo '<table class="table table-bordered table-striped">';
 echo '<thead class="thead-dark"><tr>';
 echo '<th>' . _('Leave Type') . '</th>';
 echo '<th>' . _('Unit') . '</th>';
+echo '<th>' . _('Pay %') . '</th>';
 echo '<th>' . _('Employees') . '</th>';
 echo '<th>' . _('Entitled') . '</th>';
 echo '<th>' . _('Carried Over') . '</th>';
@@ -309,6 +311,7 @@ while($row = DB_fetch_array($summary_result)) {
     echo '<tr>';
     echo '<td><strong>' . $row['leavetype_name'] . '</strong></td>';
     echo '<td>' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '</td>';
+    echo '<td>' . number_format((float)$row['pay_percentage'], 0) . '%</td>';
     echo '<td class="text-center">' . $row['employees'] . '</td>';
     echo '<td class="text-right">' . number_format($row['total_entitled'], 2) . '</td>';
     echo '<td class="text-right">' . number_format($row['total_carried'], 2) . '</td>';
@@ -353,7 +356,7 @@ if(isset($_GET['emp'])) {
     echo '<th>Actions</th>';
     echo '</tr></thead><tbody>';
     
-    $bal_sql = "SELECT lb.*, lt.leavetype_name, lt.leavetype_code, lt.entitlement_unit
+    $bal_sql = "SELECT lb.*, lt.leavetype_name, lt.leavetype_code, lt.entitlement_unit, lt.pay_percentage
                 FROM prlleavebalances lb
                 INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
                 WHERE lb.pfno = '$emp_pfno' AND lb.year = $emp_year
