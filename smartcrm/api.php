@@ -1229,7 +1229,6 @@ if ($action === 'importLeads') {
         'status' => 'status',
         'lead_score' => 'lead_score',
         'notes' => 'notes',
-        'address' => 'address',
         'city' => 'city',
         'country' => 'country',
         'pin_vat' => 'pin_vat',
