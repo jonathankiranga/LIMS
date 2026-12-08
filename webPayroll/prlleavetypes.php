@@ -86,6 +86,7 @@ if(isset($_POST['submit'])) {
                 $_POST['entitlement_unit'],
                 (float)$_POST['default_quantity'],
                 isset($_POST['paid_leave']) ? 1 : 0,
+                (float)$_POST['pay_percentage'],
                 isset($_POST['requires_medical_certificate']) ? 1 : 0,
                 isset($_POST['requires_approval']) ? 1 : 0,
                 isset($_POST['allow_carryover']) ? 1 : 0,
