@@ -9,8 +9,8 @@ if(isset($_POST['assign_leave'])) {
     $year = (int)$_POST['leave_year'];
     $sql = "SELECT pf_no, dateemployed FROM prlemployeemaster 
             WHERE (dateterminated IS NULL OR dateterminated > CURDATE()) 
-            AND Inactive = 0
-            AND (freqcode = 1 OR freqcode = 2 OR freqcode = 3)";
+            AND COALESCE(Inactive, 0) = 0
+            AND (freqcode = '1' OR freqcode = '2' OR freqcode = '3')";
     $result = DB_query($sql, $db);
     
     $leave_types_result = DB_query("SELECT leavetype_id, default_quantity, entitlement_unit, pro_rata_applicable FROM prlleavetypes WHERE active = 1", $db);
@@ -192,6 +192,10 @@ $sql = "SELECT DISTINCT e.pf_no,
         $dept_filter
         ORDER BY d.name, emp_name";
 $emp_result = DB_query($sql, $db);
+$employee_count = DB_num_rows($emp_result);
+if($employee_count == 0) {
+    echo '<tr><td colspan="' . (4 + count($display_leave_types)) . '" class="text-center text-muted py-4">No active employees match this filter. Check employee status, termination date and department assignments.</td></tr>';
+}
 
 while($emp = DB_fetch_array($emp_result)) {
     echo '<tr>';
