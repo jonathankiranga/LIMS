@@ -348,7 +348,7 @@ function getEmployees($db, $department = '') {
     $sql = "SELECT pf_no, CONCAT(fname, ' ', mname, ' ', lname) as name, department
             FROM prlemployeemaster 
             WHERE (dateterminated IS NULL OR dateterminated > CURDATE())
-            AND Inactive = 0
+            AND COALESCE(Inactive, 0) = 0
             $dept_filter
             ORDER BY name";
     $result = DB_query($sql, $db);
