@@ -299,10 +299,10 @@ while($row = DB_fetch_array($summary_result)) {
     echo '<td class="text-right">' . number_format($row['total_pending'], 1) . '</td>';
     echo '<td class="text-right"><strong>' . number_format($row['total_available'], 1) . '</strong></td>';
     echo '<td class="text-center">';
-    $total = $row['entitled_days'] + $row['carried_over_days'];
+    $total = (float)$row['total_entitled'] + (float)$row['total_carried'];
     if($total > 0) {
-        $used_pct = ($row['used_days'] / $total) * 100;
-        $avail_pct = ($row['available_days'] / $total) * 100;
+        $used_pct = min(100, max(0, ((float)$row['total_used'] / $total) * 100));
+        $avail_pct = min(100 - $used_pct, max(0, ((float)$row['total_available'] / $total) * 100));
         echo '<div class="progress" style="width:100px;height:15px;">';
         echo '<div class="progress-bar bg-success" style="width:' . $used_pct . '%"></div>';
         echo '<div class="progress-bar bg-info" style="width:' . $avail_pct . '%"></div>';
