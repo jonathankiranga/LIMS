@@ -57,25 +57,49 @@ function isLeaveWorkingDay($date) {
     $holiday_result = DB_query("SELECT holiday_id FROM prlkenyaholidays WHERE holiday_date = '$date' AND active = 1 LIMIT 1", $db);
     return DB_num_rows($holiday_result) == 0;
 }
-function getExpectedReturnDate($from_date, $days) {
-    $days = (int)$days;
-    if($days < 1) return false;
+function addApplicationCalendarMonths($dateString, $months) {
+    $date = new DateTime($dateString);
+    $targetMonth = ((int)$date->format('Y')) * 12 + ((int)$date->format('n') - 1) + (int)$months;
+    $year = (int)floor($targetMonth / 12);
+    $month = ($targetMonth % 12) + 1;
+    $lastDay = (int)date('t', strtotime(sprintf('%04d-%02d-01', $year, $month)));
+    return sprintf('%04d-%02d-%02d', $year, $month, min((int)$date->format('j'), $lastDay));
+}
+
+function getExpectedReturnDate($from_date, $quantity, $unit) {
+    $quantity = (int)$quantity;
+    if($quantity < 1 || $quantity > 366) return false;
     $date = new DateTime($from_date);
-    $count = 0;
-    $guard = 0;
-    while($count < $days && $guard < 740) {
-        if(isLeaveWorkingDay($date->format('Y-m-d'))) $count++;
-        if($count < $days) $date->modify('+1 day');
-        $guard++;
+
+    if($unit == 'WORKING_DAYS') {
+        $count = 0;
+        $guard = 0;
+        while($count < $quantity && $guard < 740) {
+            if(isLeaveWorkingDay($date->format('Y-m-d'))) $count++;
+            if($count < $quantity) $date->modify('+1 day');
+            $guard++;
+        }
+        if($count != $quantity) return false;
+        $end_date = $date->format('Y-m-d');
+    } elseif($unit == 'CALENDAR_DAYS') {
+        $date->modify('+' . ($quantity - 1) . ' days');
+        $end_date = $date->format('Y-m-d');
+    } elseif($unit == 'CALENDAR_MONTHS') {
+        $boundary = addApplicationCalendarMonths($from_date, $quantity);
+        $date = new DateTime($boundary);
+        $date->modify('-1 day');
+        $end_date = $date->format('Y-m-d');
+    } else {
+        return false;
     }
-    if($count != $days) return false;
-    $end_date = $date->format('Y-m-d');
-    $date->modify('+1 day');
+
+    $date = new DateTime(date('Y-m-d', strtotime($end_date . ' +1 day')));
     $guard = 0;
     while(!isLeaveWorkingDay($date->format('Y-m-d')) && $guard < 740) {
         $date->modify('+1 day');
         $guard++;
     }
+    if($guard >= 740) return false;
     return array('to_date' => $end_date, 'return_date' => $date->format('Y-m-d'));
 }
 
@@ -114,14 +138,65 @@ if(isset($_POST['submit_application'])) {
     
     if($leavetype['requires_medical_certificate']) {
         if(empty($_POST['medical_cert_no']) || empty($_POST['medical_cert_date'])) {
-            prnMsg(_('Medical certificate number and date are REQUIRED for sick leave exceeding 3 days as per Kenyan Employment Act'), 'error');
+            prnMsg(_('A medical certificate and its date are required for this leave type under the configured policy and statutory requirements.'), 'error');
             $errors++;
+        }
+    }
+
+    if(in_array($leavetype['leavetype_code'], array('SICK_FULL', 'SICK_HALF'))) {
+        $employee_result = DB_query("SELECT dateemployed FROM prlemployeemaster WHERE pf_no = '" . addslashes($_POST['selected_pfno']) . "'", $db);
+        $employee_row = DB_fetch_array($employee_result);
+        $service_start = new DateTime($employee_row['dateemployed']);
+        $application_start = new DateTime($_POST['from_date']);
+        $service_diff = $service_start->diff($application_start);
+        $service_months = ($service_diff->y * 12) + $service_diff->m;
+        if($service_months < 2) {
+            prnMsg(_('Statutory sick leave becomes available after two consecutive months of service.'), 'error');
+            $errors++;
+        }
+
+        $yearsFromHire = (int)$application_start->format('Y') - (int)$service_start->format('Y');
+        $periodStart = clone $service_start;
+        $hireDay = (int)$service_start->format('j');
+        $hireMonth = (int)$service_start->format('n');
+        $periodYear = (int)$service_start->format('Y') + $yearsFromHire;
+        $periodLastDay = (int)date('t', strtotime(sprintf('%04d-%02d-01', $periodYear, $hireMonth)));
+        $periodStart->setDate($periodYear, $hireMonth, min($hireDay, $periodLastDay));
+        if($periodStart > $application_start) $periodStart->modify('-1 year');
+        $periodEnd = clone $periodStart;
+        $periodEnd->modify('+1 year');
+        $periodStartSql = $periodStart->format('Y-m-d');
+        $periodEndSql = $periodEnd->format('Y-m-d');
+        $sickSql = "SELECT lt.leavetype_code, COALESCE(SUM(la.applied_days),0) AS used_quantity
+                    FROM prlleaveapplications la
+                    INNER JOIN prlleavetypes lt ON la.leavetype_id = lt.leavetype_id
+                    WHERE la.pfno = '" . addslashes($_POST['selected_pfno']) . "'
+                      AND lt.leavetype_code IN ('SICK_FULL','SICK_HALF')
+                      AND la.from_date >= '$periodStartSql' AND la.from_date < '$periodEndSql'
+                      AND la.status IN ('APPROVED','COMPLETED','PENDING','PENDING_HOD','PENDING_HR')
+                    GROUP BY lt.leavetype_code";
+        $sickResult = DB_query($sickSql, $db);
+        $sickUsed = array('SICK_FULL' => 0, 'SICK_HALF' => 0);
+        while($sickRow = DB_fetch_array($sickResult)) $sickUsed[$sickRow['leavetype_code']] = (float)$sickRow['used_quantity'];
+        $requested = (float)$_POST['no_of_days'];
+        if($leavetype['leavetype_code'] == 'SICK_FULL' && $sickUsed['SICK_FULL'] + $requested > 7.00) {
+            prnMsg(_('The statutory full-pay sick-leave limit is seven days in each 12-month service period.'), 'error');
+            $errors++;
+        }
+        if($leavetype['leavetype_code'] == 'SICK_HALF') {
+            if($sickUsed['SICK_FULL'] < 7.00) {
+                prnMsg(_('Half-pay sick leave can only be used after the seven full-pay sick-leave days have been exhausted.'), 'error');
+                $errors++;
+            } elseif($sickUsed['SICK_HALF'] + $requested > 7.00) {
+                prnMsg(_('The statutory half-pay sick-leave limit is seven additional days in each 12-month service period.'), 'error');
+                $errors++;
+            }
         }
     }
     
     if($errors == 0) {
         $app_ref = generateApplicationRef();
-        $date_range = getExpectedReturnDate($_POST['from_date'], $_POST['no_of_days']);
+        $date_range = getExpectedReturnDate($_POST['from_date'], $_POST['no_of_days'], $leavetype['entitlement_unit']);
         if(!$date_range) {
             prnMsg(_('Unable to calculate the requested leave dates using the configured working days and public holidays.'), 'error');
             $errors++;
@@ -133,12 +208,12 @@ if(isset($_POST['submit_application'])) {
             (application_ref, pfno, leavetype_id, applied_days, from_date, to_date, 
              expected_return_date, handover_to, reason, medical_certificate_no, medical_certificate_date,
              status, is_paid, year, created_by, requires_hr_approval)
-            VALUES ('%s', '%s', %d, %d, '%s', '%s', '%s', %s, '%s', %s, %s, 
+            VALUES ('%s', '%s', %d, %.2f, '%s', '%s', '%s', %s, '%s', %s, %s, 
                     'PENDING', %d, %d, '%s', %d)",
             $app_ref,
             $_POST['selected_pfno'],
             (int)$_POST['leavetype_id'],
-            (int)$_POST['no_of_days'],
+            (float)$_POST['no_of_days'],
             $_POST['from_date'],
             $to_date,
             $expected_return,
@@ -154,7 +229,7 @@ if(isset($_POST['submit_application'])) {
         
         DB_query($sql, $db);
         
-        DB_query("UPDATE prlleavebalances SET pending_days = pending_days + " . (int)$_POST['no_of_days'] . ", available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days)
+        DB_query("UPDATE prlleavebalances SET pending_days = pending_days + " . (float)$_POST['no_of_days'] . ", available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days)
                   WHERE pfno = '" . $_POST['selected_pfno'] . "' AND leavetype_id = " . (int)$_POST['leavetype_id'] . " AND year = $year", $db);
         
         createApprovalWorkflow($app_ref, $_POST['selected_pfno'], (int)$_POST['leavetype_id'], $_POST['no_of_days'], $db);
@@ -326,8 +401,8 @@ $current_year = date('Y');
                                     $result = DB_query($sql, $db);
                                     while($row = DB_fetch_array($result)) {
                                         $available = $row['available_days'] ?: 0;
-                                        echo '<option value="' . $row['leavetype_id'] . '" data-balance="' . $available . '" data-code="' . $row['leavetype_code'] . '">';
-                                        echo $row['leavetype_name'] . ' (Available: ' . $available . ' days)';
+                                        echo '<option value="' . $row['leavetype_id'] . '" data-balance="' . $available . '" data-code="' . $row['leavetype_code'] . '" data-unit="' . $row['entitlement_unit'] . '">';
+                                        echo $row['leavetype_name'] . ' (Available: ' . $available . ' ' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . ')';
                                         echo '</option>';
                                     }
                                     ?>
@@ -344,7 +419,7 @@ $current_year = date('Y');
                                 </div>
                                 <div class="sp-col-4">
                                     <div class="sp-form-group">
-                                        <label class="sp-label"><?php echo _('Working Days'); ?> *</label>
+                                        <label class="sp-label" id="quantityLabel"><?php echo _('Leave Quantity'); ?> *</label>
                                         <input type="number" name="no_of_days" id="no_of_days" class="sp-input" required min="1" value="1" onchange="calculateEndDate();" />
                                     </div>
                                 </div>
@@ -494,7 +569,7 @@ $current_year = date('Y');
                         <ul style="margin: 8px 0 0; padding-left: 20px;">
                             <li><?php echo _('Weekends are excluded from leave days'); ?></li>
                             <li><?php echo _('Public holidays within leave period are excluded'); ?></li>
-                            <li><?php echo _('Medical certificate required for sick leave > 3 days'); ?></li>
+                            <li><?php echo _('Provide a medical certificate where required by the selected leave type and statutory rules.'); ?></li>
                         </ul>
                     </div>
                 </div>
@@ -506,7 +581,7 @@ $current_year = date('Y');
 <script>
 function calculateEndDate() {
     var fromDate = $("#from_date").val();
-    var days = parseInt($("#no_of_days").val()) || 1;
+    var days = parseFloat($("#no_of_days").val()) || 1;
     
     if(fromDate && days > 0) {
         $.ajax({
@@ -515,7 +590,8 @@ function calculateEndDate() {
             data: {
                 action: "calculateDates",
                 from_date: fromDate,
-                days: days
+                days: days,
+                leavetype_id: $("#leavetype_id").val()
             },
             success: function(response) {
                 var data = JSON.parse(response);
@@ -550,28 +626,23 @@ function updateBalance() {
 
 function checkMedicalCertRequirement() {
     var leavetypeId = $("#leavetype_id").val();
-    var days = parseInt($("#no_of_days").val()) || 0;
-    var code = $("#leavetype_id option:selected").data("code") || '';
-    
-    var requiresCert = false;
-    
-    if((code === 'SICK_FULL' || code === 'SICK_HALF') && days > 3) {
-        requiresCert = true;
-    }
-    
-    if(code === 'MATERNITY') {
-        requiresCert = true;
-    }
-    
-    if(requiresCert) {
-        $("#medicalCertRow").slideDown();
-        $("#medical_cert_no").prop("required", true);
-        $("#medical_cert_date").prop("required", true);
-    } else {
+    var days = parseFloat($("#no_of_days").val()) || 0;
+    if(!leavetypeId) {
         $("#medicalCertRow").slideUp();
-        $("#medical_cert_no").prop("required", false);
-        $("#medical_cert_date").prop("required", false);
+        $("#medical_cert_no, #medical_cert_date").prop("required", false);
+        return;
     }
+    $.ajax({
+        url: "<?php echo $RootPath; ?>/AjaxLeaveCalculator.php",
+        type: "POST",
+        dataType: "json",
+        data: {action: "checkMedicalCertRequired", leavetype_id: leavetypeId, days: days},
+        success: function(data) {
+            var required = data.success && data.requires_cert;
+            $("#medicalCertRow").toggle(required);
+            $("#medical_cert_no, #medical_cert_date").prop("required", required);
+        }
+    });
 }
 
 $("#leavetype_id, #no_of_days").on("change", function() {
