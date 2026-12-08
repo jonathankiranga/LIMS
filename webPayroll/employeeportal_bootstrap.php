@@ -31,6 +31,12 @@ if(!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') {
 }
 session_name('EmployeeLeavePortal');
 session_start();
+/* Employee leave portal sessions expire after five minutes without activity. */
+if(isset($_SESSION['portal_pfno']) && isset($_SESSION['portal_last_activity']) &&
+   (time() - (int)$_SESSION['portal_last_activity']) > 300) {
+    unset($_SESSION['portal_pfno'], $_SESSION['portal_last_activity']);
+    $_SESSION['portal_session_expired'] = 1;
+}
 if(!isset($_SESSION['portal_database']) || $_SESSION['portal_database'] !== $allowedCompany) {
     $_SESSION = array();
     session_regenerate_id(true);
