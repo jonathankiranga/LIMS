@@ -6,79 +6,119 @@ include('ExtFunc/Payrollfunctions.php');
 
 if(isset($_POST['submit_encashment'])) {
     $errors = 0;
-    
-    if(empty($_POST['pfno']) || empty($_POST['leavetype_id']) || empty($_POST['days_to_encash'])) {
-        prnMsg(_('All fields are required'), 'error');
+    $pfno = isset($_POST['pfno']) ? addslashes($_POST['pfno']) : '';
+    $leavetype_id = isset($_POST['leavetype_id']) ? (int)$_POST['leavetype_id'] : 0;
+    $requested_quantity = isset($_POST['days_to_encash']) ? (float)$_POST['days_to_encash'] : 0;
+
+    if($pfno == '' || $leavetype_id < 1 || $requested_quantity <= 0) {
+        prnMsg(_('Employee, leave type and a positive quantity are required'), 'error');
         $errors++;
     }
-    
+
     if($errors == 0) {
-        $year = date('Y');
-        $bal_result = DB_query("SELECT available_days, entitled_days, encashed_days FROM prlleavebalances 
-                                WHERE pfno = '" . $_POST['pfno'] . "' AND leavetype_id = " . (int)$_POST['leavetype_id'] . " AND year = $year", $db);
+        $year = (int)date('Y');
+        $bal_result = DB_query("SELECT available_days, entitled_days, carried_over_days, used_days, pending_days, encashed_days
+                                FROM prlleavebalances
+                                WHERE pfno = '$pfno' AND leavetype_id = $leavetype_id AND year = $year", $db);
         $bal = DB_fetch_array($bal_result);
-        
-        $lt_result = DB_query("SELECT encashable, max_encashment_days FROM prlleavetypes WHERE leavetype_id = " . (int)$_POST['leavetype_id'], $db);
+
+        $lt_result = DB_query("SELECT encashable, max_encashment_days, entitlement_unit, pay_percentage
+                               FROM prlleavetypes
+                               WHERE leavetype_id = $leavetype_id AND active = 1", $db);
         $lt = DB_fetch_array($lt_result);
-        
-        if(!$lt['encashable']) {
-            prnMsg(_('This leave type is not encashable'), 'error');
+
+        if(!$lt || !$lt['encashable'] || $lt['entitlement_unit'] != 'WORKING_DAYS') {
+            prnMsg(_('Only active encashable working-day leave types can be encashed'), 'error');
             $errors++;
-        } elseif($bal['available_days'] < $_POST['days_to_encash']) {
-            prnMsg(_('Insufficient leave balance for encashment'), 'error');
+        } elseif(!$bal || $requested_quantity > (float)$bal['available_days']) {
+            prnMsg(_('Insufficient available leave balance for encashment'), 'error');
             $errors++;
-        } else {
-            $max_encash = $lt['max_encashment_days'] ?: $bal['available_days'];
-            $days_to_encash = min($_POST['days_to_encash'], $max_encash);
-            
-            $emp = GetEmployee($_POST['pfno']);
-            
-            $daily_rate = ($emp['basicpay'] / 30);
-            $gross_amount = $daily_rate * $days_to_encash;
-            
+        } elseif((float)$lt['max_encashment_days'] > 0 && $requested_quantity > (float)$lt['max_encashment_days']) {
+            prnMsg(_('The requested quantity exceeds the maximum configured encashment limit for this leave type'), 'error');
+            $errors++;
+        }
+
+        if($errors == 0) {
+            $emp = GetEmployee($pfno);
+            $daily_rate = (float)$emp['basicpay'] / 30;
+            $pay_percentage = (float)$lt['pay_percentage'];
+            $gross_amount = $daily_rate * $requested_quantity * ($pay_percentage / 100);
+
             $ref = 'EN' . date('Ymd') . strtoupper(substr(uniqid(), -6));
-            
-            $sql = sprintf("INSERT INTO prlleaveencashments 
+            $sql = sprintf("INSERT INTO prlleaveencashments
                 (encashment_ref, pfno, leavetype_id, days_encashed, daily_rate, gross_amount, status, request_date)
-                VALUES ('%s', '%s', %d, %d, %f, %f, 'APPROVED', CURDATE())",
-                $ref, $_POST['pfno'], (int)$_POST['leavetype_id'], $days_to_encash, $daily_rate, $gross_amount
+                VALUES ('%s', '%s', %d, %.2f, %.2f, %.2f, 'PENDING', CURDATE())",
+                $ref, $pfno, $leavetype_id, $requested_quantity, $daily_rate, $gross_amount
             );
             DB_query($sql, $db);
-            
-            DB_query("UPDATE prlleavebalances SET encashed_days = encashed_days + $days_to_encash 
-                     WHERE pfno = '" . $_POST['pfno'] . "' AND leavetype_id = " . (int)$_POST['leavetype_id'] . " AND year = $year", $db);
-            
-            prnMsg(sprintf(_('Leave encashment of %d days processed. Ref: %s. Amount: KES %s'), 
-                $days_to_encash, $ref, number_format($gross_amount, 2)), 'success');
+
+            DB_query("UPDATE prlleavebalances
+                      SET pending_days = pending_days + $requested_quantity,
+                          available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - encashed_days)
+                      WHERE pfno = '$pfno' AND leavetype_id = $leavetype_id AND year = $year", $db);
+
+            prnMsg(sprintf(_('Encashment request for %.2f working days submitted for approval. Ref: %s. Estimated amount: KES %s'),
+                $requested_quantity, $ref, number_format($gross_amount, 2)), 'success');
             unset($_POST);
         }
     }
 }
-
 if(isset($_POST['approve_encashment'])) {
     $encashment_id = (int)$_POST['encashment_id'];
-    $status = $_POST['encashment_status'];
-    
-    $sql = sprintf("UPDATE prlleaveencashments SET 
-                    status = '%s', 
-                    approval_date = CURDATE(),
-                    approved_by = '%s',
-                    rejection_reason = '%s'
-                    WHERE encashment_id = %d",
-                    $status, $_SESSION['UserID'], $_POST['rejection_reason'], $encashment_id
-    );
-    DB_query($sql, $db);
-    
-    if($status == 'REJECTED') {
-        $enc_result = DB_query("SELECT pfno, leavetype_id, days_encashed FROM prlleaveencashments WHERE encashment_id = $encashment_id", $db);
-        $enc = DB_fetch_array($enc_result);
-        DB_query("UPDATE prlleavebalances SET encashed_days = encashed_days - " . $enc['days_encashed'] . "
-                 WHERE pfno = '" . $enc['pfno'] . "' AND leavetype_id = " . $enc['leavetype_id'], $db);
-    }
-    
-    prnMsg(_('Encashment status updated'), 'success');
-}
+    $status = strtoupper(isset($_POST['encashment_status']) ? $_POST['encashment_status'] : '');
+    $rejection_reason = addslashes(isset($_POST['rejection_reason']) ? $_POST['rejection_reason'] : '');
 
+    if(!in_array($status, array('APPROVED', 'REJECTED'))) {
+        prnMsg(_('Invalid encashment decision'), 'error');
+    } else {
+        $enc_result = DB_query("SELECT pfno, leavetype_id, days_encashed, request_date, status
+                                FROM prlleaveencashments
+                                WHERE encashment_id = $encashment_id", $db);
+        $enc = DB_fetch_array($enc_result);
+
+        if(!$enc || $enc['status'] != 'PENDING') {
+            prnMsg(_('Only pending encashment requests can be approved or rejected'), 'error');
+        } else {
+            $pfno = addslashes($enc['pfno']);
+            $leavetype_id = (int)$enc['leavetype_id'];
+            $quantity = (float)$enc['days_encashed'];
+            $year = (int)date('Y', strtotime($enc['request_date']));
+
+            $balance_result = DB_query("SELECT entitled_days, carried_over_days, used_days, pending_days, encashed_days
+                                        FROM prlleavebalances
+                                        WHERE pfno = '$pfno' AND leavetype_id = $leavetype_id AND year = $year", $db);
+            $balance = DB_fetch_array($balance_result);
+
+            if(!$balance) {
+                prnMsg(_('The employee leave balance for the encashment year could not be found'), 'error');
+            } else {
+                if($status == 'APPROVED') {
+                    DB_query("UPDATE prlleavebalances
+                              SET pending_days = GREATEST(0, pending_days - $quantity),
+                                  encashed_days = encashed_days + $quantity,
+                                  available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - encashed_days)
+                              WHERE pfno = '$pfno' AND leavetype_id = $leavetype_id AND year = $year", $db);
+                } else {
+                    DB_query("UPDATE prlleavebalances
+                              SET pending_days = GREATEST(0, pending_days - $quantity),
+                                  available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - encashed_days)
+                              WHERE pfno = '$pfno' AND leavetype_id = $leavetype_id AND year = $year", $db);
+                }
+
+                $sql = sprintf("UPDATE prlleaveencashments SET
+                                status = '%s',
+                                approval_date = CURDATE(),
+                                approved_by = '%s',
+                                rejection_reason = '%s'
+                                WHERE encashment_id = %d AND status = 'PENDING'",
+                    $status, addslashes($_SESSION['UserID']), $rejection_reason, $encashment_id
+                );
+                DB_query($sql, $db);
+                prnMsg(_('Encashment request status updated'), 'success');
+            }
+        }
+    }
+}
 echo '<div class="container-fluid">';
 echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/transactions.png" title="' . _('Encashment') . '" alt="" /> ' . $Title . '</p>';
 
