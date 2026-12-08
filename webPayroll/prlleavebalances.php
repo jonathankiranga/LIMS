@@ -13,7 +13,7 @@ if(isset($_POST['assign_leave'])) {
             AND (freqcode = 1 OR freqcode = 2 OR freqcode = 3)";
     $result = DB_query($sql, $db);
     
-    $leave_types_result = DB_query("SELECT leavetype_id, default_days, pro_rata_applicable FROM prlleavetypes WHERE active = 1", $db);
+    $leave_types_result = DB_query("SELECT leavetype_id, default_quantity, entitlement_unit, pro_rata_applicable FROM prlleavetypes WHERE active = 1", $db);
     $leave_types = [];
     while($lt = DB_fetch_array($leave_types_result)) {
         $leave_types[] = $lt;
@@ -34,15 +34,15 @@ if(isset($_POST['assign_leave'])) {
         $months_worked = max(0, min(12, $months_worked));
         
         foreach($leave_types as $lt) {
-            $entitled = $lt['default_days'];
+            $entitled = (float)$lt['default_quantity'];
             
             if($lt['pro_rata_applicable'] && $months_worked < 12) {
-                $entitled = round(($lt['default_days'] / 12) * $months_worked);
+                $entitled = round(((float)$lt['default_quantity'] / 12) * $months_worked, 2);
             }
             
             if($entitled > 0) {
                 $sql = sprintf("INSERT INTO prlleavebalances (pfno, leavetype_id, year, entitled_days, carried_over_days, used_days, pending_days)
-                    VALUES ('%s', %d, %d, %d, 0, 0, 0)
+                    VALUES ('%s', %d, %d, %.2f, 0, 0, 0)
                     ON DUPLICATE KEY UPDATE entitled_days = VALUES(entitled_days), available_days = GREATEST(0, VALUES(entitled_days) + carried_over_days - used_days - pending_days)",
                     $emp['pf_no'], $lt['leavetype_id'], $year, $entitled
                 );
