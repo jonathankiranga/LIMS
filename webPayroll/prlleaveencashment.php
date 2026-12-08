@@ -161,7 +161,7 @@ echo '</td></tr>';
 
 echo '<tr><td>' . _('Working Days to Encash') . '</td><td>';
 echo '<input type="number" name="days_to_encash" class="form-control" min="1" value="1" required />';
-echo '<small class="text-muted">Only leave types configured as encashable and measured in working days are eligible. The leave type's configured limit applies.</small>';
+echo '<small class="text-muted">Only leave types configured as encashable and measured in working days are eligible. The configured leave-type limit applies.</small>';
 echo '</td></tr>';
 
 echo '<tr><td colspan="2"><input type="submit" name="submit_encashment" value="' . _('Process Encashment') . '" class="btn btn-success btn-block" /></td></tr>';
