@@ -76,7 +76,7 @@ function getLeaveBalance($db, $pfno, $year) {
             'carried_over' => (float)$row['carried_over_days'],
             'used' => (float)$row['used_days'],
             'pending' => (float)$row['pending_days'],
-            'available' => max(0, (float)$row['entitled_days'] + (float)$row['carried_over_days'] - (float)$row['used_days'] - (float)$row['pending_days'])
+            'available' => max(0, (float)$row['entitled_days'] + (float)$row['carried_over_days'] - (float)$row['used_days'] - (float)$row['pending_days'] - (float)$row['encashed_days'])
         ];
     }
     
