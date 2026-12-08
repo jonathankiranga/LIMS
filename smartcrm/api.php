@@ -1572,7 +1572,7 @@ if ($action === 'saveOpportunity') {
             }
         }
         $setParts[] = "`updated_at`='" . DB_escape_string($now) . "'";
-        $SQL = "UPDATE crm_opportunities SET " . implode(',', $setParts) . " WHERE id=" . $id . " AND is_archived=0;
+        $SQL = "UPDATE crm_opportunities SET " . implode(',', $setParts) . " WHERE id=" . $id . " AND is_archived=0";
         $Result = DB_query($SQL, $db, '', '', false, false);
         if ($Result === false) {
             http_response_code(200);
