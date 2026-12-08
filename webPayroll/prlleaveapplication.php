@@ -399,6 +399,7 @@ $current_year = date('Y');
                 </div>
                 <div class="sp-card-body">
                     <form method="post">
+                        <input type="hidden" name="FormID" value="<?php echo htmlspecialchars($_SESSION['FormID'], ENT_QUOTES, 'UTF-8'); ?>" />
                         <div class="sp-form-group">
                             <label class="sp-label"><?php echo _('Employee'); ?></label>
                             <select name="selected_pfno" class="sp-select" onchange="this.form.submit();" style="font-size: 16px; padding: 12px;">
