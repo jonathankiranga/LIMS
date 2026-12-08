@@ -108,10 +108,79 @@ function savemployee(){
 
       
     DB_query($sql,$db);
-
+    if(DB_error_no($db) == 0) {
+        $employeeName = trim($_POST['fname'] . ' ' . $_POST['mname'] . ' ' . $_POST['lname']);
+        createEmployeeLeavePortalInvitation($_POST['pfno'], $_POST['email'], $employeeName);
+    }
 
 }
 
+}
+
+function createEmployeeLeavePortalInvitation($pfno, $email, $employeeName) {
+    global $db;
+    $email = trim($email);
+    if(!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        prnMsg(_('Employee record was saved, but no valid email address was supplied. The employee portal invitation was not sent.'), 'warn');
+        return false;
+    }
+    $token = bin2hex(random_bytes(32));
+    $tokenHash = hash('sha256', $token);
+    $safePfno = DB_escape_string($pfno);
+    $safeEmail = DB_escape_string(strtolower($email));
+    $safeTokenHash = DB_escape_string($tokenHash);
+    $sql = "INSERT INTO employee_leave_portal_users
+                (pf_no, email, activation_token_hash, activation_expires, is_active)
+            VALUES
+                ('$safePfno', '$safeEmail', '$safeTokenHash', DATE_ADD(NOW(), INTERVAL 48 HOUR), 1)
+            ON DUPLICATE KEY UPDATE
+                email = VALUES(email),
+                activation_token_hash = VALUES(activation_token_hash),
+                activation_expires = VALUES(activation_expires),
+                is_active = 1";
+    $result = DB_query($sql, $db, '', '', false, false);
+    if(!$result || DB_error_no($db) != 0) {
+        prnMsg(_('Employee record was saved, but the employee portal account could not be created. Run the employee portal database migration and retry the invitation.'), 'warn');
+        return false;
+    }
+    $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : (isset($_SERVER['SERVER_NAME']) ? $_SERVER['SERVER_NAME'] : '');
+    if(!preg_match('/^[A-Za-z0-9.\\-]+(?::[0-9]{1,5})?$/', $host)) {
+        prnMsg(_('Employee portal account was created, but the activation email could not be sent because the portal host URL is invalid.'), 'warn');
+        return false;
+    }
+    $https = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off');
+    $scheme = $https ? 'https://' : 'http://';
+    $scriptDirectory = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/');
+    $company = isset($_SESSION['DatabaseName']) ? $_SESSION['DatabaseName'] : '';
+    $activationUrl = $scheme . $host . $scriptDirectory . '/employeeportal.php?company=' . rawurlencode($company) .
+                     '&action=activate&token=' . rawurlencode($token);
+    try {
+        require_once 'Autoloadmailsettings.php';
+        $mailer = new Autoloadmailsettings();
+        $mailer->load();
+        $mailer->addAddress($email, $employeeName);
+        $mailer->Subject = _('Activate your Employee Leave Portal account');
+        $safeName = htmlspecialchars($employeeName, ENT_QUOTES, 'UTF-8');
+        $safeUrl = htmlspecialchars($activationUrl, ENT_QUOTES, 'UTF-8');
+        $mailer->isHTML(true);
+        $mailer->Body = '<p>Hello ' . $safeName . ',</p>' .
+                        '<p>Your employee leave portal account has been created. Use the secure link below to set your own password and access your leave information.</p>' .
+                        '<p><a href="' . $safeUrl . '">Activate Employee Leave Portal</a></p>' .
+                        '<p>This link expires in 48 hours and can only be used to activate your account once. If you did not expect this email, contact HR.</p>';
+        $mailer->AltBody = "Hello " . $employeeName . ",\n\nYour employee leave portal account has been created. Set your password using this link: " .
+                           $activationUrl . "\n\nThe link expires in 48 hours and can only be used once.";
+        if(!$mailer->send()) {
+            error_log('Employee leave portal invitation email failed for PF number ' . $pfno . ': ' . $mailer->ErrorInfo);
+            prnMsg(_('Employee record and portal account were created, but the activation email could not be sent. Check SMTP settings and resend the invitation.'), 'warn');
+            return false;
+        }
+    } catch(Exception $e) {
+        error_log('Employee leave portal invitation error for PF number ' . $pfno . ': ' . $e->getMessage());
+        prnMsg(_('Employee record and portal account were created, but the activation email could not be sent. Check SMTP settings.'), 'warn');
+        return false;
+    }
+    prnMsg(_('Employee record saved. An employee portal activation link has been emailed to ') . htmlspecialchars($email, ENT_QUOTES, 'UTF-8'), 'success');
+    return true;
 }
 
 function editemployee(){
