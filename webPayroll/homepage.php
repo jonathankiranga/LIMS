@@ -39,11 +39,31 @@ function homepageBuildMenuItems($moduleLinks, $moduleNames, $menuItems) {
     );
 
     for ($i = 0; $i < count($moduleLinks); $i++) {
-        if (!isset($_SESSION['ModulesEnabled'][$i]) || $_SESSION['ModulesEnabled'][$i] != 1) {
-            continue;
+        $moduleKey = $moduleLinks[$i];
+
+        /*
+         * UserLogin.php stores modulesallowed as an exploded list of module
+         * keys (for example ['HM', 'HR', 'system']). Older installations may
+         * instead provide a numeric 1/0 array or an associative key => flag map.
+         * Support all three formats; do not treat the list index as its flag.
+         */
+        $moduleEnabled = true;
+        if (isset($_SESSION['ModulesEnabled']) && is_array($_SESSION['ModulesEnabled'])) {
+            $enabledModules = $_SESSION['ModulesEnabled'];
+            if (array_key_exists($moduleKey, $enabledModules)) {
+                $moduleEnabled = ($enabledModules[$moduleKey] == 1 || $enabledModules[$moduleKey] === true);
+            } elseif (in_array($moduleKey, array_map('trim', array_map('strval', array_values($enabledModules))), true)) {
+                $moduleEnabled = true;
+            } elseif (array_key_exists($i, $enabledModules) && is_numeric($enabledModules[$i])) {
+                $moduleEnabled = ((int)$enabledModules[$i] === 1);
+            } else {
+                $moduleEnabled = false;
+            }
         }
 
-        $moduleKey = $moduleLinks[$i];
+        if (!$moduleEnabled) {
+            continue;
+        }
 
         if (!isset($menuItems[$moduleKey]) || !is_array($menuItems[$moduleKey])) {
             continue;
@@ -495,6 +515,7 @@ foreach ($homepageMenuItems as $item) {
         <!-- Legacy dmenu renders here natively from data-clear-2.js -->
         <div class="top-dock-menu">
             <div id="topDockMenu">
+                <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/javascripts/jquery-3.6.0.min.js"></script>
                 <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/javascripts/menu/dmenu.js"></script>
                 <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/javascripts/menu/dmenu_key.js"></script>
                 <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/javascripts/menu/data-clear-2.js"></script>
@@ -522,7 +543,7 @@ foreach ($homepageMenuItems as $item) {
                     <nav aria-label="breadcrumb">
                         <ol class="breadcrumb" id="breadcrumbs">
                             <li class="breadcrumb-item">
-                                <a href="#" id="breadcrumbHome"><i class="fas fa-home"></i> Home</a>
+                                <a href="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/<?php echo htmlspecialchars($defaultPage, ENT_QUOTES, 'UTF-8'); ?>" target="mainContentIFrame" id="breadcrumbHome"><i class="fas fa-home"></i> Home</a>
                             </li>
                             <li class="breadcrumb-item active" aria-current="page">Dashboard</li>
                         </ol>
@@ -548,7 +569,6 @@ foreach ($homepageMenuItems as $item) {
         <span><?php echo htmlspecialchars($companyName, ENT_QUOTES, 'UTF-8'); ?></span>
     </footer>
 
-    <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/javascripts/jquery-3.6.0.min.js"></script>
     <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/javascripts/bootstrap5.bundle.min.js"></script>
     <script>
         const rootPath    = '<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>';
@@ -700,7 +720,7 @@ foreach ($homepageMenuItems as $item) {
             const crumbs     = Array.isArray(pathParts) && pathParts.length ? pathParts : ['Dashboard'];
             const breadcrumb = document.getElementById('breadcrumbs');
             const items      = [
-                '<li class="breadcrumb-item"><a href="#" id="breadcrumbHomeLink"><i class="fas fa-home"></i> Home</a></li>'
+                '<li class="breadcrumb-item"><a href="' + $('<div>').text(normalisePage(defaultPage)).html() + '" target="mainContentIFrame" id="breadcrumbHomeLink"><i class="fas fa-home"></i> Home</a></li>'
             ];
             crumbs.forEach((part, index) => {
                 const safeText = $('<div>').text(part).html();
