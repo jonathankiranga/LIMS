@@ -97,6 +97,7 @@ Access via `AjaxLeaveCalculator.php`:
 |---------|-------------|
 | `default_quantity` | Configured entitlement quantity (supports decimal values) |
 | `entitlement_unit` | `WORKING_DAYS`, `CALENDAR_DAYS`, or `CALENDAR_MONTHS` |
+| `pay_percentage` | Pay rate for the leave type: 100 for full pay, 50 for half pay, 0 for unpaid leave |
 | `paid_leave` | Whether leave is paid |
 | `requires_medical_certificate` | Needs medical cert for sick leave |
 | `allow_carryover` | Can unused days carry forward |
@@ -152,7 +153,7 @@ Per **Kenya Employment Act 2007**:
 4. **Pre-Adoptive Leave (Section 29A)**: One month with full pay, subject to at least 14 days' written notice and adoption-society placement documentation.
 5. **Sick Leave (Section 30)**: After two consecutive months of service, seven days with full pay followed by seven days with half pay in each 12 consecutive months of service, subject to a medical certificate.
 6. **Compassionate and Study Leave**: Employer-policy leave types; do not present their configurable defaults as statutory minimums.
-7. **Leave records and payment**: The application stores the selected leave quantity in the configured unit. Reports display the unit and do not aggregate calendar months with days.
+7. **Leave records and payment**: The application stores the selected leave quantity in the configured unit. Reports display the unit and do not aggregate calendar months with days. Each application also stores the applicable pay percentage (including 50% for statutory half-pay sick leave).
 
 ## Files Modified
 
