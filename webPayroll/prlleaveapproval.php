@@ -122,7 +122,8 @@ function sendApprovalNotification($ref, $status, $db, $comments = '') {
 
 $approver_pfno = $_SESSION['pfno'] ?? $_SESSION['UserID'];
 
-$filter_status = $_POST['filter_status'] ?? 'pending';
+$filter_status = $_GET['status'] ?? $_POST['filter_status'] ?? 'pending';
+if(!in_array($filter_status, array('pending', 'approved', 'rejected', 'all'))) $filter_status = 'pending';
 $filter_year = $_POST['filter_year'] ?? date('Y');
 
 echo '<div class="container-fluid">';
