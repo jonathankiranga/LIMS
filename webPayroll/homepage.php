@@ -515,10 +515,10 @@ foreach ($homepageMenuItems as $item) {
         <!-- Legacy dmenu renders here natively from data-clear-2.js -->
         <div class="top-dock-menu">
             <div id="topDockMenu">
-                <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/javascripts/jquery-3.6.0.min.js"></script>
-                <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/javascripts/menu/dmenu.js"></script>
-                <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/javascripts/menu/dmenu_key.js"></script>
-                <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/javascripts/menu/data-clear-2.js"></script>
+                <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/Javascripts/jquery-3.6.0.min.js"></script>
+                <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/Javascripts/menu/dmenu.js"></script>
+                <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/Javascripts/menu/dmenu_key.js"></script>
+                <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/Javascripts/menu/data-clear-2.js"></script>
             </div>
         </div>
 
@@ -569,7 +569,7 @@ foreach ($homepageMenuItems as $item) {
         <span><?php echo htmlspecialchars($companyName, ENT_QUOTES, 'UTF-8'); ?></span>
     </footer>
 
-    <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/javascripts/bootstrap5.bundle.min.js"></script>
+    <script src="<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>/Javascripts/bootstrap5.bundle.min.js"></script>
     <script>
         const rootPath    = '<?php echo htmlspecialchars($RootPath, ENT_QUOTES, 'UTF-8'); ?>';
         const defaultPage = '<?php echo htmlspecialchars($defaultPage, ENT_QUOTES, 'UTF-8'); ?>';
