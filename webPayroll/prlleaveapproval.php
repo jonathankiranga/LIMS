@@ -16,6 +16,21 @@ if(isset($_POST['approve_leave'])) {
     if(!in_array($status, array('APPROVED', 'REJECTED'))) {
         prnMsg(_('Invalid leave approval action'), 'error');
     } else {
+        $canActResult = DB_query("SELECT approval_id
+                                 FROM prlleaveapprovaltrans
+                                 WHERE application_ref = '$ref'
+                                   AND approver_pfno = '$pfno'
+                                   AND approval_status = 'PENDING'
+                                   AND sequence_order = (
+                                       SELECT MIN(sequence_order) FROM (
+                                           SELECT sequence_order
+                                           FROM prlleaveapprovaltrans
+                                           WHERE application_ref = '$ref' AND approval_status = 'PENDING'
+                                       ) AS current_levels
+                                   )", $db);
+        if(DB_num_rows($canActResult) == 0) {
+            prnMsg(_('You are not the current authorised approver for this leave application'), 'error');
+        } else {
         $sql = sprintf("UPDATE prlleaveapprovaltrans
                         SET approval_status = '%s',
                             approval_date = NOW(),
@@ -121,6 +136,7 @@ if(isset($_POST['approve_leave'])) {
             }
         }
         prnMsg(_('Leave application updated successfully'), 'success');
+        }
     }
 }
 function sendApprovalNotification($ref, $status, $db, $comments = '') {
