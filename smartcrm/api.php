@@ -1828,8 +1828,8 @@ if ($action === 'getPipelineStats') {
         $stats[] = $row;
     }
 
-    // These summary totals deliberately ignore the Kanban card display limit.
-    // They cover every active opportunity matching the selected ownership scope.
+    // Summary totals cover every active opportunity matching the ownership scope
+    // and the selected date range; they are not calculated from rendered cards.
     $summaryWhere = crm_scope_where(array_merge(
         array('o.is_archived=0', crm_scope_owner_clause('o.created_by')),
         $dateConditions
