@@ -99,7 +99,7 @@ function addLeaveCalendarMonths($dateString, $months) {
     $monthIndex = ((int)$date->format('Y')) * 12 + ((int)$date->format('n') - 1) + (int)$months;
     $year = (int)floor($monthIndex / 12);
     $month = ($monthIndex % 12) + 1;
-    $lastDay = cal_days_in_month(CAL_GREGORIAN, $month, $year);
+    $lastDay = (int)date('t', strtotime(sprintf('%04d-%02d-01', $year, $month)));
     return sprintf('%04d-%02d-%02d', $year, $month, min($day, $lastDay));
 }
 
