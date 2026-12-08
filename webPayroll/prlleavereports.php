@@ -173,7 +173,7 @@ function printLeaveCalendarReport($pdf, $year, $db) {
     $pdf->addTextWrap($Left_Margin, $YPos, $PageWidth, 12, 'LEAVE CALENDAR - ' . $year, 'center');
     $YPos -= 25;
     
-    $headers = ['From', 'To', 'Employee', 'Leave Type', 'Quantity', 'Unit'];
+    $headers = ['From', 'To', 'Employee', 'Leave Type', 'Quantity', 'Unit', 'Pay %'];
     $pdf->setFillColor(0, 123, 255);
     $pdf->setTextColor(255, 255, 255);
     $pdf->SetFont('Helvetica', 'B', 8);
@@ -198,6 +198,7 @@ function printLeaveCalendarReport($pdf, $year, $db) {
         $pdf->addText($Left_Margin + 280, $YPos, 8, substr($row['leavetype_name'], 0, 15));
         $pdf->addText($Left_Margin + 350, $YPos, 8, $row['applied_days']);
         $pdf->addText($Left_Margin + 410, $YPos, 8, strtolower(str_replace('_', ' ', $row['entitlement_unit'])));
+        $pdf->addText($Left_Margin + 480, $YPos, 8, number_format((float)$row['pay_percentage'], 2) . '%');
         
         $YPos -= 10;
     }
@@ -365,12 +366,12 @@ echo '</div>';
 
 echo '<hr/><h4>' . _('Leave Applications Status - ') . $year . '</h4>';
 
-$status_sql = "SELECT la.status, lt.entitlement_unit, COUNT(*) as count, SUM(la.applied_days) as quantity
+$status_sql = "SELECT la.status, lt.entitlement_unit, la.pay_percentage, COUNT(*) as count, SUM(la.applied_days) as quantity
                FROM prlleaveapplications la
                INNER JOIN prlleavetypes lt ON la.leavetype_id = lt.leavetype_id
                WHERE la.year = $year
-               GROUP BY la.status, lt.entitlement_unit
-               ORDER BY la.status, lt.entitlement_unit";
+               GROUP BY la.status, lt.entitlement_unit, la.pay_percentage
+               ORDER BY la.status, lt.entitlement_unit, la.pay_percentage";
 $status_result = DB_query($status_sql, $db);
 
 echo '<div class="table-responsive">';
@@ -379,6 +380,7 @@ echo '<thead class="thead-dark"><tr>';
 echo '<th>' . _('Status') . '</th>';
 echo '<th class="text-center">' . _('Applications') . '</th>';
 echo '<th>' . _('Unit') . '</th>';
+echo '<th>' . _('Pay %') . '</th>';
 echo '<th class="text-right">' . _('Total Quantity') . '</th>';
 echo '</tr></thead><tbody>';
 while($row = DB_fetch_array($status_result)) {
@@ -387,6 +389,7 @@ while($row = DB_fetch_array($status_result)) {
     echo '<td><span class="badge badge-' . $badge_class . '">' . $row['status'] . '</span></td>';
     echo '<td class="text-center">' . $row['count'] . '</td>';
     echo '<td>' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '</td>';
+    echo '<td>' . number_format((float)$row['pay_percentage'], 2) . '%</td>';
     echo '<td class="text-right">' . number_format($row['quantity'], 2) . '</td>';
     echo '</tr>';
 }
