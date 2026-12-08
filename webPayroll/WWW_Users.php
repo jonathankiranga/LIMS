@@ -236,7 +236,6 @@ if (!isset($SelectedUser)) {
                   <th>' . _('Branch Code') . '</th>
                   <th>' . _('Department Code') . '</th>
                   <th>' . _('Last Visit') . '</th>
-                  <th>' . _('Employee Portal') . '</th>
                   <th>' . _('Security Role')  . '</th>
                   <th>' . _('Report Size')  . '</th>
                   <th>' . _('Theme')  . '</th>
@@ -271,11 +270,6 @@ if (!isset($SelectedUser)) {
                             <td>%s</td>
                             <td>%s</td>
                             <td>%s</td>
-                            <td><form method="post" action="' . htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8') . '" style="margin:0;">
-                                <input type="hidden" name="FormID" value="' . htmlspecialchars($_SESSION['FormID'], ENT_QUOTES, 'UTF-8') . '" />
-                                <input type="hidden" name="ResendUserID" value="%s" />
-                                <button type="submit" name="resend_employee_link" value="1" ' . (trim($myrow['email']) == '' || trim($myrow['payrollid']) == '' ? 'disabled="disabled"' : '') . '>' . _('Resend Link') . '</button>
-                            </form></td>
                             <td><a href="%s&amp;SelectedUser=%s">' . _('Edit') . '</a></td>
                             <td><a href="%s&amp;SelectedUser=%s&amp;delete=1" onclick="return confirm(\'' . _('Are you sure you wish to delete this user?') . '\');">' . _('Delete') . '</a></td>
                             </tr>',
@@ -291,7 +285,6 @@ if (!isset($SelectedUser)) {
                             $myrow['pagesize'],
                             $myrow['theme'],
                             $LanguagesArray[$myrow['language']]['LanguageName'],
-                            $myrow['userid'],
                             htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8')  . '?',
                             $myrow['userid'],
                             htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8') . '?',
