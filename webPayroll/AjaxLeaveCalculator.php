@@ -95,12 +95,14 @@ function isConfiguredLeaveWorkingDay($db, $date) {
 
 function addLeaveCalendarMonths($dateString, $months) {
     $date = new DateTime($dateString);
-    $day = (int)$date->format('j');
+    $startDay = (int)$date->format('j');
     $monthIndex = ((int)$date->format('Y')) * 12 + ((int)$date->format('n') - 1) + (int)$months;
     $year = (int)floor($monthIndex / 12);
     $month = ($monthIndex % 12) + 1;
     $lastDay = (int)date('t', strtotime(sprintf('%04d-%02d-01', $year, $month)));
-    return sprintf('%04d-%02d-%02d', $year, $month, min($day, $lastDay));
+    $endDate = new DateTime(sprintf('%04d-%02d-%02d', $year, $month, min($startDay, $lastDay)));
+    if($startDay <= $lastDay) $endDate->modify('-1 day');
+    return $endDate->format('Y-m-d');
 }
 
 function nextConfiguredWorkingDay($db, $date) {
@@ -148,10 +150,7 @@ function calculateDates($db, $from_date, $quantity, $leavetype_id) {
         $current->modify('+' . ($quantity - 1) . ' days');
         $endDate = $current->format('Y-m-d');
     } elseif($unit == 'CALENDAR_MONTHS') {
-        $endBoundary = addLeaveCalendarMonths($from_date, $quantity);
-        $current = new DateTime($endBoundary);
-        $current->modify('-1 day');
-        $endDate = $current->format('Y-m-d');
+        $endDate = addLeaveCalendarMonths($from_date, $quantity);
     } else {
         echo json_encode(array('success' => false, 'message' => 'Unsupported leave entitlement unit'));
         return;
