@@ -32,7 +32,7 @@ SET default_days = 21,
     max_carryover_days = 0,
     pro_rata_applicable = 1,
     statutory_leave = 1,
-    description = 'Statutory minimum: 21 working days with full pay after each 12 consecutive months of service. Accrual is calculated at 1.75 working days per completed month where pro-rating applies.'
+    description = 'Statutory minimum: 21 working days with full pay after each 12 consecutive months of service. The current employer-configured balance policy pro-rates partial calendar years at 1.75 working days per completed month; section 28(1)(b) separately requires 1.75 days per completed month on qualifying termination.'
 WHERE leavetype_code = 'ANNUAL';
 
 UPDATE prlleavetypes
