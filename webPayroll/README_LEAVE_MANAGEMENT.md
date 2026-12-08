@@ -8,13 +8,15 @@ This is an enhanced leave management module for SmartNow Payroll that complies w
 
 ### 1. Run Database Migration
 
-Execute the SQL migration script to create the required tables:
+For a **new installation only**, use the original schema migration after confirming the target database is empty. That original script drops and recreates leave tables and must not be run against an installation containing live leave records.
+
+For an existing installation that already has the Leave Management tables, deploy the updated PHP files and run this additive migration **once**:
 
 ```bash
-mysql -u root -p webpayroll < SQL/leave_management_migration.sql
+mysql -u root -p webpayroll < SQL/leave_statutory_units_migration.sql
 ```
 
-Or import `SQL/leave_management_migration.sql` via phpMyAdmin.
+Or import `SQL/leave_statutory_units_migration.sql` through phpMyAdmin. This migration adds entitlement units and corrects the statutory defaults without dropping leave tables or existing applications.
 
 ### 2. Access New Modules
 
@@ -24,15 +26,16 @@ Navigate to: **Resource Management → Leave Management**
 
 ### 1. Statutory Leave Types (Kenya Employment Act 2007)
 
-| Leave Type | Days | Notes |
-|------------|------|-------|
-| Annual Leave | 28 working days | Minimum per Employment Act |
-| Maternity Leave | 90 working days (paid) + 30 (unpaid) | Female employees only |
-| Paternity Leave | 10 working days | Male employees only |
-| Sick Leave (Full Pay) | 30 days | Requires medical certificate |
-| Sick Leave (Half Pay) | 30 days | Requires medical certificate |
-| Compassionate Leave | 10 days | Immediate family |
-| Study Leave | 21 days | Professional development |
+| Leave Type | Statutory default | Duration unit and conditions |
+|------------|------------------|------------------------------|
+| Annual Leave | 21 | Working days with full pay after each 12 consecutive months of service. Pro-rata accrual is calculated at 1.75 working days per completed month where applicable. |
+| Maternity Leave | 3 | Calendar months with full pay. Female employees only. |
+| Paternity Leave | 14 | Calendar days (two weeks) with full pay. Male employees only. |
+| Sick Leave (Full Pay) | 7 | Calendar days at full pay after two consecutive months of service, within each 12-month service period; medical certificate required. |
+| Sick Leave (Half Pay) | 7 | The next seven calendar days at half pay, available only after the seven full-pay sick-leave days are exhausted in the same 12-month service period. |
+| Pre-Adoptive Leave | 1 | Calendar month with full pay; at least 14 days written notice is enforced and the adoption placement notice/reference must be recorded in Reason / Notes. |
+| Compassionate Leave | Employer configured | Company policy; not a fixed statutory entitlement under the Employment Act. |
+| Study Leave | Employer configured | Company policy; not a fixed statutory entitlement under the Employment Act. |
 
 ### 2. Core Modules
 
@@ -52,7 +55,7 @@ Navigate to: **Resource Management → Leave Management**
 - **Working Days Calculator**: Automatically excludes weekends and public holidays
 - **Pro-Rata Calculation**: Proportional leave for employees joining mid-year
 - **Carryover Limits**: Configurable maximum carryover days (default: 7)
-- **Medical Certificate Tracking**: Required for sick leave >3 days
+- **Medical Certificate Tracking**: Driven by leave-type policy and statutory requirements; sick leave requires medical evidence
 - **Multi-Level Approval**: HOD → HR workflow
 - **Leave Encashment**: Process unused leave payments (max 7 days per year)
 - **Leave Liability Reports**: Financial reporting for accrued leave
@@ -92,7 +95,8 @@ Access via `AjaxLeaveCalculator.php`:
 
 | Setting | Description |
 |---------|-------------|
-| `default_days` | Annual entitlement |
+| `default_quantity` | Configured entitlement quantity (supports decimal values) |
+| `entitlement_unit` | `WORKING_DAYS`, `CALENDAR_DAYS`, or `CALENDAR_MONTHS` |
 | `paid_leave` | Whether leave is paid |
 | `requires_medical_certificate` | Needs medical cert for sick leave |
 | `allow_carryover` | Can unused days carry forward |
@@ -142,12 +146,13 @@ Pre-configured for 2024-2026:
 
 Per **Kenya Employment Act 2007**:
 
-1. **Annual Leave (Section 28)**: Minimum 28 working days per year
-2. **Maternity Leave (Section 29)**: 90 working days with pay, up to 30 additional without pay
-3. **Paternity Leave (Section 29A)**: 10 working days
-4. **Sick Leave (Section 30)**: 30 days full pay, 30 days half pay per year
-5. **Compassionate Leave**: Reasonable time for immediate family bereavement
-6. **Leave Encashment**: Cannot forfeit earned annual leave (Section 31)
+1. **Annual Leave (Section 28)**: At least 21 working days with full pay after every 12 consecutive months of service.
+2. **Maternity Leave (Section 29)**: Three calendar months with full pay.
+3. **Paternity Leave (Section 29)**: Two weeks with full pay.
+4. **Pre-Adoptive Leave (Section 29A)**: One month with full pay, subject to the statutory written-notice and placement-document requirements.
+5. **Sick Leave (Section 30)**: After two consecutive months of service, seven days with full pay followed by seven days with half pay in each 12 consecutive months of service, subject to a medical certificate.
+6. **Compassionate and Study Leave**: Employer-policy leave types; do not present their configurable defaults as statutory minimums.
+7. **Leave records and payment**: The application stores the selected leave quantity in the configured unit. Reports display the unit and do not aggregate calendar months with days.
 
 ## Files Modified
 
