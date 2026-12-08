@@ -427,7 +427,7 @@ $current_year = date('Y');
     </div>
 
     <div class="sp-content">
-        <?php if(!isset($_POST['selected_pfno']) && !isset($_GET['emp'])): ?>
+        <?php if($emp_pfno === ''): ?>
             
             <div class="sp-card" style="max-width: 600px; margin: 0 auto;">
                 <div class="sp-card-header">
