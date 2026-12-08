@@ -974,7 +974,7 @@ if ($action === 'listLeads') {
     $source = $_POST['source'] ?? $_GET['source'] ?? '';
     $mineOnly = isset($_POST['mine']) || isset($_GET['mine']);
     
-    $whereParts = array('o.is_archived=0');
+    $whereParts = array();
     if ($search !== '') {
         $safeSearch = DB_escape_string($search);
         $whereParts[] = "(company_name LIKE '%$safeSearch%' OR contact_name LIKE '%$safeSearch%' OR email LIKE '%$safeSearch%')";
@@ -1460,7 +1460,7 @@ if ($action === 'listOpportunities') {
     $assignedTo = $_POST['assigned_to'] ?? $_GET['assigned_to'] ?? '';
     $mineOnly = isset($_POST['mine']) || isset($_GET['mine']);
     
-    $whereParts = array();
+    $whereParts = array('o.is_archived=0');
     if ($search !== '') {
         $safeSearch = DB_escape_string($search);
         $whereParts[] = "(opportunity_name LIKE '%$safeSearch%')";
@@ -1627,7 +1627,7 @@ if ($action === 'updateOpportunityStage') {
         }
     }
     
-    $SQL = "UPDATE crm_opportunities SET " . implode(',', $setParts) . " WHERE id=" . $id;
+    $SQL = "UPDATE crm_opportunities SET " . implode(',', $setParts) . " WHERE id=" . $id . " AND is_archived=0";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         http_response_code(200);
