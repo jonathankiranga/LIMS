@@ -180,7 +180,7 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
             <p>Drag cards between stages to update task status.</p>
         </div>
         <div class="actions">
-            <label>Scope:
+            <label>Task Scope:
                 <select id="scopeFilter" onchange="applyScope()">
                     <option value="all"<?php echo $CurrentScope === 'all' ? ' selected' : ''; ?>>All tasks</option>
                     <option value="my"<?php echo $CurrentScope === 'my' ? ' selected' : ''; ?>>My tasks</option>
@@ -188,6 +188,13 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
                     <option value="my-stalled"<?php echo $CurrentScope === 'my-stalled' ? ' selected' : ''; ?>>My stalled</option>
                     <option value="due"<?php echo $CurrentScope === 'due' ? ' selected' : ''; ?>>Due soon (<= days)</option>
                     <option value="my-due"<?php echo $CurrentScope === 'my-due' ? ' selected' : ''; ?>>My due soon</option>
+                </select>
+            </label>
+            <label>Opportunity Scope:
+                <select id="opportunityScopeFilter" onchange="refreshDashboardStats()" aria-label="Opportunity filter">
+                    <option value="my"<?php echo $OpportunityScope === 'my' ? ' selected' : ''; ?>>My Opportunities</option>
+                    <option value="unassigned"<?php echo $OpportunityScope === 'unassigned' ? ' selected' : ''; ?>>Unassigned Opportunities</option>
+                    <option value="all"<?php echo $OpportunityScope === 'all' ? ' selected' : ''; ?>>All Opportunities</option>
                 </select>
             </label>
             <label>Stage days: <input type="number" id="stageDays" value="<?php echo isset($_GET['stageDays']) ? (int)$_GET['stageDays'] : 3; ?>" min="1" style="width:60px;"></label>
@@ -205,13 +212,6 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
         </div>
         <div class="stat-card">
             <h4>Opportunities</h4>
-            <div style="margin: 0 0 8px;">
-                <select id="opportunityScopeFilter" onchange="refreshDashboardStats()" aria-label="Opportunity filter" style="max-width:100%;padding:5px 8px;border:1px solid #e1dfe8;border-radius:6px;font-size:11px;">
-                    <option value="my"<?php echo $OpportunityScope === 'my' ? ' selected' : ''; ?>>My Opportunities</option>
-                    <option value="unassigned"<?php echo $OpportunityScope === 'unassigned' ? ' selected' : ''; ?>>Unassigned Opportunities</option>
-                    <option value="all"<?php echo $OpportunityScope === 'all' ? ' selected' : ''; ?>>All Opportunities</option>
-                </select>
-            </div>
             <div class="value" id="statOppCount"><?php echo $oppStats['count']; ?></div>
             <div class="sub">Value: <span id="statOppValue"><?php echo $CurrencySymbol . number_format($oppStats['value']); ?></span></div>
         </div>
