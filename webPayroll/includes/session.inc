@@ -311,7 +311,10 @@ if (!is_array($_SESSION['AllowedPageSecurityTokens']) AND !isset($AllowAnyone)) 
  */
 if (!isset($PageSecurity)){
 //only hardcoded in the UpgradeDatabase script - so old versions that don't have the scripts.pagesecurity field do not choke
-$PageSecurity = $_SESSION['PageSecurityArray'][basename($_SERVER['SCRIPT_NAME'])];
+$CurrentScript = basename($_SERVER['SCRIPT_NAME']);
+$PageSecurity = isset($_SESSION['PageSecurityArray'][$CurrentScript])
+    ? $_SESSION['PageSecurityArray'][$CurrentScript]
+    : null;
 }
 
 
@@ -336,7 +339,8 @@ if (in_array(1,$_SESSION['AllowedPageSecurityTokens']) AND count($_SESSION['Allo
 }
 
 /*System administrator login */
-if (in_array($_SESSION['PageSecurityArray']['WWW_Users.php'], $_SESSION['AllowedPageSecurityTokens'])) {
+if (isset($_SESSION['PageSecurityArray']['WWW_Users.php']) &&
+    in_array($_SESSION['PageSecurityArray']['WWW_Users.php'], $_SESSION['AllowedPageSecurityTokens'])) {
 	$debug = 1; //allow debug messages
 } else {
 	$debug = 0; //don't allow debug messages
