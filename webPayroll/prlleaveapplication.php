@@ -14,6 +14,9 @@ $PageSecurity = 1;
  * number cannot be changed in the browser.
  */
 $leaveLinkConfigFile = dirname(__FILE__) . '/Mailer/EmailConfig.php';
+if (!defined('PAYROLL_MAILER_CONFIG')) {
+    define('PAYROLL_MAILER_CONFIG', true);
+}
 $leaveLinkConfig = is_file($leaveLinkConfigFile) && is_readable($leaveLinkConfigFile)
     ? require $leaveLinkConfigFile : array();
 $leaveLinkSecret = isset($leaveLinkConfig['leave_link_secret'])
