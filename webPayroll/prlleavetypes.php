@@ -4,6 +4,42 @@ $Title = _('Leave Types Configuration');
 include('includes/header.inc');
 
 echo '<link rel="stylesheet" href="' . $RootPath . '/css/smartpayroll.css">';
+echo '<style>
+/* Leave Types Configuration: full-width administration layout */
+.sp-leave-types-page {max-width:1600px;margin:0 auto;padding:8px 18px 30px;}
+.sp-leave-types-page .sp-header {display:flex;align-items:center;gap:16px;padding:20px 24px;margin-bottom:20px;border-radius:12px;background:linear-gradient(120deg,#17365d,#245b83);color:#fff;}
+.sp-leave-types-page .sp-header-icon {width:54px;height:54px;min-width:54px;border-radius:12px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:25px;}
+.sp-leave-types-page .sp-header-title h1 {margin:0;color:#fff;font-size:25px;font-weight:700;}
+.sp-leave-types-page .sp-header-title p {margin:5px 0 0;color:rgba(255,255,255,.82);font-size:13px;}
+.sp-leave-types-page .sp-content > .sp-row {display:flex;flex-direction:column;gap:20px;margin:0;}
+.sp-leave-types-page .sp-col-4,.sp-leave-types-page .sp-col-8 {width:100%;max-width:100%;flex:0 0 100%;padding:0;}
+.sp-leave-types-page .sp-card {border:1px solid #dfe5ec;border-radius:11px;box-shadow:0 3px 14px rgba(22,42,66,.06);overflow:hidden;margin:0;}
+.sp-leave-types-page .sp-card-header {display:flex;align-items:center;gap:10px;padding:15px 20px;background:#f6f8fb;border-bottom:1px solid #e4e9ef;}
+.sp-leave-types-page .sp-card-header h3 {font-size:16px;font-weight:700;margin:0;color:#26384a;}
+.sp-leave-types-page .sp-card-body {padding:20px;}
+.sp-leave-types-page .sp-card-body.sp-p-0 {padding:0;overflow-x:auto;}
+.sp-leave-types-page .sp-form-group {margin-bottom:16px;}
+.sp-leave-types-page .sp-label {display:block;font-size:12px;font-weight:700;letter-spacing:.025em;color:#405269;margin-bottom:6px;}
+.sp-leave-types-page .sp-input,.sp-leave-types-page .sp-select,.sp-leave-types-page .sp-textarea {width:100%;min-height:40px;border:1px solid #cbd5e1;border-radius:7px;padding:8px 11px;background:#fff;color:#243447;box-shadow:none;}
+.sp-leave-types-page .sp-input:focus,.sp-leave-types-page .sp-select:focus,.sp-leave-types-page .sp-textarea:focus {border-color:#3982bd;outline:0;box-shadow:0 0 0 3px rgba(57,130,189,.12);}
+.sp-leave-types-page .sp-checkbox {display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid #e1e7ee;border-radius:7px;background:#fafbfd;min-height:40px;}
+.sp-leave-types-page .sp-checkbox input {margin:0;}
+.sp-leave-types-page .sp-table {width:100%;min-width:850px;border-collapse:separate;border-spacing:0;margin:0;}
+.sp-leave-types-page .sp-table thead th {position:sticky;top:0;background:#f3f6fa;color:#42546a;font-size:11px;text-transform:uppercase;letter-spacing:.045em;padding:13px 12px;border-bottom:1px solid #dce4ed;white-space:nowrap;}
+.sp-leave-types-page .sp-table tbody td {padding:13px 12px;border-bottom:1px solid #edf0f4;vertical-align:middle;}
+.sp-leave-types-page .sp-table tbody tr:hover {background:#f8fbff;}
+.sp-leave-types-page .sp-table tbody tr:last-child td {border-bottom:0;}
+.sp-leave-types-page .sp-table tbody tr {border-left:4px solid transparent;}
+.sp-leave-types-page .sp-btn-sm {min-width:34px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;margin-right:3px;}
+.sp-leave-types-page .sp-d-flex {align-items:center;}
+.sp-leave-types-page .sp-btn-block {width:auto;min-width:150px;}
+@media (max-width:700px) {
+ .sp-leave-types-page {padding:5px 8px 20px;}
+ .sp-leave-types-page .sp-header {padding:15px;}
+ .sp-leave-types-page .sp-header-title h1 {font-size:20px;}
+ .sp-leave-types-page .sp-card-body {padding:14px;}
+}
+</style>';
 
 if(isset($_POST['submit'])) {
     $errors = 0;
@@ -149,7 +185,7 @@ if(isset($_GET['edit'])) {
 }
 ?>
 
-<div class="sp-page">
+<div class="sp-page sp-leave-types-page">
     <div class="sp-header">
         <div class="sp-header-icon">
             <i class="fas fa-calendar-alt"></i>
