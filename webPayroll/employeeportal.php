@@ -134,7 +134,7 @@ function portal_create_approval_workflow($appRef, $employee, $leaveTypeId) {
 }
 
 if(isset($_GET['action']) && $_GET['action'] === 'activate') {
-    $token = isset($_GET['token']) ? $_GET['token'] : '';
+    $token = (isset($_GET['token']) && is_string($_GET['token'])) ? $_GET['token'] : '';
     $tokenHash = hash('sha256', $token);
     $safeHash = DB_escape_string($tokenHash);
     $inviteResult = DB_query("SELECT u.portal_user_id, u.pf_no, u.email, u.activation_expires, e.fname, e.lname
@@ -155,7 +155,7 @@ if(isset($_GET['action']) && $_GET['action'] === 'activate') {
         } elseif(strlen($_POST['password']) < 10 || $_POST['password'] !== $_POST['confirm_password']) {
             $error = 'Choose a password of at least 10 characters and enter it identically twice.';
         } else {
-            $passwordHash = password_hash($_POST['password'], PASSWORD_DEFAULT);
+            $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
             $safePasswordHash = DB_escape_string($passwordHash);
             DB_query("UPDATE employee_leave_portal_users
                       SET password_hash = '$safePasswordHash', activated_at = NOW(),
@@ -174,9 +174,10 @@ if(isset($_POST['portal_login'])) {
     if(!portal_csrf_valid()) {
         $error = 'Your login session expired. Refresh the page and try again.';
     } else {
-        $email = strtolower(trim($_POST['email']));
+        $email = (isset($_POST['email']) && is_string($_POST['email'])) ? strtolower(trim($_POST['email'])) : '';
         $safeEmail = DB_escape_string($email);
-        $loginPfno = DB_escape_string(trim($_POST['pf_no']));
+        $loginPfno = (isset($_POST['pf_no']) && is_string($_POST['pf_no'])) ? DB_escape_string(trim($_POST['pf_no'])) : '';
+        $loginPassword = (isset($_POST['password']) && is_string($_POST['password'])) ? $_POST['password'] : '';
         $loginResult = DB_query("SELECT u.pf_no, u.password_hash
                                  FROM employee_leave_portal_users u
                                  INNER JOIN prlemployeemaster e ON e.pf_no = u.pf_no
@@ -186,7 +187,7 @@ if(isset($_POST['portal_login'])) {
                                    AND (e.dateterminated IS NULL OR e.dateterminated = '0000-00-00' OR e.dateterminated >= CURDATE())
                                  LIMIT 1", $db, '', '', false, false);
         $account = $loginResult ? DB_fetch_array($loginResult) : false;
-        if($account && password_verify($_POST['password'], $account['password_hash'])) {
+        if($account && $loginPassword !== '' && password_verify($loginPassword, $account['password_hash'])) {
             session_regenerate_id(true);
             $_SESSION['portal_pfno'] = $account['pf_no'];
             DB_query("UPDATE employee_leave_portal_users SET last_login = NOW() WHERE pf_no = '" . DB_escape_string($account['pf_no']) . "'", $db);
@@ -215,11 +216,11 @@ if($employee && isset($_POST['submit_leave'])) {
         $error = 'Your form session expired. Refresh the page and try again.';
     } else {
         $typeId = (int)$_POST['leavetype_id'];
-        $quantity = (float)$_POST['quantity'];
-        $from = trim($_POST['from_date']);
-        $reason = trim($_POST['reason']);
-        $medicalNo = trim(isset($_POST['medical_certificate_no']) ? $_POST['medical_certificate_no'] : '');
-        $medicalDate = trim(isset($_POST['medical_certificate_date']) ? $_POST['medical_certificate_date'] : '');
+        $quantity = (isset($_POST['quantity']) && is_scalar($_POST['quantity'])) ? (float)$_POST['quantity'] : 0;
+        $from = (isset($_POST['from_date']) && is_string($_POST['from_date'])) ? trim($_POST['from_date']) : '';
+        $reason = (isset($_POST['reason']) && is_string($_POST['reason'])) ? trim($_POST['reason']) : '';
+        $medicalNo = (isset($_POST['medical_certificate_no']) && is_string($_POST['medical_certificate_no'])) ? trim($_POST['medical_certificate_no']) : '';
+        $medicalDate = (isset($_POST['medical_certificate_date']) && is_string($_POST['medical_certificate_date'])) ? trim($_POST['medical_certificate_date']) : '';
         $safePfno = DB_escape_string($employee['pf_no']);
         $typeResult = DB_query("SELECT * FROM prlleavetypes WHERE leavetype_id = $typeId AND active = 1 LIMIT 1", $db);
         $leaveType = DB_fetch_array($typeResult);
@@ -242,7 +243,7 @@ if($employee && isset($_POST['submit_leave'])) {
             $serviceMonths = ($hireDate->diff($leaveStart)->y * 12) + $hireDate->diff($leaveStart)->m;
             if($serviceMonths < (int)$leaveType['min_service_months']) $errors[] = 'The minimum service requirement for this leave type has not been met.';
         }
-        $handoverTo = trim(isset($_POST['handover_to']) ? $_POST['handover_to'] : '');
+        $handoverTo = (isset($_POST['handover_to']) && is_string($_POST['handover_to'])) ? trim($_POST['handover_to']) : '';
         if($leaveType && $leaveType['requires_handover'] && $handoverTo !== '') {
             $safeHandover = DB_escape_string($handoverTo);
             $handoverResult = DB_query("SELECT pf_no FROM prlemployeemaster
