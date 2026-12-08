@@ -180,7 +180,7 @@ echo '<h5>' . _('Carryover Summary for ') . $from_year . ' -> ' . $to_year . '</
 
 $sql = "SELECT lc.*, 
         CONCAT(e.fname, ' ', e.mname, ' ', e.lname) as emp_name,
-        lt.leavetype_name, lt.color_code
+        lt.leavetype_name, lt.color_code, lt.entitlement_unit
         FROM prlleavecarrovers lc
         INNER JOIN prlemployeemaster e ON lc.pfno = e.pf_no
         INNER JOIN prlleavetypes lt ON lc.leavetype_id = lt.leavetype_id
@@ -193,9 +193,10 @@ echo '<table class="table table-bordered table-striped">';
 echo '<thead class="thead-dark"><tr>';
 echo '<th>' . _('Employee') . '</th>';
 echo '<th>' . _('Leave Type') . '</th>';
-echo '<th>' . _('Days Carried') . '</th>';
-echo '<th>' . _('Days Used') . '</th>';
-echo '<th>' . _('Days Forfeited') . '</th>';
+echo '<th>' . _('Quantity Carried') . '</th>';
+echo '<th>' . _('Unit') . '</th>';
+echo '<th>' . _('Quantity Used') . '</th>';
+echo '<th>' . _('Quantity Forfeited') . '</th>';
 echo '<th>' . _('Expiry Date') . '</th>';
 echo '<th>' . _('Status') . '</th>';
 echo '<th>' . _('Actions') . '</th>';
@@ -206,9 +207,10 @@ while($row = DB_fetch_array($result)) {
     echo '<tr style="border-left: 4px solid ' . $row['color_code'] . ';">';
     echo '<td>' . $row['emp_name'] . '</td>';
     echo '<td>' . $row['leavetype_name'] . '</td>';
-    echo '<td class="text-right">' . $row['days_carried'] . '</td>';
-    echo '<td class="text-right">' . $row['days_used'] . '</td>';
-    echo '<td class="text-right">' . $row['days_forfeited'] . '</td>';
+    echo '<td class="text-right">' . number_format((float)$row['days_carried'], 2) . '</td>';
+    echo '<td>' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '</td>';
+    echo '<td class="text-right">' . number_format((float)$row['days_used'], 2) . '</td>';
+    echo '<td class="text-right">' . number_format((float)$row['days_forfeited'], 2) . '</td>';
     echo '<td>' . ConvertSQLDate($row['expiry_date']) . '</td>';
     echo '<td><span class="badge badge-' . ($row['status'] == 'ACTIVE' ? 'success' : ($row['status'] == 'EXPIRED' ? 'danger' : 'info')) . '">' . $row['status'] . '</span></td>';
     echo '<td>';
@@ -218,27 +220,17 @@ while($row = DB_fetch_array($result)) {
     echo '</td>';
     echo '</tr>';
     
-    $totals['carried'] += $row['days_carried'];
-    $totals['used'] += $row['days_used'];
-    $totals['forfeited'] += $row['days_forfeited'];
 }
 
-echo '<tr class="table-primary font-weight-bold">';
-echo '<td colspan="2">TOTAL</td>';
-echo '<td class="text-right">' . $totals['carried'] . '</td>';
-echo '<td class="text-right">' . $totals['used'] . '</td>';
-echo '<td class="text-right">' . $totals['forfeited'] . '</td>';
-echo '<td colspan="3"></td>';
-echo '</tr>';
 
 if(DB_num_rows($result) == 0) {
-    echo '<tr><td colspan="8" class="text-center text-muted">' . _('No carryover records found for this period') . '</td></tr>';
+    echo '<tr><td colspan="9" class="text-center text-muted">' . _('No carryover records found for this period') . '</td></tr>';
 }
 echo '</tbody></table>';
 echo '</div>';
 
 echo '<h5>' . _('Carryover by Leave Type') . '</h5>';
-$summary_sql = "SELECT lt.leavetype_name, lt.color_code,
+$summary_sql = "SELECT lt.leavetype_name, lt.color_code, lt.entitlement_unit,
                 SUM(lc.days_carried) as total_carried,
                 SUM(lc.days_used) as total_used,
                 SUM(lc.days_forfeited) as total_forfeited,
@@ -246,13 +238,14 @@ $summary_sql = "SELECT lt.leavetype_name, lt.color_code,
                 FROM prlleavecarrovers lc
                 INNER JOIN prlleavetypes lt ON lc.leavetype_id = lt.leavetype_id
                 WHERE lc.from_year = $from_year AND lc.to_year = $to_year
-                GROUP BY lc.leavetype_id, lt.leavetype_name";
+                GROUP BY lc.leavetype_id, lt.leavetype_name, lt.entitlement_unit";
 $summary_result = DB_query($summary_sql, $db);
 
 echo '<div class="table-responsive">';
 echo '<table class="table table-bordered">';
 echo '<thead class="thead-dark"><tr>';
 echo '<th>' . _('Leave Type') . '</th>';
+echo '<th>' . _('Unit') . '</th>';
 echo '<th>' . _('Employees') . '</th>';
 echo '<th>' . _('Total Carried') . '</th>';
 echo '<th>' . _('Total Used') . '</th>';
@@ -261,6 +254,7 @@ echo '</tr></thead><tbody>';
 while($row = DB_fetch_array($summary_result)) {
     echo '<tr>';
     echo '<td><span class="badge" style="background-color: ' . $row['color_code'] . '; color: white;">&nbsp;</span> ' . $row['leavetype_name'] . '</td>';
+    echo '<td>' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '</td>';
     echo '<td class="text-center">' . $row['employees'] . '</td>';
     echo '<td class="text-right">' . $row['total_carried'] . '</td>';
     echo '<td class="text-right">' . $row['total_used'] . '</td>';
