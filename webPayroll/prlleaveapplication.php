@@ -537,7 +537,7 @@ $current_year = date('Y');
                     </div>
                     <div class="sp-card-body sp-p-0">
                         <?php
-                        $sql = "SELECT lt.leavetype_name, lt.color_code, lt.leavetype_code, lb.available_days, lb.entitled_days, lb.used_days, lb.pending_days
+                        $sql = "SELECT lt.leavetype_name, lt.color_code, lt.leavetype_code, lt.entitlement_unit, lb.available_days, lb.entitled_days, lb.used_days, lb.pending_days
                                 FROM prlleavetypes lt
                                 LEFT JOIN prlleavebalances lb ON lt.leavetype_id = lb.leavetype_id 
                                     AND lb.pfno = '$emp_pfno' AND lb.year = $current_year
@@ -558,7 +558,7 @@ $current_year = date('Y');
                                         <br><small class="sp-text-muted">Entitled: <?php echo $row['entitled_days']; ?>, Used: <?php echo $row['used_days']; ?></small>
                                     <?php endif; ?>
                                 </div>
-                                <span class="sp-badge <?php echo $bar_class; ?>"><?php echo round($available, 1); ?></span>
+                                <span class="sp-badge <?php echo $bar_class; ?>"><?php echo number_format((float)$available, 2) . " " . strtolower(str_replace("_", " ", $row["entitlement_unit"])); ?></span>
                             </li>
                             <?php endwhile; ?>
                         </ul>
