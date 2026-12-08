@@ -24,10 +24,50 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
 .crm-container { padding: 20px; max-width: 1600px; margin: 0 auto; }
 .crm-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
 .crm-header h2 { margin: 0; color: #2c3e50; }
-.pipeline-stats { display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; }
-.stat-card { background: white; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); min-width: 150px; }
-.stat-card h4 { margin: 0 0 5px 0; color: #6c757d; font-size: 12px; text-transform: uppercase; }
-.stat-card .value { font-size: 24px; font-weight: bold; color: #2c3e50; }
+.pipeline-stats {
+    position: sticky;
+    top: 74px;
+    z-index: 89;
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px 2px 8px;
+    background: #f4f6f9;
+    border-radius: 8px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.10);
+    scrollbar-width: thin;
+}
+.stat-card {
+    box-sizing: border-box;
+    flex: 1 0 130px;
+    min-width: 130px;
+    background: white;
+    padding: 8px 10px;
+    border-radius: 7px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    overflow: hidden;
+}
+.stat-card h4 {
+    margin: 0 0 4px 0;
+    color: #6c757d;
+    font-size: 10px;
+    line-height: 1.2;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.stat-card .value {
+    font-size: 11px;
+    line-height: 1.25;
+    font-weight: 700;
+    color: #2c3e50;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
 .pipeline-board {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 141px), 1fr));
