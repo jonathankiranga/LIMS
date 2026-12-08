@@ -23,7 +23,7 @@ $columcount=0;
         return '';
     }
     
-    foreach ($prltypes as $row) {
+    foreach ((isset($prltypes) && is_array($prltypes)) ? $prltypes : array() as $row) {
         $CUTOMIZEEMPLOYEE .='<td><label>'.$row['type'].'</label></td>';
         $CUTOMIZEEMPLOYEE .='<td><select name="property'.$row['code'].'">';
         $child="select * from prlgeneralitems where type='".$row['code']."' ";
