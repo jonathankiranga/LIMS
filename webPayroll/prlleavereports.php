@@ -40,6 +40,7 @@ function printLeaveSummaryReport($pdf, $year, $db) {
         lt.leavetype_name,
         lt.color_code,
         lt.entitlement_unit,
+        lt.pay_percentage,
         COUNT(DISTINCT lb.pfno) as employees,
         SUM(lb.entitled_days) as total_entitled,
         SUM(lb.carried_over_days) as total_carried,
@@ -49,7 +50,7 @@ function printLeaveSummaryReport($pdf, $year, $db) {
         FROM prlleavebalances lb
         INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
         WHERE lb.year = $year AND lt.active = 1
-        GROUP BY lb.leavetype_id, lt.leavetype_name, lt.entitlement_unit
+        GROUP BY lb.leavetype_id, lt.leavetype_name, lt.entitlement_unit, lt.pay_percentage
         ORDER BY lt.sort_order";
     $result = DB_query($sql, $db);
     
@@ -59,8 +60,8 @@ function printLeaveSummaryReport($pdf, $year, $db) {
     $pdf->addTextWrap($Left_Margin, $YPos, $PageWidth, 10, 'Generated: ' . date('d/m/Y H:i'), 'center');
     $YPos -= 25;
     
-    $headers = ['Leave Type', 'Unit', 'Employees', 'Entitled', 'Carried', 'Used', 'Pending', 'Available'];
-    $col_widths = [70, 45, 30, 40, 40, 40, 40, 50];
+    $headers = ['Leave Type', 'Unit', 'Pay %', 'Employees', 'Entitled', 'Carried', 'Used', 'Pending', 'Available'];
+    $col_widths = [70, 45, 30, 30, 40, 40, 40, 40, 50];
     
     $pdf->setFillColor(0, 123, 255);
     $pdf->setTextColor(255, 255, 255);
@@ -82,12 +83,13 @@ function printLeaveSummaryReport($pdf, $year, $db) {
         
         $pdf->addText($Left_Margin, $YPos, 8, substr($row['leavetype_name'], 0, 15));
         $pdf->addText($Left_Margin + 70, $YPos, 8, strtolower(str_replace('_', ' ', $row['entitlement_unit'])));
-        $pdf->addText($Left_Margin + 115, $YPos, 8, $row['employees']);
-        $pdf->addText($Left_Margin + 145, $YPos, 8, number_format($row['total_entitled'], 1));
-        $pdf->addText($Left_Margin + 185, $YPos, 8, number_format($row['total_carried'], 1));
-        $pdf->addText($Left_Margin + 225, $YPos, 8, number_format($row['total_used'], 1));
-        $pdf->addText($Left_Margin + 265, $YPos, 8, number_format($row['total_pending'], 1));
-        $pdf->addText($Left_Margin + 305, $YPos, 8, number_format($row['total_available'], 1));
+        $pdf->addText($Left_Margin + 115, $YPos, 8, number_format((float)$row['pay_percentage'], 0) . '%');
+        $pdf->addText($Left_Margin + 145, $YPos, 8, $row['employees']);
+        $pdf->addText($Left_Margin + 175, $YPos, 8, number_format($row['total_entitled'], 1));
+        $pdf->addText($Left_Margin + 215, $YPos, 8, number_format($row['total_carried'], 1));
+        $pdf->addText($Left_Margin + 255, $YPos, 8, number_format($row['total_used'], 1));
+        $pdf->addText($Left_Margin + 295, $YPos, 8, number_format($row['total_pending'], 1));
+        $pdf->addText($Left_Margin + 335, $YPos, 8, number_format($row['total_available'], 1));
         
         $YPos -= 10;
     }
@@ -261,6 +263,7 @@ $summary_sql = "SELECT
     lt.color_code,
     lt.leavetype_code,
     lt.entitlement_unit,
+    lt.pay_percentage,
     COUNT(DISTINCT lb.pfno) as employees,
     SUM(lb.entitled_days) as total_entitled,
     SUM(lb.carried_over_days) as total_carried,
@@ -270,7 +273,7 @@ $summary_sql = "SELECT
     FROM prlleavebalances lb
     INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
     WHERE lb.year = $year AND lt.active = 1
-    GROUP BY lb.leavetype_id, lt.leavetype_name, lt.color_code, lt.leavetype_code, lt.entitlement_unit
+    GROUP BY lb.leavetype_id, lt.leavetype_name, lt.color_code, lt.leavetype_code, lt.entitlement_unit, lt.pay_percentage
     ORDER BY lt.sort_order";
 $summary_result = DB_query($summary_sql, $db);
 
@@ -279,6 +282,7 @@ echo '<table class="table table-bordered table-striped">';
 echo '<thead class="thead-dark"><tr>';
 echo '<th>' . _('Leave Type') . '</th>';
 echo '<th>' . _('Unit') . '</th>';
+echo '<th>' . _('Pay %') . '</th>';
 echo '<th class="text-center">' . _('Employees') . '</th>';
 echo '<th class="text-right">' . _('Entitled') . '</th>';
 echo '<th class="text-right">' . _('Carried') . '</th>';
@@ -300,6 +304,7 @@ while($row = DB_fetch_array($summary_result)) {
     echo '<tr style="border-left: 4px solid ' . $row['color_code'] . ';">';
     echo '<td><strong>' . $row['leavetype_name'] . '</strong></td>';
     echo '<td>' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '</td>';
+    echo '<td>' . number_format((float)$row['pay_percentage'], 0) . '%</td>';
     echo '<td class="text-center">' . $row['employees'] . '</td>';
     echo '<td class="text-right">' . number_format($row['total_entitled'], 1) . '</td>';
     echo '<td class="text-right">' . number_format($row['total_carried'], 1) . '</td>';
