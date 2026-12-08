@@ -454,41 +454,8 @@ function closeImportModal() {
 }
 
 function downloadImportTemplate() {
-    // Create a sample Excel file with headers
-    const headers = [
-        'company_name', 'contact_name', 'email', 'phone', 'mobile', 
-        'website', 'industry', 'source', 'status', 'lead_score', 
-        'notes', 'city', 'country', 'pin_vat', 'next_followup'
-    ];
-    
-    const sampleRow = [
-        'Acme Corporation', 'John Doe', 'john@acme.com', '+1-555-0100', '+1-555-0101',
-        'https://acme.com', 'Manufacturing', 'Website', 'new', '50',
-        'Interested in enterprise solution', 'New York', 'USA', 'VAT123456', '2026-09-15'
-    ];
-    
-    // Create CSV content (Excel can open CSV)
-    let csvContent = headers.join(',') + '\n';
-    csvContent += sampleRow.map(v => '"' + v.replace(/"/g, '""') + '"').join(',') + '\n';
-    
-    // Add a second sample row
-    const sampleRow2 = [
-        'Beta Industries', 'Jane Smith', 'jane@beta.com', '+1-555-0200', '+1-555-0201',
-        'https://beta.com', 'Technology', 'Referral', 'contacted', '75',
-        'Follow up next week', 'San Francisco', 'USA', 'VAT789012', '2026-09-20'
-    ];
-    csvContent += sampleRow2.map(v => '"' + v.replace(/"/g, '""') + '"').join(',') + '\n';
-    
-    // Download
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', 'leads_import_template.csv');
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Generate a real XLSX workbook so Excel preserves phone numbers as text.
+    window.location.href = 'api.php?action=downloadLeadImportTemplate';
 }
 
 document.addEventListener('DOMContentLoaded', function() {

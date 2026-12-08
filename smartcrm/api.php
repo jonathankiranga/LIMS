@@ -358,6 +358,77 @@ function executeActions($db, $rule, $entity, $entityType) {
 }
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
+ 
+if ($action === 'downloadLeadImportTemplate') {
+    $vendorAutoload = __DIR__ . '/vendor/autoload.php';
+    if (!file_exists($vendorAutoload)) {
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Spreadsheet library is not installed.';
+        exit;
+    }
+
+    require_once $vendorAutoload;
+
+    if (!class_exists('PhpOffice\\PhpSpreadsheet\\Spreadsheet')) {
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Spreadsheet library is unavailable.';
+        exit;
+    }
+
+    $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+    $sheet = $spreadsheet->getActiveSheet();
+    $sheet->setTitle('Lead Import');
+
+    $headers = array(
+        'company_name', 'contact_name', 'email', 'phone', 'mobile',
+        'website', 'industry', 'source', 'status', 'lead_score',
+        'notes', 'city', 'country', 'pin_vat', 'next_followup'
+    );
+    $sampleRows = array(
+        array('Acme Corporation', 'John Doe', 'john@acme.com', '+254712345678', '0712345678',
+            'https://acme.com', 'Manufacturing', 'Website', 'new', '50',
+            'Interested in enterprise solution', 'Nairobi', 'Kenya', 'PIN123456', '2026-09-15'),
+        array('Beta Industries', 'Jane Smith', 'jane@beta.com', '+254722345678', '0722345678',
+            'https://beta.com', 'Technology', 'Referral', 'contacted', '75',
+            'Follow up next week', 'Mombasa', 'Kenya', 'PIN789012', '2026-09-20')
+    );
+
+    foreach ($headers as $columnIndex => $header) {
+        $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1);
+        $sheet->setCellValue($column . '1', $header);
+        $sheet->getColumnDimension($column)->setAutoSize(true);
+    }
+
+    foreach ($sampleRows as $rowIndex => $sampleRow) {
+        $excelRow = $rowIndex + 2;
+        foreach ($sampleRow as $columnIndex => $value) {
+            $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1);
+            $cell = $column . $excelRow;
+            // Explicit string type prevents Excel from converting phone/mobile values.
+            $sheet->setCellValueExplicit(
+                $cell,
+                (string)$value,
+                \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+            );
+        }
+    }
+
+    $sheet->getStyle('A1:O1')->getFont()->setBold(true);
+    $sheet->freezePane('A2');
+
+    header_remove('Content-Type');
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="leads_import_template.xlsx"');
+    header('Cache-Control: max-age=0');
+
+    $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+    $writer->save('php://output');
+    $spreadsheet->disconnectWorksheets();
+    exit;
+}
+
 
 /**
  * Send ICS calendar invite manually via API
