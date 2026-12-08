@@ -2,8 +2,8 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
-include('../includes/session.inc');
-include('../includes/SQL_CommonFunctions.inc');
+require_once('includes/session.inc');
+require_once('includes/SQL_CommonFunctions.inc');
 
 header('Content-Type: application/json');
 
