@@ -432,7 +432,7 @@ $current_year = date('Y');
 
                             <div class="sp-form-group">
                                 <label class="sp-label"><?php echo _('Leave Type'); ?> *</label>
-                                <select name="leavetype_id" id="leavetype_id" class="sp-select" required onchange="updateBalance();">
+                                <select name="leavetype_id" id="leavetype_id" class="sp-select" required>
                                     <option value="">-- <?php echo _('Select Leave Type'); ?> --</option>
                                     <?php
                                     $sql = "SELECT lt.*, lb.available_days 
@@ -463,7 +463,7 @@ $current_year = date('Y');
                                 <div class="sp-col-4">
                                     <div class="sp-form-group">
                                         <label class="sp-label" id="quantityLabel"><?php echo _('Leave Quantity'); ?> *</label>
-                                        <input type="number" name="no_of_days" id="no_of_days" class="sp-input" required min="1" value="1" onchange="calculateEndDate();" />
+                                        <input type="number" name="no_of_days" id="no_of_days" class="sp-input" required min="1" step="1" value="1" />
                                     </div>
                                 </div>
                                 <div class="sp-col-4">
@@ -626,7 +626,7 @@ function calculateEndDate() {
     var fromDate = $("#from_date").val();
     var days = parseFloat($("#no_of_days").val()) || 1;
     
-    if(fromDate && days > 0) {
+    if(fromDate && days > 0 && $("#leavetype_id").val()) {
         $.ajax({
             url: "<?php echo $RootPath; ?>/AjaxLeaveCalculator.php",
             type: "POST",
