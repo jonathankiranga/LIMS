@@ -11,7 +11,6 @@ if(!isset($_POST['carryover_year'])) {
 if(isset($_POST['process_carryover'])) {
     $from_year = (int)$_POST['carryover_year'];
     $to_year = $from_year + 1;
-    $max_carryover = max(0, (float)$_POST['max_carryover_days']);
 
     $employees_sql = "SELECT lb.pfno, lb.leavetype_id, lb.available_days,
                              lt.max_carryover_days, lt.allow_carryover, lt.default_quantity,
@@ -35,8 +34,7 @@ if(isset($_POST['process_carryover'])) {
     $processed = 0;
     while($row = DB_fetch_array($result)) {
         $max_allowed = (float)$row['max_carryover_days'];
-        if($max_allowed <= 0) $max_allowed = $max_carryover;
-        $carryover_quantity = min((float)$row['available_days'], $max_allowed);
+        $carryover_quantity = $max_allowed > 0 ? min((float)$row['available_days'], $max_allowed) : (float)$row['available_days'];
 
         if($carryover_quantity > 0) {
             $check_sql = "SELECT balance_id FROM prlleavebalances
@@ -78,7 +76,7 @@ if(isset($_POST['process_carryover'])) {
                 DB_query($sql, $db);
             }
 
-            $expiry_date = date('Y-m-d', strtotime("+3 months", strtotime("$to_year-01-01")));
+            $expiry_date = date('Y-m-d', strtotime("+18 months", strtotime("$from_year-12-31")));
             $sql = sprintf("INSERT INTO prlleavecarrovers (pfno, leavetype_id, from_year, to_year, days_carried, expiry_date)
                             VALUES ('%s', %d, %d, %d, %.2f, '%s')",
                 addslashes($row['pfno']), (int)$row['leavetype_id'], $from_year, $to_year, $carryover_quantity, $expiry_date
@@ -143,12 +141,9 @@ for($y = date('Y') - 3; $y <= date('Y') - 1; $y++) {
 }
 echo '</select></td></tr>';
 echo '<tr><td>' . _('To Year') . '</td><td><input type="text" class="form-control" value="' . $to_year . '" readonly /></td></tr>';
-echo '<tr><td>' . _('Max Days to Carryover') . '</td><td>';
-echo '<input type="number" name="max_carryover_days" class="form-control" value="7" min="0" max="30" />';
-echo '<small class="text-muted">Leave types have their own max settings</small>';
-echo '</td></tr>';
+echo '<tr><td colspan="2"><small class="text-muted">The leave type limit applies. A zero maximum means all available eligible quantity is carried forward. Statutory annual leave carryover expires 18 months after the end of the leave-earning year.</small></td></tr>';
 echo '<tr><td colspan="2">';
-echo '<p class="text-muted small">This will automatically carry over available leave days to the new year, respecting individual leave type limits.</p>';
+echo '<p class="text-muted small">This will automatically carry over available eligible leave quantities to the new year, respecting individual leave type limits.</p>';
 echo '</td></tr>';
 echo '<tr><td colspan="2"><input type="submit" name="process_carryover" value="' . _('Process Carryover') . '" class="btn btn-success btn-block" /></td></tr>';
 echo '</table>';
