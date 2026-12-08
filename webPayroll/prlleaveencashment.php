@@ -152,16 +152,16 @@ echo '</td></tr>';
 echo '<tr><td>' . _('Leave Type to Encash') . '</td><td>';
 echo '<select name="leavetype_id" class="form-control" required>';
 echo '<option value="">-- Select Leave Type --</option>';
-$lt_result = DB_query("SELECT leavetype_id, leavetype_name, color_code, encashable FROM prlleavetypes WHERE active = 1 AND encashable = 1 ORDER BY leavetype_name", $db);
+$lt_result = DB_query("SELECT leavetype_id, leavetype_name, color_code, encashable, entitlement_unit, pay_percentage FROM prlleavetypes WHERE active = 1 AND encashable = 1 AND entitlement_unit = 'WORKING_DAYS' ORDER BY leavetype_name", $db);
 while($lt = DB_fetch_array($lt_result)) {
-    echo '<option value="' . $lt['leavetype_id'] . '" style="color: ' . $lt['color_code'] . ';">' . $lt['leavetype_name'] . '</option>';
+    echo '<option value="' . $lt['leavetype_id'] . '" style="color: ' . $lt['color_code'] . ';">' . $lt['leavetype_name'] . ' (' . number_format((float)$lt['pay_percentage'], 0) . '% pay)</option>';
 }
 echo '</select>';
 echo '</td></tr>';
 
-echo '<tr><td>' . _('Days to Encash') . '</td><td>';
+echo '<tr><td>' . _('Working Days to Encash') . '</td><td>';
 echo '<input type="number" name="days_to_encash" class="form-control" min="1" value="1" required />';
-echo '<small class="text-muted">Only encashable days from annual leave can be encashed (max 7 days per year per Kenyan law)</small>';
+echo '<small class="text-muted">Only leave types configured as encashable and measured in working days are eligible. The leave type's configured limit applies.</small>';
 echo '</td></tr>';
 
 echo '<tr><td colspan="2"><input type="submit" name="submit_encashment" value="' . _('Process Encashment') . '" class="btn btn-success btn-block" /></td></tr>';
@@ -176,21 +176,23 @@ echo '<h5 class="mb-0">' . _('Encashment Policy') . '</h5>';
 echo '</div>';
 echo '<div class="card-body">';
 echo '<ul>';
-echo '<li>Only annual leave can be encashed</li>';
-echo '<li>Maximum 7 days per calendar year (per Kenyan Employment Act 2007)</li>';
+echo '<li>Only leave types marked encashable and measured in working days can be encashed</li>';
+echo '<li>Maximum quantity is controlled by the leave type configuration and company policy; Kenyan law does not prescribe a universal seven-day cap</li>';
 echo '<li>Encashment is calculated at daily rate (Basic Pay / 30)</li>';
-echo '<li>Encashment is subject to tax deduction</li>';
-echo '<li>Requires HR and Finance approval</li>';
-echo '<li>Processing usually takes 5-7 working days</li>';
+echo '<li>Approved amounts remain subject to applicable payroll tax treatment</li>';
+echo '<li>Requests remain pending until an authorised approver approves or rejects them</li>';
+
 echo '</ul>';
 echo '<hr/><h6>Leave Encashment Rates</h6>';
 echo '<table class="table table-sm">';
-echo '<thead><tr><th>Leave Type</th><th>Encashable</th><th>Max Days</th></tr></thead><tbody>';
-$encash_result = DB_query("SELECT leavetype_name, encashable, max_encashment_days FROM prlleavetypes WHERE active = 1 ORDER BY leavetype_name", $db);
+echo '<thead><tr><th>Leave Type</th><th>Encashable</th><th>Unit</th><th>Pay %</th><th>Max Quantity</th></tr></thead><tbody>';
+$encash_result = DB_query("SELECT leavetype_name, encashable, max_encashment_days, entitlement_unit, pay_percentage FROM prlleavetypes WHERE active = 1 ORDER BY leavetype_name", $db);
 while($row = DB_fetch_array($encash_result)) {
     echo '<tr>';
     echo '<td>' . $row['leavetype_name'] . '</td>';
     echo '<td>' . ($row['encashable'] ? '<span class="badge badge-success">Yes</span>' : '<span class="badge badge-secondary">No</span>') . '</td>';
+    echo '<td>' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '</td>';
+    echo '<td>' . number_format((float)$row['pay_percentage'], 0) . '%</td>';
     echo '<td>' . ($row['max_encashment_days'] ?: 'Per policy') . '</td>';
     echo '</tr>';
 }
@@ -214,7 +216,7 @@ echo '<thead class="thead-dark"><tr>';
 echo '<th>' . _('Ref') . '</th>';
 echo '<th>' . _('Employee') . '</th>';
 echo '<th>' . _('Leave Type') . '</th>';
-echo '<th>' . _('Days') . '</th>';
+echo '<th>' . _('Working Days') . '</th>';
 echo '<th>' . _('Amount') . '</th>';
 echo '<th>' . _('Request Date') . '</th>';
 echo '<th>' . _('Actions') . '</th>';
