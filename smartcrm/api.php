@@ -2484,7 +2484,7 @@ if ($action === 'getDashboardStats') {
     }
 
     $SQL = "SELECT COUNT(*) as cnt, COALESCE(SUM(expected_value), 0) as val FROM crm_opportunities"
-        . crm_scope_where(array(crm_scope_owner_clause('assigned_to')));
+        . crm_scope_where(array(crm_scope_owner_clause('created_by')));
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         log_api_error('getDashboardStats opportunity query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db), 'sql' => $SQL));

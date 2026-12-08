@@ -150,7 +150,7 @@ while ($row = DB_fetch_array($Result)) {
 
 $oppStats = array('count' => 0, 'value' => 0);
 $SQL = "SELECT COUNT(*) as cnt, COALESCE(SUM(expected_value), 0) as val FROM crm_opportunities"
-    . crm_scope_where(array(crm_scope_owner_clause('assigned_to')));
+    . crm_scope_where(array(crm_scope_owner_clause('created_by')));
 $Result = DB_query($SQL, $db);
 if ($row = DB_fetch_array($Result)) {
     $oppStats = array('count' => (int)$row['cnt'], 'value' => (float)$row['val']);
