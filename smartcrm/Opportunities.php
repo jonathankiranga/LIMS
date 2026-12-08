@@ -313,7 +313,7 @@ function renderPipelineBoard() {
                     <div class="opp-card" draggable="true" data-id="${opp.id}" data-stage-id="${opp.pipeline_stage_id}" onclick="editOpp(${opp.id})">
                         <button type="button" class="archive-opp" title="Archive opportunity" aria-label="Archive ${opp.opportunity_name}" onclick="event.stopPropagation(); archiveOpportunity(${opp.id}, event);">&times;</button>
                         <div class="name">${opp.opportunity_name}</div>
-                        <div class="company">Owner: ${opp.assigned_to || 'Unassigned'}</div>
+                        <div class="company">Owner: ${opp.created_by || 'Unassigned'}</div>
                         <div class="value">${CRM_CURRENCY_SYMBOL}${(opp.expected_value || 0).toLocaleString()}</div>
                         <div style="display:flex; justify-content:space-between; margin-top:5px;">
                             <span class="probability">${opp.probability}%</span>
