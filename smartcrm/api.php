@@ -1570,6 +1570,7 @@ if ($action === 'listOpportunities') {
             'stage_name' => $row['stage_name'],
             'stage_probability' => $row['stage_probability'],
             'assigned_to' => $row['assigned_to'],
+            'created_by' => $row['created_by'],
             'expected_value' => $row['expected_value'],
             'probability' => (int)$row['probability'],
             'expected_close_date' => $row['expected_close_date'],
