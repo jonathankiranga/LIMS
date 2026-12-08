@@ -31,7 +31,7 @@ echo '<style>
 .sp-leave-types-page .sp-table tbody tr:last-child td {border-bottom:0;}
 .sp-leave-types-page .sp-table tbody tr {border-left:4px solid transparent;}
 .sp-leave-types-page .sp-btn-sm {min-width:34px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;margin-right:3px;}
-.sp-leave-types-page .sp-leave-action {display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0 4px 0 0;border:1px solid transparent;border-radius:6px;background:transparent;color:#526477;text-decoration:none;font-size:17px;line-height:1;}
+.sp-leave-types-page .sp-leave-action {display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0 4px 0 0;border:1px solid transparent;border-radius:6px;background:transparent;color:#526477;text-decoration:none;font-size:23px;line-height:1;}
 .sp-leave-types-page .sp-leave-action:hover,.sp-leave-types-page .sp-leave-action:focus {color:#173f63;background:#eef3f8;border-color:#d8e1eb;text-decoration:none;outline:0;}
 .sp-leave-types-page .sp-leave-action-disabled {color:#a0aab5;cursor:not-allowed;}
 
