@@ -116,6 +116,13 @@ if(!isset($_POST['filter_dept'])) {
     $_POST['filter_dept'] = '';
 }
 
+// Load configured active leave types once; use the same list throughout.
+$display_leave_types = [];
+$display_leave_types_result = DB_query("SELECT leavetype_id, leavetype_code, leavetype_name, leavetype_name_short, color_code, entitlement_unit, pay_percentage, sort_order FROM prlleavetypes WHERE active = 1 ORDER BY sort_order, leavetype_name", $db);
+while($display_leave_type = DB_fetch_array($display_leave_types_result)) {
+    $display_leave_types[] = $display_leave_type;
+}
+
 echo '<div class="container-fluid">';
 echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/transactions.png" title="' . _('Leave Balances') . '" alt="" /> ' . $Title . '</p>';
 echo '<div class="mb-3 text-right"><a class="btn btn-info" href="' . $RootPath . '/prlleavebalances_help.php" target="_blank"><i class="fas fa-question-circle"></i> ' . _('Leave Balances Help') . '</a></div>';
@@ -146,7 +153,7 @@ echo '<div class="form-group mr-2">';
 echo '<label class="mr-2">Department:</label>';
 echo '<select name="filter_dept" class="form-control">';
 echo '<option value="">All Departments</option>';
-$departments = GetDepartments();
+$departments = sqlGetDepartments();
 foreach($departments as $dept) {
     $selected = ($dept['code'] == $_POST['filter_dept']) ? ' selected' : '';
     echo '<option value="' . $dept['code'] . '"' . $selected . '>' . $dept['name'] . '</option>';
@@ -167,11 +174,9 @@ echo '<thead class="thead-dark"><tr>';
 echo '<th>' . _('PF No') . '</th>';
 echo '<th>' . _('Employee Name') . '</th>';
 echo '<th>' . _('Department') . '</th>';
-foreach(['ANNUAL', 'MATERNITY', 'PATERNITY', 'SICK_FULL', 'SICK_HALF', 'PRE_ADOPTIVE', 'COMPASSIONATE', 'STUDY'] as $code) {
-    $lt_result = DB_query("SELECT leavetype_name_short, color_code, entitlement_unit, pay_percentage FROM prlleavetypes WHERE leavetype_code = '$code'", $db);
-    if($lt = DB_fetch_array($lt_result)) {
-        echo '<th style="background-color: ' . $lt['color_code'] . '; color: white;" title="' . strtolower(str_replace('_', ' ', $lt['entitlement_unit'])) . '">' . _($lt['leavetype_name_short']) . '<br><small>' . strtolower(str_replace('_', ' ', $lt['entitlement_unit'])) . ' / ' . number_format((float)$lt['pay_percentage'], 0) . '% pay</small></th>';
-    }
+foreach($display_leave_types as $lt) {
+    $unit_label = strtolower(str_replace('_', ' ', $lt['entitlement_unit']));
+    echo '<th style="background-color: ' . htmlspecialchars($lt['color_code'], ENT_QUOTES, 'UTF-8') . '; color: white;" title="' . htmlspecialchars($unit_label, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($lt['leavetype_name_short'], ENT_QUOTES, 'UTF-8') . '<br><small>' . htmlspecialchars($unit_label, ENT_QUOTES, 'UTF-8') . ' / ' . number_format((float)$lt['pay_percentage'], 0) . '% pay</small></th>';
 }
 echo '<th>' . _('Actions') . '</th>';
 echo '</tr></thead><tbody>';
@@ -183,7 +188,7 @@ $sql = "SELECT DISTINCT e.pf_no,
         FROM prlemployeemaster e
         LEFT JOIN prldepartments d ON e.department = d.code
         WHERE (e.dateterminated IS NULL OR e.dateterminated > CURDATE())
-        AND e.Inactive = 0
+        AND COALESCE(e.Inactive, 0) = 0
         $dept_filter
         ORDER BY d.name, emp_name";
 $emp_result = DB_query($sql, $db);
@@ -194,9 +199,7 @@ while($emp = DB_fetch_array($emp_result)) {
     echo '<td>' . $emp['emp_name'] . '</td>';
     echo '<td>' . ($emp['dept_name'] ?: '-') . '</td>';
     
-    $leave_types_result = DB_query("SELECT leavetype_id, leavetype_code, color_code FROM prlleavetypes WHERE active = 1 AND leavetype_code IN ('ANNUAL', 'MATERNITY', 'PATERNITY', 'SICK_FULL', 'SICK_HALF', 'PRE_ADOPTIVE', 'COMPASSIONATE', 'STUDY') ORDER BY sort_order", $db);
-    
-    while($lt = DB_fetch_array($leave_types_result)) {
+    foreach($display_leave_types as $lt) {
         $bal_sql = "SELECT entitled_days, carried_over_days, used_days, pending_days, available_days, balance_id
                     FROM prlleavebalances 
                     WHERE pfno = '" . $emp['pf_no'] . "' AND leavetype_id = " . $lt['leavetype_id'] . " AND year = $year";
@@ -227,6 +230,9 @@ while($emp = DB_fetch_array($emp_result)) {
     echo '</tr>';
 }
 echo '</tbody></table>';
+if(count($display_leave_types) == 0) {
+    echo '<div class="alert alert-warning mt-2">No active leave types are configured. Open Leave Types Configuration, activate or create leave types, then return here.</div>';
+}
 echo '</div>';
 echo '</div>';
 
