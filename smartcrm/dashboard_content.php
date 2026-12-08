@@ -180,21 +180,21 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
             <p>Drag cards between stages to update task status.</p>
         </div>
         <div class="actions">
-            <label>Task Scope:
+            <label>Scope:
                 <select id="scopeFilter" onchange="applyScope()">
-                    <option value="all"<?php echo $CurrentScope === 'all' ? ' selected' : ''; ?>>All tasks</option>
-                    <option value="my"<?php echo $CurrentScope === 'my' ? ' selected' : ''; ?>>My tasks</option>
-                    <option value="stalled"<?php echo $CurrentScope === 'stalled' ? ' selected' : ''; ?>>Stalled (>= days)</option>
-                    <option value="my-stalled"<?php echo $CurrentScope === 'my-stalled' ? ' selected' : ''; ?>>My stalled</option>
-                    <option value="due"<?php echo $CurrentScope === 'due' ? ' selected' : ''; ?>>Due soon (<= days)</option>
-                    <option value="my-due"<?php echo $CurrentScope === 'my-due' ? ' selected' : ''; ?>>My due soon</option>
-                </select>
-            </label>
-            <label>Opportunity Scope:
-                <select id="opportunityScopeFilter" onchange="refreshDashboardStats()" aria-label="Opportunity filter">
-                    <option value="my"<?php echo $OpportunityScope === 'my' ? ' selected' : ''; ?>>My Opportunities</option>
-                    <option value="unassigned"<?php echo $OpportunityScope === 'unassigned' ? ' selected' : ''; ?>>Unassigned Opportunities</option>
-                    <option value="all"<?php echo $OpportunityScope === 'all' ? ' selected' : ''; ?>>All Opportunities</option>
+                    <optgroup label="Tasks">
+                        <option value="all"<?php echo $CurrentScope === 'all' ? ' selected' : ''; ?>>All tasks</option>
+                        <option value="my"<?php echo $CurrentScope === 'my' ? ' selected' : ''; ?>>My tasks</option>
+                        <option value="stalled"<?php echo $CurrentScope === 'stalled' ? ' selected' : ''; ?>>Stalled (>= days)</option>
+                        <option value="my-stalled"<?php echo $CurrentScope === 'my-stalled' ? ' selected' : ''; ?>>My stalled</option>
+                        <option value="due"<?php echo $CurrentScope === 'due' ? ' selected' : ''; ?>>Due soon (<= days)</option>
+                        <option value="my-due"<?php echo $CurrentScope === 'my-due' ? ' selected' : ''; ?>>My due soon</option>
+                    </optgroup>
+                    <optgroup label="Opportunities">
+                        <option value="opportunity:my">My Opportunities</option>
+                        <option value="opportunity:unassigned">Unassigned Opportunities</option>
+                        <option value="opportunity:all">All Opportunities</option>
+                    </optgroup>
                 </select>
             </label>
             <label>Stage days: <input type="number" id="stageDays" value="<?php echo isset($_GET['stageDays']) ? (int)$_GET['stageDays'] : 3; ?>" min="1" style="width:60px;"></label>
@@ -281,9 +281,11 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
 
 var allTasks = SMARTCRM_TASKS.slice();
 var collapsedStages = [];
+var TASK_SCOPE = <?php echo json_encode($CurrentScope); ?>;
+var OPPORTUNITY_SCOPE = <?php echo json_encode($OpportunityScope); ?>;
 
 function loadTasks() {
-    var scopeFilter = document.getElementById('scopeFilter').value;
+    var scopeFilter = TASK_SCOPE;
     var stageDays = parseInt(document.getElementById('stageDays').value) || 3;
     var dueDays = parseInt(document.getElementById('dueDays').value) || 7;
     var userId = '<?php echo $CurrentUser; ?>';
@@ -404,7 +406,7 @@ function updateTaskStatus(taskId, status) {
 
 function refreshTasksFromAPI() {
     var btn = document.getElementById('refreshTasksBtn');
-    var scope = document.getElementById('scopeFilter').value;
+    var scope = TASK_SCOPE;
     var stageDays = parseInt(document.getElementById('stageDays').value) || 3;
     var dueDays = parseInt(document.getElementById('dueDays').value) || 7;
     if (btn) { btn.disabled = true; btn.textContent = 'Refreshing...'; }
@@ -437,8 +439,7 @@ function refreshTasksFromAPI() {
 }
 
 function refreshDashboardStats() {
-    var opportunityScope = document.getElementById('opportunityScopeFilter').value;
-    return fetch('api.php?action=getDashboardStats&opportunity_scope=' + encodeURIComponent(opportunityScope))
+    return fetch('api.php?action=getDashboardStats&opportunity_scope=' + encodeURIComponent(OPPORTUNITY_SCOPE))
     .then(function(r) { return r.json(); })
     .then(function(res) {
         if (!res.data) { return; }
@@ -514,7 +515,16 @@ document.getElementById('stageDays').addEventListener('change', loadTasks);
 document.getElementById('dueDays').addEventListener('change', loadTasks);
 
 function applyScope() {
-    setCrmScope(document.getElementById('scopeFilter').value, false);
+    var selectedScope = document.getElementById('scopeFilter').value;
+
+    if (selectedScope.indexOf('opportunity:') === 0) {
+        OPPORTUNITY_SCOPE = selectedScope.substring('opportunity:'.length);
+        refreshDashboardStats();
+        return;
+    }
+
+    TASK_SCOPE = selectedScope;
+    setCrmScope(TASK_SCOPE, false);
     refreshDashboard();
 }
 
