@@ -47,28 +47,36 @@ function getEmployeeInfo($pfno) {
     return DB_fetch_array($result);
 }
 
-function getExpectedReturnDate($from_date, $days) {
+function isLeaveWorkingDay($date) {
     global $db;
-    $from_ts = strtotime($from_date);
-    $days_counted = 0;
-    
-    $holidays_result = DB_query("SELECT holiday_date FROM prlkenyaholidays WHERE year = " . date('Y', $from_ts), $db);
-    $holidays = [];
-    while($row = DB_fetch_array($holidays_result)) {
-        $holidays[] = $row['holiday_date'];
+    $dow = (int)date('w', strtotime($date));
+    $day_result = DB_query("SELECT is_working_day FROM prlweekends WHERE day_number = $dow AND active = 1 LIMIT 1", $db);
+    $day = DB_fetch_array($day_result);
+    $is_working = $day ? ((int)$day['is_working_day'] === 1) : ($dow != 0 && $dow != 6);
+    if(!$is_working) return false;
+    $holiday_result = DB_query("SELECT holiday_id FROM prlkenyaholidays WHERE holiday_date = '$date' AND active = 1 LIMIT 1", $db);
+    return DB_num_rows($holiday_result) == 0;
+}
+function getExpectedReturnDate($from_date, $days) {
+    $days = (int)$days;
+    if($days < 1) return false;
+    $date = new DateTime($from_date);
+    $count = 0;
+    $guard = 0;
+    while($count < $days && $guard < 740) {
+        if(isLeaveWorkingDay($date->format('Y-m-d'))) $count++;
+        if($count < $days) $date->modify('+1 day');
+        $guard++;
     }
-    
-    while($days_counted < $days) {
-        $from_ts = strtotime('+1 day', $from_ts);
-        $day_of_week = date('w', $from_ts);
-        $current_date = date('Y-m-d', $from_ts);
-        
-        if($day_of_week != 0 && $day_of_week != 6 && !in_array($current_date, $holidays)) {
-            $days_counted++;
-        }
+    if($count != $days) return false;
+    $end_date = $date->format('Y-m-d');
+    $date->modify('+1 day');
+    $guard = 0;
+    while(!isLeaveWorkingDay($date->format('Y-m-d')) && $guard < 740) {
+        $date->modify('+1 day');
+        $guard++;
     }
-    
-    return date('Y-m-d', $from_ts);
+    return array('to_date' => $end_date, 'return_date' => $date->format('Y-m-d'));
 }
 
 if(isset($_POST['submit_application'])) {
@@ -90,9 +98,15 @@ if(isset($_POST['submit_application'])) {
     $year = date('Y', strtotime($_POST['from_date']));
     $balance = getLeaveBalance($_POST['selected_pfno'], $_POST['leavetype_id'], $year);
     
-    if($balance && $_POST['no_of_days'] > $balance['available_days']) {
-        prnMsg(_('Insufficient leave balance. Available: ') . $balance['available_days'], 'error');
+    if(!$balance) {
+        prnMsg(_('No leave balance exists for this employee, leave type and year. Assign the balance before submitting this application.'), 'error');
         $errors++;
+    } else {
+        $available_days = max(0, (float)$balance['entitled_days'] + (float)$balance['carried_over_days'] - (float)$balance['used_days'] - (float)$balance['pending_days']);
+        if((float)$_POST['no_of_days'] > $available_days) {
+            prnMsg(_('Insufficient leave balance. Available: ') . number_format($available_days, 2), 'error');
+            $errors++;
+        }
     }
     
     $leavetype_check = DB_query("SELECT * FROM prlleavetypes WHERE leavetype_id = " . (int)$_POST['leavetype_id'], $db);
@@ -107,8 +121,13 @@ if(isset($_POST['submit_application'])) {
     
     if($errors == 0) {
         $app_ref = generateApplicationRef();
-        $to_date = getExpectedReturnDate($_POST['from_date'], $_POST['no_of_days'] - 1);
-        $expected_return = date('Y-m-d', strtotime('+1 day', strtotime($to_date)));
+        $date_range = getExpectedReturnDate($_POST['from_date'], $_POST['no_of_days']);
+        if(!$date_range) {
+            prnMsg(_('Unable to calculate the requested leave dates using the configured working days and public holidays.'), 'error');
+            $errors++;
+        } else {
+            $to_date = $date_range['to_date'];
+            $expected_return = $date_range['return_date'];
         
         $sql = sprintf("INSERT INTO prlleaveapplications 
             (application_ref, pfno, leavetype_id, applied_days, from_date, to_date, 
@@ -142,6 +161,7 @@ if(isset($_POST['submit_application'])) {
         
         prnMsg(_('Leave application submitted successfully. Reference: ') . $app_ref, 'success');
         unset($_POST);
+        }
     }
 }
 
