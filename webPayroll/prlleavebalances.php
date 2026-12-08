@@ -115,6 +115,9 @@ if(!isset($_POST['leave_year'])) {
 if(!isset($_POST['filter_dept'])) {
     $_POST['filter_dept'] = '';
 }
+if(!isset($_POST['filter_employee'])) {
+    $_POST['filter_employee'] = '';
+}
 
 // Load configured active leave types once; use the same list throughout.
 $display_leave_types = [];
@@ -159,6 +162,19 @@ foreach($departments as $dept) {
     echo '<option value="' . $dept['code'] . '"' . $selected . '>' . $dept['name'] . '</option>';
 }
 echo '</select></div>';
+echo '</div>';
+echo '<div class="form-group mr-2">';
+echo '<label class="mr-2">Employee:</label>';
+echo '<select name="filter_employee" class="form-control" style="min-width:260px;">';
+echo '<option value="">All Employees</option>';
+$employee_options = DB_query("SELECT pf_no, TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) AS emp_name FROM prlemployeemaster WHERE (dateterminated IS NULL OR dateterminated > CURDATE()) AND COALESCE(Inactive, 0) = 0 ORDER BY fname, mname, lname", $db);
+while($employee_option = DB_fetch_array($employee_options)) {
+    $option_value = $employee_option['pf_no'];
+    $option_label = trim($employee_option['emp_name']) . ' (' . $option_value . ')';
+    $selected = ($option_value == $_POST['filter_employee']) ? ' selected' : '';
+    echo '<option value="' . htmlspecialchars($option_value, ENT_QUOTES, 'UTF-8') . '"' . $selected . '>' . htmlspecialchars($option_label, ENT_QUOTES, 'UTF-8') . '</option>';
+}
+echo '</select></div>';
 echo '<button type="submit" class="btn btn-primary">' . _('Filter') . '</button>';
 echo '</form>';
 
@@ -166,6 +182,10 @@ $year = (int)$_POST['leave_year'];
 $dept_filter = '';
 if(!empty($_POST['filter_dept'])) {
     $dept_filter = " AND e.department = " . (int)$_POST['filter_dept'];
+}
+$employee_filter = '';
+if(!empty($_POST['filter_employee'])) {
+    $employee_filter = " AND e.pf_no = '" . DB_escape_string($_POST['filter_employee']) . "'";
 }
 
 echo '<div class="table-responsive mt-3">';
@@ -190,11 +210,15 @@ $sql = "SELECT DISTINCT e.pf_no,
         WHERE (e.dateterminated IS NULL OR e.dateterminated > CURDATE())
         AND COALESCE(e.Inactive, 0) = 0
         $dept_filter
+        $employee_filter
         ORDER BY d.name, emp_name";
 $emp_result = DB_query($sql, $db);
 $employee_count = DB_num_rows($emp_result);
 if($employee_count == 0) {
     echo '<tr><td colspan="' . (4 + count($display_leave_types)) . '" class="text-center text-muted py-4">No active employees match this filter. Check employee status, termination date and department assignments.</td></tr>';
+}
+if(!empty($_POST['filter_employee']) && $employee_count > 0) {
+    echo '<tr><td colspan="' . (4 + count($display_leave_types)) . '" class="text-center text-info py-2"><strong>Individual view:</strong> Showing leave balances for the selected employee only. Use the eye button to open the detailed statement.</td></tr>';
 }
 
 while($emp = DB_fetch_array($emp_result)) {
