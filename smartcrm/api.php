@@ -17,6 +17,34 @@ include($PathPrefix . 'includes/crm_scope.php');
 // LAST_INSERT_ID() still reports the last auto-generated value, so read it
 // that way immediately after an INSERT.
 // (Named crm_* to avoid clashing with the app's dead DB_Last_Insert_ID().)
+function crm_opportunity_date_conditions($alias = 'o')
+{
+    $conditions = array();
+    $fromDate = isset($_GET['from_date']) ? trim((string)$_GET['from_date']) : '';
+    $toDate = isset($_GET['to_date']) ? trim((string)$_GET['to_date']) : '';
+
+    foreach (array($fromDate, $toDate) as $dateValue) {
+        if ($dateValue !== '') {
+            $date = DateTime::createFromFormat('!Y-m-d', $dateValue);
+            if (!$date || $date->format('Y-m-d') !== $dateValue) {
+                return array('error' => 'Invalid opportunity date range. Dates must use YYYY-MM-DD format.');
+            }
+        }
+    }
+    if ($fromDate !== '' && $toDate !== '' && $fromDate > $toDate) {
+        return array('error' => 'The opportunity start date cannot be after the end date.');
+    }
+
+    if ($fromDate !== '') {
+        $conditions[] = $alias . ".created_at >= '" . DB_escape_string($fromDate) . " 00:00:00'";
+    }
+    if ($toDate !== '') {
+        $nextDay = date('Y-m-d', strtotime($toDate . ' +1 day'));
+        $conditions[] = $alias . ".created_at < '" . DB_escape_string($nextDay) . " 00:00:00'";
+    }
+    return $conditions;
+}
+
 function crm_last_insert_id($db, $default = null) {
     $res = @$db->query("SELECT LAST_INSERT_ID() AS id");
     if ($res === false) {
@@ -1531,6 +1559,12 @@ if ($action === 'listOpportunities') {
     $mineOnly = isset($_POST['mine']) || isset($_GET['mine']);
     
     $whereParts = array('o.is_archived=0');
+    $dateConditions = crm_opportunity_date_conditions('o');
+    if (isset($dateConditions['error'])) {
+        echo json_encode(array('error' => $dateConditions['error']));
+        exit;
+    }
+    $whereParts = array_merge($whereParts, $dateConditions);
     if ($search !== '') {
         $safeSearch = DB_escape_string($search);
         $whereParts[] = "(opportunity_name LIKE '%$safeSearch%')";
@@ -1549,16 +1583,10 @@ if ($action === 'listOpportunities') {
     }
     
     $where = empty($whereParts) ? '' : 'WHERE ' . implode(' AND ', $whereParts);
-    $displayLimit = isset($_GET['limit']) ? (int)$_GET['limit'] : 200;
-    $allowedLimits = array(0, 50, 100, 200, 500, 1000);
-    if (!in_array($displayLimit, $allowedLimits, true)) {
-        $displayLimit = 200;
-    }
-    $limitSQL = $displayLimit > 0 ? ' LIMIT ' . $displayLimit : '';
     $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability
             FROM crm_opportunities o
             LEFT JOIN crm_pipeline_stages s ON o.pipeline_stage_id = s.id
-            $where ORDER BY o.created_at DESC, o.id DESC" . $limitSQL;
+            $where ORDER BY o.created_at DESC, o.id DESC";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         http_response_code(200);
@@ -1774,9 +1802,17 @@ if ($action === 'listPipelineStages') {
 
 if ($action === 'getPipelineStats') {
     $ownerClause = crm_scope_owner_clause('o.created_by');
+    $dateConditions = crm_opportunity_date_conditions('o');
+    if (isset($dateConditions['error'])) {
+        echo json_encode(array('error' => $dateConditions['error']));
+        exit;
+    }
     $joinCondition = 's.id = o.pipeline_stage_id AND o.is_archived=0';
     if ($ownerClause !== '') {
         $joinCondition .= ' AND ' . $ownerClause;
+    }
+    if (!empty($dateConditions)) {
+        $joinCondition .= ' AND ' . implode(' AND ', $dateConditions);
     }
     $SQL = "SELECT s.id, s.stage_name, s.probability, s.stage_order,
             COUNT(o.id) as opportunity_count,
@@ -1794,7 +1830,10 @@ if ($action === 'getPipelineStats') {
 
     // These summary totals deliberately ignore the Kanban card display limit.
     // They cover every active opportunity matching the selected ownership scope.
-    $summaryWhere = crm_scope_where(array('o.is_archived=0', crm_scope_owner_clause('o.created_by')));
+    $summaryWhere = crm_scope_where(array_merge(
+        array('o.is_archived=0', crm_scope_owner_clause('o.created_by')),
+        $dateConditions
+    ));
     $summarySQL = "SELECT
                        COUNT(*) AS total_deals,
                        COALESCE(SUM(o.expected_value), 0) AS pipeline_value,
@@ -1820,7 +1859,10 @@ if ($action === 'getPipelineStats') {
 
     // Closed-won value is based on the recorded closed_value. Fall back to
     // expected_value for older Won opportunities whose closed_value is NULL.
-    $wonWhere = crm_scope_where(array("LOWER(s.stage_name) LIKE '%won%'", 'o.is_archived=0', crm_scope_owner_clause('o.created_by')));
+    $wonWhere = crm_scope_where(array_merge(
+        array("LOWER(s.stage_name) LIKE '%won%'", 'o.is_archived=0', crm_scope_owner_clause('o.created_by')),
+        $dateConditions
+    ));
     $wonSQL = "SELECT COALESCE(SUM(COALESCE(o.closed_value, o.expected_value, 0)), 0) AS won_business_value
                FROM crm_opportunities o
                INNER JOIN crm_pipeline_stages s ON s.id = o.pipeline_stage_id
