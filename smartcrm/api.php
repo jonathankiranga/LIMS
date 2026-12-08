@@ -974,7 +974,7 @@ if ($action === 'listLeads') {
     $source = $_POST['source'] ?? $_GET['source'] ?? '';
     $mineOnly = isset($_POST['mine']) || isset($_GET['mine']);
     
-    $whereParts = array();
+    $whereParts = array('o.is_archived=0');
     if ($search !== '') {
         $safeSearch = DB_escape_string($search);
         $whereParts[] = "(company_name LIKE '%$safeSearch%' OR contact_name LIKE '%$safeSearch%' OR email LIKE '%$safeSearch%')";
@@ -1527,7 +1527,7 @@ if ($action === 'getOpportunity') {
     $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability 
             FROM crm_opportunities o 
             LEFT JOIN crm_pipeline_stages s ON o.pipeline_stage_id = s.id "
-        . crm_scope_where(array('o.id=' . $id, crm_scope_owner_clause('o.created_by')))
+        . crm_scope_where(array('o.id=' . $id, 'o.is_archived=0', crm_scope_owner_clause('o.created_by')))
         . ' LIMIT 1';
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false || DB_num_rows($Result) === 0) {
@@ -1572,7 +1572,7 @@ if ($action === 'saveOpportunity') {
             }
         }
         $setParts[] = "`updated_at`='" . DB_escape_string($now) . "'";
-        $SQL = "UPDATE crm_opportunities SET " . implode(',', $setParts) . " WHERE id=" . $id;
+        $SQL = "UPDATE crm_opportunities SET " . implode(',', $setParts) . " WHERE id=" . $id . " AND is_archived=0;
         $Result = DB_query($SQL, $db, '', '', false, false);
         if ($Result === false) {
             http_response_code(200);
@@ -1650,16 +1650,37 @@ if ($action === 'updateOpportunityStage') {
     exit;
 }
 
-if ($action === 'deleteOpportunity') {
+if ($action === 'archiveOpportunity' || $action === 'deleteOpportunity') {
+    // Keep the legacy action name compatible, but never physically delete opportunities.
     $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
     if ($id <= 0) {
         http_response_code(200);
-        echo json_encode(array('error' => 'Invalid id'));
+        echo json_encode(array('error' => 'Invalid opportunity id'));
         exit;
     }
-    $SQL = "DELETE FROM crm_opportunities WHERE id=" . $id;
+
+    $checkSQL = "SELECT id FROM crm_opportunities"
+        . crm_scope_where(array('id=' . $id, 'is_archived=0', crm_scope_owner_clause('created_by')))
+        . " LIMIT 1";
+    $checkResult = DB_query($checkSQL, $db, '', '', false, false);
+    if ($checkResult === false || DB_num_rows($checkResult) === 0) {
+        http_response_code(200);
+        echo json_encode(array('error' => 'Opportunity not found or you do not have permission to archive it'));
+        exit;
+    }
+
+    $archivedBy = DB_escape_string($_SESSION['UserID'] ?? '');
+    $SQL = "UPDATE crm_opportunities
+            SET is_archived=1, archived_at=NOW(), archived_by='" . $archivedBy . "', updated_at=NOW()
+            WHERE id=" . $id . " AND is_archived=0";
     $Result = DB_query($SQL, $db, '', '', false, false);
-    echo json_encode(array('ok' => true));
+    if ($Result === false) {
+        log_api_error('archiveOpportunity update failed', array('id' => $id, 'errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
+        http_response_code(200);
+        echo json_encode(array('error' => 'Failed to archive opportunity'));
+        exit;
+    }
+    echo json_encode(array('ok' => true, 'id' => $id, 'archived' => true));
     exit;
 }
 
@@ -1676,7 +1697,7 @@ if ($action === 'listPipelineStages') {
 
 if ($action === 'getPipelineStats') {
     $ownerClause = crm_scope_owner_clause('o.created_by');
-    $joinCondition = 's.id = o.pipeline_stage_id';
+    $joinCondition = 's.id = o.pipeline_stage_id AND o.is_archived=0';
     if ($ownerClause !== '') {
         $joinCondition .= ' AND ' . $ownerClause;
     }
@@ -1696,7 +1717,7 @@ if ($action === 'getPipelineStats') {
 
     // Closed-won value is based on the recorded closed_value. Fall back to
     // expected_value for older Won opportunities whose closed_value is NULL.
-    $wonWhere = crm_scope_where(array("LOWER(s.stage_name) LIKE '%won%'", crm_scope_owner_clause('o.created_by')));
+    $wonWhere = crm_scope_where(array("LOWER(s.stage_name) LIKE '%won%'", 'o.is_archived=0', crm_scope_owner_clause('o.created_by')));
     $wonSQL = "SELECT COALESCE(SUM(COALESCE(o.closed_value, o.expected_value, 0)), 0) AS won_business_value
                FROM crm_opportunities o
                INNER JOIN crm_pipeline_stages s ON s.id = o.pipeline_stage_id
