@@ -55,7 +55,7 @@ if(isset($_POST['assign_leave'])) {
 }
 
 if(isset($_POST['adjust_balance'])) {
-    $sql = sprintf("UPDATE prlleavebalances SET 
+    $sql = sprintf("UPDATE prlleavebalances SET
         entitled_days = %.2f,
         carried_over_days = %.2f,
         available_days = GREATEST(0, %.2f + %.2f - used_days - pending_days - encashed_days)
@@ -67,6 +67,8 @@ if(isset($_POST['adjust_balance'])) {
         (int)$_POST['balance_id']
     );
     DB_query($sql, $db);
+    $_GET['emp'] = isset($_POST['emp']) ? $_POST['emp'] : '';
+    $_GET['year'] = isset($_POST['year']) ? (int)$_POST['year'] : (int)date('Y');
     prnMsg(_('Balance updated successfully'), 'success');
 }
 
@@ -166,6 +168,20 @@ echo '<button type="submit" class="btn btn-primary">' . _('Filter') . '</button>
 echo '</form>';
 
 $year = (int)$_POST['leave_year'];
+echo '<form method="get" class="form-inline mt-3 mb-3" action="' . $RootPath . '/prlleavebalances.php">';
+echo '<input type="hidden" name="year" value="' . $year . '" />';
+echo '<label class="mr-2 font-weight-bold">' . _('Select Employee to View or Adjust Balances:') . '</label>';
+echo '<select name="emp" class="form-control mr-2" style="min-width:320px;" required>';
+echo '<option value="">' . _('Choose an employee...') . '</option>';
+$employee_options = DB_query("SELECT pf_no, TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) AS emp_name FROM prlemployeemaster WHERE (dateterminated IS NULL OR dateterminated > CURDATE()) AND COALESCE(Inactive, 0) = 0 ORDER BY fname, mname, lname", $db);
+while($employee_option = DB_fetch_array($employee_options)) {
+    $option_pfno = $employee_option['pf_no'];
+    $option_label = trim($employee_option['emp_name']) . ' (' . $option_pfno . ')';
+    echo '<option value="' . htmlspecialchars($option_pfno, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($option_label, ENT_QUOTES, 'UTF-8') . '</option>';
+}
+echo '</select>';
+echo '<button type="submit" class="btn btn-secondary">' . _('Open Employee Balances') . '</button>';
+echo '</form>';
 $dept_filter = '';
 if(!empty($_POST['filter_dept'])) {
     $dept_filter = " AND e.department = " . (int)$_POST['filter_dept'];
@@ -230,7 +246,7 @@ while($emp = DB_fetch_array($emp_result)) {
     }
     
     echo '<td>';
-    echo '<a href="' . $RootPath . '/prlleavebalances.php?emp=' . $emp['pf_no'] . '&year=' . $year . '" class="btn btn-xs btn-info" title="' . _('View Details') . '"><i class="fas fa-eye"></i></a>';
+    echo '<a href="' . $RootPath . '/prlleavebalances.php?emp=' . rawurlencode($emp['pf_no']) . '&year=' . $year . '" class="btn btn-sm btn-secondary">' . _('View / Edit Balances') . '</a>';
     echo '</td>';
     echo '</tr>';
 }
@@ -362,12 +378,15 @@ echo '</div>';
 echo '</div>';
 echo '</div></div>';
 
-if(isset($_GET['emp'])) {
-    $emp_pfno = $_GET['emp'];
-    $emp_year = (int)$_GET['year'];
-    
-    $emp_result = DB_query("SELECT CONCAT(fname, ' ', mname, ' ', lname) as name FROM prlemployeemaster WHERE pf_no = '$emp_pfno'", $db);
+if(isset($_GET['emp']) && $_GET['emp'] !== '') {
+    $emp_pfno = DB_escape_string($_GET['emp']);
+    $emp_year = isset($_GET['year']) ? (int)$_GET['year'] : (int)date('Y');
+
+    $emp_result = DB_query("SELECT TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) as name FROM prlemployeemaster WHERE pf_no = '" . $emp_pfno . "'", $db);
     $emp = DB_fetch_array($emp_result);
+    if(!$emp) {
+        prnMsg(_('The selected employee could not be found.'), 'error');
+    } else {
     
     echo '<div class="modal fade" id="balanceModal" tabindex="-1" role="dialog">';
     echo '<div class="modal-dialog modal-lg" role="document">';
@@ -398,21 +417,24 @@ if(isset($_GET['emp'])) {
     $bal_result = DB_query($bal_sql, $db);
     
     while($bal = DB_fetch_array($bal_result)) {
-        echo '<form method="post">';
-        echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />';
-        echo '<input type="hidden" name="balance_id" value="' . $bal['balance_id'] . '" />';
+        $row_form_id = 'leave_balance_' . (int)$bal['balance_id'];
         echo '<tr>';
-        echo '<td>' . $bal['leavetype_name'] . '<br><small class="text-muted">' . strtolower(str_replace('_', ' ', $bal['entitlement_unit'])) . '</small></td>';
-        echo '<td><input type="number" name="entitled_days" value="' . $bal['entitled_days'] . '" class="form-control form-control-sm" min="0" step="0.01" /></td>';
-        echo '<td><input type="number" name="carried_over_days" value="' . $bal['carried_over_days'] . '" class="form-control form-control-sm" min="0" /></td>';
+        echo '<td>' . htmlspecialchars($bal['leavetype_name'], ENT_QUOTES, 'UTF-8') . '<br><small class="text-muted">' . htmlspecialchars(strtolower(str_replace('_', ' ', $bal['entitlement_unit'])), ENT_QUOTES, 'UTF-8') . '</small></td>';
+        echo '<td><input type="number" form="' . $row_form_id . '" name="entitled_days" value="' . htmlspecialchars($bal['entitled_days'], ENT_QUOTES, 'UTF-8') . '" class="form-control form-control-sm" min="0" step="0.01" required /></td>';
+        echo '<td><input type="number" form="' . $row_form_id . '" name="carried_over_days" value="' . htmlspecialchars($bal['carried_over_days'], ENT_QUOTES, 'UTF-8') . '" class="form-control form-control-sm" min="0" step="0.01" required /></td>';
         echo '<td class="text-center">' . $bal['used_days'] . '</td>';
         echo '<td class="text-center">' . $bal['pending_days'] . '</td>';
         echo '<td class="text-center"><strong>' . $bal['available_days'] . '</strong></td>';
-        echo '<td><button type="submit" name="adjust_balance" class="btn btn-xs btn-success"><i class="fas fa-save"></i></button></td>';
+        echo '<td><form id="' . $row_form_id . '" method="post" action="' . $RootPath . '/prlleavebalances.php?emp=' . rawurlencode($emp_pfno) . '&year=' . $emp_year . '">';
+        echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />';
+        echo '<input type="hidden" name="balance_id" value="' . (int)$bal['balance_id'] . '" />';
+        echo '<input type="hidden" name="emp" value="' . htmlspecialchars($emp_pfno, ENT_QUOTES, 'UTF-8') . '" />';
+        echo '<input type="hidden" name="year" value="' . $emp_year . '" />';
+        echo '<button type="submit" name="adjust_balance" class="btn btn-sm btn-secondary" title="' . _('Save balance') . '"><i class="glyphicon glyphicon-floppy-disk"></i> ' . _('Save') . '</button>';
+        echo '</form></td>';
         echo '</tr>';
-        echo '</form>';
     }
-    
+
     echo '</tbody></table>';
     echo '</div>';
     
@@ -420,6 +442,7 @@ if(isset($_GET['emp'])) {
     echo '</div></div></div>';
     
     echo '<script>$(document).ready(function() { $("#balanceModal").modal("show"); });</script>';
+    }
 }
 
 if(isset($_POST['summary_employee'])) {
