@@ -180,8 +180,9 @@ function printLeaveCalendarReport($pdf, $year, $db) {
     $pdf->setTextColor(255, 255, 255);
     $pdf->SetFont('Helvetica', 'B', 8);
     
+    $headerPositions = [0, 70, 140, 280, 350, 410, 480];
     foreach($headers as $i => $header) {
-        $pdf->addText($Left_Margin + ($i * 70), $YPos, 8, $header);
+        $pdf->addText($Left_Margin + $headerPositions[$i], $YPos, 8, $header);
     }
     $YPos -= 12;
     
