@@ -11,7 +11,7 @@ function GetEmployees($active_only = true) {
             LEFT JOIN prlpositions ON pm.position = prlpositions.code
             LEFT JOIN prldepartments ON pm.department = prldepartments.code";
     if($active_only) {
-        $sql .= " WHERE pm.Inactive IS NULL OR pm.Inactive = 0";
+        $sql .= " WHERE (pm.Inactive IS NULL OR pm.Inactive = 0)";
     }
     $sql .= " ORDER BY pm.pf_no";
     $result = DB_query($sql, $db);
@@ -26,7 +26,7 @@ function GetEmployeeCount($active_only = true) {
     global $db;
     $sql = "SELECT COUNT(*) AS cnt FROM prlemployeemaster";
     if($active_only) {
-        $sql .= " WHERE Inactive IS NULL OR Inactive = 0";
+        $sql .= " WHERE (Inactive IS NULL OR Inactive = 0)";
     }
     $result = DB_query($sql, $db);
     $row = DB_fetch_array($result);
