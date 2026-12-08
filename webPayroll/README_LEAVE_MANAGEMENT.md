@@ -8,9 +8,9 @@ This is an enhanced leave management module for SmartNow Payroll that complies w
 
 ### 1. Run Database Migration
 
-For a **new installation only**, use the original schema migration after confirming the target database is empty. That original script drops and recreates leave tables and must not be run against an installation containing live leave records.
+For a **new installation only**, first use the original schema migration after confirming the target database is empty. That original script drops and recreates leave tables and must not be run against an installation containing live leave records. Then run the additive statutory-units migration below to add unit-aware entitlements and the corrected defaults.
 
-For an existing installation that already has the Leave Management tables, deploy the updated PHP files and run this additive migration **once**:
+For an existing installation that already has the Leave Management tables, deploy the updated PHP files and run only this additive migration **once**:
 
 ```bash
 mysql -u root -p webpayroll < SQL/leave_statutory_units_migration.sql
