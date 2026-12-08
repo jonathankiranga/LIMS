@@ -149,7 +149,7 @@ Per **Kenya Employment Act 2007**:
 1. **Annual Leave (Section 28)**: At least 21 working days with full pay after every 12 consecutive months of service.
 2. **Maternity Leave (Section 29)**: Three calendar months with full pay.
 3. **Paternity Leave (Section 29)**: Two weeks with full pay.
-4. **Pre-Adoptive Leave (Section 29A)**: One month with full pay, subject to the statutory written-notice and placement-document requirements.
+4. **Pre-Adoptive Leave (Section 29A)**: One month with full pay, subject to at least 14 days' written notice and adoption-society placement documentation.
 5. **Sick Leave (Section 30)**: After two consecutive months of service, seven days with full pay followed by seven days with half pay in each 12 consecutive months of service, subject to a medical certificate.
 6. **Compassionate and Study Leave**: Employer-policy leave types; do not present their configurable defaults as statutory minimums.
 7. **Leave records and payment**: The application stores the selected leave quantity in the configured unit. Reports display the unit and do not aggregate calendar months with days.
