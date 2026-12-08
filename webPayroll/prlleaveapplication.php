@@ -29,7 +29,7 @@ function generateApplicationRef() {
 
 function getLeaveBalance($pfno, $leavetype_id, $year) {
     global $db;
-    $sql = "SELECT available_days, entitled_days, carried_over_days, used_days, pending_days 
+    $sql = "SELECT available_days, entitled_days, carried_over_days, used_days, pending_days, encashed_days 
             FROM prlleavebalances 
             WHERE pfno = '$pfno' AND leavetype_id = $leavetype_id AND year = $year";
     $result = DB_query($sql, $db);
@@ -126,7 +126,7 @@ if(isset($_POST['submit_application'])) {
         prnMsg(_('No leave balance exists for this employee, leave type and year. Assign the balance before submitting this application.'), 'error');
         $errors++;
     } else {
-        $available_days = max(0, (float)$balance['entitled_days'] + (float)$balance['carried_over_days'] - (float)$balance['used_days'] - (float)$balance['pending_days']);
+        $available_days = max(0, (float)$balance['entitled_days'] + (float)$balance['carried_over_days'] - (float)$balance['used_days'] - (float)$balance['pending_days'] - (float)$balance['encashed_days']);
         if((float)$_POST['no_of_days'] > $available_days) {
             prnMsg(_('Insufficient leave balance. Available: ') . number_format($available_days, 2), 'error');
             $errors++;
@@ -297,7 +297,7 @@ if(isset($_POST['submit_application'])) {
         
         DB_query($sql, $db);
         
-        DB_query("UPDATE prlleavebalances SET pending_days = pending_days + " . (float)$_POST['no_of_days'] . ", available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days)
+        DB_query("UPDATE prlleavebalances SET pending_days = pending_days + " . (float)$_POST['no_of_days'] . ", available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - encashed_days)
                   WHERE pfno = '" . $_POST['selected_pfno'] . "' AND leavetype_id = " . (int)$_POST['leavetype_id'] . " AND year = $year", $db);
         
         createApprovalWorkflow($app_ref, $_POST['selected_pfno'], (int)$_POST['leavetype_id'], $_POST['no_of_days'], $db);
