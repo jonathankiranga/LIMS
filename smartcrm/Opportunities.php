@@ -77,13 +77,16 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
 .opp-card .value { font-size: 13px; line-height: 1.3; font-weight: bold; color: #27ae60; margin-top: 5px; overflow-wrap: anywhere; }
 .opp-card .date { font-size: 10px; color: #adb5bd; text-align: right; overflow-wrap: anywhere; }
 .opp-card .probability { font-size: 10px; padding: 2px 5px; border-radius: 4px; background: #e9ecef; flex: 0 0 auto; }
+.opp-card { position: relative; padding-top: 25px; }
+.opp-card .archive-opp { position: absolute; top: 5px; right: 6px; border: 0; background: transparent; color: #9b2c2c; font-size: 15px; line-height: 18px; padding: 1px 4px; cursor: pointer; border-radius: 3px; }
+.opp-card .archive-opp:hover { background: #fde8e8; color: #721c24; }
 @media (max-width: 700px) {
     .crm-container { padding: 12px; }
     .pipeline-board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 106px), 1fr)); gap: 8px; }
     .pipeline-column { padding: 8px; }
     .opp-card { padding: 8px; }
 }
-.funnel-summary { display: flex; justify-content: space-between; padding: 10px 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; color: white; margin-bottom: 20px; }
+.funnel-summary { position: sticky; top: 8px; z-index: 90; display: flex; justify-content: space-between; padding: 10px 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; color: white; margin-bottom: 20px; box-shadow: 0 3px 10px rgba(0,0,0,0.16); }
 .funnel-summary .item { text-align: center; }
 .funnel-summary .item .label { font-size: 12px; opacity: 0.9; }
 .funnel-summary .item .num { font-size: 20px; font-weight: bold; }
@@ -256,6 +259,7 @@ function renderPipelineBoard() {
             <div class="pipeline-cards">
                 ${stageOpps.map(opp => `
                     <div class="opp-card" draggable="true" data-id="${opp.id}" data-stage-id="${opp.pipeline_stage_id}" onclick="editOpp(${opp.id})">
+                        <button type="button" class="archive-opp" title="Archive opportunity" aria-label="Archive ${opp.opportunity_name}" onclick="event.stopPropagation(); archiveOpportunity(${opp.id}, event);">&times;</button>
                         <div class="name">${opp.opportunity_name}</div>
                         <div class="company">Owner: ${opp.assigned_to || 'Unassigned'}</div>
                         <div class="value">${CRM_CURRENCY_SYMBOL}${(opp.expected_value || 0).toLocaleString()}</div>
@@ -291,6 +295,34 @@ function initOppDragDrop() {
                 updateOppStage(oppId, newStageId);
             }
         });
+    });
+}
+
+function archiveOpportunity(id, event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    const opportunity = opportunities.find(function(item) { return Number(item.id) === Number(id); });
+    const name = opportunity ? opportunity.opportunity_name : 'this opportunity';
+    if (!window.confirm('Archive "' + name + '"? It will be removed from the active pipeline but retained in the database.')) {
+        return;
+    }
+
+    const fd = new FormData();
+    fd.append('action', 'archiveOpportunity');
+    fd.append('id', id);
+    fetch('api.php', { method: 'POST', body: fd })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+        if (res.ok) {
+            loadPipeline();
+        } else {
+            toastError(res.error || 'Unable to archive opportunity');
+        }
+    })
+    .catch(function() {
+        toastError('Unable to archive opportunity. Please try again.');
     });
 }
 
