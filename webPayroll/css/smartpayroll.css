@@ -555,52 +555,7 @@
 .sp-btn-sm .glyphicon,.btn-sm .glyphicon,
 .sp-btn-sm i[class*="fa-"],.btn-sm i[class*="fa-"] {font-size:22px !important;}
 .sp-btn-sm,.btn-sm {min-width:40px;min-height:40px;padding:6px 9px;}
-/* Render common legacy Font Awesome action classes using the loaded Glyphicon font. */
-.sp-btn .fa-edit:before,.btn .fa-edit:before {content:"\270f";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-pencil:before,.btn .fa-pencil:before {content:"\270f";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-trash:before,.btn .fa-trash:before {content:"\e020";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-times:before,.btn .fa-times:before {content:"\e014";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-close:before,.btn .fa-close:before {content:"\e014";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-save:before,.btn .fa-save:before {content:"\e172";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-floppy-disk:before,.btn .fa-floppy-disk:before {content:"\e172";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-check:before,.btn .fa-check:before {content:"\e013";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-eye:before,.btn .fa-eye:before {content:"\e105";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-arrow-left:before,.btn .fa-arrow-left:before {content:"\e091";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-arrow-right:before,.btn .fa-arrow-right:before {content:"\e092";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-refresh:before,.btn .fa-refresh:before,
-.sp-btn .fa-sync:before,.btn .fa-sync:before,
-.sp-btn .fa-sync-alt:before,.btn .fa-sync-alt:before {content:"\e031";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-print:before,.btn .fa-print:before {content:"\e045";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-plus:before,.btn .fa-plus:before {content:"\002b";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-lock:before,.btn .fa-lock:before {content:"\e033";font-family:"Glyphicons Halflings" !important;}
-
-
-/* Additional Payroll action-to-Glyphicon mappings */
-.sp-btn .fa-calculator:before,.btn .fa-calculator:before {content:"\e032";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-calendar:before,.btn .fa-calendar:before,
-.sp-btn .fa-calendar-alt:before,.btn .fa-calendar-alt:before,
-.sp-btn .fa-calendar-plus:before,.btn .fa-calendar-plus:before,
-.sp-btn .fa-calendar-check:before,.btn .fa-calendar-check:before {content:"\e109";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-download:before,.btn .fa-download:before {content:"\e025";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-upload:before,.btn .fa-upload:before {content:"\e027";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-file-pdf:before,.btn .fa-file-pdf:before,
-.sp-btn .fa-file-excel:before,.btn .fa-file-excel:before,
-.sp-btn .fa-file-invoice:before,.btn .fa-file-invoice:before,
-.sp-btn .fa-file-csv:before,.btn .fa-file-csv:before {content:"\e022" ;font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-envelope:before,.btn .fa-envelope:before {content:"\2709";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-user:before,.btn .fa-user:before,
-.sp-btn .fa-user-plus:before,.btn .fa-user-plus:before,
-.sp-btn .fa-users:before,.btn .fa-users:before {content:"\e008";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-cogs:before,.btn .fa-cogs:before {content:"\e019";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-paper-plane:before,.btn .fa-paper-plane:before {content:"\e171";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-play:before,.btn .fa-play:before {content:"\e072";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-pause:before,.btn .fa-pause:before {content:"\e073";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-bell:before,.btn .fa-bell:before {content:"\e123";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-question-circle:before,.btn .fa-question-circle:before {content:"\e085";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-info-circle:before,.btn .fa-info-circle:before {content:"\e086";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-clock:before,.btn .fa-clock:before {content:"\e023";font-family:"Glyphicons Halflings" !important;}
-.sp-btn .fa-phone:before,.btn .fa-phone:before {content:"\e183";font-family:"Glyphicons Halflings" !important;}
-
+/* Use native Font Awesome 6 icons; do not remap icon code points to another font. */
 
 /* Large, consistent glyphs for all icon actions, including legacy anchors. */
 a .glyphicon,button .glyphicon,input + .glyphicon,
