@@ -1,5 +1,12 @@
 <?php
 include('includes/session.inc');
+
+// AJAX filtering uses GET so selected filters are independent of other POST actions.
+if (isset($_GET['ajax_filter']) && $_GET['ajax_filter'] == '1') {
+    $_POST['leave_year'] = isset($_GET['year']) ? (int)$_GET['year'] : (int)date('Y');
+    $_POST['filter_dept'] = isset($_GET['department']) ? $_GET['department'] : '';
+}
+
 $Title = _(' Leave Balance Management');
 include('includes/header.inc');
 include('includes/SQL_CommonFunctions.inc');
@@ -144,11 +151,10 @@ echo '</ul>';
 echo '<div class="tab-content">';
 
 echo '<div role="tabpanel" class="tab-pane active" id="balances">';
-echo '<form method="post" class="form-inline mt-3">';
-echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />';
+echo '<form id="leaveBalanceFilter" method="get" class="form-inline mt-3" action="' . $RootPath . '/prlleavebalances.php">';
 echo '<div class="form-group mr-2">';
 echo '<label class="mr-2">Year:</label>';
-echo '<select name="leave_year" class="form-control" onchange="this.form.submit();">';
+echo '<select id="leave_year" name="year" class="form-control">';
 for($y = date('Y') - 2; $y <= date('Y') + 1; $y++) {
     $selected = ($y == $_POST['leave_year']) ? ' selected' : '';
     echo '<option value="' . $y . '"' . $selected . '>' . $y . '</option>';
@@ -156,7 +162,7 @@ for($y = date('Y') - 2; $y <= date('Y') + 1; $y++) {
 echo '</select></div>';
 echo '<div class="form-group mr-2">';
 echo '<label class="mr-2">Department:</label>';
-echo '<select name="filter_dept" class="form-control">';
+echo '<select id="filter_dept" name="department" class="form-control">';
 echo '<option value="">All Departments</option>';
 $departments = sqlGetDepartments();
 foreach($departments as $dept) {
@@ -164,10 +170,11 @@ foreach($departments as $dept) {
     echo '<option value="' . $dept['code'] . '"' . $selected . '>' . $dept['name'] . '</option>';
 }
 echo '</select></div>';
-echo '<button type="submit" class="btn btn-primary">' . _('Filter') . '</button>';
+echo '<button type="submit" class="btn btn-primary" id="filterLeaveBalances">' . _('Filter') . '</button>';
 echo '</form>';
 
 $year = (int)$_POST['leave_year'];
+echo '<div id="leaveEmployeeSelector">';
 echo '<form method="get" class="form-inline mt-3 mb-3" action="' . $RootPath . '/prlleavebalances.php">';
 echo '<input type="hidden" name="year" value="' . $year . '" />';
 echo '<label class="mr-2 font-weight-bold">' . _('Select Employee to View or Adjust Balances:') . '</label>';
@@ -175,7 +182,7 @@ echo '<select name="emp" class="form-control mr-2" style="min-width:320px;" requ
 echo '<option value="">' . _('Choose an employee...') . '</option>';
 $employee_dept_filter = '';
 if($_POST['filter_dept'] !== '') {
-    $employee_dept_filter = " AND department = '" . DB_escape_string($_POST['filter_dept']) . "'";
+    $employee_dept_filter = " AND (department = '" . DB_escape_string($_POST['filter_dept']) . "')";
 }
 $employee_options = DB_query("SELECT pf_no, TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) AS emp_name FROM prlemployeemaster WHERE dateemployed IS NOT NULL AND dateemployed <= '$year-12-31' AND (dateterminated IS NULL OR dateterminated >= '$year-01-01') $employee_dept_filter ORDER BY fname, mname, lname", $db);
 while($employee_option = DB_fetch_array($employee_options)) {
@@ -186,11 +193,12 @@ while($employee_option = DB_fetch_array($employee_options)) {
 echo '</select>';
 echo '<button type="submit" class="btn btn-secondary">' . _('Open Employee Balances') . '</button>';
 echo '</form>';
+echo '</div>';
 $dept_filter = '';
 if($_POST['filter_dept'] !== '') {
-    $dept_filter = " AND e.department = '" . DB_escape_string($_POST['filter_dept']) . "'";
+    $dept_filter = " AND (e.department = '" . DB_escape_string($_POST['filter_dept']) . "')";
 }
-echo '<div class="table-responsive mt-3">';
+echo '<div id="leaveBalancesTable" class="table-responsive mt-3">';
 echo '<table class="table table-bordered table-striped table-hover datatable">';
 echo '<thead class="thead-dark"><tr>';
 echo '<th>' . _('PF No') . '</th>';
@@ -457,7 +465,57 @@ if(isset($_POST['summary_employee'])) {
 echo '<link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.10.24/css/dataTables.bootstrap4.min.css">';
 echo '<script src="https://cdn.datatables.net/1.10.24/js/jquery.dataTables.min.js"></script>';
 echo '<script src="https://cdn.datatables.net/1.10.24/js/dataTables.bootstrap4.min.js"></script>';
-echo '<script>$(document).ready(function() { $(".datatable").DataTable(); });</script>';
+echo '<script>
+$(document).ready(function() {
+    if ($.fn.DataTable && !$.fn.DataTable.isDataTable("#leaveBalancesTable table")) {
+        $("#leaveBalancesTable table").DataTable();
+    }
+
+    $(document).off("submit.leaveBalanceFilter", "#leaveBalanceFilter");
+    $(document).on("submit.leaveBalanceFilter", "#leaveBalanceFilter", function(e) {
+        e.preventDefault();
+        var $form = $(this);
+        var requestData = {
+            ajax_filter: 1,
+            year: $("#leave_year").val(),
+            department: $("#filter_dept").val()
+        };
+        var $button = $("#filterLeaveBalances");
+        $button.prop("disabled", true);
+
+        $.ajax({
+            url: $form.attr("action"),
+            type: "GET",
+            data: requestData,
+            dataType: "html"
+        }).done(function(response) {
+            var $response = $("<div>").append($.parseHTML(response));
+            var $newTable = $response.find("#leaveBalancesTable");
+            var $newSelector = $response.find("#leaveEmployeeSelector");
+            if (!$newTable.length || !$newSelector.length) {
+                alert("The server response did not contain the filtered leave balances.");
+                return;
+            }
+            if ($.fn.DataTable && $.fn.DataTable.isDataTable("#leaveBalancesTable table")) {
+                $("#leaveBalancesTable table").DataTable().destroy();
+            }
+            $("#leaveBalancesTable").replaceWith($newTable);
+            $("#leaveEmployeeSelector").replaceWith($newSelector);
+            if ($.fn.DataTable) {
+                $("#leaveBalancesTable table").DataTable();
+            }
+            if (window.history && window.history.replaceState) {
+                var query = $.param({year: requestData.year, department: requestData.department});
+                window.history.replaceState(null, "", $form.attr("action") + "?" + query);
+            }
+        }).fail(function(xhr) {
+            alert("Unable to filter leave balances. Please try again. " + (xhr.status ? "(HTTP " + xhr.status + ")" : ""));
+        }).always(function() {
+            $button.prop("disabled", false);
+        });
+    });
+});
+</script>';
 
 include('includes/footer.inc');
 ?>
