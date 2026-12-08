@@ -158,6 +158,8 @@ function createEmployeeLeavePortalInvitation($pfno, $email, $employeeName) {
         require_once 'Autoloadmailsettings.php';
         $mailer = new Autoloadmailsettings();
         $mailer->load();
+        $mailer->clearReplyTos();
+        $mailer->addReplyTo($mailer->Username, 'HR / Payroll');
         $mailer->addAddress($email, $employeeName);
         $mailer->Subject = _('Activate your Employee Leave Portal account');
         $safeName = htmlspecialchars($employeeName, ENT_QUOTES, 'UTF-8');
