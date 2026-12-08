@@ -307,7 +307,7 @@ if($employee && isset($_POST['submit_leave'])) {
             $safeMedicalDate = $medicalDate !== '' ? "'" . DB_escape_string($medicalDate) . "'" : 'NULL';
             $payPercentage = (float)$leaveType['pay_percentage'];
             $paid = (int)$leaveType['paid_leave'];
-            $requiresHr = (int)$leaveType['requires_medical_certificate'];
+            $requiresHr = ((int)$leaveType['requires_medical_certificate'] || in_array($leaveType['leavetype_code'], array('SICK_FULL','SICK_HALF','MATERNITY'))) ? 1 : 0;
             DB_Txn_Begin($db);
             $insert = sprintf("INSERT INTO prlleaveapplications
                 (application_ref, pfno, leavetype_id, applied_days, from_date, to_date,
