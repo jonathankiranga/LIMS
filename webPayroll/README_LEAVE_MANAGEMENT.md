@@ -197,7 +197,7 @@ Employees use a separate self-service portal at `employeeportal.php`. It has its
 - If the employee has no valid email, the invitation table is unavailable, or SMTP delivery fails, HR receives a warning. The employee master record is not rolled back by an email delivery failure.
 
 ### Employee self-service
-- Sign in using the email address registered in the employee master and the password created during activation.
+- Sign in using the payroll number, registered email address and password created during activation.
 - View current-year leave entitlements, used, pending and available balances.
 - Submit leave applications with the leave type, start date, quantity, reason and supporting certificate/document references.
 - View the employee's own application history, dates, expected return date and approval status.
