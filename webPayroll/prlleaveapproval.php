@@ -255,7 +255,7 @@ if(isset($_GET['view'])) {
     $status_filter = '';
     switch($filter_status) {
         case 'pending':
-            $status_filter = "AND lat.approver_pfno = '$approver_pfno' AND lat.approval_status = 'PENDING' AND lat.sequence_order = (SELECT MIN(lat2.sequence_order) FROM prlleaveapprovaltrans lat2 WHERE lat2.application_ref = la.application_ref AND lat2.approval_status = 'PENDING')";
+            $status_filter = "AND la.status IN ('PENDING','PENDING_HOD','PENDING_HR') AND lat.approver_pfno = '$approver_pfno' AND lat.approval_status = 'PENDING' AND lat.sequence_order = (SELECT MIN(lat2.sequence_order) FROM prlleaveapprovaltrans lat2 WHERE lat2.application_ref = la.application_ref AND lat2.approval_status = 'PENDING')";
             break;
         case 'approved':
             $status_filter = "AND la.status IN ('APPROVED', 'COMPLETED')";
@@ -266,7 +266,7 @@ if(isset($_GET['view'])) {
     }
     
     $sql = "SELECT DISTINCT la.application_ref, la.pfno, la.leavetype_id, la.applied_days, 
-            la.from_date, la.to_date, la.status, la.year,
+            la.from_date, la.to_date, la.status, la.year, la.pay_percentage,
             CONCAT(e.fname, ' ', e.mname, ' ', e.lname) as emp_name,
             lt.leavetype_name, lt.color_code, lt.entitlement_unit,
             d.name as dept_name
