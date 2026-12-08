@@ -148,9 +148,23 @@ while ($row = DB_fetch_array($Result)) {
     }
 }
 
+$OpportunityScope = isset($_GET['opportunity_scope']) ? strtolower(trim((string)$_GET['opportunity_scope'])) : 'my';
+if (!in_array($OpportunityScope, array('my', 'unassigned', 'all'), true)) {
+    $OpportunityScope = 'my';
+}
+$OpportunityOwnerClause = '';
+if ($OpportunityScope === 'my') {
+    $OpportunityOwnerClause = crm_owner_clause($CurrentUser, 'created_by', false);
+    if ($CurrentUser === '') {
+        $OpportunityOwnerClause = '1=0';
+    }
+} elseif ($OpportunityScope === 'unassigned') {
+    $OpportunityOwnerClause = "(created_by IS NULL OR created_by = '')";
+}
+
 $oppStats = array('count' => 0, 'value' => 0);
 $SQL = "SELECT COUNT(*) as cnt, COALESCE(SUM(expected_value), 0) as val FROM crm_opportunities"
-    . crm_scope_where(array(crm_scope_owner_clause('created_by')));
+    . crm_scope_where(array($OpportunityOwnerClause));
 $Result = DB_query($SQL, $db);
 if ($row = DB_fetch_array($Result)) {
     $oppStats = array('count' => (int)$row['cnt'], 'value' => (float)$row['val']);
@@ -191,6 +205,13 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
         </div>
         <div class="stat-card">
             <h4>Opportunities</h4>
+            <div style="margin: 0 0 8px;">
+                <select id="opportunityScopeFilter" onchange="refreshDashboardStats()" aria-label="Opportunity filter" style="max-width:100%;padding:5px 8px;border:1px solid #e1dfe8;border-radius:6px;font-size:11px;">
+                    <option value="my"<?php echo $OpportunityScope === 'my' ? ' selected' : ''; ?>>My Opportunities</option>
+                    <option value="unassigned"<?php echo $OpportunityScope === 'unassigned' ? ' selected' : ''; ?>>Unassigned Opportunities</option>
+                    <option value="all"<?php echo $OpportunityScope === 'all' ? ' selected' : ''; ?>>All Opportunities</option>
+                </select>
+            </div>
             <div class="value" id="statOppCount"><?php echo $oppStats['count']; ?></div>
             <div class="sub">Value: <span id="statOppValue"><?php echo $CurrencySymbol . number_format($oppStats['value']); ?></span></div>
         </div>
@@ -416,8 +437,8 @@ function refreshTasksFromAPI() {
 }
 
 function refreshDashboardStats() {
-    var scope = document.getElementById('scopeFilter').value;
-    return fetch('api.php?action=getDashboardStats&scope=' + encodeURIComponent(scope))
+    var opportunityScope = document.getElementById('opportunityScopeFilter').value;
+    return fetch('api.php?action=getDashboardStats&opportunity_scope=' + encodeURIComponent(opportunityScope))
     .then(function(r) { return r.json(); })
     .then(function(res) {
         if (!res.data) { return; }
