@@ -43,7 +43,7 @@ if(isset($_POST['assign_leave'])) {
             if($entitled > 0) {
                 $sql = sprintf("INSERT INTO prlleavebalances (pfno, leavetype_id, year, entitled_days, carried_over_days, used_days, pending_days)
                     VALUES ('%s', %d, %d, %.2f, 0, 0, 0)
-                    ON DUPLICATE KEY UPDATE entitled_days = VALUES(entitled_days), available_days = GREATEST(0, VALUES(entitled_days) + carried_over_days - used_days - pending_days)",
+                    ON DUPLICATE KEY UPDATE entitled_days = VALUES(entitled_days), available_days = GREATEST(0, VALUES(entitled_days) + carried_over_days - used_days - pending_days - encashed_days)",
                     $emp['pf_no'], $lt['leavetype_id'], $year, $entitled
                 );
                 DB_query($sql, $db);
@@ -58,7 +58,7 @@ if(isset($_POST['adjust_balance'])) {
     $sql = sprintf("UPDATE prlleavebalances SET 
         entitled_days = %.2f,
         carried_over_days = %.2f,
-        available_days = GREATEST(0, %.2f + %.2f - used_days - pending_days)
+        available_days = GREATEST(0, %.2f + %.2f - used_days - pending_days - encashed_days)
         WHERE balance_id = %d",
         (float)$_POST['entitled_days'],
         (float)$_POST['carried_over_days'],
@@ -77,36 +77,36 @@ if(isset($_POST['sync_balances'])) {
 }
 
 function syncLeaveBalances($db, $year) {
-    $sql = "SELECT leavetype_id FROM prlleavetypes WHERE active = 1";
-    $result = DB_query($sql, $db);
-    
-    while($lt = DB_fetch_array($result)) {
-        $sql = "UPDATE prlleavebalances lb SET
-            used_days = COALESCE((
-                SELECT SUM(la.applied_days) 
-                FROM prlleaveapplications la 
-                WHERE la.pfno = lb.pfno 
-                AND la.leavetype_id = lb.leavetype_id 
-                AND la.year = lb.year 
-                AND la.status IN ('APPROVED', 'COMPLETED')
-            ), 0),
-            pending_days = COALESCE((
-                SELECT SUM(la.applied_days) FROM prlleaveapplications la
-                WHERE la.pfno = lb.pfno AND la.leavetype_id = lb.leavetype_id AND la.year = lb.year
-                AND la.status IN ('PENDING', 'PENDING_HOD', 'PENDING_HR')
-            ), 0),
-            available_days = GREATEST(0, lb.entitled_days + lb.carried_over_days - COALESCE((
-                SELECT SUM(la.applied_days) FROM prlleaveapplications la
-                WHERE la.pfno = lb.pfno AND la.leavetype_id = lb.leavetype_id AND la.year = lb.year
-                AND la.status IN ('APPROVED', 'COMPLETED')
-            ), 0) - COALESCE((
-                SELECT SUM(la.applied_days) FROM prlleaveapplications la
-                WHERE la.pfno = lb.pfno AND la.leavetype_id = lb.leavetype_id AND la.year = lb.year
-                AND la.status IN ('PENDING', 'PENDING_HOD', 'PENDING_HR')
-            ), 0))
-            WHERE lb.year = $year AND lb.leavetype_id = " . $lt['leavetype_id'];
-        DB_query($sql, $db);
-    }
+    $year = (int)$year;
+    $sql = "UPDATE prlleavebalances lb SET
+        used_days = COALESCE((
+            SELECT SUM(la.applied_days)
+            FROM prlleaveapplications la
+            WHERE la.pfno = lb.pfno
+              AND la.leavetype_id = lb.leavetype_id
+              AND la.year = lb.year
+              AND la.status IN ('APPROVED', 'COMPLETED')
+        ), 0),
+        pending_days = COALESCE((
+            SELECT SUM(la.applied_days)
+            FROM prlleaveapplications la
+            WHERE la.pfno = lb.pfno
+              AND la.leavetype_id = lb.leavetype_id
+              AND la.year = lb.year
+              AND la.status IN ('PENDING', 'PENDING_HOD', 'PENDING_HR')
+        ), 0) + COALESCE((
+            SELECT SUM(le.days_encashed)
+            FROM prlleaveencashments le
+            WHERE le.pfno = lb.pfno
+              AND le.leavetype_id = lb.leavetype_id
+              AND YEAR(le.request_date) = lb.year
+              AND le.status = 'PENDING'
+        ), 0),
+        available_days = GREATEST(0,
+            lb.entitled_days + lb.carried_over_days - lb.used_days - lb.pending_days - lb.encashed_days
+        )
+        WHERE lb.year = $year";
+    DB_query($sql, $db);
 }
 
 if(!isset($_POST['leave_year'])) {
