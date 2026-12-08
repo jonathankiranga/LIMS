@@ -162,7 +162,6 @@ foreach($departments as $dept) {
     echo '<option value="' . $dept['code'] . '"' . $selected . '>' . $dept['name'] . '</option>';
 }
 echo '</select></div>';
-echo '</div>';
 echo '<div class="form-group mr-2">';
 echo '<label class="mr-2">Employee:</label>';
 echo '<select name="filter_employee" class="form-control" style="min-width:260px;">';
