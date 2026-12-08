@@ -118,6 +118,7 @@ if(!isset($_POST['filter_dept'])) {
 
 echo '<div class="container-fluid">';
 echo '<p class="page_title_text"><img src="'.$RootPath.'/css/'.$Theme.'/images/transactions.png" title="' . _('Leave Balances') . '" alt="" /> ' . $Title . '</p>';
+echo '<div class="mb-3 text-right"><a class="btn btn-info" href="' . $RootPath . '/prlleavebalances_help.php" target="_blank"><i class="fas fa-question-circle"></i> ' . _('Leave Balances Help') . '</a></div>';
 
 echo '<div class="row">';
 echo '<div class="col-md-12">';
