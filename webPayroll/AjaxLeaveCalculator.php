@@ -59,7 +59,7 @@ switch($action) {
 }
 
 function getLeaveBalance($db, $pfno, $year) {
-    $sql = "SELECT lb.*, lt.leavetype_name, lt.leavetype_code, lt.color_code, lt.default_days
+    $sql = "SELECT lb.*, lt.leavetype_name, lt.leavetype_code, lt.color_code, lt.default_quantity, lt.entitlement_unit, lt.pay_percentage
             FROM prlleavebalances lb
             INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
             WHERE lb.pfno = '$pfno' AND lb.year = $year AND lt.active = 1
@@ -72,6 +72,8 @@ function getLeaveBalance($db, $pfno, $year) {
             'leavetype_name' => $row['leavetype_name'],
             'leavetype_code' => $row['leavetype_code'],
             'color_code' => $row['color_code'],
+            'entitlement_unit' => $row['entitlement_unit'],
+            'pay_percentage' => (float)$row['pay_percentage'],
             'entitled' => (float)$row['entitled_days'],
             'carried_over' => (float)$row['carried_over_days'],
             'used' => (float)$row['used_days'],
