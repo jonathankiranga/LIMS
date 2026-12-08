@@ -123,9 +123,11 @@ $employees = GetEmployees();
                                    class="sp-btn sp-btn-primary sp-btn-sm" title="<?php echo _('View/Edit'); ?>">
                                     <i class="fas fa-eye"></i>
                                 </a>
-                                <a href="<?php echo $editPage; ?>?editid=<?php echo $row['pf_no']; ?>" 
-                                   class="sp-btn sp-btn-warning sp-btn-sm" title="<?php echo _('Edit'); ?>">
-                                    <i class="fas fa-edit"></i>
+                                <a href="<?php echo $editPage; ?>?editid=<?php echo rawurlencode($row['pf_no']); ?>"
+                                   class="employee-edit-icon" title="<?php echo _('Edit'); ?>"
+                                   aria-label="<?php echo _('Edit employee'); ?>"
+                                   style="display:inline-block; color:#555; background:transparent; border:0; padding:4px 6px; text-decoration:none;">
+                                    <span class="glyphicon glyphicon-pencil" aria-hidden="true"></span>
                                 </a>
                             </td>
                         </tr>
