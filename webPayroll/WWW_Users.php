@@ -46,6 +46,34 @@ if (isset($_GET['SelectedUser'])){
 	$SelectedUser = $_POST['SelectedUser'];
 }
 
+if (isset($_POST['resend_employee_link'])) {
+    $targetUser = isset($_POST['ResendUserID']) ? DB_escape_string($_POST['ResendUserID']) : '';
+    $linkResult = DB_query("SELECT userid, realname, email, payrollid FROM www_users WHERE userid = '" . $targetUser . "' LIMIT 1", $db);
+    $linkUser = DB_fetch_array($linkResult);
+
+    if (!$linkUser) {
+        prnMsg(_('The selected user account could not be found.'), 'error');
+    } elseif (trim($linkUser['email']) == '' || !filter_var(trim($linkUser['email']), FILTER_VALIDATE_EMAIL)) {
+        prnMsg(_('The user does not have a valid email address. Update the email address before resending.'), 'error');
+    } elseif (trim($linkUser['payrollid']) == '') {
+        prnMsg(_('No Employee ID is linked to this user account. Set the Employee ID before sending the portal link.'), 'error');
+    } else {
+        $recipientName = htmlspecialchars($linkUser['realname'], ENT_QUOTES, 'UTF-8');
+        $payrollId = htmlspecialchars($linkUser['payrollid'], ENT_QUOTES, 'UTF-8');
+        $portalUrl = 'https://payroll.erplabworks.co.ke/prlleaveapplication.php';
+        $subject = _('Your Payroll Employee Portal Link');
+        $body = '<p>Dear ' . $recipientName . ',</p>'
+              . '<p>You can access the Payroll Employee Portal using the link below:</p>'
+              . '<p><a href="' . $portalUrl . '">' . $portalUrl . '</a></p>'
+              . '<p><strong>Your Payroll ID:</strong> ' . $payrollId . '</p>'
+              . '<p>Please sign in using your existing payroll username and password. Your employee record is linked to this Payroll ID, so you will not need to select yourself when applying for leave.</p>'
+              . '<p>If you have difficulty signing in, contact your payroll administrator.</p>';
+        $mailer = new MyMailer();
+        $mailer->sendmail(trim($linkUser['email']), $subject, $body);
+        prnMsg(_('The employee portal email has been submitted to the configured mail service for ') . htmlspecialchars($linkUser['email'], ENT_QUOTES, 'UTF-8') . '.', 'info');
+    }
+}
+
 if (isset($_POST['submit'])) {
 
 	//initialise no input errors assumed initially before we test
@@ -236,6 +264,7 @@ if (!isset($SelectedUser)) {
                   <th>' . _('Branch Code') . '</th>
                   <th>' . _('Department Code') . '</th>
                   <th>' . _('Last Visit') . '</th>
+                  <th>' . _('Employee Portal') . '</th>
                   <th>' . _('Security Role')  . '</th>
                   <th>' . _('Report Size')  . '</th>
                   <th>' . _('Theme')  . '</th>
@@ -270,6 +299,11 @@ if (!isset($SelectedUser)) {
                             <td>%s</td>
                             <td>%s</td>
                             <td>%s</td>
+                            <td><form method="post" action="' . htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8') . '" style="margin:0;">
+                                <input type="hidden" name="FormID" value="' . htmlspecialchars($_SESSION['FormID'], ENT_QUOTES, 'UTF-8') . '" />
+                                <input type="hidden" name="ResendUserID" value="%s" />
+                                <button type="submit" name="resend_employee_link" value="1" ' . (trim($myrow['email']) == '' || trim($myrow['payrollid']) == '' ? 'disabled="disabled"' : '') . '>' . _('Resend Link') . '</button>
+                            </form></td>
                             <td><a href="%s&amp;SelectedUser=%s">' . _('Edit') . '</a></td>
                             <td><a href="%s&amp;SelectedUser=%s&amp;delete=1" onclick="return confirm(\'' . _('Are you sure you wish to delete this user?') . '\');">' . _('Delete') . '</a></td>
                             </tr>',
@@ -285,6 +319,7 @@ if (!isset($SelectedUser)) {
                             $myrow['pagesize'],
                             $myrow['theme'],
                             $LanguagesArray[$myrow['language']]['LanguageName'],
+                            $myrow['userid'],
                             htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8')  . '?',
                             $myrow['userid'],
                             htmlspecialchars($_SERVER['PHP_SELF'],ENT_QUOTES,'UTF-8') . '?',
