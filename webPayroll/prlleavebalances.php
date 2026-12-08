@@ -9,6 +9,7 @@ if(isset($_POST['assign_leave'])) {
     $year = (int)$_POST['leave_year'];
     $sql = "SELECT pf_no, dateemployed FROM prlemployeemaster 
             WHERE (dateterminated IS NULL OR dateterminated > CURDATE()) 
+            AND Inactive = 0
             AND (freqcode = 1 OR freqcode = 2 OR freqcode = 3)";
     $result = DB_query($sql, $db);
     
@@ -39,7 +40,7 @@ if(isset($_POST['assign_leave'])) {
             if($entitled > 0) {
                 $sql = sprintf("INSERT INTO prlleavebalances (pfno, leavetype_id, year, entitled_days, carried_over_days, used_days, pending_days)
                     VALUES ('%s', %d, %d, %d, 0, 0, 0)
-                    ON DUPLICATE KEY UPDATE entitled_days = VALUES(entitled_days)",
+                    ON DUPLICATE KEY UPDATE entitled_days = VALUES(entitled_days), available_days = GREATEST(0, VALUES(entitled_days) + carried_over_days - used_days - pending_days)",
                     $emp['pf_no'], $lt['leavetype_id'], $year, $entitled
                 );
                 DB_query($sql, $db);
@@ -53,8 +54,11 @@ if(isset($_POST['assign_leave'])) {
 if(isset($_POST['adjust_balance'])) {
     $sql = sprintf("UPDATE prlleavebalances SET 
         entitled_days = %d,
-        carried_over_days = %d
+        carried_over_days = %d,
+        available_days = GREATEST(0, %d + %d - used_days - pending_days)
         WHERE balance_id = %d",
+        (int)$_POST['entitled_days'],
+        (int)$_POST['carried_over_days'],
         (int)$_POST['entitled_days'],
         (int)$_POST['carried_over_days'],
         (int)$_POST['balance_id']
