@@ -163,14 +163,13 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
                     </optgroup>
                 </select>
             </label>
-            <label for="displayLimit">Display:
-                <select id="displayLimit" onchange="loadPipeline()">
-                    <option value="50">50 cards</option>
-                    <option value="100">100 cards</option>
-                    <option value="200" selected>200 cards</option>
-                    <option value="500">500 cards</option>
-                    <option value="1000">1,000 cards</option>
-                    <option value="0">All cards</option>
+            <label for="pipelinePeriod">Time Period:
+                <select id="pipelinePeriod" onchange="loadPipeline()">
+                    <option value="day">Today</option>
+                    <option value="week">This Week</option>
+                    <option value="month" selected>This Month</option>
+                    <option value="year">This Year</option>
+                    <option value="all">All Time</option>
                 </select>
             </label>
         </div>
@@ -269,23 +268,59 @@ function onScopeChange() {
     loadPipeline();
 }
 
+function getPipelineDateRange(period) {
+    if (period === 'all') {
+        return { from: '', to: '', label: 'All time' };
+    }
+
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const end = new Date(start.getTime());
+
+    if (period === 'week') {
+        const day = (start.getDay() + 6) % 7;
+        start.setDate(start.getDate() - day);
+        end.setDate(start.getDate() + 6);
+    } else if (period === 'month') {
+        start.setDate(1);
+        end.setMonth(start.getMonth() + 1, 0);
+    } else if (period === 'year') {
+        start.setMonth(0, 1);
+        end.setMonth(11, 31);
+    }
+
+    function formatDate(date) {
+        return date.getFullYear() + '-' +
+            String(date.getMonth() + 1).padStart(2, '0') + '-' +
+            String(date.getDate()).padStart(2, '0');
+    }
+
+    const labels = { day: 'Today', week: 'This week', month: 'This month', year: 'This year' };
+    return { from: formatDate(start), to: formatDate(end), label: labels[period] || 'Selected period' };
+}
+
 function loadPipeline() {
     const scope = document.getElementById('scopeFilter').value;
-    const displayLimit = document.getElementById('displayLimit').value;
+    const period = document.getElementById('pipelinePeriod').value;
+    const dateRange = getPipelineDateRange(period);
+    const dateParams = '&from_date=' + encodeURIComponent(dateRange.from) +
+        '&to_date=' + encodeURIComponent(dateRange.to);
     Promise.all([
         fetch('api.php?action=listPipelineStages').then(r => r.json()),
-        fetch('api.php?action=listOpportunities&scope=' + encodeURIComponent(scope) + '&limit=' + encodeURIComponent(displayLimit)).then(r => r.json()),
-        fetch('api.php?action=getPipelineStats&scope=' + encodeURIComponent(scope)).then(r => r.json())
+        fetch('api.php?action=listOpportunities&scope=' + encodeURIComponent(scope) + dateParams).then(r => r.json()),
+        fetch('api.php?action=getPipelineStats&scope=' + encodeURIComponent(scope) + dateParams).then(r => r.json())
     ]).then(([stagesRes, oppsRes, statsRes]) => {
+        if (oppsRes.error || statsRes.error) {
+            throw new Error(oppsRes.error || statsRes.error);
+        }
         stages = stagesRes.data || [];
         opportunities = oppsRes.data || [];
 
         const returnedCount = opportunities.length;
         const totalCount = Number((statsRes.summary || {}).total_deals || 0);
-        const limitLabel = displayLimit === '0' ? 'all' : Number(displayLimit).toLocaleString();
         document.getElementById('pipelineDisplayInfo').textContent =
-            'Displaying ' + returnedCount.toLocaleString() + ' of ' + totalCount.toLocaleString() +
-            ' matching opportunities (display limit: ' + limitLabel + ').';
+            'Showing ' + returnedCount.toLocaleString() + ' opportunities for ' +
+            dateRange.label + ' (' + totalCount.toLocaleString() + ' total matching records).';
 
         window.pipelineWonBusinessValue = Number(statsRes.won_business_value || 0);
         renderFunnelSummary(statsRes.summary || {});
@@ -293,7 +328,8 @@ function loadPipeline() {
         renderStats(statsRes.data || []);
     }).catch(function(error) {
         console.error('Unable to load opportunity pipeline:', error);
-        document.getElementById('pipelineDisplayInfo').textContent = 'Unable to load opportunities. Please refresh the page.';
+        document.getElementById('pipelineDisplayInfo').textContent =
+            'Unable to load opportunities: ' + (error.message || 'Please refresh the page.');
     });
 }
 
