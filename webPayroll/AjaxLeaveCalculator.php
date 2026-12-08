@@ -227,19 +227,17 @@ function getProRata($db, $pfno, $leavetype_id, $year) {
         return;
     }
     
-    $year_start = mktime(0, 0, 0, 1, 1, $year);
-    $year_end = mktime(0, 0, 0, 12, 31, $year);
-    $emp_start = strtotime($data['dateemployed']);
-    
-    if($emp_start > $year_start) {
-        $months_worked = 12 - (int)date('n', $emp_start) + 1;
-        if(date('j', $emp_start) > 1) {
-            $months_worked--;
-        }
-        $months_worked = max(0, $months_worked);
-    } else {
+    $year_start = strtotime($year . '-01-01');
+    $year_end = strtotime($year . '-12-31');
+    $emp_start = !empty($data['dateemployed']) ? strtotime($data['dateemployed']) : false;
+    if(!$emp_start || $emp_start > $year_end) {
+        $months_worked = 0;
+    } elseif($emp_start <= $year_start) {
         $months_worked = 12;
+    } else {
+        $months_worked = 12 - (int)date('n', $emp_start) + ((int)date('j', $emp_start) == 1 ? 1 : 0);
     }
+    $months_worked = max(0, min(12, $months_worked));
     
     $pro_rata_days = round(($data['default_days'] / 12) * $months_worked);
     
