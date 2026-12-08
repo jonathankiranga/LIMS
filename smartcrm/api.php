@@ -2483,8 +2483,22 @@ if ($action === 'getDashboardStats') {
         }
     }
 
+    $opportunityScope = isset($_GET['opportunity_scope']) ? strtolower(trim((string)$_GET['opportunity_scope'])) : 'my';
+    if (!in_array($opportunityScope, array('my', 'unassigned', 'all'), true)) {
+        $opportunityScope = 'my';
+    }
+    $opportunityOwnerClause = '';
+    if ($opportunityScope === 'my') {
+        $opportunityOwnerClause = crm_owner_clause(crm_user_id(), 'created_by', false);
+        if (crm_user_id() === '') {
+            $opportunityOwnerClause = '1=0';
+        }
+    } elseif ($opportunityScope === 'unassigned') {
+        $opportunityOwnerClause = "(created_by IS NULL OR created_by = '')";
+    }
+
     $SQL = "SELECT COUNT(*) as cnt, COALESCE(SUM(expected_value), 0) as val FROM crm_opportunities"
-        . crm_scope_where(array(crm_scope_owner_clause('created_by')));
+        . crm_scope_where(array($opportunityOwnerClause))
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         log_api_error('getDashboardStats opportunity query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db), 'sql' => $SQL));
