@@ -289,7 +289,7 @@ function getProRata($db, $pfno, $leavetype_id, $year) {
     }
     $months_worked = max(0, min(12, $months_worked));
     
-    $pro_rata_days = round(($data['default_days'] / 12) * $months_worked);
+    $pro_rata_days = round(((float)$data['default_quantity'] / 12) * $months_worked, 2);
     
     echo json_encode([
         'success' => true,
