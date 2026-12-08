@@ -173,7 +173,7 @@ echo '<input type="hidden" name="year" value="' . $year . '" />';
 echo '<label class="mr-2 font-weight-bold">' . _('Select Employee to View or Adjust Balances:') . '</label>';
 echo '<select name="emp" class="form-control mr-2" style="min-width:320px;" required>';
 echo '<option value="">' . _('Choose an employee...') . '</option>';
-$employee_options = DB_query("SELECT pf_no, TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) AS emp_name FROM prlemployeemaster WHERE (dateterminated IS NULL OR dateterminated > CURDATE()) AND COALESCE(Inactive, 0) = 0 ORDER BY fname, mname, lname", $db);
+$employee_options = DB_query("SELECT pf_no, TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) AS emp_name FROM prlemployeemaster WHERE dateemployed IS NOT NULL AND dateemployed <= '$year-12-31' AND (dateterminated IS NULL OR dateterminated >= '$year-01-01') ORDER BY fname, mname, lname", $db);
 while($employee_option = DB_fetch_array($employee_options)) {
     $option_pfno = $employee_option['pf_no'];
     $option_label = trim($employee_option['emp_name']) . ' (' . $option_pfno . ')';
@@ -205,8 +205,9 @@ $sql = "SELECT DISTINCT e.pf_no,
         e.department
         FROM prlemployeemaster e
         LEFT JOIN prldepartments d ON e.department = d.code
-        WHERE (e.dateterminated IS NULL OR e.dateterminated > CURDATE())
-        AND COALESCE(e.Inactive, 0) = 0
+        WHERE e.dateemployed IS NOT NULL
+        AND e.dateemployed <= '$year-12-31'
+        AND (e.dateterminated IS NULL OR e.dateterminated >= '$year-01-01')
         $dept_filter
         ORDER BY d.name, emp_name";
 $emp_result = DB_query($sql, $db);
