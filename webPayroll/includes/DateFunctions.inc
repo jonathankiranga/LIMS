@@ -273,6 +273,8 @@ function ConvertSQLDateTime($DateEntry) {
 
 //for MySQL dates are in the format YYYY-mm-dd H:i:s
 
+	$Time = '';
+
 
 	if (mb_strpos($DateEntry,'/')) {
 		$Date_Array = explode('/',$DateEntry);
