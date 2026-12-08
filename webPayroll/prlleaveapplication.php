@@ -135,7 +135,10 @@ if(isset($_POST['submit_application'])) {
     
     $leavetype_check = DB_query("SELECT * FROM prlleavetypes WHERE leavetype_id = " . (int)$_POST['leavetype_id'], $db);
     $leavetype = DB_fetch_array($leavetype_check);
-    
+    if(!$leavetype) {
+        prnMsg(_('The selected leave type is invalid or inactive.'), 'error');
+        $errors++;
+    } else {
     $applicationDate = $_POST['from_date'];
     $todayDate = date('Y-m-d');
     if(in_array($leavetype['leavetype_code'], array('SICK_FULL', 'SICK_HALF'))) {
@@ -251,6 +254,8 @@ if(isset($_POST['submit_application'])) {
         }
     }
     
+    }
+
     if($errors == 0) {
         $app_ref = generateApplicationRef();
         $date_range = getExpectedReturnDate($_POST['from_date'], $_POST['no_of_days'], $leavetype['entitlement_unit']);
