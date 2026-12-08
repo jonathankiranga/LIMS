@@ -229,8 +229,6 @@ if($employee && isset($_POST['submit_leave'])) {
         if($leaveType && $leaveType['leavetype_code'] === 'PRE_ADOPTIVE' && $reason === '') $errors[] = 'Enter the adoption placement document references in the notes.';
         if($leaveType && $leaveType['leavetype_code'] === 'MATERNITY' && strtotime($from) < strtotime('+7 days') && $reason === '') $errors[] = 'Explain the circumstances for shorter maternity notice.';
         if($leaveType && $leaveType['leavetype_code'] === 'PRE_ADOPTIVE' && strtotime($from) < strtotime('+14 days')) $errors[] = 'Pre-adoptive leave requires at least 14 days notice.';
-        if($leaveType && $leaveType['gender_applicable'] === 'FEMALE' && !in_array($employee['status'], array('Mrs','Ms'))) $errors[] = 'This leave type is not available for the employee salutation recorded by HR. Contact HR if the employee record needs correction.';
-        if($leaveType && $leaveType['gender_applicable'] === 'MALE' && $employee['status'] !== 'Mr') $errors[] = 'This leave type is not available for the employee salutation recorded by HR. Contact HR if the employee record needs correction.';
         if($leaveType && in_array($leaveType['leavetype_code'], array('SICK_FULL','SICK_HALF')) && $from > date('Y-m-d')) $errors[] = 'Sick leave cannot start on a future date.';
         if($leaveType && !in_array($leaveType['leavetype_code'], array('SICK_FULL','SICK_HALF')) && $from < date('Y-m-d')) $errors[] = 'Only sick leave can be backdated.';
         if($leaveType && $from < date('Y-m-d', strtotime($employee['dateemployed']))) $errors[] = 'Leave cannot be recorded before the employee start date.';
@@ -313,7 +311,7 @@ if($employee && isset($_POST['submit_leave'])) {
                 VALUES ('%s','%s',%d,%.2f,'%s','%s','%s',%s,'%s',%s,%s,'PENDING',%d,%.2f,%d,'%s',%d)",
                 $safeRef, $safePfno, $typeId, $quantity, DB_escape_string($from),
                 DB_escape_string($dateRange['to_date']), DB_escape_string($dateRange['return_date']),
-                $safeReason, $safeMedicalNo, $safeMedicalDate, $paid, $payPercentage,
+                $safeHandoverSql, $safeReason, $safeMedicalNo, $safeMedicalDate, $paid, $payPercentage,
                 $year, $safePfno, $requiresHr);
             $insertResult = DB_query($insert, $db, '', '', false, false);
             if(!$insertResult) {
