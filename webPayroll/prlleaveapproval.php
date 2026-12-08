@@ -285,6 +285,7 @@ if(isset($_GET['view'])) {
     echo '<th>' . _('From') . '</th>';
     echo '<th>' . _('To') . '</th>';
     echo '<th>' . _('Quantity') . '</th>';
+    echo '<th>' . _('Pay %') . '</th>';
     echo '<th>' . _('Status') . '</th>';
     echo '<th>' . _('Actions') . '</th>';
     echo '</tr></thead><tbody>';
@@ -298,6 +299,7 @@ if(isset($_GET['view'])) {
         echo '<td>' . ConvertSQLDate($row['from_date']) . '</td>';
         echo '<td>' . ConvertSQLDate($row['to_date']) . '</td>';
         echo '<td class="text-center">' . $row['applied_days'] . ' ' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '</td>';
+        echo '<td class="text-center">' . number_format((float)$row['pay_percentage'], 0) . '%</td>';
         echo '<td><span class="badge badge-' . getStatusBadge($row['status']) . '">' . _($row['status']) . '</span></td>';
         echo '<td>';
         echo '<a href="?view=' . $row['application_ref'] . '" class="btn btn-xs btn-info"><i class="fas fa-eye"></i></a>';
