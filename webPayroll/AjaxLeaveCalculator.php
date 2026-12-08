@@ -76,7 +76,7 @@ function getLeaveBalance($db, $pfno, $year) {
             'carried_over' => (float)$row['carried_over_days'],
             'used' => (float)$row['used_days'],
             'pending' => (float)$row['pending_days'],
-            'available' => (float)$row['available_days']
+            'available' => max(0, (float)$row['entitled_days'] + (float)$row['carried_over_days'] - (float)$row['used_days'] - (float)$row['pending_days'])
         ];
     }
     
@@ -296,7 +296,7 @@ function getProRata($db, $pfno, $leavetype_id, $year) {
         'pro_rata' => true,
         'months_worked' => $months_worked,
         'entitled_days' => $pro_rata_days,
-        'full_days' => $data['default_days']
+        'full_days' => $data['default_quantity']
     ]);
 }
 
