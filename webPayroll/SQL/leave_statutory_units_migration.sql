@@ -4,7 +4,11 @@
 
 ALTER TABLE prlleavetypes
     ADD COLUMN entitlement_unit ENUM('WORKING_DAYS','CALENDAR_DAYS','CALENDAR_MONTHS') NOT NULL DEFAULT 'WORKING_DAYS' AFTER default_days,
-    ADD COLUMN default_quantity DECIMAL(6,2) NOT NULL DEFAULT 0.00 AFTER entitlement_unit;
+    ADD COLUMN default_quantity DECIMAL(6,2) NOT NULL DEFAULT 0.00 AFTER entitlement_unit,
+    ADD COLUMN pay_percentage DECIMAL(5,2) NOT NULL DEFAULT 100.00 AFTER paid_leave;
+
+ALTER TABLE prlleaveapplications
+    ADD COLUMN pay_percentage DECIMAL(5,2) NOT NULL DEFAULT 100.00 AFTER is_paid;
 
 -- Preserve existing configured values as quantities before applying statutory defaults.
 UPDATE prlleavetypes
@@ -77,6 +81,9 @@ SET default_days = 7,
     description = 'Next seven days of statutory sick leave at half pay after the seven full-pay sick-leave days have been exhausted in the same 12 consecutive months of service.'
 WHERE leavetype_code = 'SICK_HALF';
 
+UPDATE prlleavetypes SET pay_percentage = 100.00;
+UPDATE prlleavetypes SET pay_percentage = 50.00 WHERE leavetype_code = 'SICK_HALF';
+
 -- New statutory entitlement introduced by section 29A: one month pre-adoptive leave with full pay.
 INSERT INTO prlleavetypes
     (leavetype_code, leavetype_name, leavetype_name_short, default_days, entitlement_unit, default_quantity,
@@ -98,6 +105,11 @@ ON DUPLICATE KEY UPDATE
     statutory_leave = VALUES(statutory_leave),
     description = VALUES(description),
     active = 1;
+
+-- Preserve the statutory pay rate on each existing application.
+UPDATE prlleaveapplications la
+INNER JOIN prlleavetypes lt ON la.leavetype_id = lt.leavetype_id
+SET la.pay_percentage = lt.pay_percentage;
 
 -- Correct existing balances created from the previous incorrect statutory defaults.
 -- Only rows that still match the old seeded defaults are changed; manually adjusted
