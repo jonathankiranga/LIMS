@@ -1,10 +1,16 @@
 <?php
 include('includes/session.inc');
 
-// AJAX filtering uses GET so selected filters are independent of other POST actions.
-if (isset($_GET['ajax_filter']) && $_GET['ajax_filter'] == '1') {
-    $_POST['leave_year'] = isset($_GET['year']) ? (int)$_GET['year'] : (int)date('Y');
-    $_POST['filter_dept'] = isset($_GET['department']) ? $_GET['department'] : '';
+// The filter is a GET form. Read its values on normal page requests as well as
+// AJAX requests; otherwise a refreshed/bookmarked URL falls back to the current year.
+// Do not override values belonging to the leave assignment, synchronization or edit POST actions.
+if (!isset($_POST['assign_leave']) && !isset($_POST['sync_balances']) && !isset($_POST['adjust_balance'])) {
+    if (isset($_GET['year']) && (int)$_GET['year'] > 0) {
+        $_POST['leave_year'] = (int)$_GET['year'];
+    }
+    if (isset($_GET['department'])) {
+        $_POST['filter_dept'] = $_GET['department'];
+    }
 }
 
 $Title = _(' Leave Balance Management');
@@ -505,7 +511,7 @@ $(document).ready(function() {
                 $("#leaveBalancesTable table").DataTable();
             }
             if (window.history && window.history.replaceState) {
-                var query = $.param({ajax_filter: 1, year: requestData.year, department: requestData.department});
+                var query = $.param({year: requestData.year, department: requestData.department});
                 window.history.replaceState(null, "", $form.attr("action") + "?" + query);
             }
         }).fail(function(xhr) {
