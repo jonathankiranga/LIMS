@@ -121,13 +121,14 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
     $pdf->addTextWrap($Left_Margin, $YPos, $PageWidth, 10, 'As of: ' . date('d/m/Y'), 'center');
     $YPos -= 25;
     
-    $headers = ['PF No', 'Employee', 'Department', 'Days', 'Daily Rate', 'Liability (KES)'];
+    $headers = ['PF No', 'Employee', 'Department', 'Working Days', 'Daily Rate', 'Liability (KES)'];
     $pdf->setFillColor(0, 123, 255);
     $pdf->setTextColor(255, 255, 255);
     $pdf->SetFont('Helvetica', 'B', 8);
     
+    $headerPositions = [0, 50, 150, 210, 250, 300];
     foreach($headers as $i => $header) {
-        $pdf->addText($Left_Margin + ($i * 60), $YPos, 8, $header);
+        $pdf->addText($Left_Margin + $headerPositions[$i], $YPos, 8, $header);
     }
     $YPos -= 12;
     
@@ -355,9 +356,9 @@ echo '</div>';
 echo '<div class="col-md-4">';
 echo '<div class="card text-white bg-success mb-3">';
 echo '<div class="card-body">';
-echo '<h5 class="card-title">Total Days</h5>';
+echo '<h5 class="card-title">Encashable Working Days</h5>';
 echo '<h2>' . number_format($liability['total_days'] ?: 0, 1) . '</h2>';
-echo '<p class="card-text">Days available across all employees</p>';
+echo '<p class="card-text">Eligible working days available across all employees</p>';
 echo '</div></div>';
 echo '</div>';
 echo '<div class="col-md-4">';
