@@ -173,7 +173,11 @@ echo '<input type="hidden" name="year" value="' . $year . '" />';
 echo '<label class="mr-2 font-weight-bold">' . _('Select Employee to View or Adjust Balances:') . '</label>';
 echo '<select name="emp" class="form-control mr-2" style="min-width:320px;" required>';
 echo '<option value="">' . _('Choose an employee...') . '</option>';
-$employee_options = DB_query("SELECT pf_no, TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) AS emp_name FROM prlemployeemaster WHERE dateemployed IS NOT NULL AND dateemployed <= '$year-12-31' AND (dateterminated IS NULL OR dateterminated >= '$year-01-01') ORDER BY fname, mname, lname", $db);
+$employee_dept_filter = '';
+if($_POST['filter_dept'] !== '') {
+    $employee_dept_filter = " AND department = '" . DB_escape_string($_POST['filter_dept']) . "'";
+}
+$employee_options = DB_query("SELECT pf_no, TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) AS emp_name FROM prlemployeemaster WHERE dateemployed IS NOT NULL AND dateemployed <= '$year-12-31' AND (dateterminated IS NULL OR dateterminated >= '$year-01-01') $employee_dept_filter ORDER BY fname, mname, lname", $db);
 while($employee_option = DB_fetch_array($employee_options)) {
     $option_pfno = $employee_option['pf_no'];
     $option_label = trim($employee_option['emp_name']) . ' (' . $option_pfno . ')';
@@ -183,8 +187,8 @@ echo '</select>';
 echo '<button type="submit" class="btn btn-secondary">' . _('Open Employee Balances') . '</button>';
 echo '</form>';
 $dept_filter = '';
-if(!empty($_POST['filter_dept'])) {
-    $dept_filter = " AND e.department = " . (int)$_POST['filter_dept'];
+if($_POST['filter_dept'] !== '') {
+    $dept_filter = " AND e.department = '" . DB_escape_string($_POST['filter_dept']) . "'";
 }
 echo '<div class="table-responsive mt-3">';
 echo '<table class="table table-bordered table-striped table-hover datatable">';
