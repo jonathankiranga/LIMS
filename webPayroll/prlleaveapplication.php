@@ -185,15 +185,19 @@ if(isset($_POST['submit_application'])) {
         }
 
         $yearsFromHire = (int)$application_start->format('Y') - (int)$service_start->format('Y');
-        $periodStart = clone $service_start;
         $hireDay = (int)$service_start->format('j');
         $hireMonth = (int)$service_start->format('n');
         $periodYear = (int)$service_start->format('Y') + $yearsFromHire;
         $periodLastDay = (int)date('t', strtotime(sprintf('%04d-%02d-01', $periodYear, $hireMonth)));
-        $periodStart->setDate($periodYear, $hireMonth, min($hireDay, $periodLastDay));
-        if($periodStart > $application_start) $periodStart->modify('-1 year');
-        $periodEnd = clone $periodStart;
-        $periodEnd->modify('+1 year');
+        $periodStart = new DateTime(sprintf('%04d-%02d-%02d', $periodYear, $hireMonth, min($hireDay, $periodLastDay)));
+        if($periodStart > $application_start) {
+            $periodYear--;
+            $periodLastDay = (int)date('t', strtotime(sprintf('%04d-%02d-01', $periodYear, $hireMonth)));
+            $periodStart = new DateTime(sprintf('%04d-%02d-%02d', $periodYear, $hireMonth, min($hireDay, $periodLastDay)));
+        }
+        $nextPeriodYear = $periodYear + 1;
+        $nextPeriodLastDay = (int)date('t', strtotime(sprintf('%04d-%02d-01', $nextPeriodYear, $hireMonth)));
+        $periodEnd = new DateTime(sprintf('%04d-%02d-%02d', $nextPeriodYear, $hireMonth, min($hireDay, $nextPeriodLastDay)));
         $periodStartSql = $periodStart->format('Y-m-d');
         $periodEndSql = $periodEnd->format('Y-m-d');
         $sickSql = "SELECT lt.leavetype_code,
