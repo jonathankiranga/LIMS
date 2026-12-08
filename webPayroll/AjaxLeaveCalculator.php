@@ -130,34 +130,6 @@ function calculateDates($db, $from_date, $days) {
     ]);
 }
 
-function checkEligibility($db, $pfno, $leavetype_id) {
-    $sql = "SELECT lt.*, e.dateemployed, e.status as gender
-            FROM prlleavetypes lt
-            INNER JOIN prlemployeemaster e ON 1=1
-            WHERE lt.leavetype_id = $leavetype_id AND e.pf_no = '$pfno'";
-    $result = DB_query($sql, $db);
-    $lt = DB_fetch_array($result);
-    
-    if(!$lt) {
-        echo json_encode(['success' => false, 'message' => 'Leave type not found']);
-        return;
-    }
-    
-    $eligible = true;
-    $reasons = [];
-    
-    if($lt['gender_applicable'] != 'ALL') {
-        $emp_gender = strtoupper(substr($lt['gender'], 0, 1));
-        if($lt['gender_applicable'] == 'FEMALE' && $emp_gender != 'F') {
-            $eligible = false;
-            $reasons[] = 'This leave type is only for female employees';
-        }
-        if($lt['gender_applicable'] == 'MALE' && $emp_gender != 'M') {
-            $eligible = false;
-            $reasons[] = 'This leave type is only for male employees';
-        }
-    }
-
 function checkMedicalCertRequired($db, $leavetype_id, $days) {
     if(empty($leavetype_id)) {
         echo json_encode(['success' => true, 'requires_cert' => false]);
@@ -195,7 +167,36 @@ function checkMedicalCertRequired($db, $leavetype_id, $days) {
         'leavetype_name' => $lt['leavetype_name']
     ]);
 }
+
+
+function checkEligibility($db, $pfno, $leavetype_id) {
+    $sql = "SELECT lt.*, e.dateemployed, e.status as gender
+            FROM prlleavetypes lt
+            INNER JOIN prlemployeemaster e ON 1=1
+            WHERE lt.leavetype_id = $leavetype_id AND e.pf_no = '$pfno'";
+    $result = DB_query($sql, $db);
+    $lt = DB_fetch_array($result);
     
+    if(!$lt) {
+        echo json_encode(['success' => false, 'message' => 'Leave type not found']);
+        return;
+    }
+    
+    $eligible = true;
+    $reasons = [];
+    
+    if($lt['gender_applicable'] != 'ALL') {
+        $emp_gender = strtoupper(substr($lt['gender'], 0, 1));
+        if($lt['gender_applicable'] == 'FEMALE' && $emp_gender != 'F') {
+            $eligible = false;
+            $reasons[] = 'This leave type is only for female employees';
+        }
+        if($lt['gender_applicable'] == 'MALE' && $emp_gender != 'M') {
+            $eligible = false;
+            $reasons[] = 'This leave type is only for male employees';
+        }
+    }
+
     if($lt['min_service_months'] > 0) {
         $months_worked = floor((time() - strtotime($lt['dateemployed'])) / (30 * 24 * 60 * 60));
         if($months_worked < $lt['min_service_months']) {
