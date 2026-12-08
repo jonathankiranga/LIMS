@@ -197,11 +197,6 @@ function checkMedicalCertRequired($db, $leavetype_id, $days) {
         }
     }
     
-    if($lt['leavetype_code'] == 'MATERNITY') {
-        $requires_cert = true;
-        $message = 'Maternity leave requires a medical certificate from a registered medical practitioner.';
-    }
-    
     echo json_encode([
         'success' => true,
         'requires_cert' => $requires_cert,
