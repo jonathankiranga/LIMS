@@ -57,7 +57,8 @@ $MenuItems['HM']['Leave Management']['Caption'] = array(_('Request for Leave'),
                                                         _('Leave Encashment'),
                                                         _('Leave Reports'),
                                                         _('Escalation Rules'),
-                                                        _('Notifications'));
+                                                        _('Notifications'),
+                                                        _('Leave Balances Help'));
 
 $MenuItems['HM']['Leave Management']['URL'] = array('/prlleaveapplication.php',
                                                    '/prlleaveapproval.php',
@@ -68,7 +69,8 @@ $MenuItems['HM']['Leave Management']['URL'] = array('/prlleaveapplication.php',
                                                    '/prlleaveencashment.php',
                                                    '/prlleavereports.php',
                                                    '/prlleaveescalations.php',
-                                                   '/prlleavenotifications.php');
+                                                   '/prlleavenotifications.php',
+                                                   '/prlleavebalances_help.php');
 
 
 $MenuItems['HR']['Transactions']['Caption'] = array(_('Credit/loans Control'),
