@@ -367,7 +367,7 @@ function createApprovalWorkflow($app_ref, $pfno, $leavetype_id, $days_applied, $
             if($hr = DB_fetch_array($hr_result)) $approver_pfno = $hr['pf_no'];
             if($approver_pfno) $hr_added = true;
         } elseif($workflow['approver_type'] == 'MANAGER') {
-            $manager_result = DB_query("SELECT e.pf_no FROM prlemployeemaster e INNER JOIN prlpositions p ON e.position = p.code WHERE e.department = " . (int)$emp_dept . " AND p.name LIKE '%Manager%' AND e.pf_no <> '" . addslashes($pfno) . "' AND (e.dateterminated IS NULL OR e.dateterminated > CURDATE()) AND e.Inactive = 0 ORDER BY e.pf_no LIMIT 1", $db);
+            $manager_result = DB_query("SELECT e.pf_no FROM prlemployeemaster e INNER JOIN prlpositions p ON e.position = p.code WHERE e.department = " . (int)$emp_dept . " AND p.name LIKE '%Manager%' AND e.pf_no <> '" . addslashes($pfno) . "' AND (e.dateterminated IS NULL OR e.dateterminated > CURDATE()) AND COALESCE(e.Inactive, 0) = 0 ORDER BY e.pf_no LIMIT 1", $db);
             if($manager = DB_fetch_array($manager_result)) $approver_pfno = $manager['pf_no'];
         } elseif($workflow['approver_type'] == 'SPECIFIC_USER' && !empty($workflow['approver_pfno'])) {
             $approver_pfno = $workflow['approver_pfno'];
