@@ -158,7 +158,7 @@ echo '</select></td></tr>';
 echo '<tr><td>' . _('To Year') . '</td><td><input type="text" class="form-control" value="' . $to_year . '" readonly /></td></tr>';
 echo '<tr><td colspan="2"><small class="text-muted">The leave type limit applies. A zero maximum means all available eligible quantity is carried forward. Statutory annual leave carryover expires 18 months after the end of the leave-earning year.</small></td></tr>';
 echo '<tr><td colspan="2">';
-echo '<p class="text-muted small">This will automatically carry over available eligible leave quantities to the new year, respecting individual leave type limits.</p>';
+echo '<p class="text-muted small">This carries forward only unused entitlement earned in the selected year. Previously carried leave retains its original expiry date.</p>';
 echo '</td></tr>';
 echo '<tr><td colspan="2"><input type="submit" name="process_carryover" value="' . _('Process Carryover') . '" class="btn btn-success btn-block" /></td></tr>';
 echo '</table>';
@@ -212,7 +212,6 @@ echo '<th>' . _('Status') . '</th>';
 echo '<th>' . _('Actions') . '</th>';
 echo '</tr></thead><tbody>';
 
-$totals = ['carried' => 0, 'used' => 0, 'forfeited' => 0];
 while($row = DB_fetch_array($result)) {
     echo '<tr style="border-left: 4px solid ' . $row['color_code'] . ';">';
     echo '<td>' . $row['emp_name'] . '</td>';
