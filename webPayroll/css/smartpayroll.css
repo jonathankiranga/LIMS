@@ -586,7 +586,7 @@
 .sp-btn .fa-file-pdf:before,.btn .fa-file-pdf:before,
 .sp-btn .fa-file-excel:before,.btn .fa-file-excel:before,
 .sp-btn .fa-file-invoice:before,.btn .fa-file-invoice:before,
-.sp-btn .fa-file-csv:before,.btn .fa-file-csv:before {content:"\\e:?" ;font-family:"Glyphicons Halflings" !important;}
+.sp-btn .fa-file-csv:before,.btn .fa-file-csv:before {content:"\\e022" ;font-family:"Glyphicons Halflings" !important;}
 .sp-btn .fa-envelope:before,.btn .fa-envelope:before {content:"\\2709";font-family:"Glyphicons Halflings" !important;}
 .sp-btn .fa-user:before,.btn .fa-user:before,
 .sp-btn .fa-user-plus:before,.btn .fa-user-plus:before,
