@@ -221,7 +221,7 @@ if(isset($_POST['submit_application'])) {
             $_POST['reason'],
             !empty($_POST['medical_cert_no']) ? "'" . $_POST['medical_cert_no'] . "'" : 'NULL',
             !empty($_POST['medical_cert_date']) ? "'" . $_POST['medical_cert_date'] . "'" : 'NULL',
-            $leavetype['requires_medical_certificate'] ? 0 : 1,
+            $leavetype['paid_leave'] ? 1 : 0,
             $year,
             $_SESSION['UserID'],
             ($leavetype['requires_medical_certificate']) ? 1 : 0
