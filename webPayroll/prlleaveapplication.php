@@ -136,6 +136,18 @@ if(isset($_POST['submit_application'])) {
     $leavetype_check = DB_query("SELECT * FROM prlleavetypes WHERE leavetype_id = " . (int)$_POST['leavetype_id'], $db);
     $leavetype = DB_fetch_array($leavetype_check);
     
+    $applicationDate = $_POST['from_date'];
+    $todayDate = date('Y-m-d');
+    if(in_array($leavetype['leavetype_code'], array('SICK_FULL', 'SICK_HALF'))) {
+        if($applicationDate > $todayDate) {
+            prnMsg(_('Sick leave cannot start on a future date.'), 'error');
+            $errors++;
+        }
+    } elseif($applicationDate < $todayDate) {
+        prnMsg(_('Only sick leave can be backdated. Select today or a future date for this leave type.'), 'error');
+        $errors++;
+    }
+
     if($leavetype['requires_medical_certificate']) {
         if(empty($_POST['medical_cert_no']) || empty($_POST['medical_cert_date'])) {
             prnMsg(_('A medical certificate and its date are required for this leave type under the configured policy and statutory requirements.'), 'error');
@@ -659,6 +671,16 @@ function calculateEndDate() {
     }
 }
 
+function updateLeaveDateLimits() {
+    var code = $("#leavetype_id option:selected").data("code") || "";
+    var today = "<?php echo date('Y-m-d'); ?>";
+    if(code === "SICK_FULL" || code === "SICK_HALF") {
+        $("#from_date").removeAttr("min").attr("max", today);
+    } else {
+        $("#from_date").attr("min", today).removeAttr("max");
+    }
+}
+
 function refreshLeaveBalance() {
     var selectedYear = ($("#from_date").val() || "<?php echo date('Y'); ?>").substring(0, 4);
     var pfno = $("input[name='selected_pfno']").val();
@@ -721,7 +743,7 @@ function checkMedicalCertRequirement() {
 }
 
 $("#leavetype_id, #no_of_days").on("change", function() {
-    if(this.id === "leavetype_id") refreshLeaveBalance();
+    if(this.id === "leavetype_id") { updateLeaveDateLimits(); refreshLeaveBalance(); }
     updateBalance();
     calculateEndDate();
 });
