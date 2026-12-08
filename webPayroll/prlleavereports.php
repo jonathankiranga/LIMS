@@ -96,7 +96,7 @@ function printLeaveSummaryReport($pdf, $year, $db) {
 }
 
 function printLeaveLiabilityReport($pdf, $year, $db) {
-    global $Left_Margin, $Right_Margin, $Top_Margin, $Bottom_Margin, $Page_Height, $YPos;
+    global $Left_Margin, $Right_Margin, $Top_Margin, $Bottom_Margin, $Page_Width, $Page_Height, $YPos;
 
     $pdf->addInfo('Title', _('Leave Liability Report'));
 
@@ -125,9 +125,9 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
      */
     $YPos = $Page_Height - $Top_Margin - 20;
 
-    $pdf->addTextWrap($Left_Margin, $YPos, $Page_Height, 12, 'LEAVE LIABILITY REPORT - ' . $year, 'center');
+    $pdf->addTextWrap($Left_Margin, $YPos, $Page_Width - $Left_Margin - $Right_Margin, 12, 'LEAVE LIABILITY REPORT - ' . $year, 'center');
     $YPos -= 15;
-    $pdf->addTextWrap($Left_Margin, $YPos, $Page_Height, 10, 'As of: ' . date('d/m/Y'), 'center');
+    $pdf->addTextWrap($Left_Margin, $YPos, $Page_Width - $Left_Margin - $Right_Margin, 10, 'As of: ' . date('d/m/Y'), 'center');
     $YPos -= 25;
 
     $pdf->setTextColor(0, 0, 0);
@@ -146,7 +146,7 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
             $pdf->newPage();
             $YPos = $Page_Height - $Top_Margin - 20;
 
-            $pdf->addTextWrap($Left_Margin, $YPos, $Page_Height, 12, 'LEAVE LIABILITY REPORT - ' . $year . ' (CONTINUED)', 'center');
+            $pdf->addTextWrap($Left_Margin, $YPos, $Page_Width - $Left_Margin - $Right_Margin, 12, 'LEAVE LIABILITY REPORT - ' . $year . ' (CONTINUED)', 'center');
             $YPos -= 25;
 
             $pdf->SetFont('Helvetica', 'B', 8);
