@@ -353,7 +353,7 @@ if(isset($_GET['emp'])) {
     echo '<th>Actions</th>';
     echo '</tr></thead><tbody>';
     
-    $bal_sql = "SELECT lb.*, lt.leavetype_name, lt.leavetype_code
+    $bal_sql = "SELECT lb.*, lt.leavetype_name, lt.leavetype_code, lt.entitlement_unit
                 FROM prlleavebalances lb
                 INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
                 WHERE lb.pfno = '$emp_pfno' AND lb.year = $emp_year
@@ -365,8 +365,8 @@ if(isset($_GET['emp'])) {
         echo '<input type="hidden" name="FormID" value="' . $_SESSION['FormID'] . '" />';
         echo '<input type="hidden" name="balance_id" value="' . $bal['balance_id'] . '" />';
         echo '<tr>';
-        echo '<td>' . $bal['leavetype_name'] . '</td>';
-        echo '<td><input type="number" name="entitled_days" value="' . $bal['entitled_days'] . '" class="form-control form-control-sm" min="0" /></td>';
+        echo '<td>' . $bal['leavetype_name'] . '<br><small class="text-muted">' . strtolower(str_replace('_', ' ', $bal['entitlement_unit'])) . '</small></td>';
+        echo '<td><input type="number" name="entitled_days" value="' . $bal['entitled_days'] . '" class="form-control form-control-sm" min="0" step="0.01" /></td>';
         echo '<td><input type="number" name="carried_over_days" value="' . $bal['carried_over_days'] . '" class="form-control form-control-sm" min="0" /></td>';
         echo '<td class="text-center">' . $bal['used_days'] . '</td>';
         echo '<td class="text-center">' . $bal['pending_days'] . '</td>';
