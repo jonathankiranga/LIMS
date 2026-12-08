@@ -143,6 +143,20 @@ if(isset($_POST['submit_application'])) {
         }
     }
 
+    if($leavetype['leavetype_code'] == 'PRE_ADOPTIVE') {
+        $noticeDeadline = new DateTime(date('Y-m-d'));
+        $noticeDeadline->modify('+14 days');
+        $plannedStart = new DateTime($_POST['from_date']);
+        if($plannedStart < $noticeDeadline) {
+            prnMsg(_('Pre-adoptive leave requires at least 14 days written notice before the leave start date.'), 'error');
+            $errors++;
+        }
+        if(empty($_POST['reason'])) {
+            prnMsg(_('Enter the adoption society placement notice/reference in Reason / Notes for pre-adoptive leave.'), 'error');
+            $errors++;
+        }
+    }
+
     if(in_array($leavetype['leavetype_code'], array('SICK_FULL', 'SICK_HALF'))) {
         $employee_result = DB_query("SELECT dateemployed FROM prlemployeemaster WHERE pf_no = '" . addslashes($_POST['selected_pfno']) . "'", $db);
         $employee_row = DB_fetch_array($employee_result);
