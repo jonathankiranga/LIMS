@@ -37,27 +37,42 @@ if(isset($_POST['approve_leave'])) {
                         $comments, $ref);
         DB_query($sql, $db);
         
-        $app_result = DB_query("SELECT pfno, leavetype_id, applied_days, year FROM prlleaveapplications WHERE application_ref = '$ref'", $db);
-        $app = DB_fetch_array($app_result);
-        
-        DB_query("UPDATE prlleavebalances SET pending_days = GREATEST(0, pending_days - " . (float)$app['applied_days'] . "),
-                 available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - encashed_days)
-                 WHERE pfno = '" . $app['pfno'] . "' AND leavetype_id = " . (int)$app['leavetype_id'] . " AND year = " . (int)$app['year'], $db);
-    } else {
-        $pending_result = DB_query("SELECT approval_id FROM prlleaveapprovaltrans WHERE application_ref = '$ref' AND approval_status = 'PENDING'", $db);
-        
-        if(DB_num_rows($pending_result) == 0) {
-            $sql = "UPDATE prlleaveapplications SET status = 'APPROVED' WHERE application_ref = '$ref'";
-            DB_query($sql, $db);
-            
-            $app_result = DB_query("SELECT pfno, leavetype_id, applied_days, year FROM prlleaveapplications WHERE application_ref = '$ref'", $db);
+        $app_result = DB_query("SELECT pfno, leavetype_id, applied_days, year, from_date FROM prlleaveapplications WHERE application_ref = '$ref'", $db);
             $app = DB_fetch_array($app_result);
-            
+
             DB_query("UPDATE prlleavebalances SET pending_days = GREATEST(0, pending_days - " . (float)$app['applied_days'] . "),
                      used_days = used_days + " . (float)$app['applied_days'] . ",
-                     available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days)
-                     WHERE pfno = '" . $app['pfno'] . "' AND leavetype_id = " . (int)$app['leavetype_id'] . " AND year = " . (int)$app['year'], $db);
-            
+                     available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - encashed_days)
+                     WHERE pfno = '" . addslashes($app['pfno']) . "' AND leavetype_id = " . (int)$app['leavetype_id'] . " AND year = " . (int)$app['year'], $db);
+
+            // Consume carried-forward leave first (FIFO) before current-year entitlement.
+            $carryTypeResult = DB_query("SELECT allow_carryover FROM prlleavetypes WHERE leavetype_id = " . (int)$app['leavetype_id'], $db);
+            $carryType = DB_fetch_array($carryTypeResult);
+            if($carryType && $carryType['allow_carryover']) {
+                $remainingToAllocate = (float)$app['applied_days'];
+                $carryResult = DB_query("SELECT carryover_id, days_carried, days_used, days_forfeited
+                                         FROM prlleavecarrovers
+                                         WHERE pfno = '" . addslashes($app['pfno']) . "'
+                                           AND leavetype_id = " . (int)$app['leavetype_id'] . "
+                                           AND to_year = " . (int)$app['year'] . "
+                                           AND status = 'ACTIVE'
+                                           AND expiry_date >= '" . addslashes($app['from_date']) . "'
+                                         ORDER BY from_year ASC, expiry_date ASC", $db);
+                while($carry = DB_fetch_array($carryResult)) {
+                    if($remainingToAllocate <= 0) break;
+                    $carryRemaining = max(0, (float)$carry['days_carried'] - (float)$carry['days_used'] - (float)$carry['days_forfeited']);
+                    $take = min($carryRemaining, $remainingToAllocate);
+                    if($take > 0) {
+                        $newCarryUsed = (float)$carry['days_used'] + $take;
+                        $newCarryStatus = ($newCarryUsed + (float)$carry['days_forfeited'] >= (float)$carry['days_carried']) ? 'FULFILLED' : 'ACTIVE';
+                        DB_query("UPDATE prlleavecarrovers
+                                  SET days_used = $newCarryUsed, status = '$newCarryStatus'
+                                  WHERE carryover_id = " . (int)$carry['carryover_id'], $db);
+                        $remainingToAllocate -= $take;
+                    }
+                }
+            }
+
             sendApprovalNotification($ref, 'APPROVED', $db);
         } else {
             $sql = "UPDATE prlleaveapplications SET status = 'PENDING_HOD' WHERE application_ref = '$ref' AND status = 'PENDING'";
