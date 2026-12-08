@@ -11,53 +11,84 @@ if(!isset($_POST['carryover_year'])) {
 if(isset($_POST['process_carryover'])) {
     $from_year = (int)$_POST['carryover_year'];
     $to_year = $from_year + 1;
-    $max_carryover = (int)$_POST['max_carryover_days'];
-    
-    $employees_sql = "SELECT lb.pfno, lb.leavetype_id, lb.available_days, lt.max_carryover_days, lt.allow_carryover
+    $max_carryover = max(0, (float)$_POST['max_carryover_days']);
+
+    $employees_sql = "SELECT lb.pfno, lb.leavetype_id, lb.available_days,
+                             lt.max_carryover_days, lt.allow_carryover, lt.default_quantity,
+                             lt.pro_rata_applicable, lt.entitlement_unit, e.dateemployed
                       FROM prlleavebalances lb
                       INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
-                      WHERE lb.year = $from_year 
-                      AND lb.available_days > 0
-                      AND lt.allow_carryover = 1
-                      AND lt.active = 1";
+                      INNER JOIN prlemployeemaster e ON lb.pfno = e.pf_no
+                      WHERE lb.year = $from_year
+                        AND lb.available_days > 0
+                        AND lt.allow_carryover = 1
+                        AND lt.active = 1
+                        AND NOT EXISTS (
+                            SELECT 1 FROM prlleavecarrovers lc
+                            WHERE lc.pfno = lb.pfno
+                              AND lc.leavetype_id = lb.leavetype_id
+                              AND lc.from_year = $from_year
+                              AND lc.to_year = $to_year
+                        )";
     $result = DB_query($employees_sql, $db);
-    
+
     $processed = 0;
     while($row = DB_fetch_array($result)) {
-        $max_allowed = $row['max_carryover_days'] ?: $max_carryover;
-        $carryover_days = min($row['available_days'], $max_allowed);
-        
-        if($carryover_days > 0) {
-            $check_sql = "SELECT balance_id FROM prlleavebalances WHERE pfno = '" . $row['pfno'] . "' AND leavetype_id = " . $row['leavetype_id'] . " AND year = $to_year";
+        $max_allowed = (float)$row['max_carryover_days'];
+        if($max_allowed <= 0) $max_allowed = $max_carryover;
+        $carryover_quantity = min((float)$row['available_days'], $max_allowed);
+
+        if($carryover_quantity > 0) {
+            $check_sql = "SELECT balance_id FROM prlleavebalances
+                          WHERE pfno = '" . addslashes($row['pfno']) . "'
+                            AND leavetype_id = " . (int)$row['leavetype_id'] . "
+                            AND year = $to_year";
             $check_result = DB_query($check_sql, $db);
-            
+
             if(DB_num_rows($check_result) > 0) {
-                DB_query("UPDATE prlleavebalances SET carried_over_days = $carryover_days WHERE pfno = '" . $row['pfno'] . "' AND leavetype_id = " . $row['leavetype_id'] . " AND year = $to_year", $db);
+                DB_query("UPDATE prlleavebalances
+                          SET carried_over_days = carried_over_days + " . $carryover_quantity . ",
+                              available_days = GREATEST(0, entitled_days + carried_over_days + " . $carryover_quantity . " - used_days - pending_days - encashed_days)
+                          WHERE pfno = '" . addslashes($row['pfno']) . "'
+                            AND leavetype_id = " . (int)$row['leavetype_id'] . "
+                            AND year = $to_year", $db);
             } else {
-                $emp = GetEmployee($row['pfno']);
-                $months_worked = 12;
-                
-                $sql = sprintf("INSERT INTO prlleavebalances (pfno, leavetype_id, year, entitled_days, carried_over_days, used_days, pending_days)
-                                VALUES ('%s', %d, %d, %d, %d, 0, 0)",
-                    $row['pfno'], $row['leavetype_id'], $to_year, $months_worked, $carryover_days
+                $entitled = (float)$row['default_quantity'];
+                if($row['pro_rata_applicable']) {
+                    $yearStart = strtotime($to_year . '-01-01');
+                    $yearEnd = strtotime($to_year . '-12-31');
+                    $empStart = !empty($row['dateemployed']) ? strtotime($row['dateemployed']) : false;
+                    if(!$empStart || $empStart > $yearEnd) {
+                        $monthsWorked = 0;
+                    } elseif($empStart <= $yearStart) {
+                        $monthsWorked = 12;
+                    } else {
+                        $monthsWorked = 12 - (int)date('n', $empStart) + ((int)date('j', $empStart) == 1 ? 1 : 0);
+                    }
+                    $monthsWorked = max(0, min(12, $monthsWorked));
+                    $entitled = round(((float)$row['default_quantity'] / 12) * $monthsWorked, 2);
+                }
+                $available = max(0, $entitled + $carryover_quantity);
+                $sql = sprintf("INSERT INTO prlleavebalances
+                    (pfno, leavetype_id, year, entitled_days, carried_over_days, used_days, pending_days, available_days)
+                    VALUES ('%s', %d, %d, %.2f, %.2f, 0, 0, %.2f)",
+                    addslashes($row['pfno']), (int)$row['leavetype_id'], $to_year,
+                    $entitled, $carryover_quantity, $available
                 );
                 DB_query($sql, $db);
             }
-            
-            $expiry_months = 3;
-            $expiry_date = date('Y-m-d', strtotime("+$expiry_months months", strtotime("$to_year-01-01")));
-            
+
+            $expiry_date = date('Y-m-d', strtotime("+3 months", strtotime("$to_year-01-01")));
             $sql = sprintf("INSERT INTO prlleavecarrovers (pfno, leavetype_id, from_year, to_year, days_carried, expiry_date)
-                            VALUES ('%s', %d, %d, %d, %d, '%s')",
-                $row['pfno'], $row['leavetype_id'], $from_year, $to_year, $carryover_days, $expiry_date
+                            VALUES ('%s', %d, %d, %d, %.2f, '%s')",
+                addslashes($row['pfno']), (int)$row['leavetype_id'], $from_year, $to_year, $carryover_quantity, $expiry_date
             );
             DB_query($sql, $db);
             $processed++;
         }
     }
-    prnMsg(sprintf(_('Processed carryover for %d employees'), $processed), 'success');
+    prnMsg(sprintf(_('Processed carryover for %d employee leave balances'), $processed), 'success');
 }
-
 if(isset($_POST['expire_carryover'])) {
     $expiry_year = (int)$_POST['expire_year'];
     
@@ -69,8 +100,22 @@ if(isset($_POST['expire_carryover'])) {
 }
 
 if(isset($_GET['delete'])) {
-    DB_query("DELETE FROM prlleavecarrovers WHERE carryover_id = " . (int)$_GET['delete'], $db);
-    prnMsg(_('Carryover record deleted'), 'success');
+    $carryover_id = (int)$_GET['delete'];
+    $carryover_result = DB_query("SELECT * FROM prlleavecarrovers WHERE carryover_id = $carryover_id", $db);
+    $carryover = DB_fetch_array($carryover_result);
+    if($carryover && $carryover['status'] == 'ACTIVE' && (float)$carryover['days_used'] <= 0) {
+        $carried = (float)$carryover['days_carried'];
+        DB_query("UPDATE prlleavebalances
+                  SET carried_over_days = GREATEST(0, carried_over_days - $carried),
+                      available_days = GREATEST(0, entitled_days + GREATEST(0, carried_over_days - $carried) - used_days - pending_days - encashed_days)
+                  WHERE pfno = '" . addslashes($carryover['pfno']) . "'
+                    AND leavetype_id = " . (int)$carryover['leavetype_id'] . "
+                    AND year = " . (int)$carryover['to_year'], $db);
+        DB_query("DELETE FROM prlleavecarrovers WHERE carryover_id = $carryover_id", $db);
+        prnMsg(_('Carryover record deleted and balance reversed'), 'success');
+    } else {
+        prnMsg(_('Only unused active carryover records can be deleted'), 'error');
+    }
 }
 
 $from_year = (int)$_POST['carryover_year'];
