@@ -104,8 +104,8 @@ function portal_create_approval_workflow($appRef, $employee, $leaveTypeId) {
             $safeApprover = DB_escape_string($approver);
             DB_query(sprintf("INSERT INTO prlleaveapprovaltrans
                 (application_ref, approval_level, approver_pfno, department, approval_status, sequence_order)
-                VALUES ('%s', %d, '%s', '%s', 'PENDING', %d)",
-                DB_escape_string($appRef), $sequence, $safeApprover, $department, $sequence), $db);
+                VALUES ('%s', %d, '%s', %d, 'PENDING', %d)",
+                DB_escape_string($appRef), $sequence, $safeApprover, (int)$department, $sequence), $db);
         }
         $sequence++;
     }
@@ -123,7 +123,7 @@ function portal_create_approval_workflow($appRef, $employee, $leaveTypeId) {
             DB_query(sprintf("INSERT INTO prlleaveapprovaltrans
                 (application_ref, approval_level, approver_pfno, department, approval_status, sequence_order)
                 VALUES ('%s', %d, '%s', '%s', 'PENDING', %d)",
-                DB_escape_string($appRef), $sequence, DB_escape_string($hr['pf_no']), $department, $sequence), $db);
+                DB_escape_string($appRef), $sequence, DB_escape_string($hr['pf_no']), (int)$department, $sequence), $db);
         }
     }
     $countResult = DB_query("SELECT COUNT(*) AS total FROM prlleaveapprovaltrans WHERE application_ref = '" . DB_escape_string($appRef) . "'", $db);
