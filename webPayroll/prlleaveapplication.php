@@ -154,7 +154,7 @@ if(isset($_POST['submit_application'])) {
         
         DB_query($sql, $db);
         
-        DB_query("UPDATE prlleavebalances SET pending_days = pending_days + " . (int)$_POST['no_of_days'] . ", available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - " . (int)$_POST['no_of_days'] . ")
+        DB_query("UPDATE prlleavebalances SET pending_days = pending_days + " . (int)$_POST['no_of_days'] . ", available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days)
                   WHERE pfno = '" . $_POST['selected_pfno'] . "' AND leavetype_id = " . (int)$_POST['leavetype_id'] . " AND year = $year", $db);
         
         createApprovalWorkflow($app_ref, $_POST['selected_pfno'], (int)$_POST['leavetype_id'], $_POST['no_of_days'], $db);
