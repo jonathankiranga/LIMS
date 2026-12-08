@@ -163,6 +163,16 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
                     </optgroup>
                 </select>
             </label>
+            <label for="displayLimit">Display:
+                <select id="displayLimit" onchange="loadPipeline()">
+                    <option value="50">50 cards</option>
+                    <option value="100">100 cards</option>
+                    <option value="200" selected>200 cards</option>
+                    <option value="500">500 cards</option>
+                    <option value="1000">1,000 cards</option>
+                    <option value="0">All cards</option>
+                </select>
+            </label>
         </div>
         <button class="btn-success" onclick="openOppModal()">+ New Opportunity</button>
     </div>
@@ -176,6 +186,7 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
     </div>
     
     <div class="pipeline-stats" id="pipelineStats"></div>
+    <div id="pipelineDisplayInfo" style="font-size:12px;color:#6c757d;margin:0 0 10px 2px;">Loading opportunities...</div>
     
     <div class="pipeline-board" id="pipelineBoard">
         <div style="text-align:center; padding: 40px;">Loading pipeline...</div>
@@ -260,28 +271,39 @@ function onScopeChange() {
 
 function loadPipeline() {
     const scope = document.getElementById('scopeFilter').value;
+    const displayLimit = document.getElementById('displayLimit').value;
     Promise.all([
         fetch('api.php?action=listPipelineStages').then(r => r.json()),
-        fetch('api.php?action=listOpportunities&scope=' + encodeURIComponent(scope)).then(r => r.json()),
+        fetch('api.php?action=listOpportunities&scope=' + encodeURIComponent(scope) + '&limit=' + encodeURIComponent(displayLimit)).then(r => r.json()),
         fetch('api.php?action=getPipelineStats&scope=' + encodeURIComponent(scope)).then(r => r.json())
     ]).then(([stagesRes, oppsRes, statsRes]) => {
         stages = stagesRes.data || [];
         opportunities = oppsRes.data || [];
-        
+
+        const returnedCount = opportunities.length;
+        const totalCount = Number((statsRes.summary || {}).total_deals || 0);
+        const limitLabel = displayLimit === '0' ? 'all' : Number(displayLimit).toLocaleString();
+        document.getElementById('pipelineDisplayInfo').textContent =
+            'Displaying ' + returnedCount.toLocaleString() + ' of ' + totalCount.toLocaleString() +
+            ' matching opportunities (display limit: ' + limitLabel + ').';
+
         window.pipelineWonBusinessValue = Number(statsRes.won_business_value || 0);
-        renderFunnelSummary(statsRes.data || []);
+        renderFunnelSummary(statsRes.summary || {});
         renderPipelineBoard();
         renderStats(statsRes.data || []);
+    }).catch(function(error) {
+        console.error('Unable to load opportunity pipeline:', error);
+        document.getElementById('pipelineDisplayInfo').textContent = 'Unable to load opportunities. Please refresh the page.';
     });
 }
 
-function renderFunnelSummary(stats) {
-    const totalDeals = opportunities.length;
-    const pipelineValue = opportunities.reduce((sum, o) => sum + parseFloat(o.expected_value || 0), 0);
-    const expectedValue = opportunities.reduce((sum, o) => sum + (parseFloat(o.expected_value || 0) * (o.probability || 50) / 100), 0);
-    const avgProb = totalDeals > 0 ? Math.round(opportunities.reduce((sum, o) => sum + parseInt(o.probability || 0), 0) / totalDeals) : 0;
-    
-    document.getElementById('totalDeals').textContent = totalDeals;
+function renderFunnelSummary(summary) {
+    const totalDeals = Number(summary.total_deals || 0);
+    const pipelineValue = Number(summary.pipeline_value || 0);
+    const expectedValue = Number(summary.expected_value || 0);
+    const avgProb = Math.round(Number(summary.average_probability || 0));
+
+    document.getElementById('totalDeals').textContent = totalDeals.toLocaleString();
     document.getElementById('pipelineValue').textContent = CRM_CURRENCY_SYMBOL + pipelineValue.toLocaleString();
     document.getElementById('expectedValue').textContent = CRM_CURRENCY_SYMBOL + expectedValue.toLocaleString();
     const wonBusinessValue = Number(window.pipelineWonBusinessValue || 0);

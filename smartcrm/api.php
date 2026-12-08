@@ -1549,10 +1549,16 @@ if ($action === 'listOpportunities') {
     }
     
     $where = empty($whereParts) ? '' : 'WHERE ' . implode(' AND ', $whereParts);
-    $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability 
-            FROM crm_opportunities o 
-            LEFT JOIN crm_pipeline_stages s ON o.pipeline_stage_id = s.id 
-            $where ORDER BY o.created_at DESC LIMIT 200";
+    $displayLimit = isset($_GET['limit']) ? (int)$_GET['limit'] : 200;
+    $allowedLimits = array(0, 50, 100, 200, 500, 1000);
+    if (!in_array($displayLimit, $allowedLimits, true)) {
+        $displayLimit = 200;
+    }
+    $limitSQL = $displayLimit > 0 ? ' LIMIT ' . $displayLimit : '';
+    $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability
+            FROM crm_opportunities o
+            LEFT JOIN crm_pipeline_stages s ON o.pipeline_stage_id = s.id
+            $where ORDER BY o.created_at DESC, o.id DESC" . $limitSQL;
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         http_response_code(200);
@@ -1786,6 +1792,32 @@ if ($action === 'getPipelineStats') {
         $stats[] = $row;
     }
 
+    // These summary totals deliberately ignore the Kanban card display limit.
+    // They cover every active opportunity matching the selected ownership scope.
+    $summaryWhere = crm_scope_where(array('o.is_archived=0', crm_scope_owner_clause('o.created_by')));
+    $summarySQL = "SELECT
+                       COUNT(*) AS total_deals,
+                       COALESCE(SUM(o.expected_value), 0) AS pipeline_value,
+                       COALESCE(SUM(o.expected_value * COALESCE(o.probability, 50) / 100), 0) AS expected_value,
+                       COALESCE(AVG(COALESCE(o.probability, 50)), 0) AS average_probability
+                   FROM crm_opportunities o
+                   $summaryWhere";
+    $summaryResult = DB_query($summarySQL, $db, '', '', false, false);
+    $summary = array(
+        'total_deals' => 0,
+        'pipeline_value' => 0,
+        'expected_value' => 0,
+        'average_probability' => 0
+    );
+    if ($summaryResult !== false && ($summaryRow = DB_fetch_array($summaryResult))) {
+        $summary = array(
+            'total_deals' => (int)$summaryRow['total_deals'],
+            'pipeline_value' => (float)$summaryRow['pipeline_value'],
+            'expected_value' => (float)$summaryRow['expected_value'],
+            'average_probability' => (float)$summaryRow['average_probability']
+        );
+    }
+
     // Closed-won value is based on the recorded closed_value. Fall back to
     // expected_value for older Won opportunities whose closed_value is NULL.
     $wonWhere = crm_scope_where(array("LOWER(s.stage_name) LIKE '%won%'", 'o.is_archived=0', crm_scope_owner_clause('o.created_by')));
@@ -1799,7 +1831,11 @@ if ($action === 'getPipelineStats') {
         $wonBusinessValue = (float)$wonRow['won_business_value'];
     }
 
-    echo json_encode(array('data' => $stats, 'won_business_value' => $wonBusinessValue));
+    echo json_encode(array(
+        'data' => $stats,
+        'summary' => $summary,
+        'won_business_value' => $wonBusinessValue
+    ));
     exit;
 }
 
