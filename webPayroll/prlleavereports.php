@@ -259,6 +259,7 @@ $summary_sql = "SELECT
     lt.leavetype_name,
     lt.color_code,
     lt.leavetype_code,
+    lt.entitlement_unit,
     COUNT(DISTINCT lb.pfno) as employees,
     SUM(lb.entitled_days) as total_entitled,
     SUM(lb.carried_over_days) as total_carried,
@@ -268,7 +269,7 @@ $summary_sql = "SELECT
     FROM prlleavebalances lb
     INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
     WHERE lb.year = $year AND lt.active = 1
-    GROUP BY lb.leavetype_id, lt.leavetype_name, lt.color_code, lt.leavetype_code
+    GROUP BY lb.leavetype_id, lt.leavetype_name, lt.color_code, lt.leavetype_code, lt.entitlement_unit
     ORDER BY lt.sort_order";
 $summary_result = DB_query($summary_sql, $db);
 
