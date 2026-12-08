@@ -62,7 +62,7 @@ if($editMode){
     $selectedname = $rowsp['name'];
 }
 
-$departments = GetDepartments();
+$departments = sqlGetDepartments();
 $positions = GetPositions();
 ?>
 
