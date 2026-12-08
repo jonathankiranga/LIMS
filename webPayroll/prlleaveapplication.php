@@ -245,6 +245,7 @@ if(isset($_POST['submit_application'])) {
                 $errors++;
             }
         
+        if($errors == 0) {
         $sql = sprintf("INSERT INTO prlleaveapplications 
             (application_ref, pfno, leavetype_id, applied_days, from_date, to_date, 
              expected_return_date, handover_to, reason, medical_certificate_no, medical_certificate_date,
@@ -277,6 +278,7 @@ if(isset($_POST['submit_application'])) {
         
         prnMsg(_('Leave application submitted successfully. Reference: ') . $app_ref, 'success');
         unset($_POST);
+        }
         }
     }
 }
@@ -716,7 +718,6 @@ function checkMedicalCertRequirement() {
 $("#leavetype_id, #no_of_days").on("change", function() {
     if(this.id === "leavetype_id") refreshLeaveBalance();
     updateBalance();
-    checkMedicalCertRequirement();
     calculateEndDate();
 });
 </script>
