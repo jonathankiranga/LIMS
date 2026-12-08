@@ -403,8 +403,8 @@ $current_year = date('Y');
                                 <?php
                                 $sql = "SELECT pf_no, CONCAT(fname, ' ', mname, ' ', lname) as name, department
                                         FROM prlemployeemaster 
-                                        WHERE (dateterminated IS NULL OR dateterminated > CURDATE()) 
-                                        AND Inactive = 0
+                                        WHERE (dateterminated IS NULL OR dateterminated = '0000-00-00' OR dateterminated >= CURDATE())
+                                        AND COALESCE(Inactive, 0) = 0
                                         ORDER BY name";
                                 $result = DB_query($sql, $db);
                                 while($row = DB_fetch_array($result)) {
@@ -517,8 +517,8 @@ $current_year = date('Y');
                                             $handover_sql = "SELECT pf_no, CONCAT(fname, ' ', mname, ' ', lname) as name 
                                                               FROM prlemployeemaster 
                                                               WHERE pf_no != '$emp_pfno' 
-                                                              AND (dateterminated IS NULL OR dateterminated > CURDATE())
-                                                              AND Inactive = 0
+                                                              AND (dateterminated IS NULL OR dateterminated = '0000-00-00' OR dateterminated >= CURDATE())
+                                                              AND COALESCE(Inactive, 0) = 0
                                                               ORDER BY name";
                                             $handover_result = DB_query($handover_sql, $db);
                                             while($row = DB_fetch_array($handover_result)) {
