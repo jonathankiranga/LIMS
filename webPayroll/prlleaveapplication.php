@@ -143,6 +143,21 @@ if(isset($_POST['submit_application'])) {
         }
     }
 
+    if($leavetype['leavetype_code'] == 'MATERNITY') {
+        $maternityNoticeDeadline = new DateTime(date('Y-m-d'));
+        $maternityNoticeDeadline->modify('+7 days');
+        $plannedMaternityStart = new DateTime($_POST['from_date']);
+        if($plannedMaternityStart < $maternityNoticeDeadline && empty($_POST['reason'])) {
+            prnMsg(_('Maternity leave normally requires seven days written notice. If shorter notice is necessary, record the circumstances in Reason / Notes for approver review.'), 'error');
+            $errors++;
+        }
+    }
+
+    if($leavetype['leavetype_code'] == 'PATERNITY' && empty($_POST['reason'])) {
+        prnMsg(_('Record the birth evidence reference in Reason / Notes for paternity leave.'), 'error');
+        $errors++;
+    }
+
     if($leavetype['leavetype_code'] == 'PRE_ADOPTIVE') {
         $noticeDeadline = new DateTime(date('Y-m-d'));
         $noticeDeadline->modify('+14 days');
