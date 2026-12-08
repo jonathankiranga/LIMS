@@ -363,20 +363,20 @@ if(isset($_GET['edit'])) {
                                         <a href="<?php echo $RootPath; ?>/prlleavetypes.php?edit=<?php echo $row['leavetype_id']; ?>"
                                            class="sp-leave-action" title="<?php echo _('Edit leave type'); ?>"
                                            aria-label="<?php echo _('Edit leave type'); ?>">
-                                            <span class="glyphicon glyphicon-pencil" aria-hidden="true"></span>
+                                            <i class="fas fa-edit" aria-hidden="true"></i>
                                         </a>
                                         <?php if(!$row['statutory_leave']): ?>
                                             <a href="<?php echo $RootPath; ?>/prlleavetypes.php?delete=<?php echo $row['leavetype_id']; ?>"
                                                class="sp-leave-action" title="<?php echo _('Delete leave type'); ?>"
                                                aria-label="<?php echo _('Delete leave type'); ?>"
                                                onclick="return confirm('<?php echo _('Are you sure you want to delete this leave type?'); ?>');">
-                                                <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>
+                                                <i class="fas fa-trash" aria-hidden="true"></i>
                                             </a>
                                         <?php else: ?>
                                             <span class="sp-leave-action sp-leave-action-disabled"
                                                   title="<?php echo _('Statutory leave types cannot be deleted'); ?>"
                                                   aria-label="<?php echo _('Statutory leave types cannot be deleted'); ?>">
-                                                <span class="glyphicon glyphicon-lock" aria-hidden="true"></span>
+                                                <i class="fas fa-lock" aria-hidden="true"></i>
                                             </span>
                                         <?php endif; ?>
                                     </td>
