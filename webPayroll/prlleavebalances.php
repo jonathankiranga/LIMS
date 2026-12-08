@@ -190,7 +190,7 @@ $employee_dept_filter = '';
 if($_POST['filter_dept'] !== '') {
     $employee_dept_filter = " AND (department = '" . DB_escape_string($_POST['filter_dept']) . "')";
 }
-$employee_options = DB_query("SELECT pf_no, TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) AS emp_name FROM prlemployeemaster WHERE dateemployed IS NOT NULL AND (dateemployed > '$year-01-01' OR (dateterminated IS NOT NULL AND dateterminated < '$year-12-31')) $employee_dept_filter ORDER BY fname, mname, lname", $db);
+$employee_options = DB_query("SELECT pf_no, TRIM(CONCAT(COALESCE(fname,''), ' ', COALESCE(mname,''), ' ', COALESCE(lname,''))) AS emp_name FROM prlemployeemaster WHERE dateemployed IS NOT NULL AND dateemployed <= '$year-12-31' AND (dateterminated IS NULL OR dateterminated >= '$year-01-01') $employee_dept_filter ORDER BY fname, mname, lname", $db);
 while($employee_option = DB_fetch_array($employee_options)) {
     $option_pfno = $employee_option['pf_no'];
     $option_label = trim($employee_option['emp_name']) . ' (' . $option_pfno . ')';
@@ -224,12 +224,10 @@ $sql = "SELECT DISTINCT e.pf_no,
         FROM prlemployeemaster e
         LEFT JOIN prldepartments d ON e.department = d.code
         WHERE e.dateemployed IS NOT NULL
+        AND e.dateemployed <= '$year-12-31'
         AND (
-            e.dateemployed > '$year-01-01'
-            OR (
-                e.dateterminated IS NOT NULL
-                AND e.dateterminated < '$year-12-31'
-            )
+            e.dateterminated IS NULL
+            OR e.dateterminated >= '$year-01-01'
         )
         $dept_filter
         ORDER BY d.name, emp_name";
