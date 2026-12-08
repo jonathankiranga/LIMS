@@ -59,11 +59,14 @@ function isLeaveWorkingDay($date) {
 }
 function addApplicationCalendarMonths($dateString, $months) {
     $date = new DateTime($dateString);
+    $startDay = (int)$date->format('j');
     $targetMonth = ((int)$date->format('Y')) * 12 + ((int)$date->format('n') - 1) + (int)$months;
     $year = (int)floor($targetMonth / 12);
     $month = ($targetMonth % 12) + 1;
     $lastDay = (int)date('t', strtotime(sprintf('%04d-%02d-01', $year, $month)));
-    return sprintf('%04d-%02d-%02d', $year, $month, min((int)$date->format('j'), $lastDay));
+    $endDate = new DateTime(sprintf('%04d-%02d-%02d', $year, $month, min($startDay, $lastDay)));
+    if($startDay <= $lastDay) $endDate->modify('-1 day');
+    return $endDate->format('Y-m-d');
 }
 
 function getExpectedReturnDate($from_date, $quantity, $unit) {
@@ -85,10 +88,7 @@ function getExpectedReturnDate($from_date, $quantity, $unit) {
         $date->modify('+' . ($quantity - 1) . ' days');
         $end_date = $date->format('Y-m-d');
     } elseif($unit == 'CALENDAR_MONTHS') {
-        $boundary = addApplicationCalendarMonths($from_date, $quantity);
-        $date = new DateTime($boundary);
-        $date->modify('-1 day');
-        $end_date = $date->format('Y-m-d');
+        $end_date = addApplicationCalendarMonths($from_date, $quantity);
     } else {
         return false;
     }
