@@ -31,6 +31,10 @@ echo '<style>
 .sp-leave-types-page .sp-table tbody tr:last-child td {border-bottom:0;}
 .sp-leave-types-page .sp-table tbody tr {border-left:4px solid transparent;}
 .sp-leave-types-page .sp-btn-sm {min-width:34px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;margin-right:3px;}
+.sp-leave-types-page .sp-leave-action {display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0 4px 0 0;border:1px solid transparent;border-radius:6px;background:transparent;color:#526477;text-decoration:none;font-size:17px;line-height:1;}
+.sp-leave-types-page .sp-leave-action:hover,.sp-leave-types-page .sp-leave-action:focus {color:#173f63;background:#eef3f8;border-color:#d8e1eb;text-decoration:none;outline:0;}
+.sp-leave-types-page .sp-leave-action-disabled {color:#a0aab5;cursor:not-allowed;}
+
 .sp-leave-types-page .sp-d-flex {align-items:center;}
 .sp-leave-types-page .sp-btn-block {width:auto;min-width:150px;}
 @media (max-width:700px) {
@@ -356,16 +360,23 @@ if(isset($_GET['edit'])) {
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <a href="<?php echo $RootPath; ?>/prlleavetypes.php?edit=<?php echo $row['leavetype_id']; ?>" class="sp-btn sp-btn-primary sp-btn-sm">
-                                            <i class="fas fa-edit"></i>
+                                        <a href="<?php echo $RootPath; ?>/prlleavetypes.php?edit=<?php echo $row['leavetype_id']; ?>"
+                                           class="sp-leave-action" title="<?php echo _('Edit leave type'); ?>"
+                                           aria-label="<?php echo _('Edit leave type'); ?>">
+                                            <span class="glyphicon glyphicon-pencil" aria-hidden="true"></span>
                                         </a>
                                         <?php if(!$row['statutory_leave']): ?>
-                                            <a href="<?php echo $RootPath; ?>/prlleavetypes.php?delete=<?php echo $row['leavetype_id']; ?>" class="sp-btn sp-btn-danger sp-btn-sm" onclick="return confirm('<?php echo _('Are you sure you want to delete this leave type?'); ?>');">
-                                                <i class="fas fa-trash"></i>
+                                            <a href="<?php echo $RootPath; ?>/prlleavetypes.php?delete=<?php echo $row['leavetype_id']; ?>"
+                                               class="sp-leave-action" title="<?php echo _('Delete leave type'); ?>"
+                                               aria-label="<?php echo _('Delete leave type'); ?>"
+                                               onclick="return confirm('<?php echo _('Are you sure you want to delete this leave type?'); ?>');">
+                                                <span class="glyphicon glyphicon-trash" aria-hidden="true"></span>
                                             </a>
                                         <?php else: ?>
-                                            <span class="sp-btn sp-btn-secondary sp-btn-sm" title="<?php echo _('Cannot delete statutory leave'); ?>">
-                                                <i class="fas fa-lock"></i>
+                                            <span class="sp-leave-action sp-leave-action-disabled"
+                                                  title="<?php echo _('Statutory leave types cannot be deleted'); ?>"
+                                                  aria-label="<?php echo _('Statutory leave types cannot be deleted'); ?>">
+                                                <span class="glyphicon glyphicon-lock" aria-hidden="true"></span>
                                             </span>
                                         <?php endif; ?>
                                     </td>
