@@ -86,6 +86,7 @@ function sendApprovalNotification($ref, $status, $db, $comments = '') {
         $message .= "<li><strong>From:</strong> " . ConvertSQLDate($app['from_date']) . "</li>";
         $message .= "<li><strong>To:</strong> " . ConvertSQLDate($app['to_date']) . "</li>";
         $message .= "<li><strong>Quantity:</strong> " . $app['applied_days'] . ' ' . strtolower(str_replace('_', ' ', $app['entitlement_unit'])) . "</li>";
+        $message .= "<li><strong>Pay Rate:</strong> " . number_format((float)$app['pay_percentage'], 2) . "%</li>";
         $message .= "<li><strong>Expected Return:</strong> " . ConvertSQLDate($app['expected_return_date']) . "</li>";
         $message .= "</ul>";
         if($comments) {
@@ -174,6 +175,7 @@ if(isset($_GET['view'])) {
         echo '<table class="table">';
         echo '<tr><th>' . _('Status') . ':</th><td><span class="badge badge-' . getStatusBadge($app['status']) . '">' . _($app['status']) . '</span></td></tr>';
         echo '<tr><th>' . _('Is Paid') . ':</th><td>' . ($app['is_paid'] ? _('Yes') : _('No')) . '</td></tr>';
+        echo '<tr><th>' . _('Pay Rate') . ':</th><td>' . number_format((float)$app['pay_percentage'], 2) . '%</td></tr>';
         if($app['handover_to']) {
             $handover = GetEmployee($app['handover_to']);
             $handover_name = GetEmployeeFullName($app['handover_to']);
