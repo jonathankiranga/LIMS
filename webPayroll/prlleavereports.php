@@ -23,7 +23,7 @@ if(isset($_POST['print_pdf'])) {
             break;
     }
     
-    $pdf->OutputD($_SESSION['DatabaseName'] . '_Leave_Report_' . $year . '_' . date('Ymd') . '.pdf');
+    $pdf->OutputI($_SESSION['DatabaseName'] . '_Leave_Report_' . $year . '_' . date('Ymd') . '.pdf');
     $pdf->__destruct();
     exit;
 }
