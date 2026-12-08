@@ -9,7 +9,7 @@ if (isset($_POST['UserID']) AND isset($_POST['ID'])){
 }
 include('includes/session.inc');
 include('includes/MainMenuLinksArray.php');
-include('extfunc/ComboBox.inc');
+include('ExtFunc/ComboBox.inc');
 
 
 $PDFLanguages = array(_('Latin Western Languages'),
