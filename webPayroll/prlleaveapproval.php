@@ -248,7 +248,7 @@ if(isset($_GET['view'])) {
     $status_filter = '';
     switch($filter_status) {
         case 'pending':
-            $status_filter = "AND lat.approver_pfno = '$approver_pfno' AND lat.approval_status = 'PENDING' AND lat.sequence_order = (SELECT MIN(sequence_order) FROM (SELECT sequence_order FROM prlleaveapprovaltrans WHERE application_ref = la.application_ref AND approval_status = 'PENDING') AS pending_levels)";
+            $status_filter = "AND lat.approver_pfno = '$approver_pfno' AND lat.approval_status = 'PENDING' AND lat.sequence_order = (SELECT MIN(lat2.sequence_order) FROM prlleaveapprovaltrans lat2 WHERE lat2.application_ref = la.application_ref AND lat2.approval_status = 'PENDING')";
             break;
         case 'approved':
             $status_filter = "AND la.status IN ('APPROVED', 'COMPLETED')";
