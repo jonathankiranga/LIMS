@@ -557,6 +557,7 @@ $current_year = date('Y');
                             <div class="sp-form-group">
                                 <label class="sp-label"><?php echo _('Reason / Notes'); ?></label>
                                 <textarea name="reason" class="sp-textarea" rows="3" placeholder="<?php echo _('Provide additional details for your leave request...'); ?>"></textarea>
+                                <small class="text-muted">For short-notice maternity leave, explain the circumstances. For paternity leave, record the birth-evidence reference. For pre-adoptive leave, record the adoption society placement notice, custody agreement and exit certificate references; HR must retain the actual documents. For annual leave, note any agreement that varies the usual two-week uninterrupted portion.</small>
                             </div>
 
                             <div id="ajaxMessage" class="sp-mb-3"></div>
