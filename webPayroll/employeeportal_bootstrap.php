@@ -64,7 +64,7 @@ function portal_url($query = '') {
     return $scheme . $host . $scriptDir . '/employeeportal.php?company=' . rawurlencode($portalCompany) . ($query !== '' ? '&' . ltrim($query, '&') : '');
 }
 function portal_csrf_valid() {
-    return isset($_POST['portal_csrf'], $_SESSION['portal_csrf']) && hash_equals($_SESSION['portal_csrf'], $_POST['portal_csrf']);
+    return isset($_POST['portal_csrf'], $_SESSION['portal_csrf']) && is_string($_POST['portal_csrf']) && is_string($_SESSION['portal_csrf']) && hash_equals($_SESSION['portal_csrf'], $_POST['portal_csrf']);
 }
 if(empty($_SESSION['portal_csrf'])) {
     $_SESSION['portal_csrf'] = bin2hex(random_bytes(32));
