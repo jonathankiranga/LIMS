@@ -82,8 +82,8 @@ $SQL="SELECT [uniq],
         [userdepartment],
         [positionapprover],
         [positionaplevel],
-        isnull(d.name,'') as Name,
-        isnull(p.name,'') as Position
+        IFNULL(d.name,'') as Name,
+        IFNULL(p.name,'') as Position
        FROM [prlauthorizers] A 
         join prldepartments d on A.[userdepartment]=d.code 
         join prlpositions p on A.[positionapprover]=p.code  
