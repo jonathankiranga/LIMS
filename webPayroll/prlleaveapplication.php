@@ -196,7 +196,9 @@ if(isset($_POST['submit_application'])) {
         $periodEnd->modify('+1 year');
         $periodStartSql = $periodStart->format('Y-m-d');
         $periodEndSql = $periodEnd->format('Y-m-d');
-        $sickSql = "SELECT lt.leavetype_code, COALESCE(SUM(la.applied_days),0) AS used_quantity
+        $sickSql = "SELECT lt.leavetype_code,
+                           SUM(CASE WHEN la.status IN ('APPROVED','COMPLETED') THEN la.applied_days ELSE 0 END) AS used_quantity,
+                           SUM(CASE WHEN la.status IN ('PENDING','PENDING_HOD','PENDING_HR') THEN la.applied_days ELSE 0 END) AS pending_quantity
                     FROM prlleaveapplications la
                     INNER JOIN prlleavetypes lt ON la.leavetype_id = lt.leavetype_id
                     WHERE la.pfno = '" . addslashes($_POST['selected_pfno']) . "'
@@ -205,18 +207,24 @@ if(isset($_POST['submit_application'])) {
                       AND la.status IN ('APPROVED','COMPLETED','PENDING','PENDING_HOD','PENDING_HR')
                     GROUP BY lt.leavetype_code";
         $sickResult = DB_query($sickSql, $db);
-        $sickUsed = array('SICK_FULL' => 0, 'SICK_HALF' => 0);
-        while($sickRow = DB_fetch_array($sickResult)) $sickUsed[$sickRow['leavetype_code']] = (float)$sickRow['used_quantity'];
+        $sickUsed = array(
+            'SICK_FULL' => array('used' => 0, 'pending' => 0),
+            'SICK_HALF' => array('used' => 0, 'pending' => 0)
+        );
+        while($sickRow = DB_fetch_array($sickResult)) {
+            $sickUsed[$sickRow['leavetype_code']]['used'] = (float)$sickRow['used_quantity'];
+            $sickUsed[$sickRow['leavetype_code']]['pending'] = (float)$sickRow['pending_quantity'];
+        }
         $requested = (float)$_POST['no_of_days'];
-        if($leavetype['leavetype_code'] == 'SICK_FULL' && $sickUsed['SICK_FULL'] + $requested > 7.00) {
+        if($leavetype['leavetype_code'] == 'SICK_FULL' && $sickUsed['SICK_FULL']['used'] + $sickUsed['SICK_FULL']['pending'] + $requested > 7.00) {
             prnMsg(_('The statutory full-pay sick-leave limit is seven days in each 12-month service period.'), 'error');
             $errors++;
         }
         if($leavetype['leavetype_code'] == 'SICK_HALF') {
-            if($sickUsed['SICK_FULL'] < 7.00) {
-                prnMsg(_('Half-pay sick leave can only be used after the seven full-pay sick-leave days have been exhausted.'), 'error');
+            if($sickUsed['SICK_FULL']['used'] < 7.00) {
+                prnMsg(_('Half-pay sick leave can only be used after seven full-pay sick-leave days have been approved and exhausted.'), 'error');
                 $errors++;
-            } elseif($sickUsed['SICK_HALF'] + $requested > 7.00) {
+            } elseif($sickUsed['SICK_HALF']['used'] + $sickUsed['SICK_HALF']['pending'] + $requested > 7.00) {
                 prnMsg(_('The statutory half-pay sick-leave limit is seven additional days in each 12-month service period.'), 'error');
                 $errors++;
             }
@@ -232,6 +240,10 @@ if(isset($_POST['submit_application'])) {
         } else {
             $to_date = $date_range['to_date'];
             $expected_return = $date_range['return_date'];
+            if(in_array($leavetype['leavetype_code'], array('SICK_FULL', 'SICK_HALF')) && $to_date >= $periodEndSql) {
+                prnMsg(_('A sick-leave application must fall within one 12-month service period. Split the request at the service anniversary.'), 'error');
+                $errors++;
+            }
         
         $sql = sprintf("INSERT INTO prlleaveapplications 
             (application_ref, pfno, leavetype_id, applied_days, from_date, to_date, 
