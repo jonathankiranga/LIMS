@@ -52,6 +52,9 @@ if(isset($_POST['send_leave_portal_link'])) {
             prnMsg(_('Enter a valid email address in this employee record before sending the leave portal link.'), 'error');
         } else {
             $configFile = dirname(__FILE__) . '/Mailer/EmailConfig.php';
+            if (!defined('PAYROLL_MAILER_CONFIG')) {
+                define('PAYROLL_MAILER_CONFIG', true);
+            }
             $mailConfig = is_file($configFile) && is_readable($configFile) ? require $configFile : array();
             $linkSecret = isset($mailConfig['leave_link_secret']) ? trim((string)$mailConfig['leave_link_secret']) : '';
 
