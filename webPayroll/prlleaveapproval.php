@@ -66,7 +66,7 @@ if(isset($_POST['approve_leave'])) {
 }
 
 function sendApprovalNotification($ref, $status, $db, $comments = '') {
-    $sql = "SELECT la.*, e.email, lt.leavetype_name,
+    $sql = "SELECT la.*, e.email, lt.leavetype_name, lt.entitlement_unit,
             CONCAT(e2.fname, ' ', e2.mname, ' ', e2.lname) as emp_name
             FROM prlleaveapplications la
             INNER JOIN prlemployeemaster e ON la.pfno = e.pf_no
@@ -85,7 +85,7 @@ function sendApprovalNotification($ref, $status, $db, $comments = '') {
         $message .= "<li><strong>Reference:</strong> " . $ref . "</li>";
         $message .= "<li><strong>From:</strong> " . ConvertSQLDate($app['from_date']) . "</li>";
         $message .= "<li><strong>To:</strong> " . ConvertSQLDate($app['to_date']) . "</li>";
-        $message .= "<li><strong>Days:</strong> " . $app['applied_days'] . "</li>";
+        $message .= "<li><strong>Quantity:</strong> " . $app['applied_days'] . ' ' . strtolower(str_replace('_', ' ', $app['entitlement_unit'])) . "</li>";
         $message .= "<li><strong>Expected Return:</strong> " . ConvertSQLDate($app['expected_return_date']) . "</li>";
         $message .= "</ul>";
         if($comments) {
@@ -113,7 +113,7 @@ function sendApprovalNotification($ref, $status, $db, $comments = '') {
         $message .= "<p><strong>Leave Type:</strong> " . $app['leavetype_name'] . "</p>";
         $message .= "<p><strong>From:</strong> " . ConvertSQLDate($app['from_date']) . "</p>";
         $message .= "<p><strong>To:</strong> " . ConvertSQLDate($app['to_date']) . "</p>";
-        $message .= "<p><strong>Days:</strong> " . $app['applied_days'] . "</p>";
+        $message .= "<p><strong>Quantity:</strong> " . $app['applied_days'] . ' ' . strtolower(str_replace('_', ' ', $app['entitlement_unit'])) . "</p>";
         $message .= "<p><a href='" . $RootPath . "/prlleaveapproval.php?view=" . $ref . "'>Click here to review</a></p>";
         
         CreateLeaveNotification($ref, 'APPLICATION', $next_approver['approver_pfno'], $message, 'EMAIL', $db);
@@ -165,7 +165,7 @@ if(isset($_GET['view'])) {
         echo '<tr><th>' . _('Leave Type') . ':</th><td>' . $app['leavetype_name'] . '</td></tr>';
         echo '<tr><th>' . _('From Date') . ':</th><td>' . ConvertSQLDate($app['from_date']) . '</td></tr>';
         echo '<tr><th>' . _('To Date') . ':</th><td>' . ConvertSQLDate($app['to_date']) . '</td></tr>';
-        echo '<tr><th>' . _('Number of Days') . ':</th><td><strong>' . $app['applied_days'] . '</strong></td></tr>';
+        echo '<tr><th>' . _('Leave Quantity') . ':</th><td><strong>' . $app['applied_days'] . ' ' . strtolower(str_replace('_', ' ', $app['entitlement_unit'])) . '</strong></td></tr>';
         echo '<tr><th>' . _('Expected Return') . ':</th><td>' . ConvertSQLDate($app['expected_return_date']) . '</td></tr>';
         echo '</table>';
         echo '</div>';
@@ -262,7 +262,7 @@ if(isset($_GET['view'])) {
     $sql = "SELECT DISTINCT la.application_ref, la.pfno, la.leavetype_id, la.applied_days, 
             la.from_date, la.to_date, la.status, la.year,
             CONCAT(e.fname, ' ', e.mname, ' ', e.lname) as emp_name,
-            lt.leavetype_name, lt.color_code,
+            lt.leavetype_name, lt.color_code, lt.entitlement_unit,
             d.name as dept_name
             FROM prlleaveapplications la
             INNER JOIN prlemployeemaster e ON la.pfno = e.pf_no
@@ -282,7 +282,7 @@ if(isset($_GET['view'])) {
     echo '<th>' . _('Leave Type') . '</th>';
     echo '<th>' . _('From') . '</th>';
     echo '<th>' . _('To') . '</th>';
-    echo '<th>' . _('Days') . '</th>';
+    echo '<th>' . _('Quantity') . '</th>';
     echo '<th>' . _('Status') . '</th>';
     echo '<th>' . _('Actions') . '</th>';
     echo '</tr></thead><tbody>';
@@ -295,7 +295,7 @@ if(isset($_GET['view'])) {
         echo '<td><span class="badge" style="background-color: ' . $row['color_code'] . '; color: white;">' . $row['leavetype_name'] . '</span></td>';
         echo '<td>' . ConvertSQLDate($row['from_date']) . '</td>';
         echo '<td>' . ConvertSQLDate($row['to_date']) . '</td>';
-        echo '<td class="text-center">' . $row['applied_days'] . '</td>';
+        echo '<td class="text-center">' . $row['applied_days'] . ' ' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '</td>';
         echo '<td><span class="badge badge-' . getStatusBadge($row['status']) . '">' . _($row['status']) . '</span></td>';
         echo '<td>';
         echo '<a href="?view=' . $row['application_ref'] . '" class="btn btn-xs btn-info"><i class="fas fa-eye"></i></a>';
