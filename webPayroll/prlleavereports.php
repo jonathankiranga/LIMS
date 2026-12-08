@@ -162,7 +162,7 @@ function printLeaveCalendarReport($pdf, $year, $db) {
             FROM prlleaveapplications la
             INNER JOIN prlemployeemaster e ON la.pfno = e.pf_no
             INNER JOIN prlleavetypes lt ON la.leavetype_id = lt.leavetype_id
-            WHERE YEAR(la.from_date) = $year AND la.status IN ('APPROVED', 'PENDING')
+            WHERE la.from_date <= '$year-12-31' AND la.to_date >= '$year-01-01' AND la.status IN ('APPROVED', 'PENDING', 'PENDING_HOD', 'PENDING_HR')
             ORDER BY la.from_date";
     $result = DB_query($sql, $db);
     
