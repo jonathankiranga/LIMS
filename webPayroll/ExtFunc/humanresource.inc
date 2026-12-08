@@ -396,31 +396,30 @@ function GetExpectedReturnDateNew($from_date, $days) {
 
 function CalculateProRataLeave($pfno, $leavetype_id, $year) {
     Global $db;
-    
+
     $emp_result = DB_query("SELECT dateemployed FROM prlemployeemaster WHERE pf_no = '".$pfno."'", $db);
     $emp = DB_fetch_array($emp_result);
-    
-    $lt_result = DB_query("SELECT default_days, pro_rata_applicable FROM prlleavetypes WHERE leavetype_id = " . (int)$leavetype_id, $db);
+
+    $lt_result = DB_query("SELECT default_quantity, pro_rata_applicable FROM prlleavetypes WHERE leavetype_id = " . (int)$leavetype_id, $db);
     $lt = DB_fetch_array($lt_result);
-    
-    if(!$lt['pro_rata_applicable']) {
-        return $lt['default_days'];
+
+    if(!$lt || !$lt['pro_rata_applicable']) {
+        return $lt ? (float)$lt['default_quantity'] : 0;
     }
-    
-    $year_start = mktime(0, 0, 0, 1, 1, $year);
-    $emp_start = strtotime($emp['dateemployed']);
-    
-    if($emp_start > $year_start) {
-        $months_worked = 12 - (int)date('n', $emp_start) + 1;
-        if(date('j', $emp_start) > 1) {
-            $months_worked--;
-        }
-        $months_worked = max(0, $months_worked);
-    } else {
+
+    $year_start = strtotime($year . '-01-01');
+    $year_end = strtotime($year . '-12-31');
+    $emp_start = !empty($emp['dateemployed']) ? strtotime($emp['dateemployed']) : false;
+    if(!$emp_start || $emp_start > $year_end) {
+        $months_worked = 0;
+    } elseif($emp_start <= $year_start) {
         $months_worked = 12;
+    } else {
+        $months_worked = 12 - (int)date('n', $emp_start) + ((int)date('j', $emp_start) == 1 ? 1 : 0);
     }
-    
-    return round(($lt['default_days'] / 12) * $months_worked);
+
+    $months_worked = max(0, min(12, $months_worked));
+    return round(((float)$lt['default_quantity'] / 12) * $months_worked, 2);
 }
 
 function CheckLeaveEligibility($pfno, $leavetype_id) {
