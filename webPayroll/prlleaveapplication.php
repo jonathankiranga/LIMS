@@ -7,18 +7,28 @@ include('ExtFunc/Payrollfunctions.php');
 
 $PageSecurity = 1;
 
-if(isset($_GET['emp'])) {
-    $_POST['selected_pfno'] = $_GET['emp'];
-}
+/*
+ * Employee self-service accounts are linked through www_users.payrollid.
+ * Always use that server-side mapping for the employee's own leave request.
+ * Never allow GET or POST values to override the linked employee number.
+ */
+$loggedInEmployeePfno = isset($_SESSION['payrollid']) ? trim((string)$_SESSION['payrollid']) : '';
 
-if(isset($_SESSION['pfno'])) {
-    $_POST['selected_pfno'] = $_SESSION['pfno'];
-}
-
-if(isset($_POST['selected_pfno'])) {
-    $emp_pfno = $_POST['selected_pfno'];
+if($loggedInEmployeePfno !== '') {
+    $_POST['selected_pfno'] = $loggedInEmployeePfno;
+    $emp_pfno = $loggedInEmployeePfno;
 } else {
-    $emp_pfno = '';
+    // Accounts without an employee link (for example, authorised HR users)
+    // retain the existing employee-selection workflow.
+    if(isset($_GET['emp'])) {
+        $_POST['selected_pfno'] = $_GET['emp'];
+    }
+
+    if(isset($_SESSION['pfno']) && trim((string)$_SESSION['pfno']) !== '') {
+        $_POST['selected_pfno'] = $_SESSION['pfno'];
+    }
+
+    $emp_pfno = isset($_POST['selected_pfno']) ? $_POST['selected_pfno'] : '';
 }
 
 echo '<link rel="stylesheet" href="' . $RootPath . '/css/smartpayroll.css">';
