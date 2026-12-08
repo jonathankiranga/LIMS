@@ -20,7 +20,7 @@ var itemCursor="pointer";
 var itemTarget="mainContentIFrame";
 var statusString="link";
 var blankImage="images/blank.gif";
-var pathPrefix_img="javascripts/menu/";
+var pathPrefix_img="Javascripts/menu/";
 var pathPrefix_link="";
 
 //--- Dimensions
