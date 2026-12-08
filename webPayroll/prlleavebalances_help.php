@@ -1,4 +1,5 @@
 <?php
+$PageSecurity = 0;
 include('includes/session.inc');
 $Title = _('Leave Balances Help');
 include('includes/header.inc');
