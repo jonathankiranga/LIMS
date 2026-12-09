@@ -350,27 +350,57 @@ if($employee && isset($_POST['submit_leave'])) {
             $paid = (int)$leaveType['paid_leave'];
             $requiresHr = ((int)$leaveType['requires_medical_certificate'] || in_array($leaveType['leavetype_code'], array('SICK_FULL','SICK_HALF','MATERNITY'))) ? 1 : 0;
             DB_Txn_Begin($db);
-            $insert = sprintf("INSERT INTO prlleaveapplications
-                (application_ref, pfno, leavetype_id, applied_days, from_date, to_date,
-                 expected_return_date, handover_to, reason, medical_certificate_no, medical_certificate_date,
-                 status, is_paid, pay_percentage, year, created_by, requires_hr_approval)
-                VALUES ('%s','%s',%d,%.2f,'%s','%s','%s',%s,'%s',%s,%s,'PENDING',%d,%.2f,%d,'%s',%d)",
-                $safeRef, $safePfno, $typeId, $quantity, DB_escape_string($from),
-                DB_escape_string($dateRange['to_date']), DB_escape_string($dateRange['return_date']),
-                $safeHandoverSql, $safeReason, $safeMedicalNo, $safeMedicalDate, $paid, $payPercentage,
-                $year, $safePfno, $requiresHr);
-            $insertResult = DB_query($insert, $db, '', '', false, false);
-            if(!$insertResult) {
+            $lockedBalanceResult = DB_query("SELECT entitled_days, carried_over_days, used_days, pending_days, encashed_days
+                                             FROM prlleavebalances
+                                             WHERE pfno = '$safePfno' AND leavetype_id = $typeId AND year = $year
+                                             FOR UPDATE", $db, '', '', false, false);
+            $lockedBalance = $lockedBalanceResult ? DB_fetch_array($lockedBalanceResult) : false;
+            $lockedAvailable = $lockedBalance
+                ? max(0, (float)$lockedBalance['entitled_days'] + (float)$lockedBalance['carried_over_days']
+                    - (float)$lockedBalance['used_days'] - (float)$lockedBalance['pending_days'] - (float)$lockedBalance['encashed_days'])
+                : 0;
+
+            if(!$lockedBalance || $quantity > $lockedAvailable) {
                 DB_Txn_Rollback($db);
-                $errors[] = 'The leave request could not be saved. Contact HR.';
+                $errors[] = 'Your available balance changed while submitting. Refresh the page and check your balance.';
             } else {
-                DB_query("UPDATE prlleavebalances SET pending_days = pending_days + " . $quantity . ",
-                          available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - encashed_days)
-                          WHERE pfno = '$safePfno' AND leavetype_id = $typeId AND year = $year", $db);
-                portal_create_approval_workflow($appRef, $employee, $typeId);
-                NotifyCurrentLeaveApprovers($appRef, $db);
-                DB_Txn_Commit($db);
-                $message = 'Leave application submitted. Your reference is ' . $appRef . '.';
+                $insert = sprintf("INSERT INTO prlleaveapplications
+                    (application_ref, pfno, leavetype_id, applied_days, from_date, to_date,
+                     expected_return_date, handover_to, reason, medical_certificate_no, medical_certificate_date,
+                     status, is_paid, pay_percentage, year, created_by, requires_hr_approval)
+                    VALUES ('%s','%s',%d,%.2f,'%s','%s','%s',%s,'%s',%s,%s,'PENDING',%d,%.2f,%d,'%s',%d)",
+                    $safeRef, $safePfno, $typeId, $quantity, DB_escape_string($from),
+                    DB_escape_string($dateRange['to_date']), DB_escape_string($dateRange['return_date']),
+                    $safeHandoverSql, $safeReason, $safeMedicalNo, $safeMedicalDate, $paid, $payPercentage,
+                    $year, $safePfno, $requiresHr);
+                $insertResult = DB_query($insert, $db, '', '', false, false);
+                $balanceUpdate = $insertResult ? DB_query("UPDATE prlleavebalances
+                    SET pending_days = pending_days + $quantity,
+                        available_days = GREATEST(0, entitled_days + carried_over_days - used_days
+                            - (pending_days + $quantity) - encashed_days)
+                    WHERE pfno = '$safePfno' AND leavetype_id = $typeId AND year = $year", $db, '', '', false, false) : false;
+
+                if(!$insertResult || !$balanceUpdate || mysqli_affected_rows($db) !== 1) {
+                    DB_Txn_Rollback($db);
+                    $errors[] = 'The leave request and balance reservation could not both be saved. Contact HR.';
+                } else {
+                    portal_create_approval_workflow($appRef, $employee, $typeId);
+                    $approvalCountResult = DB_query("SELECT COUNT(*) AS approval_count
+                                                     FROM prlleaveapprovaltrans
+                                                     WHERE application_ref = '$safeRef'
+                                                       AND approval_status = 'PENDING'", $db, '', '', false, false);
+                    $approvalCount = $approvalCountResult ? DB_fetch_array($approvalCountResult) : false;
+                    $notificationQueued = ($approvalCount && (int)$approvalCount['approval_count'] > 0)
+                        ? NotifyCurrentLeaveApprovers($appRef, $db) : false;
+
+                    if(!$approvalCount || (int)$approvalCount['approval_count'] < 1 || !$notificationQueued) {
+                        DB_Txn_Rollback($db);
+                        $errors[] = 'No active approver could be assigned. Contact HR to configure the approval workflow.';
+                    } else {
+                        DB_Txn_Commit($db);
+                        $message = 'Leave application submitted. Your reference is ' . $appRef . '.';
+                    }
+                }
             }
         } else {
             $error = implode(' ', $errors);
