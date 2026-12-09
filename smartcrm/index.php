@@ -17,7 +17,7 @@
             <span class="pill">Login</span>
         </div>
 
-        <div class="error-message" id="errorDisplay"></div>
+        <div class="error-message" id="errorDisplay" role="status" aria-live="polite"></div>
 
         <input class="login-input" type="text" id="username" required maxlength="20" placeholder="User name" autofocus>
         <input class="login-input" type="password" id="password" required placeholder="Password">
