@@ -57,7 +57,9 @@
         );
     }
 
-    if (window.jQuery) {
+    function installJQueryHandler() {
+        if (!window.jQuery || window.__crmSessionHandlerInstalled) return;
+        window.__crmSessionHandlerInstalled = true;
         window.jQuery(document).ajaxError(function (event, xhr) {
             var payload = xhr.responseJSON;
             if (!payload && xhr.responseText) {
@@ -68,6 +70,9 @@
             }
         });
     }
+
+    installJQueryHandler();
+    window.addEventListener('load', installJQueryHandler);
 
     if (typeof window.fetch === 'function') {
         var originalFetch = window.fetch;
