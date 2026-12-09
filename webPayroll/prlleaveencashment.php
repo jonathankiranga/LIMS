@@ -42,7 +42,7 @@ if(isset($_POST['submit_encashment'])) {
             DB_Txn_Rollback($db);
             prnMsg($validationError, 'error');
         } else {
-            $emp = GetEmployee($pfno);
+            $emp = GetEmployeeRecord($pfno);
             $daily_rate = $emp ? (float)$emp['basicpay'] / 30 : 0;
             if($daily_rate <= 0) {
                 DB_Txn_Rollback($db);
