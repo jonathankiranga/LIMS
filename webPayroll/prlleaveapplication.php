@@ -420,84 +420,6 @@ if(isset($_POST['submit_application'])) {
     }
 }
 
-function createApprovalWorkflow($app_ref, $pfno, $leavetype_id, $days_applied, $db) {
-    /*
-     * Do not depend on GetEmployee(): this page does not load salary.inc,
-     * where the legacy GETEMPLOYEE() helper is defined. Fetch only the
-     * employee field required by approval routing.
-     */
-    $safePfno = DB_escape_string($pfno);
-    $employeeResult = DB_query("SELECT department
-                                FROM prlemployeemaster
-                                WHERE pf_no = '$safePfno'
-                                LIMIT 1", $db, '', '', false, false);
-    $employee = $employeeResult ? DB_fetch_array($employeeResult) : false;
-    if(!$employee) {
-        return false;
-    }
-    $emp_dept = (int)$employee['department'];
-
-    $workflow_sql = "SELECT * FROM prlleaveworkflows WHERE leavetype_id = " . (int)$leavetype_id . " AND active = 1 ORDER BY approval_level";
-    $workflow_result = DB_query($workflow_sql, $db);
-    
-    $level = 1;
-    $requires_hr = false;
-    $hr_added = false;
-
-    while($workflow = DB_fetch_array($workflow_result)) {
-        $approver_pfno = null;
-        if($workflow['approver_type'] == 'HOD') {
-            $dept = GetDepartment($emp_dept);
-            if($dept && !empty($dept['hod'])) $approver_pfno = $dept['hod'];
-        } elseif($workflow['approver_type'] == 'HR') {
-            $hr_result = DB_query("SELECT e.pf_no FROM prlemployeemaster e INNER JOIN prlpositions p ON e.position = p.code WHERE (p.name LIKE '%HR%' OR p.name LIKE '%Human Resource%') AND (e.dateterminated IS NULL OR e.dateterminated = '0000-00-00' OR e.dateterminated >= CURDATE()) AND COALESCE(e.Inactive, 0) = 0 ORDER BY e.pf_no LIMIT 1", $db);
-            if($hr = DB_fetch_array($hr_result)) $approver_pfno = $hr['pf_no'];
-            if($approver_pfno) $hr_added = true;
-        } elseif($workflow['approver_type'] == 'MANAGER') {
-            $manager_result = DB_query("SELECT e.pf_no FROM prlemployeemaster e INNER JOIN prlpositions p ON e.position = p.code WHERE e.department = " . (int)$emp_dept . " AND p.name LIKE '%Manager%' AND e.pf_no <> '" . addslashes($pfno) . "' AND (e.dateterminated IS NULL OR e.dateterminated > CURDATE()) AND COALESCE(e.Inactive, 0) = 0 ORDER BY e.pf_no LIMIT 1", $db);
-            if($manager = DB_fetch_array($manager_result)) $approver_pfno = $manager['pf_no'];
-        } elseif($workflow['approver_type'] == 'SPECIFIC_USER' && !empty($workflow['approver_pfno'])) {
-            $approver_pfno = $workflow['approver_pfno'];
-        }
-
-        if($approver_pfno) {
-            $sql = sprintf("INSERT INTO prlleaveapprovaltrans 
-                (application_ref, approval_level, approver_pfno, department, approval_status, sequence_order)
-                VALUES ('%s', %d, '%s', %d, 'PENDING', %d)",
-                $app_ref, (int)$workflow['approval_level'], $approver_pfno, $emp_dept, $level
-            );
-            DB_query($sql, $db);
-        }
-        $level++;
-    }
-    
-    $lt_result = DB_query("SELECT leavetype_code, requires_medical_certificate FROM prlleavetypes WHERE leavetype_id = $leavetype_id", $db);
-    $lt = DB_fetch_array($lt_result);
-    
-    if(($lt['requires_medical_certificate'] && $days_applied > 3) || 
-       $lt['leavetype_code'] == 'SICK_FULL' || $lt['leavetype_code'] == 'SICK_HALF' ||
-       $lt['leavetype_code'] == 'MATERNITY') {
-        $requires_hr = true;
-    }
-    
-    if($requires_hr && !$hr_added) {
-        $hr_result = DB_query("SELECT e.pf_no FROM prlemployeemaster e
-                              INNER JOIN prlpositions p ON e.position = p.code
-                              WHERE (p.name LIKE '%HR%' OR p.name LIKE '%Human Resource%' OR p.name LIKE '%Director%')
-                                AND (e.dateterminated IS NULL OR e.dateterminated = '0000-00-00' OR e.dateterminated >= CURDATE())
-                                AND COALESCE(e.Inactive, 0) = 0
-                              ORDER BY e.pf_no
-                              LIMIT 1", $db);
-        if($hr = DB_fetch_array($hr_result)) {
-            $sql = sprintf("INSERT INTO prlleaveapprovaltrans 
-                (application_ref, approval_level, approver_pfno, department, approval_status, sequence_order)
-                VALUES ('%s', %d, '%s', %d, 'PENDING', %d)",
-                $app_ref, $level, $hr['pf_no'], $emp_dept, $level
-            );
-            DB_query($sql, $db);
-        }
-    }
-}
 
 $current_year = date('Y');
 ?>
@@ -602,13 +524,18 @@ $current_year = date('Y');
                                     $result = DB_query($sql, $db);
                                     while($row = DB_fetch_array($result)) {
                                         $available = $row['available_days'] ?: 0;
-                                        echo '<option value="' . $row['leavetype_id'] . '" data-balance="' . $available . '" data-code="' . $row['leavetype_code'] . '" data-unit="' . $row['entitlement_unit'] . '">';
-                                        echo $row['leavetype_name'] . ' (Available: ' . number_format((float)$available, 2) . ' ' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '; Pay: ' . number_format((float)$row['pay_percentage'], 0) . '%)';
+                                        $routeAtDefaultQuantity = ResolveLeaveApprovalRoute($emp_pfno, (int)$row['leavetype_id'], 1, $db);
+                                        $routeLabel = $routeAtDefaultQuantity['valid'] ? 'Approval route ready for 1 day' : 'Approval route needs HR attention for 1 day';
+                                        echo '<option value="' . (int)$row['leavetype_id'] . '" data-balance="' . $available . '" data-code="' . htmlspecialchars($row['leavetype_code'], ENT_QUOTES, 'UTF-8') . '" data-unit="' . htmlspecialchars($row['entitlement_unit'], ENT_QUOTES, 'UTF-8') . '" data-route-ready="' . ($routeAtDefaultQuantity['valid'] ? '1' : '0') . '">';
+                                        echo htmlspecialchars($row['leavetype_name'], ENT_QUOTES, 'UTF-8') . ' (Available: ' . number_format((float)$available, 2) . ' ' . strtolower(str_replace('_', ' ', $row['entitlement_unit'])) . '; Pay: ' . number_format((float)$row['pay_percentage'], 0) . '%; ' . $routeLabel . ')';
                                         echo '</option>';
                                     }
                                     ?>
                                 </select>
                                 <small class="sp-text-muted"><?php echo _('Balance shown may not reflect pending applications'); ?></small>
+                                <div id="approvalRouteMessage" class="sp-alert sp-alert-info" style="margin-top:10px;">
+                                    <?php echo _('Approval routes are checked before submission. A route warning in the leave-type list means HR must correct the configuration before that request can proceed.'); ?>
+                                </div>
                             </div>
 
                             <div class="sp-row">
@@ -849,6 +776,19 @@ function refreshLeaveBalance() {
 
 function updateBalance() {
     var selected = $("#leavetype_id option:selected");
+    var routeReady = selected.attr("data-route-ready");
+    if(selected.val()) {
+        if(routeReady === "0") {
+            $("#approvalRouteMessage").removeClass("sp-alert-info").addClass("sp-alert-danger")
+                .text("This leave type has no valid approval route for the default one-day request. Contact HR before applying.");
+        } else {
+            $("#approvalRouteMessage").removeClass("sp-alert-danger").addClass("sp-alert-info")
+                .text("An approval route is configured for the default one-day request. The server will revalidate the exact requested quantity before saving.");
+        }
+    } else {
+        $("#approvalRouteMessage").removeClass("sp-alert-danger").addClass("sp-alert-info")
+            .text("Select a leave type to check its approval route. The route is checked again before submission.");
+    }
     var balance = parseFloat(selected.data("balance")) || 0;
     var quantity = parseFloat($("#no_of_days").val()) || 0;
     var unit = (selected.data("unit") || "WORKING_DAYS").toString().toLowerCase().replace(/_/g, " ");
