@@ -13,6 +13,7 @@ INSERT INTO `scripts` (`script`, `pagesecurity`, `description`) VALUES
 ('prlleavereports.php', 15, 'Leave management reports and analytics'),
 ('prlleaveescalations.php', 15, 'Configure leave approval escalation rules'),
 ('prlleavenotifications.php', 15, 'View and manage leave notification queue'),
+('prlleaveworkflows.php', 15, 'Configure and validate leave approval workflows'),
 ('AjaxLeaveCalculator.php', 1, 'AJAX API for leave calculations and validations'),
 ('cron_populate_holidays.php', 15, 'Cron script to auto-populate Kenya holidays');
 
