@@ -42,22 +42,51 @@ function chkemployee(){
     return $status;
 }
 
+/**
+ * Convert an HTML date input (YYYY-MM-DD) to a validated MySQL DATE value.
+ * Do not use FormatDateForSQL here: that function expects the configured
+ * display format, while input[type=date] always submits ISO format.
+ * Returns null for an optional blank date and false for an invalid date.
+ */
+function PayrollNormalizeEmployeeDate($value) {
+    $value = trim((string)$value);
+    if ($value === '') {
+        return null;
+    }
+    if (!preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $value, $parts) ||
+        !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+        return false;
+    }
+    return $value;
+}
+
 function savemployee(){
     global $db;
     
+    $dateOfBirth = PayrollNormalizeEmployeeDate(isset($_POST['dob']) ? $_POST['dob'] : '');
+    $dateEmployed = PayrollNormalizeEmployeeDate(isset($_POST['doe']) ? $_POST['doe'] : '');
+    $dateTerminated = PayrollNormalizeEmployeeDate(isset($_POST['dot']) ? $_POST['dot'] : '');
+
+    if ($dateOfBirth === false || $dateEmployed === false || $dateTerminated === false ||
+        $dateOfBirth === null || $dateEmployed === null) {
+        prnMsg(_('Enter valid Date of Birth and Date Employed values. Use the date picker.'), 'error');
+        return false;
+    }
+    if ($dateTerminated !== null && $dateTerminated < $dateEmployed) {
+        prnMsg(_('Contract End Date must be on or after Date Employed.'), 'error');
+        return false;
+    }
+
+    $birthDate = new DateTime($dateOfBirth);
+    $today = new DateTime(date('Y-m-d'));
+    if ($birthDate > $today || $birthDate->diff($today)->y < 18) {
+        prnMsg(_('Check the Date of Birth. The employee must be at least 18 years old.'), 'warn');
+        return false;
+    }
+
     $password = rand(9999,99999999);
     $Encrpt = New Encryptme();
     $emailpassword = $Encrpt::encrypt($password);
-
-    $date1 = ConvertSQLDateTime( Date($_SESSION['DefaultDateFormat'], Mktime(0,0,0,Date('m'),Date('d'),Date('y'))));
-    $date2 = ConvertSQLDate($_POST['dob']);
-    $diff  = mydatediff($date1,$date2);
-
-
-    if($diff<18){
-            $Msg='Check your date of birth.<br/> This person should be over 18 ';
-            prnMsg($Msg,'warn');
-     }
 
     if(chkemployee()){
         $Msg='This Personal file number or payroll number is currently in use';
@@ -65,7 +94,7 @@ function savemployee(){
     } else {
         $sql = sprintf("INSERT INTO prlemployeemaster
            ([pf_no],[status] ,[fname] ,[mname],[lname],[idno],[pin_no],[nssf_no] ,[nhif_no],[telno] 
-           ,[email],[noofhrsperday],[dateob],[dateemployed],[freqcode],[branch],[bankacno],
+           ,[email],[noofhrsperday],[dateob],[dateemployed],[dateterminated],[freqcode],[branch],[bankacno],
            [bankcode],[bankcode2] ,[position]
            ,[property1],[property2],[property3],[property4],[property5],[property6],[property7]
            ,[property8],[property9],[property10],[department],[userid] ,[userpassword])
@@ -84,8 +113,9 @@ function savemployee(){
            ,$_POST['telno']
            ,$_POST['email']
            ,$_POST['noofhrsperday']
-           ,FormatDateForSQL($_POST['dob'])
-           ,FormatDateForSQL($_POST['doe'])
+           ,$dateOfBirth
+           ,$dateEmployed
+           ,$dateTerminated
            ,$_POST['freqcode']
            ,$_POST['branch']
            ,$_POST['bankaccount']
@@ -188,26 +218,47 @@ function createEmployeeLeavePortalInvitation($pfno, $email, $employeeName) {
 function editemployee(){
     global $db;
 
-if(chkemployee()){
+    if (!chkemployee()) {
+        prnMsg(_('This Personal file number or payroll number is not found.'), 'warn');
+        return false;
+    }
 
-$date1 = ConvertSQLDate( Date($_SESSION['DefaultDateFormat'], Mktime(0,0,0,Date('m'),Date('d'),Date('y'))));
-$date2 = ConvertSQLDate($_POST['dob']);
-$diff  = mydatediff($date1,$date2);
+    $dateOfBirth = PayrollNormalizeEmployeeDate(isset($_POST['dob']) ? $_POST['dob'] : '');
+    $dateEmployed = PayrollNormalizeEmployeeDate(isset($_POST['doe']) ? $_POST['doe'] : '');
+    $dateTerminated = PayrollNormalizeEmployeeDate(isset($_POST['dot']) ? $_POST['dot'] : '');
 
-        if($diff<18){
-            $Msg='Check your date of birth.<br/> This person should be over 18 ';
-            prnMsg($Msg,'warn');
-         }
+    if ($dateOfBirth === false || $dateEmployed === false || $dateTerminated === false ||
+        $dateOfBirth === null || $dateEmployed === null) {
+        prnMsg(_('Enter valid Date of Birth and Date Employed values. Use the date picker.'), 'error');
+        return false;
+    }
+    if ($dateTerminated !== null && $dateTerminated < $dateEmployed) {
+        prnMsg(_('Contract End Date must be on or after Date Employed.'), 'error');
+        return false;
+    }
 
-        $sql = sprintf("UPDATE prlemployeemaster SET
+    $birthDate = new DateTime($dateOfBirth);
+    $today = new DateTime(date('Y-m-d'));
+    if ($birthDate > $today || $birthDate->diff($today)->y < 18) {
+        prnMsg(_('Check the Date of Birth. The employee must be at least 18 years old.'), 'warn');
+        return false;
+    }
+
+    $dateOfBirth = DB_escape_string($dateOfBirth);
+    $dateEmployed = DB_escape_string($dateEmployed);
+    $dateTerminatedSql = ($dateTerminated === null) ? '' : DB_escape_string($dateTerminated);
+    $pfno = DB_escape_string(trim($_POST['pfno']));
+
+    $sql = sprintf("UPDATE prlemployeemaster SET
            `status`='%s', `fname`='%s', `mname`='%s', `lname`='%s',
            `idno`='%s', `pin_no`='%s', `nssf_no`='%s', `nhif_no`='%s',
            `telno`='%s', `email`='%s', `noofhrsperday`='%s', `dateob`='%s',
-           `dateemployed`='%s', `freqcode`='%s', `branch`='%s', `bankacno`='%s',
-           `bankcode`='%s', `bankcode2`='%s', `position`='%s', `property1`='%s',
-           `property2`='%s', `property3`='%s', `property4`='%s', `property5`='%s',
-           `property6`='%s', `property7`='%s', `property8`='%s', `property9`='%s',
-           `property10`='%s', `department`='%s' WHERE pf_no='%s'",
+           `dateemployed`='%s', `dateterminated`=NULLIF('%s',''), `freqcode`='%s',
+           `branch`='%s', `bankacno`='%s', `bankcode`='%s', `bankcode2`='%s',
+           `position`='%s', `property1`='%s', `property2`='%s', `property3`='%s',
+           `property4`='%s', `property5`='%s', `property6`='%s', `property7`='%s',
+           `property8`='%s', `property9`='%s', `property10`='%s', `department`='%s'
+           WHERE pf_no='%s'",
             $_POST['status'],
             $_POST['fname'],
             $_POST['mname'],
@@ -219,8 +270,9 @@ $diff  = mydatediff($date1,$date2);
             $_POST['telno'],
             $_POST['email'],
             $_POST['noofhrsperday'],
-            FormatDateForSQL($_POST['dob']),
-            FormatDateForSQL($_POST['doe']),
+            $dateOfBirth,
+            $dateEmployed,
+            $dateTerminatedSql,
             $_POST['freqcode'],
             $_POST['branch'],
             $_POST['bankaccount'],
@@ -238,34 +290,18 @@ $diff  = mydatediff($date1,$date2);
             $_POST['property9'],
             $_POST['property10'],
             $_POST['department'],
-            $_POST['pfno']);
+            $pfno
+    );
 
-        if(isset($_POST['dot']) and $_POST['dot']!=null && $_POST['dot']!=''){
-            $date1 = ConvertSQLDate($_POST['dot']);
-            $date2 = ConvertSQLDate($_POST['doe']);
-            $diff  = mydatediff($date1, $date2);
-            
-            if($diff >= 0){
-                $sql2 = sprintf("UPDATE prlemployeemaster SET `dateterminated`='%s' WHERE pf_no='%s'",
-                    FormatDateForSQL($_POST['dot']), $_POST['pfno']);
-                DB_query($sql, $db);
-                DB_query($sql2, $db);
-            } else {
-                $Msg='Your date of termination must be later than your date of employment';
-                prnMsg($Msg,'warn');
-            }
-        } else {
-            $sql2 = sprintf("UPDATE prlemployeemaster SET `dateterminated`=NULL WHERE pf_no='%s'",
-                $_POST['pfno']);
-            DB_query($sql, $db);
-            DB_query($sql2, $db);
-        }
-
-    } else {
-        $Msg='This Personal file number or payroll number is not found';
-        prnMsg($Msg,'warn');
+    $result = DB_query($sql, $db, '', '', false, false);
+    if (!$result || DB_error_no($db) != 0) {
+        error_log('Employee record update failed for PF number ' . $pfno . ': ' . DB_error_msg($db));
+        prnMsg(_('Employee record could not be saved. Check the database error log.'), 'error');
+        return false;
     }
 
+    prnMsg(_('Employee record and all supplied dates were saved successfully.'), 'success');
+    return true;
 }
 
 function showemployee(){
