@@ -128,6 +128,7 @@ if(isset($_POST['approve_leave'])) {
                                                            AND expiry_date >= '" . DB_escape_string($app['from_date']) . "'
                                                          ORDER BY from_year ASC, expiry_date ASC
                                                          FOR UPDATE", $db, '', '', false, false);
+                                $carryProcessingFailed = !$carryResult;
                                 if($carryResult) {
                                     while($carry = DB_fetch_array($carryResult)) {
                                         if($remainingToAllocate <= 0) break;
@@ -141,21 +142,25 @@ if(isset($_POST['approve_leave'])) {
                                                                          status = '$newCarryStatus'
                                                                      WHERE carryover_id = " . (int)$carry['carryover_id'], $db, '', '', false, false);
                                             if(!$carryUpdate) {
-                                                DB_Txn_Rollback($db);
-                                                prnMsg(_('Carryover usage could not be recorded. Final approval was rolled back.'), 'error');
+                                                $carryProcessingFailed = true;
                                                 break;
                                             }
                                             $remainingToAllocate -= $take;
                                         }
                                     }
                                 }
+                            } else {
+                                $carryProcessingFailed = false;
                             }
-                            if($remainingToAllocate > 0 && $carryType && $carryType['allow_carryover']) {
-                                // Current-year entitlement covers the remainder after FIFO carryover.
+
+                            if(!empty($carryProcessingFailed)) {
+                                DB_Txn_Rollback($db);
+                                prnMsg(_('Carryover usage could not be verified or recorded. Final approval was rolled back.'), 'error');
+                            } else {
+                                sendApprovalNotification($ref, 'APPROVED', $db);
+                                DB_Txn_Commit($db);
+                                prnMsg(_('Leave application approved and the balance updated.'), 'success');
                             }
-                            sendApprovalNotification($ref, 'APPROVED', $db);
-                            DB_Txn_Commit($db);
-                            prnMsg(_('Leave application approved and the balance updated.'), 'success');
                         }
                     } else {
                         $nextResult = DB_query("SELECT COALESCE(w.approver_type, 'HOD') AS approver_type
