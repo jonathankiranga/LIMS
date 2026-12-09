@@ -528,7 +528,7 @@ if ($action === 'downloadLeadImportTemplate') {
 
     require_once $vendorAutoload;
 
-    if (!class_exists('PhpOffice\\PhpSpreadsheet\\Spreadsheet')) {
+    if (!class_exists('PhpOffice\PhpSpreadsheet\Spreadsheet')) {
         http_response_code(500);
         header('Content-Type: text/plain; charset=utf-8');
         echo 'Spreadsheet library is unavailable.';
@@ -546,7 +546,7 @@ if ($action === 'downloadLeadImportTemplate') {
     );
 
     foreach ($headers as $columnIndex => $header) {
-        $column = \PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($columnIndex + 1);
+        $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1);
         $sheet->setCellValue($column . '1', $header);
         $sheet->getColumnDimension($column)->setAutoSize(true);
     }
@@ -566,7 +566,7 @@ if ($action === 'downloadLeadImportTemplate') {
     }
     $sectorRow = 2;
     while ($sector = DB_fetch_array($sectorResult)) {
-        $lookupSheet->setCellValueExplicit('A' . $sectorRow, (string)$sector['sector_name'], \PhpOffice\\PhpSpreadsheet\\Cell\\DataType::TYPE_STRING);
+        $lookupSheet->setCellValueExplicit('A' . $sectorRow, (string)$sector['sector_name'], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         $sectorRow++;
     }
 
@@ -582,16 +582,16 @@ if ($action === 'downloadLeadImportTemplate') {
         $userId = trim((string)$user['userid']);
         $userName = trim((string)$user['realname']);
         $label = ($userName !== '' ? $userName : $userId) . ' (' . $userId . ')';
-        $lookupSheet->setCellValueExplicit('B' . $userRow, $label, \PhpOffice\\PhpSpreadsheet\\Cell\\DataType::TYPE_STRING);
+        $lookupSheet->setCellValueExplicit('B' . $userRow, $label, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         $userRow++;
     }
 
     // Named ranges permit Excel validation lists to use values on a hidden worksheet.
     if ($sectorRow > 2) {
-        $spreadsheet->addDefinedName(new \PhpOffice\\PhpSpreadsheet\\NamedRange('SectorOptions', $lookupSheet, '$A$2:$A$' . ($sectorRow - 1)));
-        $validation = new \PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation();
-        $validation->setType(\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::TYPE_LIST);
-        $validation->setErrorStyle(\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::STYLE_STOP);
+        $spreadsheet->addDefinedName(new \PhpOffice\PhpSpreadsheet\NamedRange('SectorOptions', $lookupSheet, '$A$2:$A$' . ($sectorRow - 1)));
+        $validation = new \PhpOffice\PhpSpreadsheet\Cell\DataValidation();
+        $validation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+        $validation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_STOP);
         $validation->setAllowBlank(true);
         $validation->setShowInputMessage(true);
         $validation->setPromptTitle('Select a CRM Sector');
@@ -605,10 +605,10 @@ if ($action === 'downloadLeadImportTemplate') {
         }
     }
     if ($userRow > 2) {
-        $spreadsheet->addDefinedName(new \PhpOffice\\PhpSpreadsheet\\NamedRange('AssignedUserOptions', $lookupSheet, '$B$2:$B$' . ($userRow - 1)));
-        $validation = new \PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation();
-        $validation->setType(\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::TYPE_LIST);
-        $validation->setErrorStyle(\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::STYLE_STOP);
+        $spreadsheet->addDefinedName(new \PhpOffice\PhpSpreadsheet\NamedRange('AssignedUserOptions', $lookupSheet, '$B$2:$B$' . ($userRow - 1)));
+        $validation = new \PhpOffice\PhpSpreadsheet\Cell\DataValidation();
+        $validation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+        $validation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_STOP);
         $validation->setAllowBlank(true);
         $validation->setShowInputMessage(true);
         $validation->setPromptTitle('Assign to a CRM User');
@@ -626,7 +626,7 @@ if ($action === 'downloadLeadImportTemplate') {
     $sheet->freezePane('A2');
     $lookupSheet->getColumnDimension('A')->setAutoSize(true);
     $lookupSheet->getColumnDimension('B')->setAutoSize(true);
-    $lookupSheet->setSheetState(\PhpOffice\\PhpSpreadsheet\\Worksheet\\Worksheet::SHEETSTATE_HIDDEN);
+    $lookupSheet->setSheetState(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet::SHEETSTATE_HIDDEN);
 
     header_remove('Content-Type');
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
