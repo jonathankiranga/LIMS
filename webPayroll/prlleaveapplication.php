@@ -5,6 +5,7 @@ include('includes/header.inc');
 include('includes/SQL_CommonFunctions.inc');
 include('ExtFunc/Payrollfunctions.php');
 include_once('ExtFunc/humanresource.inc');
+require_once 'ExtFunc/LeaveApprovalWorkflow.php';
 
 $PageSecurity = 1;
 
@@ -304,6 +305,15 @@ if(isset($_POST['submit_application'])) {
     }
 
     if($errors == 0) {
+        $approvalRouteCheck = ResolveLeaveApprovalRoute($_POST['selected_pfno'], (int)$_POST['leavetype_id'], (float)$_POST['no_of_days'], $db);
+        if(!$approvalRouteCheck['valid']) {
+            error_log('[WebPayroll leave route] PF=' . $_POST['selected_pfno'] . ' leave_type=' . (int)$_POST['leavetype_id'] . ' errors=' . implode(' | ', $approvalRouteCheck['errors']));
+            prnMsg(_('Leave applications for this leave type are temporarily unavailable. Please contact HR.'), 'error');
+            $errors++;
+        }
+    }
+
+    if($errors == 0) {
         $app_ref = generateApplicationRef();
         $date_range = getExpectedReturnDate($_POST['from_date'], $_POST['no_of_days'], $leavetype['entitlement_unit']);
         if(!$date_range) {
@@ -386,11 +396,11 @@ if(isset($_POST['submit_application'])) {
                 DB_Txn_Rollback($db);
                 prnMsg(_('The application and pending balance reservation could not both be saved. No changes were committed.'), 'error');
             } else {
-                createApprovalWorkflow($app_ref, $_POST['selected_pfno'], (int)$_POST['leavetype_id'], $_POST['no_of_days'], $db);
-                $approvalCountResult = DB_query("SELECT COUNT(*) AS approval_count
+                $workflowCreated = CreateLeaveApprovalTransactions($app_ref, $approvalRouteCheck['route'], $db);
+                $approvalCountResult = $workflowCreated ? DB_query("SELECT COUNT(*) AS approval_count
                                                  FROM prlleaveapprovaltrans
                                                  WHERE application_ref = '" . DB_escape_string($app_ref) . "'
-                                                   AND approval_status = 'PENDING'", $db, '', '', false, false);
+                                                   AND approval_status = 'PENDING'", $db, '', '', false, false) : false;
                 $approvalCount = $approvalCountResult ? DB_fetch_array($approvalCountResult) : false;
                 $notificationQueued = ($approvalCount && (int)$approvalCount['approval_count'] > 0)
                     ? NotifyCurrentLeaveApprovers($app_ref, $db) : false;
