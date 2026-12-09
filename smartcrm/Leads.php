@@ -47,6 +47,15 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
 .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
 .modal.show { display: flex; align-items: center; justify-content: center; }
 .modal-content { background: white; padding: 30px; border-radius: 8px; width: 90%; max-width: 600px; max-height: 90vh; overflow-y: auto; }
+#importModal .modal-content { width: 96vw; max-width: 1500px; max-height: 94vh; padding: 26px 30px; }
+#importModal .import-mapping-table { min-width: 900px; }
+#importModal .import-mapping-table th, #importModal .import-mapping-table td { padding: 10px 12px; }
+#importModal .import-mapping-table td:nth-child(1) { min-width: 180px; }
+#importModal .import-mapping-table td:nth-child(2) { min-width: 300px; max-width: 520px; overflow-wrap: anywhere; }
+#importModal .import-mapping-table td:nth-child(3) { min-width: 260px; }
+#importModal #importValueMappings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+#importModal #importValueMappings .form-group { min-width: 0; padding: 14px; border: 1px solid #e5e7eb; border-radius: 6px; }
+@media (max-width: 900px) { #importModal .modal-content { width: 98vw; padding: 16px; } #importModal #importValueMappings { grid-template-columns: 1fr; } }
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
 .modal-header h3 { margin: 0; }
 .close-modal { background: none; border: none; font-size: 24px; cursor: pointer; }
@@ -222,7 +231,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
 
 <!-- Import Leads Modal -->
 <div class="modal" id="importModal">
-    <div class="modal-content" style="max-width: 950px;">
+    <div class="modal-content import-modal-content">
         <div class="modal-header">
             <h3>Import Leads from Excel</h3>
             <button class="close-modal" onclick="closeImportModal()">&times;</button>
@@ -247,7 +256,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
             <p id="importWorkbookSummary"></p>
             <h4>Map spreadsheet columns</h4>
             <div style="overflow-x:auto;">
-                <table class="leads-table">
+                <table class="leads-table import-mapping-table">
                     <thead><tr><th>Excel column</th><th>Sample values</th><th>CRM field</th></tr></thead>
                     <tbody id="importColumnMappings"></tbody>
                 </table>
@@ -263,7 +272,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
             <ul id="importValidationErrors" style="color:#b02a37;margin-top:10px;"></ul>
             <div style="overflow-x:auto;margin-top:12px;">
                 <table class="leads-table">
-                    <thead><tr><th>Excel row</th><th>Company</th><th>Sector</th><th>Assigned To</th><th>Validation</th></tr></thead>
+                    <thead><tr><th>Excel row</th><th>Company</th><th>Sector</th><th>Assigned To</th><th>Created_User</th><th>Validation</th></tr></thead>
                     <tbody id="importPreviewRows"></tbody>
                 </table>
             </div>
@@ -487,10 +496,9 @@ const leadImportFields = [
     ['ignore', 'Do not import'],
     ['company_name', 'Company Name *'], ['contact_name', 'Contact Name'],
     ['email', 'Email'], ['phone', 'Phone'],
-    ['website', 'Website'], ['sector', 'Sector'], ['assigned_to', 'Assigned To (CRM User)'],
+    ['website', 'Website'], ['location', 'Location / Address'], ['city', 'City'], ['country', 'Country'], ['sector', 'Sector'], ['assigned_to', 'Assigned To (CRM User)'], ['created_by', 'Created_User (CRM User)'],
     ['source', 'Source'], ['source_details', 'Source Details'], ['status', 'Status'],
-    ['lead_score', 'Lead Score'], ['notes', 'Notes'], ['city', 'City'],
-    ['country', 'Country'], ['pin_vat', 'PIN / VAT'], ['next_followup', 'Next Follow-up']
+    ['lead_score', 'Lead Score'], ['notes', 'Notes'], ['pin_vat', 'PIN / VAT'], ['next_followup', 'Next Follow-up']
 ];
 function closeImportModal() {
     document.getElementById('importModal').classList.remove('show');
@@ -556,19 +564,21 @@ function renderLeadValueMappings() {
     const host = document.getElementById('importValueMappings');
     const map = selectedLeadColumnMap();
     let html = '';
-    const userColumn = Object.keys(map).find(function(k){return map[k] === 'assigned_to';});
+    const userColumns = Object.keys(map).filter(function(k){return map[k] === 'assigned_to' || map[k] === 'created_by';});
     const sectorColumn = Object.keys(map).find(function(k){return map[k] === 'sector';});
-    if (userColumn !== undefined) {
-        html += '<div class="form-group"><label>Map spreadsheet Assigned To values to CRM users</label>';
-        (leadImportState.column_values[userColumn] || []).forEach(function(value) {
-            html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0;align-items:center;"><span>'+escapeImportHtml(value)+'</span><select class="lead-import-user-map" data-value="'+escapeImportAttr(value)+'"><option value="">Select CRM user</option>';
+    userColumns.forEach(function(columnIndex) {
+        const fieldName = map[columnIndex];
+        const fieldLabel = fieldName === 'created_by' ? 'Created_User' : 'Assigned To';
+        html += '<div class="form-group"><label>Map spreadsheet '+fieldLabel+' values to CRM users</label>';
+        (leadImportState.column_values[columnIndex] || []).forEach(function(value) {
+            html += '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,1fr);gap:10px;margin:8px 0;align-items:center;"><span>'+escapeImportHtml(value)+'</span><select class="lead-import-user-map" data-value="'+escapeImportAttr(value)+'"><option value="">Use importing user / leave unassigned</option>';
             leadImportState.users.forEach(function(user) {
                 html += '<option value="'+escapeImportAttr(user.id)+'"'+(String((leadImportState.suggested_user_map || {})[value] || '') === String(user.id) ? ' selected' : '')+'>'+escapeImportHtml(user.name)+' ('+escapeImportHtml(user.id)+')</option>';
             });
             html += '</select></div>';
         });
-        html += '<small>Blank values remain unassigned. Every non-blank value must be mapped.</small></div>';
-    }
+        html += '<small>'+(fieldName === 'created_by' ? 'Blank values are attributed to the user performing this import. Mapped values preserve the source creator.' : 'Blank values remain unassigned. Every non-blank value must be mapped.')+'</small></div>';
+    });
     if (sectorColumn !== undefined) {
         html += '<div class="form-group"><label>Map spreadsheet Sector values to configured Sectors</label>';
         (leadImportState.column_values[sectorColumn] || []).forEach(function(value) {
@@ -642,7 +652,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const body=document.getElementById('importPreviewRows'); body.innerHTML='';
             res.preview.forEach(function(row) {
                 const tr=document.createElement('tr');
-                [row.row,row.company,row.sector,row.assigned_to,row.errors.join('; ') || 'Ready'].forEach(function(value) {
+                [row.row,row.company,row.sector,row.assigned_to,row.created_by,row.errors.join('; ') || 'Ready'].forEach(function(value) {
                     const td=document.createElement('td'); td.textContent=value; tr.appendChild(td);
                 });
                 body.appendChild(tr);
