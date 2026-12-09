@@ -137,35 +137,39 @@ if(isset($_POST['sync_balances'])) {
 
 function syncLeaveBalances($db, $year) {
     $year = (int)$year;
-    $sql = "UPDATE prlleavebalances lb SET
-        used_days = COALESCE((
-            SELECT SUM(la.applied_days)
-            FROM prlleaveapplications la
-            WHERE la.pfno = lb.pfno
-              AND la.leavetype_id = lb.leavetype_id
-              AND la.year = lb.year
-              AND la.status IN ('APPROVED', 'COMPLETED')
-        ), 0),
-        pending_days = COALESCE((
-            SELECT SUM(la.applied_days)
-            FROM prlleaveapplications la
-            WHERE la.pfno = lb.pfno
-              AND la.leavetype_id = lb.leavetype_id
-              AND la.year = lb.year
-              AND la.status IN ('PENDING', 'PENDING_HOD', 'PENDING_HR')
-        ), 0) + COALESCE((
-            SELECT SUM(le.days_encashed)
-            FROM prlleaveencashments le
-            WHERE le.pfno = lb.pfno
-              AND le.leavetype_id = lb.leavetype_id
-              AND YEAR(le.request_date) = lb.year
-              AND le.status = 'PENDING'
-        ), 0),
-        available_days = GREATEST(0,
-            lb.entitled_days + lb.carried_over_days - lb.used_days - lb.pending_days - lb.encashed_days
-        )
-        WHERE lb.year = $year";
-    DB_query($sql, $db);
+    $sql = "UPDATE prlleavebalances lb
+            LEFT JOIN (
+                SELECT la.pfno, la.leavetype_id, la.year,
+                       SUM(CASE WHEN la.status IN ('APPROVED', 'COMPLETED') THEN la.applied_days ELSE 0 END) AS used_days,
+                       SUM(CASE WHEN la.status IN ('PENDING', 'PENDING_HOD', 'PENDING_HR') THEN la.applied_days ELSE 0 END) AS pending_days
+                FROM prlleaveapplications la
+                WHERE la.year = $year
+                GROUP BY la.pfno, la.leavetype_id, la.year
+            ) app ON app.pfno = lb.pfno
+                 AND app.leavetype_id = lb.leavetype_id
+                 AND app.year = lb.year
+            LEFT JOIN (
+                SELECT le.pfno, le.leavetype_id, YEAR(le.request_date) AS leave_year,
+                       SUM(CASE WHEN le.status = 'PENDING' THEN le.days_encashed ELSE 0 END) AS pending_encashment_days,
+                       SUM(CASE WHEN le.status IN ('APPROVED', 'PROCESSED', 'PAID') THEN le.days_encashed ELSE 0 END) AS encashed_days
+                FROM prlleaveencashments le
+                WHERE YEAR(le.request_date) = $year
+                GROUP BY le.pfno, le.leavetype_id, YEAR(le.request_date)
+            ) enc ON enc.pfno = lb.pfno
+                 AND enc.leavetype_id = lb.leavetype_id
+                 AND enc.leave_year = lb.year
+            SET lb.used_days = COALESCE(app.used_days, 0),
+                lb.pending_days = COALESCE(app.pending_days, 0) + COALESCE(enc.pending_encashment_days, 0),
+                lb.encashed_days = COALESCE(enc.encashed_days, 0),
+                lb.available_days = GREATEST(0,
+                    lb.entitled_days + lb.carried_over_days
+                    - COALESCE(app.used_days, 0)
+                    - COALESCE(app.pending_days, 0)
+                    - COALESCE(enc.pending_encashment_days, 0)
+                    - COALESCE(enc.encashed_days, 0)
+                )
+            WHERE lb.year = $year";
+    return DB_query($sql, $db, '', '', false, false);
 }
 
 if(!isset($_POST['leave_year'])) {
