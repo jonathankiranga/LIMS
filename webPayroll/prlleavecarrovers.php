@@ -135,28 +135,82 @@ if(isset($_POST['process_carryover'])) {
 
 if(isset($_POST['expire_carryover'])) {
     $expiry_year = (int)$_POST['expire_year'];
-    $expired_result = DB_query("SELECT * FROM prlleavecarrovers
+    $expired_result = DB_query("SELECT carryover_id FROM prlleavecarrovers
                                 WHERE to_year = $expiry_year
                                   AND status = 'ACTIVE'
                                   AND expiry_date < CURDATE()", $db);
     $expired_count = 0;
-    while($expired = DB_fetch_array($expired_result)) {
-        $remaining = max(0, (float)$expired['days_carried'] - (float)$expired['days_used'] - (float)$expired['days_forfeited']);
-        $pfno = addslashes($expired['pfno']);
-        $leavetype_id = (int)$expired['leavetype_id'];
-        if($remaining > 0) {
-            DB_query("UPDATE prlleavebalances
-                      SET carried_over_days = GREATEST(0, carried_over_days - $remaining),
-                          available_days = GREATEST(0, entitled_days + GREATEST(0, carried_over_days - $remaining) - used_days - pending_days - encashed_days)
-                      WHERE pfno = '$pfno' AND leavetype_id = $leavetype_id AND year = $expiry_year", $db);
+    $skipped_count = 0;
+    while($candidate = DB_fetch_array($expired_result)) {
+        $carryoverId = (int)$candidate['carryover_id'];
+        DB_Txn_Begin($db);
+        $lockedResult = DB_query("SELECT pfno, leavetype_id, to_year, days_carried, days_used, days_forfeited, status
+                                  FROM prlleavecarrovers
+                                  WHERE carryover_id = $carryoverId
+                                  FOR UPDATE", $db, '', '', false, false);
+        $expired = $lockedResult ? DB_fetch_array($lockedResult) : false;
+        if(!$expired || $expired['status'] !== 'ACTIVE') {
+            DB_Txn_Rollback($db);
+            $skipped_count++;
+            continue;
         }
-        DB_query("UPDATE prlleavecarrovers
-                  SET status = 'EXPIRED', days_forfeited = days_forfeited + $remaining
-                  WHERE carryover_id = " . (int)$expired['carryover_id'] . " AND status = 'ACTIVE'", $db);
-        $expired_count++;
+
+        $remaining = max(0, (float)$expired['days_carried'] - (float)$expired['days_used'] - (float)$expired['days_forfeited']);
+        $pfno = DB_escape_string($expired['pfno']);
+        $leavetype_id = (int)$expired['leavetype_id'];
+        $balanceResult = DB_query("SELECT balance_id, entitled_days, carried_over_days, used_days, pending_days, encashed_days
+                                   FROM prlleavebalances
+                                   WHERE pfno = '$pfno' AND leavetype_id = $leavetype_id
+                                     AND year = " . (int)$expired['to_year'] . "
+                                   FOR UPDATE", $db, '', '', false, false);
+        $balance = $balanceResult ? DB_fetch_array($balanceResult) : false;
+
+        if(!$balanceResult || ($remaining > 0 && !$balance)) {
+            DB_Txn_Rollback($db);
+            $skipped_count++;
+            continue;
+        }
+
+        $balanceUpdate = true;
+        if($remaining > 0) {
+            $newCarry = max(0, (float)$balance['carried_over_days'] - $remaining);
+            $newAvailable = max(0, (float)$balance['entitled_days'] + $newCarry -
+                (float)$balance['used_days'] - (float)$balance['pending_days'] - (float)$balance['encashed_days']);
+            $balanceUpdate = DB_query("UPDATE prlleavebalances
+                                       SET carried_over_days = " . number_format($newCarry, 2, '.', '') . ",
+                                           available_days = " . number_format($newAvailable, 2, '.', '') . "
+                                       WHERE balance_id = " . (int)$balance['balance_id'], $db, '', '', false, false);
+        }
+        $carryUpdate = $balanceUpdate ? DB_query("UPDATE prlleavecarrovers
+                                                   SET status = 'EXPIRED',
+                                                       days_forfeited = days_forfeited + $remaining
+                                                   WHERE carryover_id = $carryoverId
+                                                     AND status = 'ACTIVE'", $db, '', '', false, false) : false;
+
+        $userId = DB_escape_string(isset($_SESSION['UserID']) ? $_SESSION['UserID'] : 'SYSTEM');
+        $oldValue = DB_escape_string('remaining_days=' . number_format($remaining, 2, '.', ''));
+        $newValue = DB_escape_string('remaining_days=0.00; status=EXPIRED');
+        $auditResult = $carryUpdate
+            ? DB_query("INSERT INTO prlleaveaudit
+                (audit_table, audit_action, record_id, pfno, field_name, old_value, new_value, user_id, ip_address, user_agent)
+                VALUES ('prlleavecarrovers', 'UPDATE', '$carryoverId', '$pfno', 'carryover_expiry',
+                        '$oldValue', '$newValue', '$userId',
+                        '" . DB_escape_string(isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '') . "',
+                        '" . DB_escape_string(isset($_SERVER['HTTP_USER_AGENT']) ? substr($_SERVER['HTTP_USER_AGENT'], 0, 255) : '') . "')",
+                $db, '', '', false, false)
+            : false;
+
+        if(!$balanceUpdate || !$carryUpdate || !$auditResult) {
+            DB_Txn_Rollback($db);
+            $skipped_count++;
+        } else {
+            DB_Txn_Commit($db);
+            $expired_count++;
+        }
     }
-    prnMsg(sprintf(_('Expired %d carryover records and released unused balances'), $expired_count), 'success');
+    prnMsg(sprintf(_('Expired %d carryover records; %d could not be processed.'), $expired_count, $skipped_count), 'success');
 }
+
 if(isset($_GET['delete'])) {
     $carryover_id = (int)$_GET['delete'];
     $carryover_result = DB_query("SELECT * FROM prlleavecarrovers WHERE carryover_id = $carryover_id", $db);
