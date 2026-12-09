@@ -325,7 +325,7 @@ if(isset($_GET['view'])) {
         echo '<tr><th>' . _('Is Paid') . ':</th><td>' . ($app['is_paid'] ? _('Yes') : _('No')) . '</td></tr>';
         echo '<tr><th>' . _('Pay Rate') . ':</th><td>' . number_format((float)$app['pay_percentage'], 2) . '%</td></tr>';
         if($app['handover_to']) {
-            $handover = GetEmployee($app['handover_to']);
+            $handover = GetEmployeeRecord($app['handover_to']);
             $handover_name = GetEmployeeFullName($app['handover_to']);
             echo '<tr><th>' . _('Handed Over To') . ':</th><td>' . $handover_name . '</td></tr>';
         }
