@@ -898,6 +898,8 @@ if(!function_exists('CreateLeaveNotification')) {
 
         $application_ref = DB_escape_string((string)$application_ref);
         $notification_type = strtoupper(trim((string)$notification_type));
+        if($notification_type === 'APPROVED') $notification_type = 'APPROVAL';
+        if($notification_type === 'REJECTED') $notification_type = 'REJECTION';
         $recipient_pfno = DB_escape_string(trim((string)$recipient_pfno));
         $message = DB_escape_string((string)$message);
         $channel = strtoupper(trim((string)$channel));
