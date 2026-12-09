@@ -1,6 +1,6 @@
--- SmartCRM migration: replace free-text Industry classification with managed Sectors.
--- Run once against the CRM database. Existing industry columns are intentionally retained
--- during the compatibility period; sector_id is the canonical relationship going forward.
+-- SmartCRM: clean Sector schema.
+-- Existing Industry data is intentionally discarded as requested.
+-- Run once against the target CRM database.
 
 CREATE TABLE IF NOT EXISTS crm_sectors (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -16,12 +16,11 @@ CREATE TABLE IF NOT EXISTS crm_sectors (
 
 SET @dbname = DATABASE();
 
+-- Leads: add the Sector relationship if it does not already exist.
 SET @sql = (
-    SELECT IF(
-        COUNT(*) > 0,
-        'SELECT 1',
-        'ALTER TABLE crm_leads ADD COLUMN sector_id INT DEFAULT NULL, ADD INDEX idx_sector (sector_id)'
-    )
+    SELECT IF(COUNT(*) = 0,
+        'ALTER TABLE crm_leads ADD COLUMN sector_id INT DEFAULT NULL, ADD INDEX idx_sector (sector_id)',
+        'SELECT 1')
     FROM INFORMATION_SCHEMA.COLUMNS
     WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = 'crm_leads' AND COLUMN_NAME = 'sector_id'
 );
@@ -29,12 +28,11 @@ PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
+-- Contacts: add Sector relationship if it does not already exist.
 SET @sql = (
-    SELECT IF(
-        COUNT(*) > 0,
-        'SELECT 1',
-        'ALTER TABLE newcontacts ADD COLUMN sector_id INT DEFAULT NULL, ADD INDEX idx_newcontacts_sector (sector_id)'
-    )
+    SELECT IF(COUNT(*) = 0,
+        'ALTER TABLE newcontacts ADD COLUMN sector_id INT DEFAULT NULL, ADD INDEX idx_newcontacts_sector (sector_id)',
+        'SELECT 1')
     FROM INFORMATION_SCHEMA.COLUMNS
     WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = 'newcontacts' AND COLUMN_NAME = 'sector_id'
 );
@@ -42,42 +40,18 @@ PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- Seed the shared sector list from legacy Industry values.
-INSERT INTO crm_sectors (sector_name, sector_key)
-SELECT TRIM(industry), LOWER(TRIM(industry))
-FROM crm_leads
-WHERE industry IS NOT NULL AND TRIM(industry) <> ''
-GROUP BY LOWER(TRIM(industry)), TRIM(industry)
-ON DUPLICATE KEY UPDATE sector_name = VALUES(sector_name);
-
+-- Remove the obsolete Industry columns. No Industry data is migrated.
 SET @sql = (
-    SELECT IF(
-        COUNT(*) > 0,
-        'INSERT INTO crm_sectors (sector_name, sector_key) SELECT TRIM(industry), LOWER(TRIM(industry)) FROM newcontacts WHERE industry IS NOT NULL AND TRIM(industry) <> '''' GROUP BY LOWER(TRIM(industry)), TRIM(industry) ON DUPLICATE KEY UPDATE sector_name = VALUES(sector_name)',
-        'SELECT 1'
-    )
+    SELECT IF(COUNT(*) > 0, 'ALTER TABLE crm_leads DROP COLUMN industry', 'SELECT 1')
     FROM INFORMATION_SCHEMA.COLUMNS
-    WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = 'newcontacts' AND COLUMN_NAME = 'industry'
+    WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = 'crm_leads' AND COLUMN_NAME = 'industry'
 );
 PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- Link existing lead records to their migrated Sector.
-UPDATE crm_leads l
-INNER JOIN crm_sectors s ON s.sector_key = LOWER(TRIM(l.industry))
-SET l.sector_id = s.id
-WHERE l.sector_id IS NULL
-  AND l.industry IS NOT NULL
-  AND TRIM(l.industry) <> '';
-
--- Link existing contact records where the legacy Industry field exists.
 SET @sql = (
-    SELECT IF(
-        COUNT(*) > 0,
-        'UPDATE newcontacts c INNER JOIN crm_sectors s ON s.sector_key = LOWER(TRIM(c.industry)) SET c.sector_id = s.id WHERE c.sector_id IS NULL AND c.industry IS NOT NULL AND TRIM(c.industry) <> ''''',
-        'SELECT 1'
-    )
+    SELECT IF(COUNT(*) > 0, 'ALTER TABLE newcontacts DROP COLUMN industry', 'SELECT 1')
     FROM INFORMATION_SCHEMA.COLUMNS
     WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = 'newcontacts' AND COLUMN_NAME = 'industry'
 );
