@@ -145,6 +145,58 @@ a .glyphicon,button .glyphicon,input + .glyphicon,
         <script type="text/javascript" src = "'.$RootPath.'/Javascripts/MiscFunctions.js"></script> 
         <script type="text/javascript" src = "'.$RootPath.'/Ajax/jquerryhr.js"></script>';
         
+        echo '<script type="text/javascript">
+(function () {
+    "use strict";
+
+    function disableAutofill(root) {
+        root = root || document;
+
+        if (root.tagName && root.tagName.toLowerCase() === "form") {
+            root.setAttribute("autocomplete", "off");
+        }
+
+        var forms = root.querySelectorAll ? root.querySelectorAll("form") : [];
+        for (var i = 0; i < forms.length; i++) {
+            forms[i].setAttribute("autocomplete", "off");
+        }
+
+        var fields = root.querySelectorAll ? root.querySelectorAll("input, select, textarea") : [];
+        for (var j = 0; j < fields.length; j++) {
+            var field = fields[j];
+            var type = (field.getAttribute("type") || "text").toLowerCase();
+
+            if (type !== "hidden" && type !== "submit" && type !== "button" &&
+                type !== "reset" && type !== "image") {
+                field.setAttribute("autocomplete", "off");
+            }
+        }
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", function () {
+            disableAutofill(document);
+        });
+    } else {
+        disableAutofill(document);
+    }
+
+    if (window.MutationObserver) {
+        var observer = new MutationObserver(function (mutations) {
+            for (var i = 0; i < mutations.length; i++) {
+                for (var j = 0; j < mutations[i].addedNodes.length; j++) {
+                    var node = mutations[i].addedNodes[j];
+                    if (node.nodeType === 1) {
+                        disableAutofill(node);
+                    }
+                }
+            }
+        });
+
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+    }
+})();
+</script>';
         echo '</head><body>';
 	echo '<input type="hidden" name="Lang" id="Lang" value="'.$Lang.'" /><div class="container">';
 
