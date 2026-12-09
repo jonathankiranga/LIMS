@@ -99,8 +99,9 @@ function savemployee(){
            ,[property1],[property2],[property3],[property4],[property5],[property6],[property7]
            ,[property8],[property9],[property10],[department],[userid] ,[userpassword])
      VALUES
-           ('%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s' ,'%s','%s','%s','%s',
-           '%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s',N'%s') ;",
+           ('%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s',
+            '%s','%s',NULLIF('%s',''),'%s','%s','%s','%s','%s','%s',
+            '%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s','%s',N'%s') ;",
            $_POST['pfno'],
            $_POST['status']
            ,$_POST['fname']
