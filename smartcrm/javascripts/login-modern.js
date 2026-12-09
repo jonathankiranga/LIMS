@@ -41,7 +41,7 @@ function handleLogin(btn) {
                 } catch (ignore) {}
                 var safeReturn = requestedReturn.charAt(0) === '/'
                     && requestedReturn.indexOf('//') !== 0
-                    && requestedReturn.indexOf('\\\\') === -1
+                    && requestedReturn.indexOf('\\') === -1
                     && requestedReturn.indexOf(crmBase + '/') === 0
                     && requestedReturn !== crmBase + '/index.php';
                 window.location.href = safeReturn ? requestedReturn : (crmBase + '/dashboard.php');
