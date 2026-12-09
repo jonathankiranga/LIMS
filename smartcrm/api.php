@@ -1299,7 +1299,32 @@ if ($action === 'listLeads') {
     }
     
     $where = empty($whereParts) ? '' : 'WHERE ' . implode(' AND ', $whereParts);
-    $SQL = "SELECT l.*, s.sector_name FROM crm_leads l LEFT JOIN crm_sectors s ON s.id=l.sector_id $where ORDER BY l.created_at DESC LIMIT 200";
+
+    // Server-side pagination: count all matching records before fetching the requested page.
+    $perPage = isset($_GET['per_page']) ? (int)$_GET['per_page'] : (isset($_POST['per_page']) ? (int)$_POST['per_page'] : 50);
+    if (!in_array($perPage, array(25, 50, 100, 200), true)) {
+        $perPage = 50;
+    }
+    $page = isset($_GET['page']) ? (int)$_GET['page'] : (isset($_POST['page']) ? (int)$_POST['page'] : 1);
+    $page = max(1, $page);
+
+    $countSQL = "SELECT COUNT(*) AS total FROM crm_leads l LEFT JOIN crm_sectors s ON s.id=l.sector_id $where";
+    $countResult = DB_query($countSQL, $db, '', '', false, false);
+    if ($countResult === false) {
+        log_api_error('listLeads count query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
+        http_response_code(200);
+        echo json_encode(array('error' => 'Database error'));
+        exit;
+    }
+    $countRow = DB_fetch_array($countResult);
+    $total = (int)$countRow['total'];
+    $totalPages = max(1, (int)ceil($total / $perPage));
+    if ($page > $totalPages) {
+        $page = $totalPages;
+    }
+    $offset = ($page - 1) * $perPage;
+
+    $SQL = "SELECT l.*, s.sector_name FROM crm_leads l LEFT JOIN crm_sectors s ON s.id=l.sector_id $where ORDER BY l.created_at DESC, l.id DESC LIMIT $perPage OFFSET $offset";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         log_api_error('listLeads query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
@@ -1334,7 +1359,7 @@ if ($action === 'listLeads') {
             'updated_at' => $row['updated_at']
         );
     }
-    echo json_encode(array('data' => $leads));
+    echo json_encode(array('data' => $leads, 'pagination' => array('page' => $page, 'per_page' => $perPage, 'total' => $total, 'total_pages' => $totalPages, 'from' => $total > 0 ? $offset + 1 : 0, 'to' => min($offset + $perPage, $total))));
     exit;
 }
 
