@@ -42,6 +42,26 @@ CREATE TABLE IF NOT EXISTS crm_sectors (
     INDEX idx_crm_sectors_active (is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Seed the approved CRM sector list. Re-running this block does not create duplicates.
+INSERT INTO crm_sectors (sector_name, sector_key, is_active) VALUES
+('Horticulture & Floriculture', 'horticulture-floriculture', 1),
+('Meat & Meat Products', 'meat-meat-products', 1),
+('Animal Feeds and Supplements', 'animal-feeds-and-supplements', 1),
+('Dairy & Dairy Products', 'dairy-dairy-products', 1),
+('Bakeries & Confectionaries', 'bakeries-confectionaries', 1),
+('Beverages', 'beverages', 1),
+('Edible Oils & Nuts', 'edible-oils-nuts', 1),
+('Food Processing', 'food-processing', 1),
+('HORECA & Estates', 'horeca-estates', 1),
+('Human & Vet Pharmaceuticals', 'human-vet-pharmaceuticals', 1),
+('Energy, Mining & Construction', 'energy-mining-construction', 1),
+('Fertilizer & Agrochemicals Inputs', 'fertilizer-agrochemicals-inputs', 1),
+('Water utilities & service providers', 'water-utilities-service-providers', 1),
+('Hygiene products & Cosmetics', 'hygiene-products-cosmetics', 1),
+('Retail & Supermarkets', 'retail-supermarkets', 1),
+('Institutions, Consultancies & School', 'institutions-consultancies-school', 1)
+ON DUPLICATE KEY UPDATE sector_name = VALUES(sector_name), is_active = 1;
+
 -- ============================================
 -- LEADS
 -- ============================================
