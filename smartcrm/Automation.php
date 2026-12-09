@@ -309,7 +309,7 @@ var CONDITION_FIELDS = {
         {value: 'source', label: 'Source', type: 'text'},
         {value: 'assigned_to', label: 'Assigned To', type: 'text'},
         {value: 'lead_score', label: 'Lead Score', type: 'number'},
-        {value: 'industry', label: 'Industry', type: 'text'},
+        {value: 'sector_id', label: 'Sector ID', type: 'number'},
         {value: 'country', label: 'Country', type: 'text'},
         {value: 'city', label: 'City', type: 'text'},
         {value: 'company_name', label: 'Company', type: 'text'},

@@ -96,7 +96,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
                 <th>Contact</th>
                 <th>Email</th>
                 <th>Phone</th>
-                <th>Industry</th>
+                <th>Sector</th>
                 <th>Source</th>
                 <th>Status</th>
                 <th>Assigned To</th>
@@ -151,8 +151,8 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
             </div>
             <div class="form-row">
                 <div class="form-group">
-                    <label><?php echo _('Industry'); ?></label>
-                    <input type="text" id="industry" name="industry">
+                    <label><?php echo _('Sector'); ?></label>
+                    <select id="sector_id" name="sector_id"><option value="">Select Sector</option></select>
                 </div>
                 <div class="form-group">
                     <label><?php echo _('Source'); ?></label>
@@ -222,57 +222,60 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
 
 <!-- Import Leads Modal -->
 <div class="modal" id="importModal">
-    <div class="modal-content">
+    <div class="modal-content" style="max-width: 950px;">
         <div class="modal-header">
             <h3>Import Leads from Excel</h3>
             <button class="close-modal" onclick="closeImportModal()">&times;</button>
         </div>
-        <form id="importForm" enctype="multipart/form-data">
+        <div class="import-steps" style="display:flex;gap:12px;margin-bottom:18px;">
+            <div id="importStep1" class="status-badge status-contacted">1. Upload</div>
+            <div id="importStep2" class="status-badge status-new">2. Map columns and values</div>
+            <div id="importStep3" class="status-badge status-new">3. Preview and confirm</div>
+        </div>
+        <div id="importUploadStage">
             <div class="form-group">
                 <label>Excel File (.xlsx, .xls) *</label>
-                <input type="file" id="importFile" name="importFile" accept=".xlsx,.xls" required>
-                <small style="color: #666;">Required columns: <strong>company_name</strong>. Optional: contact_name, email, phone, mobile, website, industry, source, status, lead_score, notes, city, country, pin_vat, next_followup</small>
-                <br>
-                <button type="button" class="btn-secondary" onclick="downloadImportTemplate()" style="margin-top: 5px;">Download Template</button>
+                <input type="file" id="importFile" accept=".xlsx,.xls">
+                <small style="color:#666;">Upload a workbook with a header row. Company Name is required. User and Sector values are mapped in the next step.</small>
             </div>
-            <div class="form-group">
-                <label>Default Source</label>
-                <select id="importDefaultSource" name="default_source">
-                    <option value="">Use from file or leave blank</option>
-                    <?php foreach($LeadSourceArray as $s): ?>
-                    <option value="<?php echo $s; ?>"><?php echo $s; ?></option>
-                    <?php endforeach; ?>
-                </select>
+            <button type="button" class="btn-secondary" onclick="downloadImportTemplate()">Download Template</button>
+            <div style="text-align:right;margin-top:20px;">
+                <button type="button" class="btn-primary" id="uploadLeadWorkbook">Upload and inspect</button>
             </div>
-            <div class="form-group">
-                <label>Default Status</label>
-                <select id="importDefaultStatus" name="default_status">
-                    <option value="">Use from file or 'new'</option>
-                    <?php foreach($LeadStatusArray as $s): ?>
-                    <option value="<?php echo $s; ?>"><?php echo ucfirst($s); ?></option>
-                    <?php endforeach; ?>
-                </select>
+        </div>
+        <div id="importMappingStage" style="display:none;">
+            <p id="importWorkbookSummary"></p>
+            <h4>Map spreadsheet columns</h4>
+            <div style="overflow-x:auto;">
+                <table class="leads-table">
+                    <thead><tr><th>Excel column</th><th>Sample values</th><th>CRM field</th></tr></thead>
+                    <tbody id="importColumnMappings"></tbody>
+                </table>
             </div>
-            <div class="form-group">
-                <label>
-                    <input type="checkbox" id="importAssignToMe" name="assign_to_me" checked> Assign imported leads to me
-                </label>
+            <div id="importValueMappings" class="form-row" style="margin-top:18px;"></div>
+            <div style="display:flex;justify-content:space-between;margin-top:20px;">
+                <button type="button" class="btn-secondary" onclick="resetLeadImport()">Back</button>
+                <button type="button" class="btn-primary" id="previewLeadWorkbook">Validate and preview</button>
             </div>
-            <div class="form-group">
-                <label>Skip header row</label>
-                <input type="checkbox" id="importSkipHeader" name="skip_header" checked>
+        </div>
+        <div id="importPreviewStage" style="display:none;">
+            <div id="importPreviewSummary"></div>
+            <ul id="importValidationErrors" style="color:#b02a37;margin-top:10px;"></ul>
+            <div style="overflow-x:auto;margin-top:12px;">
+                <table class="leads-table">
+                    <thead><tr><th>Excel row</th><th>Company</th><th>Sector</th><th>Assigned To</th><th>Validation</th></tr></thead>
+                    <tbody id="importPreviewRows"></tbody>
+                </table>
             </div>
-            <div style="text-align: right; margin-top: 20px;">
-                <button type="button" class="btn-secondary" onclick="closeImportModal()">Cancel</button>
-                <button type="submit" class="btn-primary">Import Leads</button>
+            <div style="display:flex;justify-content:space-between;margin-top:20px;">
+                <button type="button" class="btn-secondary" id="backToLeadMapping">Back to mapping</button>
+                <button type="button" class="btn-primary" id="confirmLeadWorkbook" disabled>Confirm and import</button>
             </div>
-            <div id="importProgress" style="display: none; margin-top: 15px;">
-                <div style="background: #f0f0f0; border-radius: 4px; height: 20px; overflow: hidden;">
-                    <div id="importProgressBar" style="background: #3498db; height: 100%; width: 0%; transition: width 0.3s;"></div>
-                </div>
-                <p id="importProgressText" style="margin-top: 5px; font-size: 14px; color: #666;"></p>
-            </div>
-        </form>
+            <p id="importConfirmMessage" style="margin-top:10px;color:#666;"></p>
+        </div>
+        <div id="importProgress" style="display:none;margin-top:15px;">
+            <p id="importProgressText" role="status" aria-live="polite"></p>
+        </div>
     </div>
 </div>
 
@@ -306,7 +309,7 @@ function loadLeads() {
                 <td>${lead.contact_name || '-'}</td>
                 <td>${lead.email || '-'}</td>
                 <td>${lead.phone || '-'}</td>
-                <td>${lead.industry || '-'}</td>
+                <td>${lead.sector_name || '-'}</td>
                 <td>${lead.source || '-'}</td>
                 <td><span class="status-badge status-${lead.status}">${lead.status || 'new'}</span></td>
                 <td>${lead.assigned_to || '-'}</td>
@@ -318,6 +321,24 @@ function loadLeads() {
                 </td>
             </tr>
         `).join('');
+    });
+}
+
+function loadSectors(selectedId) {
+    fetch('api.php?action=listSectors')
+    .then(r => r.json())
+    .then(res => {
+        const select = document.getElementById('sector_id');
+        if (!select || !res.data) return;
+        const current = selectedId || select.value;
+        select.innerHTML = '<option value="">Select Sector</option>';
+        res.data.forEach(sector => {
+            const option = document.createElement('option');
+            option.value = sector.id;
+            option.textContent = sector.sector_name;
+            select.appendChild(option);
+        });
+        select.value = current;
     });
 }
 
@@ -342,6 +363,7 @@ function openLeadModal(id = 0) {
     document.getElementById('leadModalTitle').textContent = id ? 'Edit Lead' : 'New Lead';
     document.getElementById('leadForm').reset();
     document.getElementById('leadId').value = id;
+    loadSectors();
 }
 
 function closeLeadModal() {
@@ -355,6 +377,7 @@ function editLead(id) {
         if (res.data) {
             const lead = res.data;
             openLeadModal(lead.id);
+            loadSectors(lead.sector_id);
             Object.keys(lead).forEach(k => {
                 const el = document.getElementById(k);
                 if (el) el.value = lead[k] || '';
@@ -446,10 +469,8 @@ function convertLeadToOpportunity(leadId, companyName, contactName) {
 
 // ===== IMPORT FUNCTIONS =====
 function openImportModal() {
+    resetLeadImport();
     document.getElementById('importModal').classList.add('show');
-    document.getElementById('importForm').reset();
-    document.getElementById('importProgress').style.display = 'none';
-    document.getElementById('importProgressBar').style.width = '0%';
 }
 
 function closeImportModal() {
@@ -461,63 +482,216 @@ function downloadImportTemplate() {
     window.location.href = 'api.php?action=downloadLeadImportTemplate';
 }
 
+let leadImportState = null;
+const leadImportFields = [
+    ['ignore', 'Do not import'],
+    ['company_name', 'Company Name *'], ['contact_name', 'Contact Name'],
+    ['email', 'Email'], ['phone', 'Phone'], ['mobile', 'Mobile'],
+    ['website', 'Website'], ['sector', 'Sector'], ['assigned_to', 'Assigned To (CRM User)'],
+    ['source', 'Source'], ['source_details', 'Source Details'], ['status', 'Status'],
+    ['lead_score', 'Lead Score'], ['notes', 'Notes'], ['city', 'City'],
+    ['country', 'Country'], ['pin_vat', 'PIN / VAT'], ['next_followup', 'Next Follow-up']
+];
+function closeImportModal() {
+    document.getElementById('importModal').classList.remove('show');
+    if (leadImportState && leadImportState.token) {
+        const fd = new FormData(); fd.append('action', 'cancelLeadImport'); fd.append('import_token', leadImportState.token);
+        fetch('api.php', {method:'POST', body:fd}).catch(function(){});
+    }
+    leadImportState = null;
+}
+function downloadImportTemplate() {
+    window.location.href = 'api.php?action=downloadLeadImportTemplate';
+}
+function resetLeadImport() {
+    if (leadImportState && leadImportState.token) {
+        const fd = new FormData(); fd.append('action','cancelLeadImport'); fd.append('import_token',leadImportState.token);
+        fetch('api.php',{method:'POST',body:fd}).catch(function(){});
+    }
+    leadImportState = null;
+    document.getElementById('importFile').value = '';
+    document.getElementById('importUploadStage').style.display = 'block';
+    document.getElementById('importMappingStage').style.display = 'none';
+    document.getElementById('importPreviewStage').style.display = 'none';
+    document.getElementById('importProgress').style.display = 'none';
+    setImportStep(1);
+}
+function setImportStep(step) {
+    [1,2,3].forEach(function(n) {
+        const el = document.getElementById('importStep'+n);
+        el.className = 'status-badge ' + (n === step ? 'status-contacted' : (n < step ? 'status-converted' : 'status-new'));
+    });
+}
+function leadImportPost(action, data) {
+    const fd = new FormData();
+    fd.append('action', action);
+    Object.keys(data || {}).forEach(function(key) {
+        fd.append(key, typeof data[key] === 'string' ? data[key] : JSON.stringify(data[key]));
+    });
+    return fetch('api.php', {method:'POST',body:fd}).then(function(response) {
+        return response.json().then(function(json) {
+            if (!response.ok || json.ok === false) throw new Error(json.error || 'The import request could not be completed.');
+            return json;
+        });
+    });
+}
+function selectedLeadColumnMap() {
+    const map = {};
+    document.querySelectorAll('.lead-import-column').forEach(function(select) {
+        if (select.value !== 'ignore') map[select.dataset.index] = select.value;
+    });
+    return map;
+}
+function selectedLeadValueMaps() {
+    const users = {}, sectors = {};
+    document.querySelectorAll('.lead-import-user-map').forEach(function(select) {
+        users[select.dataset.value] = select.value;
+    });
+    document.querySelectorAll('.lead-import-sector-map').forEach(function(select) {
+        sectors[select.dataset.value] = select.value;
+    });
+    return {users:users,sectors:sectors};
+}
+function renderLeadValueMappings() {
+    const host = document.getElementById('importValueMappings');
+    const map = selectedLeadColumnMap();
+    let html = '';
+    const userColumn = Object.keys(map).find(function(k){return map[k] === 'assigned_to';});
+    const sectorColumn = Object.keys(map).find(function(k){return map[k] === 'sector';});
+    if (userColumn !== undefined) {
+        html += '<div class="form-group"><label>Map spreadsheet Assigned To values to CRM users</label>';
+        (leadImportState.column_values[userColumn] || []).forEach(function(value) {
+            html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0;align-items:center;"><span>'+escapeImportHtml(value)+'</span><select class="lead-import-user-map" data-value="'+escapeImportAttr(value)+'"><option value="">Select CRM user</option>';
+            leadImportState.users.forEach(function(user) {
+                html += '<option value="'+escapeImportAttr(user.id)+'">'+escapeImportHtml(user.name)+' ('+escapeImportHtml(user.id)+')</option>';
+            });
+            html += '</select></div>';
+        });
+        html += '<small>Blank values remain unassigned. Every non-blank value must be mapped.</small></div>';
+    }
+    if (sectorColumn !== undefined) {
+        html += '<div class="form-group"><label>Map spreadsheet Sector values to configured Sectors</label>';
+        (leadImportState.column_values[sectorColumn] || []).forEach(function(value) {
+            html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0;align-items:center;"><span>'+escapeImportHtml(value)+'</span><select class="lead-import-sector-map" data-value="'+escapeImportAttr(value)+'"><option value="">Select Sector</option>';
+            leadImportState.sectors.forEach(function(sector) {
+                html += '<option value="'+sector.id+'">'+escapeImportHtml(sector.name)+'</option>';
+            });
+            html += '</select></div>';
+        });
+        html += '<small>Blank values remain without a Sector. Unrecognised values must be mapped; the import will not create new Sectors.</small></div>';
+    }
+    host.innerHTML = html || '<p>No user or Sector mapping is needed for the selected columns.</p>';
+}
+function escapeImportHtml(value) {
+    return String(value).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch];});
+}
+function escapeImportAttr(value) { return escapeImportHtml(value); }
+function renderLeadColumnMappings() {
+    const body = document.getElementById('importColumnMappings');
+    body.innerHTML = '';
+    leadImportState.headers.forEach(function(header,index) {
+        const sample = (leadImportState.column_values[index] || []).slice(0,3).join(', ');
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td'); td1.textContent = header;
+        const td2 = document.createElement('td'); td2.textContent = sample;
+        const td3 = document.createElement('td');
+        const select = document.createElement('select'); select.className='lead-import-column'; select.dataset.index=index;
+        leadImportFields.forEach(function(field) {
+            const option=document.createElement('option'); option.value=field[0]; option.textContent=field[1];
+            if (leadImportState.suggested_column_map[index] === field[0]) option.selected=true;
+            select.appendChild(option);
+        });
+        select.addEventListener('change',renderLeadValueMappings);
+        td3.appendChild(select); tr.appendChild(td1);tr.appendChild(td2);tr.appendChild(td3);body.appendChild(tr);
+    });
+    renderLeadValueMappings();
+}
 document.addEventListener('DOMContentLoaded', function() {
     loadLeads();
     loadUsers();
-
-    document.getElementById('importForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        
-        const fileInput = document.getElementById('importFile');
-        if (!fileInput.files.length) {
-            toastError('Please select an Excel file');
-            return;
-        }
-        
-        const file = fileInput.files[0];
-        
-        const allowedTypes = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'];
-        if (!allowedTypes.includes(file.type) && !file.name.match(/\.(xlsx|xls)$/i)) {
-            toastError('Please select a valid Excel file (.xlsx or .xls)');
-            return;
-        }
-        
-        const fd = new FormData();
-        fd.append('action', 'importLeads');
-        fd.append('importFile', file);
-        fd.append('default_source', document.getElementById('importDefaultSource').value);
-        fd.append('default_status', document.getElementById('importDefaultStatus').value);
-        fd.append('assign_to_me', document.getElementById('importAssignToMe').checked ? '1' : '0');
-        fd.append('skip_header', document.getElementById('importSkipHeader').checked ? '1' : '0');
-        
-        const progressDiv = document.getElementById('importProgress');
-        const progressBar = document.getElementById('importProgressBar');
-        const progressText = document.getElementById('importProgressText');
-        
-        progressDiv.style.display = 'block';
-        progressBar.style.width = '10%';
-        progressText.textContent = 'Uploading...';
-        
-        fetch('api.php', { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(res => {
-            progressBar.style.width = '100%';
-            if (res.ok) {
-                progressText.textContent = `Import complete! ${res.imported} leads imported${res.errors ? ', ' + res.errors + ' errors' : ''}`;
-                toastSuccess(`Successfully imported ${res.imported} leads`);
-                closeImportModal();
-                loadLeads();
-            } else {
-                progressText.textContent = 'Import failed: ' + (res.error || 'Unknown error');
-                toastError(res.error || 'Import failed');
+    loadSectors();
+    document.getElementById('uploadLeadWorkbook').addEventListener('click', function() {
+        const input=document.getElementById('importFile');
+        if (!input.files.length) { toastError('Please select an Excel file.'); return; }
+        const fd=new FormData(); fd.append('action','importLeads'); fd.append('importFile',input.files[0]);
+        document.getElementById('importProgress').style.display='block';
+        document.getElementById('importProgressText').textContent='Uploading and inspecting workbook...';
+        fetch('api.php',{method:'POST',body:fd}).then(r=>r.json()).then(function(res) {
+            if (!res.ok) throw new Error(res.error || 'Upload failed.');
+            leadImportState=res;
+            document.getElementById('importWorkbookSummary').textContent=res.row_count+' data rows detected. Map the spreadsheet columns, then map any user and Sector values.';
+            renderLeadColumnMappings();
+            document.getElementById('importUploadStage').style.display='none';
+            document.getElementById('importMappingStage').style.display='block';
+            document.getElementById('importPreviewStage').style.display='none';
+            document.getElementById('importProgress').style.display='none';
+            setImportStep(2);
+        }).catch(function(error) {
+            document.getElementById('importProgressText').textContent=error.message;
+            toastError(error.message);
+        });
+    });
+    document.getElementById('previewLeadWorkbook').addEventListener('click', function() {
+        if (!leadImportState) return;
+        const maps=selectedLeadValueMaps();
+        const payload={import_token:leadImportState.import_token,column_map:selectedLeadColumnMap(),user_map:maps.users,sector_map:maps.sectors};
+        document.getElementById('importProgress').style.display='block';
+        document.getElementById('importProgressText').textContent='Validating rows...';
+        leadImportPost('previewLeadImport',payload).then(function(res) {
+            document.getElementById('importPreviewSummary').textContent=res.valid_rows+' valid rows; '+res.invalid_rows+' rows need correction (of '+res.total_rows+').';
+            const body=document.getElementById('importPreviewRows'); body.innerHTML='';
+            res.preview.forEach(function(row) {
+                const tr=document.createElement('tr');
+                [row.row,row.company,row.sector,row.assigned_to,row.errors.join('; ') || 'Ready'].forEach(function(value) {
+                    const td=document.createElement('td'); td.textContent=value; tr.appendChild(td);
+                });
+                body.appendChild(tr);
+            });
+            const errorList=document.getElementById('importValidationErrors'); errorList.innerHTML='';
+            (res.errors || []).slice(0,100).forEach(function(item) {
+                const li=document.createElement('li'); li.textContent='Excel row '+item.row+': '+item.errors.join('; '); errorList.appendChild(li);
+            });
+            if ((res.errors || []).length > 100) {
+                const li=document.createElement('li'); li.textContent='Showing the first 100 validation errors.'; errorList.appendChild(li);
             }
-        })
-        .catch(err => {
-            progressText.textContent = 'Network error: ' + err.message;
-            toastError('Network error: ' + err.message);
+            document.getElementById('confirmLeadWorkbook').disabled = res.invalid_rows > 0 || res.valid_rows === 0;
+            document.getElementById('importConfirmMessage').textContent = res.invalid_rows > 0 ? 'No records will be imported while validation errors remain. Correct the workbook and upload it again.' : 'Review the preview. Nothing has been saved yet.';
+            document.getElementById('importMappingStage').style.display='none';
+            document.getElementById('importPreviewStage').style.display='block';
+            document.getElementById('importProgress').style.display='none';
+            setImportStep(3);
+        }).catch(function(error) {
+            document.getElementById('importProgressText').textContent=error.message;
+            toastError(error.message);
+        });
+    });
+    document.getElementById('backToLeadMapping').addEventListener('click',function(){
+        document.getElementById('importPreviewStage').style.display='none';
+        document.getElementById('importMappingStage').style.display='block';
+        setImportStep(2);
+    });
+    document.getElementById('confirmLeadWorkbook').addEventListener('click',function(){
+        if (!leadImportState) return;
+        const maps=selectedLeadValueMaps();
+        const payload={import_token:leadImportState.import_token,column_map:selectedLeadColumnMap(),user_map:maps.users,sector_map:maps.sectors};
+        this.disabled=true;
+        document.getElementById('importProgress').style.display='block';
+        document.getElementById('importProgressText').textContent='Importing validated leads...';
+        leadImportPost('confirmLeadImport',payload).then(function(res) {
+            document.getElementById('importProgressText').textContent=res.imported+' leads imported; '+res.failed+' failed.';
+            if (res.failed) toastError('Import completed with '+res.failed+' failed rows. Review the returned row errors.');
+            else toastSuccess('Successfully imported '+res.imported+' leads.');
+            leadImportState=null;
+            loadLeads();
+            setTimeout(function(){closeImportModal();},1200);
+        }).catch(function(error) {
+            document.getElementById('importProgressText').textContent=error.message;
+            toastError(error.message);
+            document.getElementById('confirmLeadWorkbook').disabled=false;
         });
     });
 });
+
 </script>
 
 <?php include($PathPrefix . 'includes/footer.inc'); ?>

@@ -47,7 +47,7 @@ unset($extraCrumb);
         <table class="report-table">
             <thead><tr>
                 <th>Posting Date</th><th>Type</th><th>Direction</th><th>Subject</th><th>Full Details</th>
-                <th>Lead / Company</th><th>Contact Person</th><th>Email</th><th>Phone</th><th>Industry</th>
+                <th>Lead / Company</th><th>Contact Person</th><th>Email</th><th>Phone</th><th>Sector</th>
                 <th>Opportunity</th><th>Expected Business Value (Log)</th><th>Opportunity Expected Value</th><th>Stage at Log</th><th>Current Stage</th>
                 <th>Contact ID</th><th>Linked Contact</th><th>Task ID</th><th>From Email</th><th>To Email</th><th>From Phone</th><th>To Phone</th>
                 <th>Duration</th><th>Outcome</th><th>Result</th><th>Next Action</th><th>Next Follow-up</th><th>Logged By</th><th>Actions</th><th>Attachments (JSON)</th><th>Metadata (JSON)</th><th>Log ID</th>
@@ -136,7 +136,7 @@ function loadCommunicationsReport() {
         body.innerHTML = rows.map(function(row) {
             var values = [
                 row.posting_date, row.communication_type, row.direction, row.subject, row.content,
-                row.lead_company, row.lead_contact, row.lead_email, row.lead_phone, row.lead_industry,
+                row.lead_company, row.lead_contact, row.lead_email, row.lead_phone, row.lead_sector,
                 row.opportunity_name, row.expected_business_value, row.opportunity_expected_value,
                 row.logged_pipeline_stage, row.current_opportunity_stage, row.contact_id, row.linked_contact_company,
                 row.task_id, row.from_email, row.to_email, row.from_phone, row.to_phone,

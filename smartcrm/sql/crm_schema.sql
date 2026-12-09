@@ -28,6 +28,41 @@ INSERT INTO crm_pipeline_stages (stage_name, stage_order, probability, is_defaul
 ON DUPLICATE KEY UPDATE stage_order=stage_order;
 
 -- ============================================
+-- SECTORS (Shared CRM classification)
+-- ============================================
+CREATE TABLE IF NOT EXISTS crm_sectors (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sector_name VARCHAR(150) NOT NULL,
+    sector_key VARCHAR(150) NOT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_by VARCHAR(50) DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_crm_sectors_key (sector_key),
+    INDEX idx_crm_sectors_active (is_active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Seed the approved CRM sector list. Re-running this block does not create duplicates.
+INSERT INTO crm_sectors (sector_name, sector_key, is_active) VALUES
+('Horticulture & Floriculture', 'horticulture-floriculture', 1),
+('Meat & Meat Products', 'meat-meat-products', 1),
+('Animal Feeds and Supplements', 'animal-feeds-and-supplements', 1),
+('Dairy & Dairy Products', 'dairy-dairy-products', 1),
+('Bakeries & Confectionaries', 'bakeries-confectionaries', 1),
+('Beverages', 'beverages', 1),
+('Edible Oils & Nuts', 'edible-oils-nuts', 1),
+('Food Processing', 'food-processing', 1),
+('HORECA & Estates', 'horeca-estates', 1),
+('Human & Vet Pharmaceuticals', 'human-vet-pharmaceuticals', 1),
+('Energy, Mining & Construction', 'energy-mining-construction', 1),
+('Fertilizer & Agrochemicals Inputs', 'fertilizer-agrochemicals-inputs', 1),
+('Water utilities & service providers', 'water-utilities-service-providers', 1),
+('Hygiene products & Cosmetics', 'hygiene-products-cosmetics', 1),
+('Retail & Supermarkets', 'retail-supermarkets', 1),
+('Institutions, Consultancies & School', 'institutions-consultancies-school', 1)
+ON DUPLICATE KEY UPDATE sector_name = VALUES(sector_name), is_active = 1;
+
+-- ============================================
 -- LEADS
 -- ============================================
 CREATE TABLE IF NOT EXISTS crm_leads (
@@ -38,7 +73,7 @@ CREATE TABLE IF NOT EXISTS crm_leads (
     phone VARCHAR(50) DEFAULT NULL,
     mobile VARCHAR(50) DEFAULT NULL,
     website VARCHAR(255) DEFAULT NULL,
-    industry VARCHAR(100) DEFAULT NULL,
+    sector_id INT DEFAULT NULL,
     source VARCHAR(100) DEFAULT NULL,
     source_details VARCHAR(255) DEFAULT NULL,
     status VARCHAR(50) DEFAULT 'new',
@@ -60,6 +95,7 @@ CREATE TABLE IF NOT EXISTS crm_leads (
     INDEX idx_status (status),
     INDEX idx_assigned (assigned_to),
     INDEX idx_source (source),
+    INDEX idx_sector (sector_id),
     INDEX idx_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -289,11 +325,12 @@ CREATE TABLE IF NOT EXISTS crm_sales_targets (
 -- ============================================
 SET @dbname = DATABASE();
 SET @tablename = 'newcontacts';
-SET @columnname = 'industry';
-SET @sql = (SELECT IF( (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = @tablename AND COLUMN_NAME = @columnname) > 0, 'SELECT 1', 'ALTER TABLE newcontacts ADD COLUMN industry VARCHAR(100) DEFAULT NULL' ));
+SET @columnname = 'sector_id';
+SET @sql = (SELECT IF( (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = @tablename AND COLUMN_NAME = @columnname) > 0, 'SELECT 1', 'ALTER TABLE newcontacts ADD COLUMN sector_id INT DEFAULT NULL, ADD INDEX idx_newcontacts_sector (sector_id)' ));
 PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
+
 
 SET @columnname = 'lead_source';
 SET @sql = (SELECT IF( (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = @tablename AND COLUMN_NAME = @columnname) > 0, 'SELECT 1', 'ALTER TABLE newcontacts ADD COLUMN lead_source VARCHAR(100) DEFAULT NULL' ));

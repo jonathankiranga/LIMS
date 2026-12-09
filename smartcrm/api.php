@@ -70,6 +70,13 @@ function log_api_error($message, array $context = array())
     $timestamp = date('Y-m-d H:i:s');
     $user = $_SESSION['UserID'] ?? 'unauthenticated';
     $action = $_POST['action'] ?? $_GET['action'] ?? '';
+
+if (in_array($action, array('importLeads', 'previewLeadImport', 'confirmLeadImport', 'cancelLeadImport'), true)) {
+    require_once __DIR__ . '/includes/lead_import.php';
+    crm_handle_lead_import($action);
+    exit;
+}
+
     $contextText = $context ? json_encode($context) : '';
     error_log(sprintf("[%s] user=%s action=%s %s %s\n", $timestamp, $user, $action ?: '-', $message, $contextText), 3, $logFile);
 }
@@ -158,7 +165,7 @@ function crm_condition_fields($entityType) {
         'status'        => 'status',
         'source'        => 'text',
         'assigned_to'   => 'text',
-        'industry'      => 'text',
+        'sector_id'     => 'number',
         'country'       => 'text',
         'city'          => 'text',
         'company_name'  => 'text',
@@ -411,17 +418,11 @@ if ($action === 'downloadLeadImportTemplate') {
 
     $headers = array(
         'company_name', 'contact_name', 'email', 'phone', 'mobile',
-        'website', 'industry', 'source', 'status', 'lead_score',
+        'website', 'sector', 'assigned_to', 'source', 'status', 'lead_score',
         'notes', 'city', 'country', 'pin_vat', 'next_followup'
     );
-    $sampleRows = array(
-        array('Acme Corporation', 'John Doe', 'john@acme.com', '+254712345678', '0712345678',
-            'https://acme.com', 'Manufacturing', 'Website', 'new', '50',
-            'Interested in enterprise solution', 'Nairobi', 'Kenya', 'PIN123456', '2026-09-15'),
-        array('Beta Industries', 'Jane Smith', 'jane@beta.com', '+254722345678', '0722345678',
-            'https://beta.com', 'Technology', 'Referral', 'contacted', '75',
-            'Follow up next week', 'Mombasa', 'Kenya', 'PIN789012', '2026-09-20')
-    );
+    // Keep the template empty: users populate it with their real lead records.
+    $sampleRows = array();
 
     foreach ($headers as $columnIndex => $header) {
         $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1);
@@ -443,7 +444,7 @@ if ($action === 'downloadLeadImportTemplate') {
         }
     }
 
-    $sheet->getStyle('A1:O1')->getFont()->setBold(true);
+    $sheet->getStyle('A1:P1')->getFont()->setBold(true);
     $sheet->freezePane('A2');
 
     header_remove('Content-Type');
@@ -743,7 +744,7 @@ if ($action === 'saveContact') {
     if (isset($_POST['company'])) {
         $updates[] = "Company='" . DB_escape_string($company) . "'";
     }
-    foreach (array('industry', 'lead_source', 'contact_status') as $optional) {
+    foreach (array('lead_source', 'contact_status') as $optional) {
         if (isset($_POST[$optional])) {
             $updates[] = $optional . "='" . DB_escape_string(trim($_POST[$optional])) . "'";
         }
@@ -772,7 +773,7 @@ if ($action === 'saveContact') {
         $columns[] = 'owner';
         $values[] = "'" . DB_escape_string($owner) . "'";
     }
-    foreach (array('industry', 'lead_source', 'contact_status') as $optional) {
+    foreach (array('sector_id', 'lead_source', 'contact_status') as $optional) {
         if (isset($_POST[$optional])) {
             $columns[] = $optional;
             $values[] = "'" . DB_escape_string(trim($_POST[$optional])) . "'";
@@ -1095,7 +1096,7 @@ if ($action === 'listLeads') {
     }
     
     $where = empty($whereParts) ? '' : 'WHERE ' . implode(' AND ', $whereParts);
-    $SQL = "SELECT * FROM crm_leads $where ORDER BY created_at DESC LIMIT 200";
+    $SQL = "SELECT l.*, s.sector_name FROM crm_leads l LEFT JOIN crm_sectors s ON s.id=l.sector_id $where ORDER BY l.created_at DESC LIMIT 200";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         log_api_error('listLeads query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
@@ -1113,7 +1114,8 @@ if ($action === 'listLeads') {
             'phone' => $row['phone'],
             'mobile' => $row['mobile'],
             'website' => $row['website'],
-            'industry' => $row['industry'],
+                        'sector_id' => isset($row['sector_id']) ? (int)$row['sector_id'] : null,
+            'sector_name' => isset($row['sector_name']) ? $row['sector_name'] : '',
             'source' => $row['source'],
             'source_details' => $row['source_details'],
             'status' => $row['status'],
@@ -1158,11 +1160,20 @@ if ($action === 'saveLead') {
     $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
     $fields = array(
         'company_name', 'contact_name', 'email', 'phone', 'mobile', 'website',
-        'industry', 'source', 'source_details', 'status', 'assigned_to',
+        'source', 'source_details', 'status', 'assigned_to',
         'lead_score', 'notes', 'address', 'city', 'country', 'pin_vat',
         'next_followup'
     );
-    $data = array();
+    $sectorId = isset($_POST['sector_id']) && trim((string)$_POST['sector_id']) !== '' ? (int)$_POST['sector_id'] : 0;
+    if ($sectorId > 0) {
+        $sectorCheck = DB_query("SELECT id FROM crm_sectors WHERE id=" . $sectorId . " AND is_active=1 LIMIT 1", $db, '', '', false, false);
+        if ($sectorCheck === false || DB_num_rows($sectorCheck) === 0) {
+            http_response_code(400);
+            echo json_encode(array('error' => 'Select a valid active Sector'));
+            exit;
+        }
+    }
+    $data = array('sector_id' => $sectorId > 0 ? (string)$sectorId : 'NULL');
     foreach ($fields as $f) {
         $val = trim($_POST[$f] ?? '');
         if ($val === '') {
@@ -1322,7 +1333,8 @@ if ($action === 'importLeads') {
         'phone' => 'phone',
         'mobile' => 'mobile',
         'website' => 'website',
-        'industry' => 'industry',
+        'sector' => 'sector_id',
+        'sector_id' => 'sector_id',
         'source' => 'source',
         'source_details' => 'source_details',
         'status' => 'status',
@@ -1523,6 +1535,22 @@ if ($action === 'deleteLead') {
     $SQL = "DELETE FROM crm_leads WHERE id=" . $id;
     $Result = DB_query($SQL, $db, '', '', false, false);
     echo json_encode(array('ok' => true));
+    exit;
+}
+
+if ($action === 'listSectors') {
+    $SQL = "SELECT id, sector_name FROM crm_sectors WHERE is_active=1 ORDER BY sector_name";
+    $Result = DB_query($SQL, $db, '', '', false, false);
+    if ($Result === false) {
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to load Sectors'));
+        exit;
+    }
+    $sectors = array();
+    while ($row = DB_fetch_array($Result)) {
+        $sectors[] = array('id' => (int)$row['id'], 'sector_name' => $row['sector_name']);
+    }
+    echo json_encode(array('data' => $sectors));
     exit;
 }
 
@@ -1902,7 +1930,7 @@ function crm_communications_report_query($db, $fromDate, $toDate)
                 c.expected_business_value, c.created_by,
                 COALESCE(NULLIF(u.realname, ''), NULLIF(c.created_by, ''), 'Unknown (legacy record)') AS logged_by,
                 c.lead_id, l.company_name AS lead_company, l.contact_name AS lead_contact,
-                l.email AS lead_email, l.phone AS lead_phone, l.industry AS lead_industry,
+                l.email AS lead_email, l.phone AS lead_phone, s.sector_name AS lead_sector,
                 c.opportunity_id, o.opportunity_name,
                 o.expected_value AS opportunity_expected_value,
                 comm_stage.stage_name AS logged_pipeline_stage,
@@ -1911,6 +1939,7 @@ function crm_communications_report_query($db, $fromDate, $toDate)
                 c.task_id, c.attachments, c.metadata
             FROM crm_communications c
             LEFT JOIN crm_leads l ON l.id = c.lead_id
+            LEFT JOIN crm_sectors s ON s.id = l.sector_id
             LEFT JOIN crm_opportunities o ON o.id = c.opportunity_id
             LEFT JOIN crm_pipeline_stages comm_stage ON comm_stage.id = c.pipeline_stage_id
             LEFT JOIN crm_pipeline_stages current_stage ON current_stage.id = o.pipeline_stage_id
@@ -1978,7 +2007,7 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
     $sheet->setTitle('Communications');
     $headers = array(
         'Log ID', 'Posting Date', 'Recorded At', 'Communication Type', 'Direction', 'Subject', 'Full Details',
-        'Lead / Company', 'Lead Contact', 'Lead Email', 'Lead Phone', 'Industry',
+        'Lead / Company', 'Lead Contact', 'Lead Email', 'Lead Phone', 'Sector',
         'Opportunity', 'Expected Business Value (Log)', 'Opportunity Expected Value',
         'Stage at Time of Log', 'Current Opportunity Stage',
         'Contact ID', 'Linked Contact / Company', 'Task ID',
@@ -1995,7 +2024,7 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
         $values = array(
             $row['id'], $row['posting_date'], $row['created_at'], $row['communication_type'], $row['direction'],
             $row['subject'], $row['content'], $row['lead_company'],
-            $row['lead_contact'], $row['lead_email'], $row['lead_phone'], $row['lead_industry'],
+            $row['lead_contact'], $row['lead_email'], $row['lead_phone'], $row['lead_sector'],
             $row['opportunity_name'], $row['expected_business_value'],
             $row['opportunity_expected_value'], $row['logged_pipeline_stage'],
             $row['current_opportunity_stage'], $row['contact_id'], $row['linked_contact_company'],
