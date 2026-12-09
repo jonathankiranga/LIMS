@@ -33,7 +33,7 @@ echo '<tr><td valign="top" class="select">
     <a href="prlselfcreditloans.php?pf_no='. $selectedpfno.'">My Loans</a>
     </td>
     <td valign="top" class="select">
-    <a href="prlstaffleave.php?leaveid='. $selectedpfno.'">Leave Application</a>
+    <a href="prlleaveapplication.php?selected_pfno='. rawurlencode($selectedpfno).'">Leave Application</a>
     </td>
     <td valign="top" class="select">
     <a href="prlhr.php?editid='. $selectedpfno.'">Edit My Details</a>
