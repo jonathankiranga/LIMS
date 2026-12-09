@@ -125,6 +125,8 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; width: 100vw
         <a href="Reports.php" data-page="reports" target="contentFrame">Reports</a>
         <a href="Opportunities.php" data-page="opportunities" target="contentFrame">Pipeline</a>
         <a href="Automation.php" data-page="automation" target="contentFrame">Automation</a>
+        <a href="SectorSetup.php" data-page="sectorsetup" target="contentFrame">Setup</a>
+        <a href="ArchivedOpportunities.php" data-page="archivedopportunities" target="contentFrame">Archived</a>
     </div>
     
     <div id="smartcrm-breadcrumb">
