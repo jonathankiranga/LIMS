@@ -171,6 +171,21 @@ function crm_import_mapping_payload()
             }
         }
     }
+    list($activeUsers, $activeSectors) = crm_import_lookup_data();
+    $validUsers = array();
+    foreach ($activeUsers as $user) $validUsers[(string)$user['id']] = true;
+    $validSectors = array();
+    foreach ($activeSectors as $sector) $validSectors[(string)$sector['id']] = true;
+    foreach ($userMap as $userId) {
+        if ($userId !== '' && !isset($validUsers[(string)$userId])) {
+            crm_import_json(400, array('ok' => false, 'error' => 'A mapped CRM user is no longer active. Reload the import and map again.'));
+        }
+    }
+    foreach ($sectorMap as $sectorId) {
+        if ($sectorId !== '' && !isset($validSectors[(string)$sectorId])) {
+            crm_import_json(400, array('ok' => false, 'error' => 'A mapped Sector is no longer active. Reload the import and map again.'));
+        }
+    }
     return array($state, $normalised, $userMap, $sectorMap);
 }
 
@@ -249,6 +264,40 @@ function crm_handle_lead_import($action)
         }
         $currentUser = isset($_SESSION['UserID']) ? trim((string)$_SESSION['UserID']) : '';
         if ($currentUser === '') crm_import_json(401, array('ok' => false, 'error' => 'Your login session has expired. Please sign in again.'));
+        // Revalidate the entire workbook server-side. The confirmation endpoint
+        // never partially imports a workbook that contains validation errors.
+        $preflightErrors = array();
+        $validStatuses = array('new','contacted','qualified','proposal','negotiation','converted','lost');
+        foreach ($state['rows'] as $rowIndex => $row) {
+            $company = isset($row[$columnMap['company_name']]) ? trim((string)$row[$columnMap['company_name']]) : '';
+            if ($company === '') $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Company Name is required';
+            if (isset($columnMap['email'])) {
+                $email = isset($row[$columnMap['email']]) ? trim((string)$row[$columnMap['email']]) : '';
+                if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Invalid email address';
+            }
+            if (isset($columnMap['status'])) {
+                $status = isset($row[$columnMap['status']]) ? trim((string)$row[$columnMap['status']]) : '';
+                if ($status !== '' && !in_array($status, $validStatuses, true)) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Invalid lead status';
+            }
+            if (isset($columnMap['sector'])) {
+                $sectorValue = isset($row[$columnMap['sector']]) ? trim((string)$row[$columnMap['sector']]) : '';
+                if ($sectorValue !== '' && (!isset($sectorMap[$sectorValue]) || (int)$sectorMap[$sectorValue] <= 0)) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Sector is not mapped';
+            }
+            if (isset($columnMap['assigned_to'])) {
+                $userValue = isset($row[$columnMap['assigned_to']]) ? trim((string)$row[$columnMap['assigned_to']]) : '';
+                if ($userValue !== '' && (!isset($userMap[$userValue]) || trim((string)$userMap[$userValue]) === '')) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Assigned user is not mapped';
+            }
+            if (isset($columnMap['next_followup'])) {
+                $dateValue = isset($row[$columnMap['next_followup']]) ? trim((string)$row[$columnMap['next_followup']]) : '';
+                if ($dateValue !== '' && !is_numeric($dateValue)) {
+                    $parsedDate = DateTime::createFromFormat('!Y-m-d', $dateValue);
+                    if (!$parsedDate || $parsedDate->format('Y-m-d') !== $dateValue) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Next Follow-up must use YYYY-MM-DD';
+                }
+            }
+        }
+        if ($preflightErrors) {
+            crm_import_json(422, array('ok' => false, 'error' => 'Validation errors were found. No leads were imported.', 'errors' => $preflightErrors));
+        }
         $allowedFields = array('company_name','contact_name','email','phone','mobile','website','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup');
         $imported = 0;
         $failed = array();
