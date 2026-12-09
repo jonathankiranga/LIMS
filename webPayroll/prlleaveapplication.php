@@ -47,7 +47,8 @@ if($requestToken !== '' && !$hasValidLeaveLink) {
 } else {
     // The HR employee selector is used only inside the authenticated payroll session.
     // Do not silently replace the selected employee with the logged-in HR user's PF number.
-    $emp_pfno = isset($_POST['selected_pfno']) ? trim((string)$_POST['selected_pfno']) : '';
+    $emp_pfno = isset($_POST['selected_pfno']) ? trim((string)$_POST['selected_pfno']) :
+        (isset($_GET['selected_pfno']) && $isPayrollUser ? trim((string)$_GET['selected_pfno']) : '');
 }
 
 if(isset($_POST['submit_application'])) {
