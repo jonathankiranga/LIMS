@@ -411,7 +411,7 @@ if ($action === 'downloadLeadImportTemplate') {
 
     $headers = array(
         'company_name', 'contact_name', 'email', 'phone', 'mobile',
-        'website', 'industry', 'source', 'status', 'lead_score',
+        'website', 'sector_id', 'source', 'status', 'lead_score',
         'notes', 'city', 'country', 'pin_vat', 'next_followup'
     );
     $sampleRows = array(
@@ -743,7 +743,7 @@ if ($action === 'saveContact') {
     if (isset($_POST['company'])) {
         $updates[] = "Company='" . DB_escape_string($company) . "'";
     }
-    foreach (array('industry', 'lead_source', 'contact_status') as $optional) {
+    foreach (array('lead_source', 'contact_status') as $optional) {
         if (isset($_POST[$optional])) {
             $updates[] = $optional . "='" . DB_escape_string(trim($_POST[$optional])) . "'";
         }
@@ -1113,8 +1113,7 @@ if ($action === 'listLeads') {
             'phone' => $row['phone'],
             'mobile' => $row['mobile'],
             'website' => $row['website'],
-            'industry' => $row['industry'],
-            'sector_id' => isset($row['sector_id']) ? (int)$row['sector_id'] : null,
+                        'sector_id' => isset($row['sector_id']) ? (int)$row['sector_id'] : null,
             'sector_name' => isset($row['sector_name']) ? $row['sector_name'] : '',
             'source' => $row['source'],
             'source_details' => $row['source_details'],
@@ -1333,7 +1332,8 @@ if ($action === 'importLeads') {
         'phone' => 'phone',
         'mobile' => 'mobile',
         'website' => 'website',
-        'industry' => 'industry',
+        'sector' => 'sector_id',
+        'sector_id' => 'sector_id',
         'source' => 'source',
         'source_details' => 'source_details',
         'status' => 'status',
@@ -1929,7 +1929,7 @@ function crm_communications_report_query($db, $fromDate, $toDate)
                 c.expected_business_value, c.created_by,
                 COALESCE(NULLIF(u.realname, ''), NULLIF(c.created_by, ''), 'Unknown (legacy record)') AS logged_by,
                 c.lead_id, l.company_name AS lead_company, l.contact_name AS lead_contact,
-                l.email AS lead_email, l.phone AS lead_phone, l.industry AS lead_industry,
+                l.email AS lead_email, l.phone AS lead_phone, s.sector_name AS lead_sector,
                 c.opportunity_id, o.opportunity_name,
                 o.expected_value AS opportunity_expected_value,
                 comm_stage.stage_name AS logged_pipeline_stage,
@@ -1938,6 +1938,7 @@ function crm_communications_report_query($db, $fromDate, $toDate)
                 c.task_id, c.attachments, c.metadata
             FROM crm_communications c
             LEFT JOIN crm_leads l ON l.id = c.lead_id
+            LEFT JOIN crm_sectors s ON s.id = l.sector_id
             LEFT JOIN crm_opportunities o ON o.id = c.opportunity_id
             LEFT JOIN crm_pipeline_stages comm_stage ON comm_stage.id = c.pipeline_stage_id
             LEFT JOIN crm_pipeline_stages current_stage ON current_stage.id = o.pipeline_stage_id
@@ -2005,7 +2006,7 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
     $sheet->setTitle('Communications');
     $headers = array(
         'Log ID', 'Posting Date', 'Recorded At', 'Communication Type', 'Direction', 'Subject', 'Full Details',
-        'Lead / Company', 'Lead Contact', 'Lead Email', 'Lead Phone', 'Industry',
+        'Lead / Company', 'Lead Contact', 'Lead Email', 'Lead Phone', 'Sector',
         'Opportunity', 'Expected Business Value (Log)', 'Opportunity Expected Value',
         'Stage at Time of Log', 'Current Opportunity Stage',
         'Contact ID', 'Linked Contact / Company', 'Task ID',
