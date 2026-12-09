@@ -348,7 +348,8 @@ if(isset($_POST['submit_application'])) {
                   WHERE pfno = '" . $_POST['selected_pfno'] . "' AND leavetype_id = " . (int)$_POST['leavetype_id'] . " AND year = $year", $db);
         
         createApprovalWorkflow($app_ref, $_POST['selected_pfno'], (int)$_POST['leavetype_id'], $_POST['no_of_days'], $db);
-        
+        NotifyCurrentLeaveApprovers($app_ref, $db);
+
         prnMsg(_('Leave application submitted successfully. Reference: ') . $app_ref, 'success');
         unset($_POST);
         }
