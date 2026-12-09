@@ -195,6 +195,10 @@ function crm_handle_lead_import($action)
             $key = strtolower(trim($header));
             $suggested[$index] = isset($fieldMap[$key]) ? $fieldMap[$key] : 'ignore';
         }
+        $columnValues = array();
+        foreach ($headers as $index => $header) {
+            $columnValues[$index] = crm_import_distinct_values($rows, $index);
+        }
         $assignedIndex = null;
         $sectorIndex = null;
         foreach ($suggested as $index => $field) {
@@ -203,7 +207,7 @@ function crm_handle_lead_import($action)
         }
         crm_import_json(200, array(
             'ok' => true, 'stage' => 'mapping', 'import_token' => $token,
-            'headers' => $headers, 'suggested_column_map' => $suggested,
+            'headers' => $headers, 'suggested_column_map' => $suggested, 'column_values' => $columnValues,
             'assigned_values' => crm_import_distinct_values($rows, $assignedIndex),
             'sector_values' => crm_import_distinct_values($rows, $sectorIndex),
             'users' => $users, 'sectors' => $sectors, 'row_count' => count($rows)
