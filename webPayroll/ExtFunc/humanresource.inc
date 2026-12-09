@@ -489,38 +489,64 @@ function CalculateProRataLeave($pfno, $leavetype_id, $year) {
     return round(((float)$lt['default_quantity'] / 12) * $months_worked, 2);
 }
 
-function CheckLeaveEligibility($pfno, $leavetype_id) {
-    Global $db;
-    
-    $sql = "SELECT lt.*, e.dateemployed, e.status as gender
+function CheckLeaveEligibility($pfno, $leavetype_id, $application_date = null) {
+    global $db;
+
+    $safePfno = DB_escape_string(trim((string)$pfno));
+    $leavetype_id = (int)$leavetype_id;
+    $checkDate = ($application_date !== null && $application_date !== '')
+        ? trim((string)$application_date) : date('Y-m-d');
+
+    $dateObject = DateTime::createFromFormat('Y-m-d', $checkDate);
+    if(!$dateObject || $dateObject->format('Y-m-d') !== $checkDate) {
+        return array('eligible' => false, 'reason' => 'A valid leave start date is required to check eligibility');
+    }
+
+    $sql = "SELECT lt.*, e.dateemployed, e.status AS gender
             FROM prlleavetypes lt
-            CROSS JOIN prlemployeemaster e
-            WHERE lt.leavetype_id = " . (int)$leavetype_id . " AND e.pf_no = '".$pfno."'";
-    $result = DB_query($sql, $db);
-    $lt = DB_fetch_array($result);
-    
-    if(!$lt) {
-        return ['eligible' => false, 'reason' => 'Leave type not found'];
+            INNER JOIN prlemployeemaster e ON e.pf_no = '$safePfno'
+            WHERE lt.leavetype_id = $leavetype_id
+              AND lt.active = 1
+            LIMIT 1";
+    $result = DB_query($sql, $db, '', '', false, false);
+    $leaveType = $result ? DB_fetch_array($result) : false;
+
+    if(!$leaveType) {
+        return array('eligible' => false, 'reason' => 'The employee or active leave type could not be found');
     }
-    
-    if($lt['gender_applicable'] != 'ALL') {
-        $emp_gender = strtoupper(substr($lt['gender'], 0, 1));
-        if($lt['gender_applicable'] == 'FEMALE' && $emp_gender != 'F') {
-            return ['eligible' => false, 'reason' => 'This leave type is only for female employees'];
+
+    if($leaveType['gender_applicable'] !== 'ALL') {
+        $gender = strtoupper(substr(trim((string)$leaveType['gender']), 0, 1));
+        if($leaveType['gender_applicable'] === 'FEMALE' && $gender !== 'F') {
+            return array('eligible' => false, 'reason' => 'This leave type is only available to female employees');
         }
-        if($lt['gender_applicable'] == 'MALE' && $emp_gender != 'M') {
-            return ['eligible' => false, 'reason' => 'This leave type is only for male employees'];
+        if($leaveType['gender_applicable'] === 'MALE' && $gender !== 'M') {
+            return array('eligible' => false, 'reason' => 'This leave type is only available to male employees');
         }
-    }
-    
-    if($lt['min_service_months'] > 0) {
-        $months_worked = floor((time() - strtotime($lt['dateemployed'])) / (30 * 24 * 60 * 60));
-        if($months_worked < $lt['min_service_months']) {
-            return ['eligible' => false, 'reason' => "Requires minimum {$lt['min_service_months']} months of service"];
+        if(!in_array($gender, array('F', 'M'), true)) {
+            return array('eligible' => false, 'reason' => 'The employee gender is not configured; HR must correct the employee record before this leave can be submitted');
         }
     }
-    
-    return ['eligible' => true, 'reason' => 'Eligible'];
+
+    if((int)$leaveType['min_service_months'] > 0) {
+        if(empty($leaveType['dateemployed']) || $leaveType['dateemployed'] === '0000-00-00') {
+            return array('eligible' => false, 'reason' => 'The employee start date is missing; HR must correct the employee record');
+        }
+        $hireDate = DateTime::createFromFormat('Y-m-d', substr($leaveType['dateemployed'], 0, 10));
+        if(!$hireDate || $dateObject < $hireDate) {
+            return array('eligible' => false, 'reason' => 'The leave start date is before the employee start date');
+        }
+        $service = $hireDate->diff($dateObject);
+        $monthsWorked = ($service->y * 12) + $service->m;
+        if($monthsWorked < (int)$leaveType['min_service_months']) {
+            return array(
+                'eligible' => false,
+                'reason' => 'This leave type requires at least ' . (int)$leaveType['min_service_months'] . ' completed months of service'
+            );
+        }
+    }
+
+    return array('eligible' => true, 'reason' => 'Eligible');
 }
 
 function GetLeaveStatistics($year = null) {
