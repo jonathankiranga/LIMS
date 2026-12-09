@@ -113,7 +113,7 @@ function crm_import_field_map()
     return array(
         'company_name' => 'company_name', 'company name' => 'company_name', 'company' => 'company_name',
         'contact_name' => 'contact_name', 'contact name' => 'contact_name', 'contact' => 'contact_name',
-        'email' => 'email', 'phone' => 'phone', 'mobile' => 'mobile', 'website' => 'website',
+        'email' => 'email', 'phone' => 'phone', 'website' => 'website',
         'sector' => 'sector', 'sector name' => 'sector',
         'source' => 'source', 'lead source' => 'source', 'source_details' => 'source_details',
         'status' => 'status', 'lead status' => 'status', 'lead_score' => 'lead_score',
@@ -140,7 +140,7 @@ function crm_import_mapping_payload()
     if (!is_array($columnMap) || !is_array($userMap) || !is_array($sectorMap)) {
         crm_import_json(400, array('ok' => false, 'error' => 'The column and value mappings are invalid.'));
     }
-    $allowed = array('company_name','contact_name','email','phone','mobile','website','sector','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup','assigned_to');
+    $allowed = array('company_name','contact_name','email','phone','website','sector','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup','assigned_to');
     $normalised = array();
     foreach ($columnMap as $index => $field) {
         $index = (int)$index;
@@ -220,11 +220,35 @@ function crm_handle_lead_import($action)
             if ($field === 'assigned_to') $assignedIndex = $index;
             if ($field === 'sector') $sectorIndex = $index;
         }
+        $assignedValues = crm_import_distinct_values($rows, $assignedIndex);
+        $sectorValues = crm_import_distinct_values($rows, $sectorIndex);
+        $suggestedUserMap = array();
+        foreach ($assignedValues as $value) {
+            $matches = array();
+            foreach ($users as $user) {
+                $displayName = trim((string)$user['name']);
+                if ($displayName === '') $displayName = (string)$user['id'];
+                $label = $displayName . ' (' . $user['id'] . ')';
+                if (strcasecmp($value, $label) === 0 || strcasecmp($value, $user['id']) === 0) {
+                    $matches[] = $user['id'];
+                }
+            }
+            if (count($matches) === 1) $suggestedUserMap[$value] = $matches[0];
+        }
+        $suggestedSectorMap = array();
+        foreach ($sectorValues as $value) {
+            foreach ($sectors as $sector) {
+                if (strcasecmp($value, $sector['name']) === 0) {
+                    $suggestedSectorMap[$value] = (int)$sector['id'];
+                    break;
+                }
+            }
+        }
         crm_import_json(200, array(
             'ok' => true, 'stage' => 'mapping', 'import_token' => $token,
             'headers' => $headers, 'suggested_column_map' => $suggested, 'column_values' => $columnValues,
-            'assigned_values' => crm_import_distinct_values($rows, $assignedIndex),
-            'sector_values' => crm_import_distinct_values($rows, $sectorIndex),
+            'assigned_values' => $assignedValues, 'sector_values' => $sectorValues,
+            'suggested_user_map' => $suggestedUserMap, 'suggested_sector_map' => $suggestedSectorMap,
             'users' => $users, 'sectors' => $sectors, 'row_count' => count($rows)
         ));
     }
@@ -319,7 +343,7 @@ function crm_handle_lead_import($action)
         if ($preflightErrors) {
             crm_import_json(422, array('ok' => false, 'error' => 'Validation errors were found. No leads were imported.', 'errors' => $preflightErrors));
         }
-        $allowedFields = array('company_name','contact_name','email','phone','mobile','website','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup');
+        $allowedFields = array('company_name','contact_name','email','phone','website','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup');
         $imported = 0;
         $failed = array();
         $statuses = array('new','contacted','qualified','proposal','negotiation','converted','lost');
