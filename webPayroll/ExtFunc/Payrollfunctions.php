@@ -881,4 +881,103 @@ function GetProductFlatRate($code) {
     return DB_fetch_array($result);
 }
 
+
+/**
+ * Queue a leave notification for delivery by the Leave Notifications queue.
+ * Supports both legacy calls that pass $db as the fifth argument and current
+ * calls that pass the channel followed by $db.
+ */
+if(!function_exists('CreateLeaveNotification')) {
+    function CreateLeaveNotification($application_ref, $notification_type, $recipient_pfno, $message, $channel = 'EMAIL', $connection = null) {
+        global $db;
+        if(is_object($channel) && $connection === null) {
+            $connection = $channel;
+            $channel = 'EMAIL';
+        }
+        if($connection === null) $connection = $db;
+
+        $application_ref = DB_escape_string((string)$application_ref);
+        $notification_type = strtoupper(trim((string)$notification_type));
+        $recipient_pfno = DB_escape_string(trim((string)$recipient_pfno));
+        $message = DB_escape_string((string)$message);
+        $channel = strtoupper(trim((string)$channel));
+        if(!in_array($channel, array('EMAIL', 'SMS', 'BOTH'), true)) $channel = 'EMAIL';
+
+        $allowedTypes = array('APPLICATION', 'APPROVAL', 'REJECTION', 'REMINDER', 'CANCELLATION', 'RETURN_REMINDER', 'ESCALATION');
+        if(!in_array($notification_type, $allowedTypes, true)) $notification_type = 'APPLICATION';
+
+        $recipientResult = DB_query("SELECT email FROM prlemployeemaster WHERE pf_no = '$recipient_pfno' LIMIT 1", $connection, '', '', false, false);
+        $recipient = $recipientResult ? DB_fetch_array($recipientResult) : false;
+        $email = ($recipient && filter_var(trim((string)$recipient['email']), FILTER_VALIDATE_EMAIL))
+            ? DB_escape_string(strtolower(trim((string)$recipient['email']))) : '';
+        $subjectMap = array(
+            'APPLICATION' => 'Leave application requires your attention',
+            'APPROVAL' => 'Leave application update',
+            'REJECTION' => 'Leave application rejected',
+            'REMINDER' => 'Leave application reminder',
+            'CANCELLATION' => 'Leave application cancelled',
+            'RETURN_REMINDER' => 'Leave return reminder',
+            'ESCALATION' => 'Leave approval escalated'
+        );
+        $subject = DB_escape_string($subjectMap[$notification_type]);
+        $status = ($email !== '' && in_array($channel, array('EMAIL', 'BOTH'), true)) ? 'QUEUED' : 'FAILED';
+        $error = $status === 'FAILED' ? 'No valid employee email address is configured for this recipient.' : '';
+        $emailSql = $email !== '' ? "'$email'" : 'NULL';
+        $errorSql = $error !== '' ? "'" . DB_escape_string($error) . "'" : 'NULL';
+
+        $sql = "INSERT INTO prlleavenotifications
+                    (application_ref, notification_type, recipient_pfno, recipient_email,
+                     subject, message, channel, status, error_message)
+                VALUES
+                    ('$application_ref', '$notification_type', '$recipient_pfno', $emailSql,
+                     '$subject', '$message', '$channel', '$status', $errorSql)";
+        return DB_query($sql, $connection, '', '', false, false);
+    }
+}
+
+if(!function_exists('NotifyCurrentLeaveApprovers')) {
+    function NotifyCurrentLeaveApprovers($application_ref, $connection = null) {
+        global $db, $RootPath;
+        if($connection === null) $connection = $db;
+        $safeRef = DB_escape_string((string)$application_ref);
+        $appResult = DB_query("SELECT la.application_ref, la.pfno, la.from_date, la.to_date,
+                                      la.applied_days, lt.leavetype_name,
+                                      CONCAT_WS(' ', e.fname, e.mname, e.lname) AS employee_name
+                               FROM prlleaveapplications la
+                               INNER JOIN prlleavetypes lt ON lt.leavetype_id = la.leavetype_id
+                               INNER JOIN prlemployeemaster e ON e.pf_no = la.pfno
+                               WHERE la.application_ref = '$safeRef' LIMIT 1", $connection, '', '', false, false);
+        $app = $appResult ? DB_fetch_array($appResult) : false;
+        if(!$app) return false;
+
+        $pendingResult = DB_query("SELECT approver_pfno
+                                   FROM prlleaveapprovaltrans
+                                   WHERE application_ref = '$safeRef'
+                                     AND approval_status = 'PENDING'
+                                     AND sequence_order = (
+                                         SELECT MIN(sequence_order)
+                                         FROM prlleaveapprovaltrans
+                                         WHERE application_ref = '$safeRef'
+                                           AND approval_status = 'PENDING'
+                                     )", $connection, '', '', false, false);
+        if(!$pendingResult) return false;
+
+        $link = 'prlleaveapproval.php?view=' . rawurlencode($safeRef);
+        $message = '<h3>Leave Application Pending Your Approval</h3>' .
+                   '<p><strong>Employee:</strong> ' . htmlspecialchars($app['employee_name'], ENT_QUOTES, 'UTF-8') . '</p>' .
+                   '<p><strong>Leave Type:</strong> ' . htmlspecialchars($app['leavetype_name'], ENT_QUOTES, 'UTF-8') . '</p>' .
+                   '<p><strong>From:</strong> ' . htmlspecialchars($app['from_date'], ENT_QUOTES, 'UTF-8') . '</p>' .
+                   '<p><strong>To:</strong> ' . htmlspecialchars($app['to_date'], ENT_QUOTES, 'UTF-8') . '</p>' .
+                   '<p><strong>Quantity:</strong> ' . number_format((float)$app['applied_days'], 2) . '</p>' .
+                   '<p><a href="' . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '">Open leave application for review</a></p>';
+        $queued = true;
+        while($approver = DB_fetch_array($pendingResult)) {
+            if(!CreateLeaveNotification($safeRef, 'APPLICATION', $approver['approver_pfno'], $message, 'EMAIL', $connection)) {
+                $queued = false;
+            }
+        }
+        return $queued;
+    }
+}
+
 ?>
