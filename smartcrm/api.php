@@ -72,119 +72,6 @@ function log_api_error($message, array $context = array())
     
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
-/* SmartCRM configuration and archive management */
-if ($action === 'manageSectors') {
-    $mode = isset($_POST['mode']) ? trim($_POST['mode']) : 'list';
-    if ($mode === 'list') {
-        $result = DB_query("SELECT id, sector_name, sector_key, is_active FROM crm_sectors ORDER BY sector_name", $db, '', '', false, false);
-        if ($result === false) {
-            http_response_code(500);
-            echo json_encode(array('error' => 'Unable to load Sector setup'));
-            exit;
-        }
-        $rows = array();
-        while ($row = DB_fetch_array($result)) {
-            $row['id'] = (int)$row['id'];
-            $row['is_active'] = (int)$row['is_active'];
-            $rows[] = $row;
-        }
-        echo json_encode(array('data' => $rows));
-        exit;
-    }
-    $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
-    $name = trim((string)($_POST['sector_name'] ?? ''));
-    if ($mode === 'save') {
-        if ($name === '' || strlen($name) > 150) {
-            http_response_code(400);
-            echo json_encode(array('error' => 'Enter a Sector name (maximum 150 characters).'));
-            exit;
-        }
-        $key = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $name), '-'));
-        $safeName = DB_escape_string($name);
-        $safeKey = DB_escape_string($key);
-        $duplicate = DB_query("SELECT id FROM crm_sectors WHERE sector_key='$safeKey' AND id<>" . $id . " LIMIT 1", $db, '', '', false, false);
-        if ($duplicate === false || DB_num_rows($duplicate) > 0) {
-            http_response_code(409);
-            echo json_encode(array('error' => 'A Sector with that name already exists.'));
-            exit;
-        }
-        if ($id > 0) {
-            $sql = "UPDATE crm_sectors SET sector_name='$safeName', sector_key='$safeKey' WHERE id=$id";
-        } else {
-            $sql = "INSERT INTO crm_sectors (sector_name, sector_key, created_by) VALUES ('$safeName', '$safeKey', '" . DB_escape_string(crm_user_id()) . "')";
-        }
-        if (DB_query($sql, $db, '', '', false, false) === false) {
-            http_response_code(500);
-            echo json_encode(array('error' => 'Unable to save Sector.'));
-            exit;
-        }
-        echo json_encode(array('ok' => true));
-        exit;
-    }
-    if ($mode === 'toggle' && $id > 0) {
-        $active = isset($_POST['is_active']) ? (int)$_POST['is_active'] : 0;
-        if ($active === 0) {
-            $used = DB_query("SELECT COUNT(*) AS total FROM crm_leads WHERE sector_id=$id", $db, '', '', false, false);
-            $usedRow = $used ? DB_fetch_array($used) : array('total' => 0);
-            if ((int)$usedRow['total'] > 0) {
-                // Deactivation is safe: historical Leads retain their Sector label through the inactive lookup.
-            }
-        }
-        if (DB_query("UPDATE crm_sectors SET is_active=" . ($active ? 1 : 0) . " WHERE id=$id", $db, '', '', false, false) === false) {
-            http_response_code(500);
-            echo json_encode(array('error' => 'Unable to update Sector status.'));
-            exit;
-        }
-        echo json_encode(array('ok' => true));
-        exit;
-    }
-    http_response_code(400);
-    echo json_encode(array('error' => 'Invalid Sector operation.'));
-    exit;
-}
-
-if ($action === 'listArchivedOpportunities') {
-    $conditions = array('o.is_archived=1', crm_scope_owner_clause('o.created_by'));
-    $search = trim((string)($_GET['search'] ?? ''));
-    if ($search !== '') {
-        $safe = DB_escape_string($search);
-        $conditions[] = "(o.opportunity_name LIKE '%$safe%' OR o.description LIKE '%$safe%')";
-    }
-    $sql = "SELECT o.id, o.opportunity_name, o.expected_value, o.archived_at, o.archived_by, o.created_by, s.stage_name
-            FROM crm_opportunities o LEFT JOIN crm_pipeline_stages s ON s.id=o.pipeline_stage_id"
-            . crm_scope_where($conditions) . " ORDER BY o.archived_at DESC";
-    $result = DB_query($sql, $db, '', '', false, false);
-    if ($result === false) {
-        http_response_code(500);
-        echo json_encode(array('error' => 'Unable to load archived opportunities.'));
-        exit;
-    }
-    $rows = array();
-    while ($row = DB_fetch_array($result)) { $rows[] = $row; }
-    echo json_encode(array('data' => $rows));
-    exit;
-}
-
-if ($action === 'restoreOpportunity') {
-    $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
-    if ($id <= 0) {
-        http_response_code(400);
-        echo json_encode(array('error' => 'Invalid opportunity.'));
-        exit;
-    }
-    $sql = "UPDATE crm_opportunities SET is_archived=0, archived_at=NULL, archived_by=NULL, updated_at=NOW()
-            WHERE id=$id AND is_archived=1"
-            . (crm_scope_owner_clause('created_by') !== '' ? " AND " . crm_scope_owner_clause('created_by') : '');
-    if (DB_query($sql, $db, '', '', false, false) === false) {
-        http_response_code(500);
-        echo json_encode(array('error' => 'Unable to restore opportunity.'));
-        exit;
-    }
-    echo json_encode(array('ok' => true));
-    exit;
-}
-
-
 if (in_array($action, array('importLeads', 'previewLeadImport', 'confirmLeadImport', 'cancelLeadImport'), true)) {
     require_once __DIR__ . '/includes/lead_import.php';
     crm_handle_lead_import($action);
@@ -507,6 +394,120 @@ function executeActions($db, $rule, $entity, $entityType) {
 }
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
+
+/* SmartCRM configuration and archive management */
+if ($action === 'manageSectors') {
+    $mode = isset($_POST['mode']) ? trim($_POST['mode']) : 'list';
+    if ($mode === 'list') {
+        $result = DB_query("SELECT id, sector_name, sector_key, is_active FROM crm_sectors ORDER BY sector_name", $db, '', '', false, false);
+        if ($result === false) {
+            http_response_code(500);
+            echo json_encode(array('error' => 'Unable to load Sector setup'));
+            exit;
+        }
+        $rows = array();
+        while ($row = DB_fetch_array($result)) {
+            $row['id'] = (int)$row['id'];
+            $row['is_active'] = (int)$row['is_active'];
+            $rows[] = $row;
+        }
+        echo json_encode(array('data' => $rows));
+        exit;
+    }
+    $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
+    $name = trim((string)($_POST['sector_name'] ?? ''));
+    if ($mode === 'save') {
+        if ($name === '' || strlen($name) > 150) {
+            http_response_code(400);
+            echo json_encode(array('error' => 'Enter a Sector name (maximum 150 characters).'));
+            exit;
+        }
+        $key = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $name), '-'));
+        $safeName = DB_escape_string($name);
+        $safeKey = DB_escape_string($key);
+        $duplicate = DB_query("SELECT id FROM crm_sectors WHERE sector_key='$safeKey' AND id<>" . $id . " LIMIT 1", $db, '', '', false, false);
+        if ($duplicate === false || DB_num_rows($duplicate) > 0) {
+            http_response_code(409);
+            echo json_encode(array('error' => 'A Sector with that name already exists.'));
+            exit;
+        }
+        if ($id > 0) {
+            $sql = "UPDATE crm_sectors SET sector_name='$safeName', sector_key='$safeKey' WHERE id=$id";
+        } else {
+            $sql = "INSERT INTO crm_sectors (sector_name, sector_key, created_by) VALUES ('$safeName', '$safeKey', '" . DB_escape_string(crm_user_id()) . "')";
+        }
+        if (DB_query($sql, $db, '', '', false, false) === false) {
+            http_response_code(500);
+            echo json_encode(array('error' => 'Unable to save Sector.'));
+            exit;
+        }
+        echo json_encode(array('ok' => true));
+        exit;
+    }
+    if ($mode === 'toggle' && $id > 0) {
+        $active = isset($_POST['is_active']) ? (int)$_POST['is_active'] : 0;
+        if ($active === 0) {
+            $used = DB_query("SELECT COUNT(*) AS total FROM crm_leads WHERE sector_id=$id", $db, '', '', false, false);
+            $usedRow = $used ? DB_fetch_array($used) : array('total' => 0);
+            if ((int)$usedRow['total'] > 0) {
+                // Deactivation is safe: historical Leads retain their Sector label through the inactive lookup.
+            }
+        }
+        if (DB_query("UPDATE crm_sectors SET is_active=" . ($active ? 1 : 0) . " WHERE id=$id", $db, '', '', false, false) === false) {
+            http_response_code(500);
+            echo json_encode(array('error' => 'Unable to update Sector status.'));
+            exit;
+        }
+        echo json_encode(array('ok' => true));
+        exit;
+    }
+    http_response_code(400);
+    echo json_encode(array('error' => 'Invalid Sector operation.'));
+    exit;
+}
+
+if ($action === 'listArchivedOpportunities') {
+    $conditions = array('o.is_archived=1', crm_scope_owner_clause('o.created_by'));
+    $search = trim((string)($_GET['search'] ?? ''));
+    if ($search !== '') {
+        $safe = DB_escape_string($search);
+        $conditions[] = "(o.opportunity_name LIKE '%$safe%' OR o.description LIKE '%$safe%')";
+    }
+    $sql = "SELECT o.id, o.opportunity_name, o.expected_value, o.archived_at, o.archived_by, o.created_by, s.stage_name
+            FROM crm_opportunities o LEFT JOIN crm_pipeline_stages s ON s.id=o.pipeline_stage_id"
+            . crm_scope_where($conditions) . " ORDER BY o.archived_at DESC";
+    $result = DB_query($sql, $db, '', '', false, false);
+    if ($result === false) {
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to load archived opportunities.'));
+        exit;
+    }
+    $rows = array();
+    while ($row = DB_fetch_array($result)) { $rows[] = $row; }
+    echo json_encode(array('data' => $rows));
+    exit;
+}
+
+if ($action === 'restoreOpportunity') {
+    $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
+    if ($id <= 0) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Invalid opportunity.'));
+        exit;
+    }
+    $sql = "UPDATE crm_opportunities SET is_archived=0, archived_at=NULL, archived_by=NULL, updated_at=NOW()
+            WHERE id=$id AND is_archived=1"
+            . (crm_scope_owner_clause('created_by') !== '' ? " AND " . crm_scope_owner_clause('created_by') : '');
+    if (DB_query($sql, $db, '', '', false, false) === false) {
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to restore opportunity.'));
+        exit;
+    }
+    echo json_encode(array('ok' => true));
+    exit;
+}
+
+
  
 if ($action === 'downloadLeadImportTemplate') {
     $vendorAutoload = __DIR__ . '/vendor/autoload.php';
