@@ -1,5 +1,28 @@
 <?php
 include('includes/session.inc');
+
+/*
+ * Legacy leave entry used prlstaffleaveplanner and prlauthorizers, bypassing
+ * the current prlleaveapplications approval workflow. Route new requests to
+ * the current application page. Keep the old getapp view available for
+ * historical records, but do not accept new legacy submissions.
+ */
+$legacyLeavePfno = '';
+if (isset($_GET['leaveid']) && is_scalar($_GET['leaveid'])) {
+    $legacyLeavePfno = trim((string)$_GET['leaveid']);
+} elseif (isset($_POST['selectedpfno']) && is_scalar($_POST['selectedpfno'])) {
+    $legacyLeavePfno = trim((string)$_POST['selectedpfno']);
+} elseif (isset($_POST['pfno']) && is_scalar($_POST['pfno'])) {
+    $legacyLeavePfno = trim((string)$_POST['pfno']);
+}
+if ((isset($_GET['leaveid']) || isset($_POST['applyforleave'])) && $legacyLeavePfno !== '') {
+    if (!empty($_SESSION['UserID'])) {
+        header('Location: prlleaveapplication.php?selected_pfno=' . rawurlencode($legacyLeavePfno));
+        exit;
+    }
+    prnMsg('Please sign in to payroll before opening the leave application.', 'error');
+    exit;
+}
 $Title = "Request for Leave";
 
 include('includes/header.inc');
