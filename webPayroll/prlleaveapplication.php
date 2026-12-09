@@ -312,6 +312,11 @@ if(isset($_POST['submit_application'])) {
         } else {
             $to_date = $date_range['to_date'];
             $expected_return = $date_range['return_date'];
+            if($leavetype['entitlement_unit'] !== 'CALENDAR_MONTHS' &&
+               date('Y', strtotime($_POST['from_date'])) !== date('Y', strtotime($to_date))) {
+                prnMsg(_('This leave balance is maintained by calendar year. Split the application at 31 December and submit a separate request for each year.'), 'error');
+                $errors++;
+            }
             if(in_array($leavetype['leavetype_code'], array('SICK_FULL', 'SICK_HALF')) && $to_date >= $periodEndSql) {
                 prnMsg(_('A sick-leave application must fall within one 12-month service period. Split the request at the service anniversary.'), 'error');
                 $errors++;
