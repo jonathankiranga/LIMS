@@ -260,6 +260,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
         </div>
         <div id="importPreviewStage" style="display:none;">
             <div id="importPreviewSummary"></div>
+            <ul id="importValidationErrors" style="color:#b02a37;margin-top:10px;"></ul>
             <div style="overflow-x:auto;margin-top:12px;">
                 <table class="leads-table">
                     <thead><tr><th>Excel row</th><th>Company</th><th>Sector</th><th>Assigned To</th><th>Validation</th></tr></thead>
@@ -648,6 +649,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
                 body.appendChild(tr);
             });
+            const errorList=document.getElementById('importValidationErrors'); errorList.innerHTML='';
+            (res.errors || []).slice(0,100).forEach(function(item) {
+                const li=document.createElement('li'); li.textContent='Excel row '+item.row+': '+item.errors.join('; '); errorList.appendChild(li);
+            });
+            if ((res.errors || []).length > 100) {
+                const li=document.createElement('li'); li.textContent='Showing the first 100 validation errors.'; errorList.appendChild(li);
+            }
             document.getElementById('confirmLeadWorkbook').disabled = res.invalid_rows > 0 || res.valid_rows === 0;
             document.getElementById('importConfirmMessage').textContent = res.invalid_rows > 0 ? 'No records will be imported while validation errors remain. Correct the workbook and upload it again.' : 'Review the preview. Nothing has been saved yet.';
             document.getElementById('importMappingStage').style.display='none';
