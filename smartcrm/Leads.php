@@ -469,10 +469,8 @@ function convertLeadToOpportunity(leadId, companyName, contactName) {
 
 // ===== IMPORT FUNCTIONS =====
 function openImportModal() {
+    resetLeadImport();
     document.getElementById('importModal').classList.add('show');
-    document.getElementById('importForm').reset();
-    document.getElementById('importProgress').style.display = 'none';
-    document.getElementById('importProgressBar').style.width = '0%';
 }
 
 function closeImportModal() {
