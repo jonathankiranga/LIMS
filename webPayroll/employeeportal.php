@@ -1,6 +1,7 @@
 <?php
 require_once 'employeeportal_bootstrap.php';
 require_once 'ExtFunc/humanresource.inc';
+require_once 'ExtFunc/Payrollfunctions.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : '';
 $message = '';
@@ -367,6 +368,7 @@ if($employee && isset($_POST['submit_leave'])) {
                           available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - encashed_days)
                           WHERE pfno = '$safePfno' AND leavetype_id = $typeId AND year = $year", $db);
                 portal_create_approval_workflow($appRef, $employee, $typeId);
+                NotifyCurrentLeaveApprovers($appRef, $db);
                 DB_Txn_Commit($db);
                 $message = 'Leave application submitted. Your reference is ' . $appRef . '.';
             }
