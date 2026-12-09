@@ -10,6 +10,9 @@ include($PathPrefix . 'includes/crm_scope.php');
 
 $Title = _('Communications Report');
 include($PathPrefix . 'includes/header.inc');
+
+// Handle expired API sessions consistently across SmartCRM pages.
+echo '<script src="javascripts/crm-session.js"></script>';
 unset($extraCrumb);
 ?>
 <style>

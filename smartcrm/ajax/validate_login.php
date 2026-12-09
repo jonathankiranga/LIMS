@@ -58,6 +58,8 @@ if (!$result || $result->num_rows === 0) {
 $user = $result->fetch_assoc();
 
 if ($user['blocked'] == 0) {
+    // Rotate the session identifier after successful authentication.
+    session_regenerate_id(true);
     $_SESSION['UserID'] = $user['userid'];
     $_SESSION['UsersRealName'] = $user['realname'];
     $_SESSION['DatabaseName'] = $DatabaseName;

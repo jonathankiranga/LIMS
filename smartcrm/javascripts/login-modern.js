@@ -33,7 +33,18 @@ function handleLogin(btn) {
         data: JSON.stringify({ username, password }),
         success: function(resp) {
             if (resp && resp.success) {
-                window.location.href = base + 'dashboard.php';
+                var pagePath = window.location.pathname;
+                var crmBase = pagePath.replace(/\/index\.php$/, '').replace(/\/$/, '');
+                var requestedReturn = '';
+                try {
+                    requestedReturn = new URLSearchParams(window.location.search).get('return_to') || '';
+                } catch (ignore) {}
+                var safeReturn = requestedReturn.charAt(0) === '/'
+                    && requestedReturn.indexOf('//') !== 0
+                    && requestedReturn.indexOf('\\') === -1
+                    && requestedReturn.indexOf(crmBase + '/') === 0
+                    && requestedReturn !== crmBase + '/index.php';
+                window.location.href = safeReturn ? requestedReturn : (crmBase + '/dashboard.php');
             } else {
                 generalPurposeTypeLine(resp && resp.message ? resp.message : 'Login failed.', 'errorDisplay');
             }
@@ -86,6 +97,13 @@ function sendReset(btn) {
 // Initialize boot sequence
 window.addEventListener('load', () => {
     try { localStorage.setItem('key','value'); localStorage.getItem('key'); } catch (e) {}
+    var loginParams = new URLSearchParams(window.location.search);
+    var loginNotice = document.getElementById('errorDisplay');
+    if (loginNotice && loginParams.get('session_expired') === '1') {
+        loginNotice.textContent = 'Your session has expired. Please sign in again to continue. You can return to the page you were using after signing in.';
+    } else if (loginNotice && loginParams.get('session_expired') === '0') {
+        loginNotice.textContent = 'Please sign in to continue.';
+    }
     if (typeof typeLine === 'function') {
         typeLine(bootLines[currentLine]);
     } else {

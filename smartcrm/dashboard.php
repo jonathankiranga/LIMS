@@ -10,6 +10,9 @@ include($PathPrefix . 'includes/SQL_CommonFunctions.inc');
 $Title = _('Smarternow CRM');
 include($PathPrefix . 'includes/header.inc');
 
+// Handle expired API sessions consistently across SmartCRM pages.
+echo '<script src="javascripts/crm-session.js"></script>';
+
 $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
 ?>
 <style>
@@ -110,7 +113,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; width: 100vw
             <span>🚀 SmartCRM</span>
         </div>
         <div class="user-info">
-            <span><?php echo htmlspecialchars($_SESSION['UsersRealName'] ?? $_SESSION['UserID'] ?? 'Guest'); ?></span>
+            <span><?php echo htmlspecialchars($_SESSION['UsersRealName'] ?? $_SESSION['UserID'] ?? ''); ?></span>
             <a href="Logout.php">Logout</a>
         </div>
     </div>

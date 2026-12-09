@@ -14,6 +14,8 @@ include($PathPrefix . 'includes/session.inc');
 $Title = _('SMTP Settings');
 include($PathPrefix . 'includes/header.inc');
 
+echo '<script src="javascripts/crm-session.js"></script>';
+
 unset($extraCrumb);
 ?>
 <link rel="stylesheet" href="kanban.css">
