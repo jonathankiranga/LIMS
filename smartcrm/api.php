@@ -590,7 +590,23 @@ if ($action === 'downloadLeadImportTemplate') {
 
     // Created_User uses the same active-user lookup list, but has its own named range.
     if ($userRow > 2) {
-        $spreadsheet->addDefinedName(new \PhpOffice\PhpSpreadsheet\NamedRange('CreatedUserOptions', $lookupSheet, '$C$2:$C
+        $spreadsheet->addDefinedName(new \\PhpOffice\\PhpSpreadsheet\\NamedRange('CreatedUserOptions', $lookupSheet, '$C$2:$C$' . ($userRow - 1)));
+        $createdUserValidation = new \\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation();
+        $createdUserValidation->setType(\\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::TYPE_LIST);
+        $createdUserValidation->setErrorStyle(\\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::STYLE_STOP);
+        $createdUserValidation->setAllowBlank(true);
+        $createdUserValidation->setShowInputMessage(true);
+        $createdUserValidation->setPromptTitle('Select the Original Creator');
+        $createdUserValidation->setPrompt('Choose the CRM user who originally created this lead. Leave blank to use the importing user.');
+        $createdUserValidation->setShowErrorMessage(true);
+        $createdUserValidation->setErrorTitle('Invalid CRM User');
+        $createdUserValidation->setError('Select an active CRM user from the drop-down list.');
+        $createdUserValidation->setFormula1('=CreatedUserOptions');
+        for ($row = 2; $row <= 5001; $row++) {
+            $sheet->getCell('K' . $row)->setDataValidation(clone $createdUserValidation);
+        }
+    }
+
     if ($sectorRow > 2) {
         $spreadsheet->addDefinedName(new \PhpOffice\PhpSpreadsheet\NamedRange('SectorOptions', $lookupSheet, '$A$2:$A$' . ($sectorRow - 1)));
         $validation = new \PhpOffice\PhpSpreadsheet\Cell\DataValidation();
@@ -605,7 +621,7 @@ if ($action === 'downloadLeadImportTemplate') {
         $validation->setError('Select a Sector from the drop-down list.');
         $validation->setFormula1('=SectorOptions');
         for ($row = 2; $row <= 5001; $row++) {
-            $sheet->getCell('F' . $row)->setDataValidation(clone $validation);
+            $sheet->getCell('I' . $row)->setDataValidation(clone $validation);
         }
     }
     if ($userRow > 2) {
@@ -622,7 +638,7 @@ if ($action === 'downloadLeadImportTemplate') {
         $validation->setError('Select an active CRM user from the drop-down list.');
         $validation->setFormula1('=AssignedUserOptions');
         for ($row = 2; $row <= 5001; $row++) {
-            $sheet->getCell('G' . $row)->setDataValidation(clone $validation);
+            $sheet->getCell('J' . $row)->setDataValidation(clone $validation);
         }
     }
 
@@ -630,6 +646,7 @@ if ($action === 'downloadLeadImportTemplate') {
     $sheet->freezePane('A2');
     $lookupSheet->getColumnDimension('A')->setAutoSize(true);
     $lookupSheet->getColumnDimension('B')->setAutoSize(true);
+    $lookupSheet->getColumnDimension('C')->setAutoSize(true);
     $lookupSheet->setSheetState(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet::SHEETSTATE_HIDDEN);
 
     header_remove('Content-Type');
