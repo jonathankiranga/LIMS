@@ -138,14 +138,18 @@ function savemployee(){
             $password);
 
       
-    DB_query($sql,$db);
-    if(DB_error_no($db) == 0) {
-        $employeeName = trim($_POST['fname'] . ' ' . $_POST['mname'] . ' ' . $_POST['lname']);
-        createEmployeeLeavePortalInvitation($_POST['pfno'], $_POST['email'], $employeeName);
+    $saveResult = DB_query($sql, $db, '', '', false, false);
+    if (!$saveResult || DB_error_no($db) != 0) {
+        error_log('Employee record insert failed for PF number ' . $_POST['pfno'] . ': ' . DB_error_msg($db));
+        prnMsg(_('Employee record could not be saved. Check the database error log.'), 'error');
+        return false;
     }
 
-}
-
+    $employeeName = trim($_POST['fname'] . ' ' . $_POST['mname'] . ' ' . $_POST['lname']);
+    createEmployeeLeavePortalInvitation($_POST['pfno'], $_POST['email'], $employeeName);
+    return true;
+    }
+    return false;
 }
 
 function createEmployeeLeavePortalInvitation($pfno, $email, $employeeName) {
