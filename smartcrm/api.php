@@ -70,6 +70,13 @@ function log_api_error($message, array $context = array())
     $timestamp = date('Y-m-d H:i:s');
     $user = $_SESSION['UserID'] ?? 'unauthenticated';
     $action = $_POST['action'] ?? $_GET['action'] ?? '';
+
+if (in_array($action, array('importLeads', 'previewLeadImport', 'confirmLeadImport', 'cancelLeadImport'), true)) {
+    require_once __DIR__ . '/includes/lead_import.php';
+    crm_handle_lead_import($action);
+    exit;
+}
+
     $contextText = $context ? json_encode($context) : '';
     error_log(sprintf("[%s] user=%s action=%s %s %s\n", $timestamp, $user, $action ?: '-', $message, $contextText), 3, $logFile);
 }
