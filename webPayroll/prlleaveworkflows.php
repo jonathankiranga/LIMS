@@ -112,25 +112,7 @@ if (isset($_POST['delete_workflow'])) {
 }
 
 echo '<div class="leave-workflow"><div class="hero"><h1><i class="fa fa-diagram-project"></i> ' . _('Leave Approval Workflow Configuration') . '</h1><p>' . _('Define the approval sequence for each leave type. Routes are checked against active employee and department records before an application can be submitted.') . '</p></div>';
-echo '<section class="panel"><h3>' . _('Test an employee approval route') . '</h3><div class="body"><form method="post"><input type="hidden" name="FormID" value="' . htmlspecialchars($_SESSION['FormID'],ENT_QUOTES,'UTF-8') . '"><div class="grid"><div><label>' . _('Employee') . '</label><select name="test_pfno" required><option value="">' . _('Select employee') . '</option>';
-foreach($employeeRows as $empRow) echo '<option value="' . htmlspecialchars($empRow['pf_no'],ENT_QUOTES,'UTF-8') . '"' . ($testPfno===$empRow['pf_no']?' selected':'') . '>' . htmlspecialchars($empRow['employee_name'].' ('.$empRow['pf_no'].')',ENT_QUOTES,'UTF-8') . '</option>';
-echo '</select></div><div><label>' . _('Leave type') . '</label><select name="test_leavetype_id" required><option value="">' . _('Select leave type') . '</option>';
-foreach($typeRows as $typeRow) echo '<option value="' . (int)$typeRow['leavetype_id'] . '"' . ($testTypeId===(int)$typeRow['leavetype_id']?' selected':'') . '>' . htmlspecialchars($typeRow['leavetype_name'],ENT_QUOTES,'UTF-8') . '</option>';
-echo '</select></div><div><label>' . _('Requested quantity (days)') . '</label><input type="number" min="0.01" step="0.01" name="test_days" value="' . htmlspecialchars((string)$testDays,ENT_QUOTES,'UTF-8') . '" required></div><div style="align-self:end"><button class="save" type="submit" name="test_route" value="1">' . _('Test route') . '</button></div></div></form>';
-if ($testRoute) {
-    if ($testRoute['valid']) {
-        echo '<p class="status-ok">' . _('Route is valid. Approval sequence:') . '</p><ol>';
-        foreach($testRoute['route'] as $step) {
-            echo '<li>' . htmlspecialchars($step['approver_type'].' — '.$step['approver_pfno'].' — level '.$step['approval_level'],ENT_QUOTES,'UTF-8') . '</li>';
-        }
-        echo '</ol>';
-    } else {
-        echo '<p class="status-bad">' . _('Route is not valid. No application should be submitted.') . '</p><ul>';
-        foreach($testRoute['errors'] as $routeError) echo '<li>' . htmlspecialchars($routeError,ENT_QUOTES,'UTF-8') . '</li>';
-        echo '</ul>';
-    }
-}
-echo '</div></section>';
+
 
 $types = DB_query("SELECT leavetype_id,leavetype_name,leavetype_code FROM prlleavetypes ORDER BY sort_order,leavetype_name",$db);
 $typeRows = array();
@@ -153,6 +135,26 @@ if (isset($_POST['test_route']) && isset($_POST['FormID'],$_SESSION['FormID']) &
         $testRoute = ResolveLeaveApprovalRoute($testPfno, $testTypeId, $testDays, $db);
     }
 }
+
+echo '<section class="panel"><h3>' . _('Test an employee approval route') . '</h3><div class="body"><form method="post"><input type="hidden" name="FormID" value="' . htmlspecialchars($_SESSION['FormID'],ENT_QUOTES,'UTF-8') . '"><div class="grid"><div><label>' . _('Employee') . '</label><select name="test_pfno" required><option value="">' . _('Select employee') . '</option>';
+foreach($employeeRows as $empRow) echo '<option value="' . htmlspecialchars($empRow['pf_no'],ENT_QUOTES,'UTF-8') . '"' . ($testPfno===$empRow['pf_no']?' selected':'') . '>' . htmlspecialchars($empRow['employee_name'].' ('.$empRow['pf_no'].')',ENT_QUOTES,'UTF-8') . '</option>';
+echo '</select></div><div><label>' . _('Leave type') . '</label><select name="test_leavetype_id" required><option value="">' . _('Select leave type') . '</option>';
+foreach($typeRows as $typeRow) echo '<option value="' . (int)$typeRow['leavetype_id'] . '"' . ($testTypeId===(int)$typeRow['leavetype_id']?' selected':'') . '>' . htmlspecialchars($typeRow['leavetype_name'],ENT_QUOTES,'UTF-8') . '</option>';
+echo '</select></div><div><label>' . _('Requested quantity (days)') . '</label><input type="number" min="0.01" step="0.01" name="test_days" value="' . htmlspecialchars((string)$testDays,ENT_QUOTES,'UTF-8') . '" required></div><div style="align-self:end"><button class="save" type="submit" name="test_route" value="1">' . _('Test route') . '</button></div></div></form>';
+if ($testRoute) {
+    if ($testRoute['valid']) {
+        echo '<p class="status-ok">' . _('Route is valid. Approval sequence:') . '</p><ol>';
+        foreach($testRoute['route'] as $step) {
+            echo '<li>' . htmlspecialchars($step['approver_type'].' — '.$step['approver_pfno'].' — level '.$step['approval_level'],ENT_QUOTES,'UTF-8') . '</li>';
+        }
+        echo '</ol>';
+    } else {
+        echo '<p class="status-bad">' . _('Route is not valid. No application should be submitted.') . '</p><ul>';
+        foreach($testRoute['errors'] as $routeError) echo '<li>' . htmlspecialchars($routeError,ENT_QUOTES,'UTF-8') . '</li>';
+        echo '</ul>';
+    }
+}
+echo '</div></section>';
 
 if (!$edit) $edit = array('workflow_id'=>0,'leavetype_id'=>isset($_GET['leavetype_id'])?(int)$_GET['leavetype_id']:0,'approval_level'=>1,'approver_type'=>'HOD','approver_pfno'=>'','department_id'=>'','min_days_threshold'=>'','max_days_threshold'=>'','requires_all_levels'=>1,'allow_escalation'=>1,'escalation_days'=>3,'active'=>1);
 $e = function($key) use ($edit) { return isset($edit[$key]) ? htmlspecialchars((string)$edit[$key],ENT_QUOTES,'UTF-8') : ''; };
