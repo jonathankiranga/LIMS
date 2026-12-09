@@ -418,17 +418,11 @@ if ($action === 'downloadLeadImportTemplate') {
 
     $headers = array(
         'company_name', 'contact_name', 'email', 'phone', 'mobile',
-        'website', 'sector_id', 'source', 'status', 'lead_score',
+        'website', 'sector', 'assigned_to', 'source', 'status', 'lead_score',
         'notes', 'city', 'country', 'pin_vat', 'next_followup'
     );
-    $sampleRows = array(
-        array('Acme Corporation', 'John Doe', 'john@acme.com', '+254712345678', '0712345678',
-            'https://acme.com', 'Manufacturing', 'Website', 'new', '50',
-            'Interested in enterprise solution', 'Nairobi', 'Kenya', 'PIN123456', '2026-09-15'),
-        array('Beta Industries', 'Jane Smith', 'jane@beta.com', '+254722345678', '0722345678',
-            'https://beta.com', 'Technology', 'Referral', 'contacted', '75',
-            'Follow up next week', 'Mombasa', 'Kenya', 'PIN789012', '2026-09-20')
-    );
+    // Keep the template empty: users populate it with their real lead records.
+    $sampleRows = array();
 
     foreach ($headers as $columnIndex => $header) {
         $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1);
@@ -450,7 +444,7 @@ if ($action === 'downloadLeadImportTemplate') {
         }
     }
 
-    $sheet->getStyle('A1:O1')->getFont()->setBold(true);
+    $sheet->getStyle('A1:P1')->getFont()->setBold(true);
     $sheet->freezePane('A2');
 
     header_remove('Content-Type');
