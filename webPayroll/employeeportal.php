@@ -1,5 +1,6 @@
 <?php
 require_once 'employeeportal_bootstrap.php';
+require_once 'ExtFunc/humanresource.inc';
 
 $action = isset($_GET['action']) ? $_GET['action'] : '';
 $message = '';
@@ -262,6 +263,10 @@ if($employee && isset($_POST['submit_leave'])) {
         $errors = array();
         if(!$leaveType) $errors[] = 'Select a valid active leave type.';
         if(!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || strtotime($from) === false) $errors[] = 'Enter a valid leave start date.';
+        if($leaveType && preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) && strtotime($from) !== false) {
+            $eligibility = CheckLeaveEligibility($employee['pf_no'], $typeId, $from);
+            if(!$eligibility['eligible']) $errors[] = $eligibility['reason'];
+        }
         if($quantity <= 0 || $quantity > 366) $errors[] = 'Enter a valid leave quantity.';
         if($leaveType && $leaveType['requires_medical_certificate'] && ($medicalNo === '' || $medicalDate === '')) $errors[] = 'A medical certificate reference and date are required.';
         if($leaveType && $leaveType['requires_handover'] && empty($_POST['handover_to'])) $errors[] = 'Select the employee who will receive your handover.';
