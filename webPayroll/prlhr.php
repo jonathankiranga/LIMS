@@ -303,19 +303,19 @@ $self = htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES, 'UTF-8');
                         <div class="sp-col-3">
                             <div class="sp-form-group">
                                 <label class="sp-label"><?php echo _('Date of Birth'); ?></label>
-                                <input type="date" name="dob" class="sp-input date" value="<?php echo $_POST['dob']; ?>" />
+                                <input type="text" name="dob" class="sp-input date" value="<?php echo htmlspecialchars($_POST['dob'], ENT_QUOTES, 'UTF-8'); ?>" placeholder="<?php echo htmlspecialchars($_SESSION['DefaultDateFormat'], ENT_QUOTES, 'UTF-8'); ?>" autocomplete="off" />
                             </div>
                         </div>
                         <div class="sp-col-3">
                             <div class="sp-form-group">
                                 <label class="sp-label"><?php echo _('Date Employed'); ?></label>
-                                <input type="date" name="doe" class="sp-input date" value="<?php echo $_POST['doe']; ?>" />
+                                <input type="text" name="doe" class="sp-input date" value="<?php echo htmlspecialchars($_POST['doe'], ENT_QUOTES, 'UTF-8'); ?>" placeholder="<?php echo htmlspecialchars($_SESSION['DefaultDateFormat'], ENT_QUOTES, 'UTF-8'); ?>" autocomplete="off" />
                             </div>
                         </div>
                         <div class="sp-col-3">
                             <div class="sp-form-group">
                                 <label class="sp-label"><?php echo _('Contract End Date'); ?></label>
-                                <input type="date" name="dot" class="sp-input date" value="<?php echo $_POST['dot']; ?>" />
+                                <input type="text" name="dot" class="sp-input date" value="<?php echo htmlspecialchars($_POST['dot'], ENT_QUOTES, 'UTF-8'); ?>" placeholder="<?php echo htmlspecialchars($_SESSION['DefaultDateFormat'], ENT_QUOTES, 'UTF-8'); ?>" autocomplete="off" />
                             </div>
                         </div>
                         <div class="sp-col-3">
