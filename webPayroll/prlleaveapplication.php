@@ -470,6 +470,14 @@ $current_year = date('Y');
 
         <?php else:
             $emp = getEmployeeInfo($emp_pfno);
+            $rawEmploymentDate = isset($emp['dateemployed']) ? trim((string)$emp['dateemployed']) : '';
+            $employmentDateIsValid = $rawEmploymentDate !== ''
+                && substr($rawEmploymentDate, 0, 10) !== '0000-00-00'
+                && strtotime($rawEmploymentDate) !== false
+                && date('Y-m-d', strtotime($rawEmploymentDate)) !== '1970-01-01';
+            $displayEmploymentDate = $employmentDateIsValid
+                ? ConvertSQLDate($rawEmploymentDate)
+                : _('Not recorded');
         ?>
 
         <div class="sp-row">
@@ -491,7 +499,10 @@ $current_year = date('Y');
                                 <p><strong><?php echo _('Position:'); ?></strong> <?php echo $emp['position_name'] ?: '-'; ?></p>
                             </div>
                             <div class="sp-col-6">
-                                <p><strong><?php echo _('Date Employed:'); ?></strong> <?php echo ConvertSQLDate($emp['dateemployed']); ?></p>
+                                <p><strong><?php echo _('Date Employed:'); ?></strong> <?php echo htmlspecialchars($displayEmploymentDate, ENT_QUOTES, 'UTF-8'); ?></p>
+                                <?php if(!$employmentDateIsValid): ?>
+                                    <p class="sp-text-danger" style="margin-top:6px;"><i class="fa fa-exclamation-triangle"></i> <?php echo _('The employee record has no valid employment date. HR must correct the employee record before leave eligibility and service calculations can be relied upon.'); ?></p>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
