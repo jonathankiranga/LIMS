@@ -57,6 +57,7 @@ $MenuItems['HM']['Leave Management']['Caption'] = array(_('Request for Leave'),
                                                         _('Leave Encashment'),
                                                         _('Leave Reports'),
                                                         _('Notifications'),
+                                                        _('Leave Approval Workflow'),
                                                         _('Leave Balances Help'));
 
 $MenuItems['HM']['Leave Management']['URL'] = array('/prlleaveapplication.php',
@@ -68,6 +69,7 @@ $MenuItems['HM']['Leave Management']['URL'] = array('/prlleaveapplication.php',
                                                    '/prlleaveencashment.php',
                                                    '/prlleavereports.php',
                                                    '/prlleavenotifications.php',
+                                                   '/prlleaveworkflows.php',
                                                    '/prlleavebalances_help.php');
 
 
