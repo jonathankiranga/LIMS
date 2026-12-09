@@ -502,7 +502,7 @@ function CheckLeaveEligibility($pfno, $leavetype_id, $application_date = null) {
         return array('eligible' => false, 'reason' => 'A valid leave start date is required to check eligibility');
     }
 
-    $sql = "SELECT lt.*, e.dateemployed, e.status AS gender
+    $sql = "SELECT lt.*, e.dateemployed, e.dateterminated, e.Inactive, e.status AS gender
             FROM prlleavetypes lt
             INNER JOIN prlemployeemaster e ON e.pf_no = '$safePfno'
             WHERE lt.leavetype_id = $leavetype_id
@@ -513,6 +513,18 @@ function CheckLeaveEligibility($pfno, $leavetype_id, $application_date = null) {
 
     if(!$leaveType) {
         return array('eligible' => false, 'reason' => 'The employee or active leave type could not be found');
+    }
+
+    if($leaveType['Inactive'] !== null && (int)$leaveType['Inactive'] !== 0) {
+        return array('eligible' => false, 'reason' => 'The employee record is inactive');
+    }
+    if(!empty($leaveType['dateemployed']) && $leaveType['dateemployed'] !== '0000-00-00' &&
+       $checkDate < substr($leaveType['dateemployed'], 0, 10)) {
+        return array('eligible' => false, 'reason' => 'The leave start date is before the employee start date');
+    }
+    if(!empty($leaveType['dateterminated']) && $leaveType['dateterminated'] !== '0000-00-00' &&
+       $checkDate > substr($leaveType['dateterminated'], 0, 10)) {
+        return array('eligible' => false, 'reason' => 'The leave start date is after the employee termination date');
     }
 
     if($leaveType['gender_applicable'] !== 'ALL') {
