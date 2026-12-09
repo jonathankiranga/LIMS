@@ -124,15 +124,21 @@ if(isset($_POST['approve_leave'])) {
                 }
                 sendApprovalNotification($ref, 'APPROVED', $db);
             } else {
-                $next_result = DB_query("SELECT approver_type
-                                         FROM prlleaveapprovaltrans
-                                         WHERE application_ref = '$ref' AND approval_status = 'PENDING'
-                                         ORDER BY sequence_order ASC LIMIT 1", $db);
+                $next_result = DB_query("SELECT COALESCE(w.approver_type, 'HOD') AS approver_type
+                                         FROM prlleaveapprovaltrans t
+                                         INNER JOIN prlleaveapplications la ON la.application_ref = t.application_ref
+                                         LEFT JOIN prlleaveworkflows w
+                                           ON w.leavetype_id = la.leavetype_id
+                                          AND w.approval_level = t.approval_level
+                                         WHERE t.application_ref = '$ref'
+                                           AND t.approval_status = 'PENDING'
+                                         ORDER BY t.sequence_order ASC LIMIT 1", $db);
                 $next_approver = DB_fetch_array($next_result);
                 $nextStatus = ($next_approver && stripos($next_approver['approver_type'], 'HR') !== false) ? 'PENDING_HR' : 'PENDING_HOD';
                 DB_query("UPDATE prlleaveapplications
                           SET status = '$nextStatus'
                           WHERE application_ref = '$ref'", $db);
+                NotifyCurrentLeaveApprovers($ref, $db);
             }
         }
         prnMsg(_('Leave application updated successfully'), 'success');
