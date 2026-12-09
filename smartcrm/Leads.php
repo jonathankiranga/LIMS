@@ -96,7 +96,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
                 <th>Contact</th>
                 <th>Email</th>
                 <th>Phone</th>
-                <th>Industry</th>
+                <th>Sector</th>
                 <th>Source</th>
                 <th>Status</th>
                 <th>Assigned To</th>
@@ -151,8 +151,8 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
             </div>
             <div class="form-row">
                 <div class="form-group">
-                    <label><?php echo _('Industry'); ?></label>
-                    <input type="text" id="industry" name="industry">
+                    <label><?php echo _('Sector'); ?></label>
+                    <select id="sector_id" name="sector_id"><option value="">Select Sector</option></select>
                 </div>
                 <div class="form-group">
                     <label><?php echo _('Source'); ?></label>
@@ -231,7 +231,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
             <div class="form-group">
                 <label>Excel File (.xlsx, .xls) *</label>
                 <input type="file" id="importFile" name="importFile" accept=".xlsx,.xls" required>
-                <small style="color: #666;">Required columns: <strong>company_name</strong>. Optional: contact_name, email, phone, mobile, website, industry, source, status, lead_score, notes, city, country, pin_vat, next_followup</small>
+                <small style="color: #666;">Required columns: <strong>company_name</strong>. Optional: contact_name, email, phone, mobile, website, sector, source, status, lead_score, notes, city, country, pin_vat, next_followup</small>
                 <br>
                 <button type="button" class="btn-secondary" onclick="downloadImportTemplate()" style="margin-top: 5px;">Download Template</button>
             </div>
@@ -306,7 +306,7 @@ function loadLeads() {
                 <td>${lead.contact_name || '-'}</td>
                 <td>${lead.email || '-'}</td>
                 <td>${lead.phone || '-'}</td>
-                <td>${lead.industry || '-'}</td>
+                <td>${lead.sector_name || '-'}</td>
                 <td>${lead.source || '-'}</td>
                 <td><span class="status-badge status-${lead.status}">${lead.status || 'new'}</span></td>
                 <td>${lead.assigned_to || '-'}</td>
@@ -318,6 +318,24 @@ function loadLeads() {
                 </td>
             </tr>
         `).join('');
+    });
+}
+
+function loadSectors(selectedId) {
+    fetch('api.php?action=listSectors')
+    .then(r => r.json())
+    .then(res => {
+        const select = document.getElementById('sector_id');
+        if (!select || !res.data) return;
+        const current = selectedId || select.value;
+        select.innerHTML = '<option value="">Select Sector</option>';
+        res.data.forEach(sector => {
+            const option = document.createElement('option');
+            option.value = sector.id;
+            option.textContent = sector.sector_name;
+            select.appendChild(option);
+        });
+        select.value = current;
     });
 }
 
@@ -342,6 +360,7 @@ function openLeadModal(id = 0) {
     document.getElementById('leadModalTitle').textContent = id ? 'Edit Lead' : 'New Lead';
     document.getElementById('leadForm').reset();
     document.getElementById('leadId').value = id;
+    loadSectors();
 }
 
 function closeLeadModal() {
@@ -355,6 +374,7 @@ function editLead(id) {
         if (res.data) {
             const lead = res.data;
             openLeadModal(lead.id);
+            loadSectors(lead.sector_id);
             Object.keys(lead).forEach(k => {
                 const el = document.getElementById(k);
                 if (el) el.value = lead[k] || '';
@@ -464,6 +484,7 @@ function downloadImportTemplate() {
 document.addEventListener('DOMContentLoaded', function() {
     loadLeads();
     loadUsers();
+    loadSectors();
 
     document.getElementById('importForm').addEventListener('submit', function(e) {
         e.preventDefault();
