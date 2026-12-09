@@ -7,6 +7,85 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+/*
+ * SmartCRM must never continue a protected request without an authenticated
+ * UserID. Hosting may garbage-collect PHP sessions earlier than the value
+ * requested below, so treat a missing identity as an expired login rather
+ * than allowing CRM ownership code to run as Guest/empty user.
+ */
+if (!function_exists('crm_session_is_authenticated')) {
+    function crm_session_is_authenticated()
+    {
+        return isset($_SESSION['UserID'])
+            && is_string($_SESSION['UserID'])
+            && trim($_SESSION['UserID']) !== '';
+    }
+}
+
+$crmScriptName = isset($_SERVER['SCRIPT_NAME']) ? str_replace('\\\\', '/', $_SERVER['SCRIPT_NAME']) : '';
+$crmScriptBase = rtrim(str_replace('\\\\', '/', dirname($crmScriptName)), '/');
+if ($crmScriptBase === '.' || $crmScriptBase === '/') {
+    $crmScriptBase = '';
+}
+$crmScriptFile = basename($crmScriptName);
+$crmPublicScripts = array('Logout.php');
+$crmIsCronRequest = strpos($crmScriptName, '/cron/') !== false;
+$crmIsPublicRequest = in_array($crmScriptFile, $crmPublicScripts, true) || $crmIsCronRequest;
+
+if (!$crmIsPublicRequest && !crm_session_is_authenticated()) {
+    $crmHadSessionCookie = isset($_COOKIE[session_name()]) && $_COOKIE[session_name()] !== '';
+    $crmSessionMessage = $crmHadSessionCookie
+        ? 'Your session has expired. Please sign in again to continue.'
+        : 'Please sign in to continue.';
+
+    $crmReturnTo = '';
+    if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) || $crmScriptFile === 'api.php'
+        || (isset($_SERVER['HTTP_ACCEPT']) && stripos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false)) {
+        $crmReferer = isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '';
+        if ($crmReferer !== '') {
+            $crmRefererParts = parse_url($crmReferer);
+            $crmRefererHost = isset($crmRefererParts['host']) ? strtolower($crmRefererParts['host']) : '';
+            $crmRequestHost = isset($_SERVER['HTTP_HOST']) ? strtolower(preg_replace('/:\\d+$/', '', $_SERVER['HTTP_HOST'])) : '';
+            $crmRefererPath = isset($crmRefererParts['path']) ? $crmRefererParts['path'] : '';
+            if ($crmRefererHost !== '' && $crmRefererHost === $crmRequestHost
+                && strpos($crmRefererPath, $crmScriptBase . '/') === 0) {
+                $crmReturnTo = $crmRefererPath
+                    . (isset($crmRefererParts['query']) ? '?' . $crmRefererParts['query'] : '');
+            }
+        }
+        if ($crmReturnTo === '') {
+            $crmReturnTo = $crmScriptBase . '/dashboard.php';
+        }
+
+        $crmLoginUrl = $crmScriptBase . '/index.php?session_expired='
+            . ($crmHadSessionCookie ? '1' : '0')
+            . '&return_to=' . rawurlencode($crmReturnTo);
+
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        echo json_encode(array(
+            'error' => $crmSessionMessage,
+            'code' => $crmHadSessionCookie ? 'SESSION_EXPIRED' : 'AUTH_REQUIRED',
+            'message' => $crmSessionMessage,
+            'login_url' => $crmLoginUrl
+        ));
+        exit;
+    }
+
+    $crmRequestUri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : ($crmScriptBase . '/dashboard.php');
+    $crmRequestPath = parse_url($crmRequestUri, PHP_URL_PATH);
+    if (!is_string($crmRequestPath) || strpos($crmRequestPath, $crmScriptBase . '/') !== 0) {
+        $crmRequestUri = $crmScriptBase . '/dashboard.php';
+    }
+    $crmLoginUrl = $crmScriptBase . '/index.php?session_expired='
+        . ($crmHadSessionCookie ? '1' : '0')
+        . '&return_to=' . rawurlencode($crmRequestUri);
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Location: ' . $crmLoginUrl);
+    exit;
+}
+
 if(!isset($PathPrefix)) {
     $PathPrefix='';
 }
