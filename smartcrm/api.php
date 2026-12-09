@@ -528,7 +528,7 @@ if ($action === 'downloadLeadImportTemplate') {
 
     require_once $vendorAutoload;
 
-    if (!class_exists('PhpOffice\PhpSpreadsheet\Spreadsheet')) {
+    if (!class_exists('PhpOffice\\PhpSpreadsheet\\Spreadsheet')) {
         http_response_code(500);
         header('Content-Type: text/plain; charset=utf-8');
         echo 'Spreadsheet library is unavailable.';
