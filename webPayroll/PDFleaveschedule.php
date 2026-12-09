@@ -4,8 +4,8 @@ include('includes/session.inc');
 $Title = _('Employee Leave Schedule');
 
 /*
- * AJAX data endpoint. The wallchart continues to use the legacy leave planner
- * because this is the table used by the existing Employee Leave Schedule.
+ * AJAX data endpoint. Use current leave application records so employee
+ * submissions and approval decisions appear on the wallchart.
  */
 if (isset($_GET['action']) && $_GET['action'] === 'load_schedule') {
     header('Content-Type: application/json; charset=utf-8');
@@ -25,25 +25,31 @@ if (isset($_GET['action']) && $_GET['action'] === 'load_schedule') {
     $monthEndSql = DB_escape_string($monthEnd);
 
     $sql = "SELECT
-                p.refno,
-                p.pfno,
-                p.handover,
-                p.leavedue,
-                p.leavend,
-                p.days,
-                p.typeofleave,
-                p.status,
+                la.application_ref AS refno,
+                la.pfno,
+                la.handover_to AS handover,
+                la.from_date AS leavedue,
+                la.to_date AS leavend,
+                la.applied_days AS days,
+                la.leavetype_id AS typeofleave,
+                CASE
+                    WHEN la.status = 'APPROVED' THEN 1
+                    WHEN la.status = 'COMPLETED' THEN 2
+                    WHEN la.status IN ('REJECTED', 'CANCELLED') THEN 3
+                    ELSE 0
+                END AS status,
                 CONCAT_WS(' ', e.fname, e.mname, e.lname) AS employee_name,
                 e.department,
                 d.name AS department_name,
                 CONCAT_WS(' ', h.fname, h.mname, h.lname) AS handover_name
-            FROM prlstaffleaveplanner p
-            INNER JOIN prlemployeemaster e ON e.pf_no = p.pfno
-            LEFT JOIN prlemployeemaster h ON h.pf_no = p.handover
+            FROM prlleaveapplications la
+            INNER JOIN prlemployeemaster e ON e.pf_no = la.pfno
+            LEFT JOIN prlemployeemaster h ON h.pf_no = la.handover_to
             LEFT JOIN prldepartments d ON d.code = e.department
-            WHERE p.leavedue < DATE_ADD('$monthEndSql', INTERVAL 1 DAY)
-              AND p.leavend >= '$monthStartSql'
-            ORDER BY d.name, employee_name, p.leavedue";
+            WHERE la.status <> 'CANCELLED'
+              AND la.from_date < DATE_ADD('$monthEndSql', INTERVAL 1 DAY)
+              AND la.to_date >= '$monthStartSql'
+            ORDER BY d.name, employee_name, la.from_date";
 
     $result = DB_query($sql, $db);
     $entries = array();
