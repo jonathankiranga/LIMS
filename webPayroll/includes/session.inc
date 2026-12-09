@@ -52,7 +52,7 @@ to limit possibility for SQL injection attacks and cross scripting attacks
 */
 
 if (isset($_SESSION['DatabaseName'])){
-	$magicQuotesEnabled = function_exists('get_magic_quotes_gpc') && get_magic_quotes_gpc();
+	$magicQuotesEnabled = PHP_VERSION_ID < 70400 && function_exists('get_magic_quotes_gpc') && get_magic_quotes_gpc();
 	foreach ($_POST as $PostVariableName => $PostVariableValue) {
 		if (!is_array($PostVariableValue)) {
 			if($magicQuotesEnabled && is_string($PostVariableValue)) {
