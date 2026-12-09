@@ -486,7 +486,7 @@ let leadImportState = null;
 const leadImportFields = [
     ['ignore', 'Do not import'],
     ['company_name', 'Company Name *'], ['contact_name', 'Contact Name'],
-    ['email', 'Email'], ['phone', 'Phone'], ['mobile', 'Mobile'],
+    ['email', 'Email'], ['phone', 'Phone'],
     ['website', 'Website'], ['sector', 'Sector'], ['assigned_to', 'Assigned To (CRM User)'],
     ['source', 'Source'], ['source_details', 'Source Details'], ['status', 'Status'],
     ['lead_score', 'Lead Score'], ['notes', 'Notes'], ['city', 'City'],
@@ -563,7 +563,7 @@ function renderLeadValueMappings() {
         (leadImportState.column_values[userColumn] || []).forEach(function(value) {
             html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0;align-items:center;"><span>'+escapeImportHtml(value)+'</span><select class="lead-import-user-map" data-value="'+escapeImportAttr(value)+'"><option value="">Select CRM user</option>';
             leadImportState.users.forEach(function(user) {
-                html += '<option value="'+escapeImportAttr(user.id)+'">'+escapeImportHtml(user.name)+' ('+escapeImportHtml(user.id)+')</option>';
+                html += '<option value="'+escapeImportAttr(user.id)+'"'+(String((leadImportState.suggested_user_map || {})[value] || '') === String(user.id) ? ' selected' : '')+'>'+escapeImportHtml(user.name)+' ('+escapeImportHtml(user.id)+')</option>';
             });
             html += '</select></div>';
         });
@@ -574,7 +574,7 @@ function renderLeadValueMappings() {
         (leadImportState.column_values[sectorColumn] || []).forEach(function(value) {
             html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0;align-items:center;"><span>'+escapeImportHtml(value)+'</span><select class="lead-import-sector-map" data-value="'+escapeImportAttr(value)+'"><option value="">Select Sector</option>';
             leadImportState.sectors.forEach(function(sector) {
-                html += '<option value="'+sector.id+'">'+escapeImportHtml(sector.name)+'</option>';
+                html += '<option value="'+sector.id+'"'+(String((leadImportState.suggested_sector_map || {})[value] || '') === String(sector.id) ? ' selected' : '')+'>'+escapeImportHtml(sector.name)+'</option>';
             });
             html += '</select></div>';
         });
