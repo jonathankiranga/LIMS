@@ -72,11 +72,6 @@ function log_api_error($message, array $context = array())
     
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
-if (in_array($action, array('importLeads', 'previewLeadImport', 'confirmLeadImport', 'cancelLeadImport'), true)) {
-    require_once __DIR__ . '/includes/lead_import.php';
-    crm_handle_lead_import($action);
-    exit;
-}
 
     $contextText = $context ? json_encode($context) : '';
     error_log(sprintf("[%s] user=%s action=%s %s %s\n", $timestamp, $user, $action ?: '-', $message, $contextText), 3, $logFile);
@@ -394,6 +389,14 @@ function executeActions($db, $rule, $entity, $entityType) {
 }
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
+
+if (in_array($action, array('importLeads', 'previewLeadImport', 'confirmLeadImport', 'cancelLeadImport'), true)) {
+    require_once __DIR__ . '/includes/lead_import.php';
+    crm_handle_lead_import($action);
+    exit;
+}
+
+
 
 /* SmartCRM configuration and archive management */
 if ($action === 'manageSectors') {
