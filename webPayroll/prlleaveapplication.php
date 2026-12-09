@@ -318,40 +318,88 @@ if(isset($_POST['submit_application'])) {
             }
         
         if($errors == 0) {
-        $sql = sprintf("INSERT INTO prlleaveapplications 
-            (application_ref, pfno, leavetype_id, applied_days, from_date, to_date, 
-             expected_return_date, handover_to, reason, medical_certificate_no, medical_certificate_date,
-             status, is_paid, pay_percentage, year, created_by, requires_hr_approval)
-            VALUES ('%s', '%s', %d, %.2f, '%s', '%s', '%s', %s, '%s', %s, %s, 
-                    'PENDING', %d, %.2f, %d, '%s', %d)",
-            $app_ref,
-            $_POST['selected_pfno'],
-            (int)$_POST['leavetype_id'],
-            (float)$_POST['no_of_days'],
-            $_POST['from_date'],
-            $to_date,
-            $expected_return,
-            !empty($_POST['handover_to']) ? "'" . $_POST['handover_to'] . "'" : 'NULL',
-            $_POST['reason'],
-            !empty($_POST['medical_cert_no']) ? "'" . $_POST['medical_cert_no'] . "'" : 'NULL',
-            !empty($_POST['medical_cert_date']) ? "'" . $_POST['medical_cert_date'] . "'" : 'NULL',
-            $leavetype['paid_leave'] ? 1 : 0,
-            (float)$leavetype['pay_percentage'],
-            $year,
-            $_SESSION['UserID'],
-            ($leavetype['requires_medical_certificate']) ? 1 : 0
-        );
-        
-        DB_query($sql, $db);
-        
-        DB_query("UPDATE prlleavebalances SET pending_days = pending_days + " . (float)$_POST['no_of_days'] . ", available_days = GREATEST(0, entitled_days + carried_over_days - used_days - pending_days - encashed_days)
-                  WHERE pfno = '" . $_POST['selected_pfno'] . "' AND leavetype_id = " . (int)$_POST['leavetype_id'] . " AND year = $year", $db);
-        
-        createApprovalWorkflow($app_ref, $_POST['selected_pfno'], (int)$_POST['leavetype_id'], $_POST['no_of_days'], $db);
-        NotifyCurrentLeaveApprovers($app_ref, $db);
+        $safePfno = DB_escape_string($_POST['selected_pfno']);
+        $safeFrom = DB_escape_string($_POST['from_date']);
+        $safeTo = DB_escape_string($to_date);
+        $safeReturn = DB_escape_string($expected_return);
+        $safeHandover = !empty($_POST['handover_to']) ? "'" . DB_escape_string($_POST['handover_to']) . "'" : 'NULL';
+        $safeReason = DB_escape_string(isset($_POST['reason']) ? $_POST['reason'] : '');
+        $safeMedicalNo = !empty($_POST['medical_cert_no']) ? "'" . DB_escape_string($_POST['medical_cert_no']) . "'" : 'NULL';
+        $safeMedicalDate = !empty($_POST['medical_cert_date']) ? "'" . DB_escape_string($_POST['medical_cert_date']) . "'" : 'NULL';
+        $safeCreatedBy = DB_escape_string(isset($_SESSION['UserID']) ? $_SESSION['UserID'] : '');
 
-        prnMsg(_('Leave application submitted successfully. Reference: ') . $app_ref, 'success');
-        unset($_POST);
+        DB_Txn_Begin($db);
+        $lockedBalanceResult = DB_query("SELECT entitled_days, carried_over_days, used_days, pending_days, encashed_days
+                                         FROM prlleavebalances
+                                         WHERE pfno = '$safePfno'
+                                           AND leavetype_id = " . (int)$_POST['leavetype_id'] . "
+                                           AND year = $year
+                                         FOR UPDATE", $db, '', '', false, false);
+        $lockedBalance = $lockedBalanceResult ? DB_fetch_array($lockedBalanceResult) : false;
+        $lockedAvailable = $lockedBalance
+            ? max(0, (float)$lockedBalance['entitled_days'] + (float)$lockedBalance['carried_over_days']
+                - (float)$lockedBalance['used_days'] - (float)$lockedBalance['pending_days'] - (float)$lockedBalance['encashed_days'])
+            : 0;
+
+        if(!$lockedBalance || (float)$_POST['no_of_days'] > $lockedAvailable) {
+            DB_Txn_Rollback($db);
+            prnMsg(_('The leave balance changed while this application was being submitted. Refresh the page and verify the available balance.'), 'error');
+        } else {
+            $sql = sprintf("INSERT INTO prlleaveapplications
+                (application_ref, pfno, leavetype_id, applied_days, from_date, to_date,
+                 expected_return_date, handover_to, reason, medical_certificate_no, medical_certificate_date,
+                 status, is_paid, pay_percentage, year, created_by, requires_hr_approval)
+                VALUES ('%s', '%s', %d, %.2f, '%s', '%s', '%s', %s, '%s', %s, %s,
+                        'PENDING', %d, %.2f, %d, '%s', %d)",
+                DB_escape_string($app_ref),
+                $safePfno,
+                (int)$_POST['leavetype_id'],
+                (float)$_POST['no_of_days'],
+                $safeFrom,
+                $safeTo,
+                $safeReturn,
+                $safeHandover,
+                $safeReason,
+                $safeMedicalNo,
+                $safeMedicalDate,
+                (int)$leavetype['paid_leave'],
+                (float)$leavetype['pay_percentage'],
+                $year,
+                $safeCreatedBy,
+                (int)$leavetype['requires_medical_certificate']
+            );
+            $insertResult = DB_query($sql, $db, '', '', false, false);
+            $balanceUpdate = $insertResult ? DB_query("UPDATE prlleavebalances
+                SET pending_days = pending_days + " . (float)$_POST['no_of_days'] . ",
+                    available_days = GREATEST(0, entitled_days + carried_over_days - used_days
+                        - (pending_days + " . (float)$_POST['no_of_days'] . ") - encashed_days)
+                WHERE pfno = '$safePfno'
+                  AND leavetype_id = " . (int)$_POST['leavetype_id'] . "
+                  AND year = $year", $db, '', '', false, false) : false;
+
+            if(!$insertResult || !$balanceUpdate || mysqli_affected_rows($db) !== 1) {
+                DB_Txn_Rollback($db);
+                prnMsg(_('The application and pending balance reservation could not both be saved. No changes were committed.'), 'error');
+            } else {
+                createApprovalWorkflow($app_ref, $_POST['selected_pfno'], (int)$_POST['leavetype_id'], $_POST['no_of_days'], $db);
+                $approvalCountResult = DB_query("SELECT COUNT(*) AS approval_count
+                                                 FROM prlleaveapprovaltrans
+                                                 WHERE application_ref = '" . DB_escape_string($app_ref) . "'
+                                                   AND approval_status = 'PENDING'", $db, '', '', false, false);
+                $approvalCount = $approvalCountResult ? DB_fetch_array($approvalCountResult) : false;
+                $notificationQueued = ($approvalCount && (int)$approvalCount['approval_count'] > 0)
+                    ? NotifyCurrentLeaveApprovers($app_ref, $db) : false;
+
+                if(!$approvalCount || (int)$approvalCount['approval_count'] < 1 || !$notificationQueued) {
+                    DB_Txn_Rollback($db);
+                    prnMsg(_('No active approver could be assigned or notified. The application was not submitted; configure the leave approval workflow and approver records.'), 'error');
+                } else {
+                    DB_Txn_Commit($db);
+                    prnMsg(_('Leave application submitted successfully. Reference: ') . $app_ref, 'success');
+                    unset($_POST);
+                }
+            }
+        }
         }
         }
     }
