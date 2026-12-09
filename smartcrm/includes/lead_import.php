@@ -373,6 +373,11 @@ function crm_handle_lead_import($action)
                     $data[$field] = $value;
                 }
             }
+            // Created_User is the source of both the audit creator and the assigned CRM user.
+            // This deliberately keeps the two database user fields paired for Excel imports.
+            if (isset($data['created_by']) && $data['created_by'] !== '') {
+                $data['assigned_to'] = $data['created_by'];
+            }
             if (empty($data['company_name'])) {
                 $failed[] = array('row' => $rowIndex + 2, 'error' => 'Company Name is required');
                 continue;
