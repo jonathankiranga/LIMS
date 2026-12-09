@@ -68,21 +68,65 @@ if(isset($_POST['assign_leave'])) {
 }
 
 if(isset($_POST['adjust_balance'])) {
-    $sql = sprintf("UPDATE prlleavebalances SET
-        entitled_days = %.2f,
-        carried_over_days = %.2f,
-        available_days = GREATEST(0, %.2f + %.2f - used_days - pending_days - encashed_days)
-        WHERE balance_id = %d",
-        (float)$_POST['entitled_days'],
-        (float)$_POST['carried_over_days'],
-        (float)$_POST['entitled_days'],
-        (float)$_POST['carried_over_days'],
-        (int)$_POST['balance_id']
-    );
-    DB_query($sql, $db);
-    $_GET['emp'] = isset($_POST['emp']) ? $_POST['emp'] : '';
-    $_GET['year'] = isset($_POST['year']) ? (int)$_POST['year'] : (int)date('Y');
-    prnMsg(_('Balance updated successfully'), 'success');
+    $balanceId = isset($_POST['balance_id']) ? (int)$_POST['balance_id'] : 0;
+    $newEntitled = isset($_POST['entitled_days']) && is_numeric($_POST['entitled_days']) ? (float)$_POST['entitled_days'] : -1;
+    $newCarryover = isset($_POST['carried_over_days']) && is_numeric($_POST['carried_over_days']) ? (float)$_POST['carried_over_days'] : -1;
+
+    if($balanceId < 1 || $newEntitled < 0 || $newCarryover < 0) {
+        prnMsg(_('Enter valid non-negative entitlement and carryover quantities.'), 'error');
+    } else {
+        DB_Txn_Begin($db);
+        $currentResult = DB_query("SELECT balance_id, pfno, leavetype_id, year, entitled_days,
+                                          carried_over_days, used_days, pending_days, encashed_days
+                                   FROM prlleavebalances
+                                   WHERE balance_id = $balanceId
+                                   FOR UPDATE", $db, '', '', false, false);
+        $current = $currentResult ? DB_fetch_array($currentResult) : false;
+
+        if(!$current) {
+            DB_Txn_Rollback($db);
+            prnMsg(_('The selected leave balance no longer exists. No changes were made.'), 'error');
+        } else {
+            $oldSnapshot = 'entitled_days=' . number_format((float)$current['entitled_days'], 2, '.', '') .
+                '; carried_over_days=' . number_format((float)$current['carried_over_days'], 2, '.', '') .
+                '; available_days=' . number_format((float)$current['entitled_days'] + (float)$current['carried_over_days'] -
+                    (float)$current['used_days'] - (float)$current['pending_days'] - (float)$current['encashed_days'], 2, '.', '');
+            $newAvailable = max(0, $newEntitled + $newCarryover - (float)$current['used_days'] -
+                (float)$current['pending_days'] - (float)$current['encashed_days']);
+            $newSnapshot = 'entitled_days=' . number_format($newEntitled, 2, '.', '') .
+                '; carried_over_days=' . number_format($newCarryover, 2, '.', '') .
+                '; available_days=' . number_format($newAvailable, 2, '.', '');
+            $safePfno = DB_escape_string($current['pfno']);
+            $safeUser = DB_escape_string(isset($_SESSION['UserID']) ? $_SESSION['UserID'] : 'SYSTEM');
+            $safeOld = DB_escape_string($oldSnapshot);
+            $safeNew = DB_escape_string($newSnapshot);
+            $ipAddress = DB_escape_string(isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '');
+            $userAgent = DB_escape_string(isset($_SERVER['HTTP_USER_AGENT']) ? substr($_SERVER['HTTP_USER_AGENT'], 0, 255) : '');
+
+            $update = DB_query("UPDATE prlleavebalances
+                                SET entitled_days = " . number_format($newEntitled, 2, '.', '') . ",
+                                    carried_over_days = " . number_format($newCarryover, 2, '.', '') . ",
+                                    available_days = " . number_format($newAvailable, 2, '.', '') . "
+                                WHERE balance_id = $balanceId", $db, '', '', false, false);
+            $audit = $update ? DB_query("INSERT INTO prlleaveaudit
+                                (audit_table, audit_action, record_id, pfno, field_name, old_value, new_value,
+                                 user_id, ip_address, user_agent)
+                                VALUES
+                                ('prlleavebalances', 'UPDATE', '$balanceId', '$safePfno',
+                                 'manual_balance_adjustment', '$safeOld', '$safeNew',
+                                 '$safeUser', '$ipAddress', '$userAgent')", $db, '', '', false, false) : false;
+
+            if(!$update || !$audit) {
+                DB_Txn_Rollback($db);
+                prnMsg(_('The balance adjustment could not be saved to both the balance and audit trail. No changes were committed.'), 'error');
+            } else {
+                DB_Txn_Commit($db);
+                $_GET['emp'] = isset($_POST['emp']) ? $_POST['emp'] : '';
+                $_GET['year'] = isset($_POST['year']) ? (int)$_POST['year'] : (int)date('Y');
+                prnMsg(_('Balance updated and audit trail recorded successfully'), 'success');
+            }
+        }
+    }
 }
 
 if(isset($_POST['sync_balances'])) {
