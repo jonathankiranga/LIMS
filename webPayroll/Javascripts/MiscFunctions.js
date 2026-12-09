@@ -89,8 +89,8 @@ function inArray(v,tA,m){
 	return false;
 }
 function isDate(dS,dF){
-	if (!dS || !String(dS).replace(/\\s/g,"")) return true;
-	var parts=String(dS).trim().match(/^(\\d{1,4})[\\/.-](\\d{1,2})[\\/.-](\\d{1,4})$/);
+	if (!dS || !String(dS).replace(/\s/g,"")) return true;
+	var parts=String(dS).trim().match(/^(\d{1,4})[\/.-](\d{1,2})[\/.-](\d{1,4})$/);
 	if (!parts){
 		alert("Please enter the date in the format "+dF);
 		return false;
@@ -199,8 +199,8 @@ function formatDate(dV,dF){
 	}
 }
 function convertDate(dS,dF){
-	if (!dS || !String(dS).replace(/\\s/g,"")) return new Date();
-	var parts=String(dS).trim().match(/^(\\d{1,4})[\\/.-](\\d{1,2})[\\/.-](\\d{1,4})$/);
+	if (!dS || !String(dS).replace(/\s/g,"")) return new Date();
+	var parts=String(dS).trim().match(/^(\d{1,4})[\/.-](\d{1,2})[\/.-](\d{1,4})$/);
 	if (!parts) return new Date();
 	var first=parseInt(parts[1],10), second=parseInt(parts[2],10), third=parseInt(parts[3],10);
 	var day,month,year;
@@ -301,7 +301,7 @@ function initial(){
 	var ds=document.getElementsByTagName("input");
 	for (var i=0;i<ds.length;i++){
 		var input=ds[i];
-		var classes=(input.className || "").split(/\\s+/);
+		var classes=(input.className || "").split(/\s+/);
 		if (classes.indexOf("date") !== -1){
 			// Use the application's DefaultDateFormat supplied in the alt attribute.
 			input.onclick=clickDate;
