@@ -253,9 +253,14 @@ function crm_handle_lead_import($action)
                 $statusValue = isset($row[$columnMap['status']]) ? trim((string)$row[$columnMap['status']]) : '';
                 if ($statusValue !== '' && !in_array($statusValue, array('new','contacted','qualified','proposal','negotiation','converted','lost'), true)) $rowErrors[] = 'Invalid lead status';
             }
+            if (isset($columnMap['lead_score'])) {
+                $scoreValue = isset($row[$columnMap['lead_score']]) ? trim((string)$row[$columnMap['lead_score']]) : '';
+                if ($scoreValue !== '' && (!is_numeric($scoreValue) || (int)$scoreValue < 0 || (int)$scoreValue > 100)) $rowErrors[] = 'Lead Score must be a number from 0 to 100';
+            }
             if (isset($columnMap['next_followup'])) {
                 $dateValue = isset($row[$columnMap['next_followup']]) ? trim((string)$row[$columnMap['next_followup']]) : '';
-                if ($dateValue !== '' && !is_numeric($dateValue)) {
+                if ($dateValue !== '' && is_numeric($dateValue) && ((float)$dateValue < 0 || (float)$dateValue > 2958465)) $rowErrors[] = 'Excel date serial is out of range';
+                elseif ($dateValue !== '' && !is_numeric($dateValue)) {
                     $parsedDate = DateTime::createFromFormat('!Y-m-d', $dateValue);
                     if (!$parsedDate || $parsedDate->format('Y-m-d') !== $dateValue) $rowErrors[] = 'Next Follow-up must use YYYY-MM-DD';
                 }
@@ -298,9 +303,14 @@ function crm_handle_lead_import($action)
                 $userValue = isset($row[$columnMap['assigned_to']]) ? trim((string)$row[$columnMap['assigned_to']]) : '';
                 if ($userValue !== '' && (!isset($userMap[$userValue]) || trim((string)$userMap[$userValue]) === '')) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Assigned user is not mapped';
             }
+            if (isset($columnMap['lead_score'])) {
+                $scoreValue = isset($row[$columnMap['lead_score']]) ? trim((string)$row[$columnMap['lead_score']]) : '';
+                if ($scoreValue !== '' && (!is_numeric($scoreValue) || (int)$scoreValue < 0 || (int)$scoreValue > 100)) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Lead Score must be a number from 0 to 100';
+            }
             if (isset($columnMap['next_followup'])) {
                 $dateValue = isset($row[$columnMap['next_followup']]) ? trim((string)$row[$columnMap['next_followup']]) : '';
-                if ($dateValue !== '' && !is_numeric($dateValue)) {
+                if ($dateValue !== '' && is_numeric($dateValue) && ((float)$dateValue < 0 || (float)$dateValue > 2958465)) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Excel date serial is out of range';
+                elseif ($dateValue !== '' && !is_numeric($dateValue)) {
                     $parsedDate = DateTime::createFromFormat('!Y-m-d', $dateValue);
                     if (!$parsedDate || $parsedDate->format('Y-m-d') !== $dateValue) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Next Follow-up must use YYYY-MM-DD';
                 }
