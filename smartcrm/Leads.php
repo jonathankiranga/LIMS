@@ -79,8 +79,8 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
     </div>
     
     <div class="crm-filters">
-        <input type="text" id="leadSearch" class="search-box" placeholder="Search leads..." onkeyup="loadLeads()">
-        <select id="statusFilter" onchange="loadLeads()">
+        <input type="text" id="leadSearch" class="search-box" placeholder="Search leads..." onkeyup="loadLeads(true)">
+        <select id="statusFilter" onchange="loadLeads(true)">
             <option value="">All Statuses</option>
             <?php foreach($LeadStatusArray as $s): ?>
             <option value="<?php echo $s; ?>"><?php echo ucfirst($s); ?></option>
@@ -117,6 +117,19 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
             <tr><td colspan="10" style="text-align:center;">Loading leads...</td></tr>
         </tbody>
     </table>
+    <div id="leadsPagination" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+            <label for="leadsPerPage">Rows per page</label>
+            <select id="leadsPerPage" onchange="changeLeadsPerPage()" style="padding:6px 8px;border:1px solid #ddd;border-radius:4px;">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+                <option value="200">200</option>
+            </select>
+            <span id="leadsPageSummary" aria-live="polite">Loading...</span>
+        </div>
+        <div id="leadsPageButtons" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;"></div>
+    </div>
 </div>
 
 <!-- Lead Modal -->
@@ -293,43 +306,112 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
 
 function onScopeChange() {
     setCrmScope(document.getElementById('assignedFilter').value, false);
+    loadLeads(true);
+}
+
+let leadsCurrentPage = 1;
+
+function changeLeadsPage(page) {
+    leadsCurrentPage = Math.max(1, parseInt(page, 10) || 1);
     loadLeads();
 }
 
-function loadLeads() {
+function changeLeadsPerPage() {
+    leadsCurrentPage = 1;
+    loadLeads();
+}
+
+function renderLeadsPagination(pagination) {
+    const summary = document.getElementById('leadsPageSummary');
+    const buttons = document.getElementById('leadsPageButtons');
+    const totalPages = pagination.total_pages || 1;
+    summary.textContent = 'Showing ' + pagination.from + '–' + pagination.to + ' of ' + pagination.total + ' leads';
+    buttons.innerHTML = '';
+
+    function addButton(label, page, disabled, active) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.disabled = disabled;
+        button.className = active ? 'btn-primary' : 'btn-secondary';
+        button.style.padding = '6px 10px';
+        button.style.opacity = disabled ? '0.5' : '1';
+        if (!disabled && !active) button.addEventListener('click', function(){ changeLeadsPage(page); });
+        buttons.appendChild(button);
+    }
+
+    addButton('Previous', pagination.page - 1, pagination.page <= 1, false);
+    let start = Math.max(1, pagination.page - 2);
+    let end = Math.min(totalPages, pagination.page + 2);
+    if (start > 1) {
+        addButton('1', 1, false, pagination.page === 1);
+        if (start > 2) {
+            const dots = document.createElement('span'); dots.textContent = '…'; dots.style.padding = '0 4px'; buttons.appendChild(dots);
+        }
+    }
+    for (let p = start; p <= end; p++) addButton(String(p), p, false, p === pagination.page);
+    if (end < totalPages) {
+        if (end < totalPages - 1) {
+            const dots = document.createElement('span'); dots.textContent = '…'; dots.style.padding = '0 4px'; buttons.appendChild(dots);
+        }
+        addButton(String(totalPages), totalPages, false, pagination.page === totalPages);
+    }
+    addButton('Next', pagination.page + 1, pagination.page >= totalPages, false);
+}
+
+function loadLeads(resetPage) {
+    if (resetPage === true) leadsCurrentPage = 1;
     const search = document.getElementById('leadSearch').value;
     const status = document.getElementById('statusFilter').value;
     const source = document.getElementById('sourceFilter').value;
     const assigned = document.getElementById('assignedFilter').value;
-    
-    fetch('api.php?action=listLeads&scope=' + encodeURIComponent(assigned) +
-          '&search=' + encodeURIComponent(search) +
-          '&status=' + status + '&source=' + source)
+    const perPage = document.getElementById('leadsPerPage').value;
+
+    const params = new URLSearchParams({
+        action: 'listLeads',
+        scope: assigned,
+        search: search,
+        status: status,
+        source: source,
+        page: String(leadsCurrentPage),
+        per_page: perPage
+    });
+    fetch('api.php?' + params.toString())
     .then(r => r.json())
     .then(res => {
         const tbody = document.getElementById('leadsBody');
         if (!res.data || res.data.length === 0) {
             tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;">No leads found</td></tr>';
-            return;
+        } else {
+            tbody.innerHTML = res.data.map(lead => `
+                <tr>
+                    <td><strong>${lead.company_name || '-'}</strong></td>
+                    <td>${lead.contact_name || '-'}</td>
+                    <td>${lead.email || '-'}</td>
+                    <td>${lead.phone || '-'}</td>
+                    <td>${lead.sector_name || '-'}</td>
+                    <td>${lead.source || '-'}</td>
+                    <td><span class="status-badge status-${lead.status}">${lead.status || 'new'}</span></td>
+                    <td>${lead.assigned_to || '-'}</td>
+                    <td>${lead.lead_score || 0}</td>
+                    <td class="action-btns">
+                        <button class="btn-primary" onclick="editLead(${lead.id})">Edit</button>
+                        <button class="btn-success" onclick="convertLeadBtn(${lead.id}, '${lead.company_name || ''}', '${lead.contact_name || ''}')">Convert</button>
+                        <button class="btn-secondary" onclick="viewLead(${lead.id})">View</button>
+                    </td>
+                </tr>
+            `).join('');
         }
-        tbody.innerHTML = res.data.map(lead => `
-            <tr>
-                <td><strong>${lead.company_name || '-'}</strong></td>
-                <td>${lead.contact_name || '-'}</td>
-                <td>${lead.email || '-'}</td>
-                <td>${lead.phone || '-'}</td>
-                <td>${lead.sector_name || '-'}</td>
-                <td>${lead.source || '-'}</td>
-                <td><span class="status-badge status-${lead.status}">${lead.status || 'new'}</span></td>
-                <td>${lead.assigned_to || '-'}</td>
-                <td>${lead.lead_score || 0}</td>
-                <td class="action-btns">
-                    <button class="btn-primary" onclick="editLead(${lead.id})">Edit</button>
-                    <button class="btn-success" onclick="convertLeadBtn(${lead.id}, '${lead.company_name || ''}', '${lead.contact_name || ''}')">Convert</button>
-                    <button class="btn-secondary" onclick="viewLead(${lead.id})">View</button>
-                </td>
-            </tr>
-        `).join('');
+        if (res.pagination) {
+            leadsCurrentPage = res.pagination.page;
+            document.getElementById('leadsPerPage').value = String(res.pagination.per_page);
+            renderLeadsPagination(res.pagination);
+        }
+    })
+    .catch(error => {
+        document.getElementById('leadsBody').innerHTML = '<tr><td colspan="10" style="text-align:center;">Unable to load leads. Please try again.</td></tr>';
+        document.getElementById('leadsPageSummary').textContent = 'Lead list unavailable';
+        document.getElementById('leadsPageButtons').innerHTML = '';
     });
 }
 
