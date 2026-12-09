@@ -26,11 +26,23 @@ function getMsg($Msg,$Type='info',$Prefix=''){
 	switch($Type){
 		case 'error':
 			$Class = 'error';
-			$Prefix = $Prefix ? $Prefix : _('ERROR') . ' ' ._('Message Report');
+			$Prefix = $Prefix ? $Prefix : _('Error');
 			if (isset($_SESSION['LogSeverity']) and $_SESSION['LogSeverity']>0) {
 				fwrite($LogFile, date('Y-m-d H:i:s').','.$Type.','.$_SESSION['UserID'].','.trim(str_replace("<br />", " ", $Msg),',')."\n");
 			}
-			break;
+			// Render errors in a dismissible Bootstrap popup instead of the legacy
+			// inline "ERROR Message Report" banner.
+			static $PayrollErrorPopupNumber = 0;
+			$PayrollErrorPopupNumber++;
+			$PopupId = 'payroll-error-popup-' . $PayrollErrorPopupNumber;
+			return '<div class="modal fade payroll-message-popup" id="' . $PopupId . '" tabindex="-1" role="dialog" aria-labelledby="' . $PopupId . '-title" aria-hidden="true">'
+				. '<div class="modal-dialog" role="document"><div class="modal-content">'
+				. '<div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="' . _('Close') . '"><span aria-hidden="true">&times;</span></button>'
+				. '<h4 class="modal-title" id="' . $PopupId . '-title">' . $Prefix . '</h4></div>'
+				. '<div class="modal-body">' . $Msg . '</div>'
+				. '<div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">' . _('Close') . '</button></div>'
+				. '</div></div></div>'
+				. '<script type="text/javascript">(function(){var popup=document.getElementById("' . $PopupId . '");if(!popup){return;}if(window.jQuery && jQuery.fn && jQuery.fn.modal){jQuery(popup).modal({show:true,backdrop:"static",keyboard:true});}else{popup.style.display="block";popup.className+=" in";popup.setAttribute("aria-hidden","false");}})();</script>';
 		case 'warn':
 			$Class = 'warn';
 			$Prefix = $Prefix ? $Prefix : _('WARNING') . ' ' . _('Message Report');
