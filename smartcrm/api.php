@@ -590,10 +590,10 @@ if ($action === 'downloadLeadImportTemplate') {
 
     // Created_User uses the same active-user lookup list, but has its own named range.
     if ($userRow > 2) {
-        $spreadsheet->addDefinedName(new \\PhpOffice\\PhpSpreadsheet\\NamedRange('CreatedUserOptions', $lookupSheet, '$C$2:$C$' . ($userRow - 1)));
-        $createdUserValidation = new \\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation();
-        $createdUserValidation->setType(\\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::TYPE_LIST);
-        $createdUserValidation->setErrorStyle(\\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::STYLE_STOP);
+        $spreadsheet->addDefinedName(new \PhpOffice\\PhpSpreadsheet\\NamedRange('CreatedUserOptions', $lookupSheet, '$C$2:$C$' . ($userRow - 1)));
+        $createdUserValidation = new \PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation();
+        $createdUserValidation->setType(\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::TYPE_LIST);
+        $createdUserValidation->setErrorStyle(\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::STYLE_STOP);
         $createdUserValidation->setAllowBlank(true);
         $createdUserValidation->setShowInputMessage(true);
         $createdUserValidation->setPromptTitle('Select the Original Creator');
