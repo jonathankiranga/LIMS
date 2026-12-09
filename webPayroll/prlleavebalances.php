@@ -131,8 +131,11 @@ if(isset($_POST['adjust_balance'])) {
 
 if(isset($_POST['sync_balances'])) {
     $year = (int)$_POST['sync_year'];
-    syncLeaveBalances($db, $year);
-    prnMsg(_('Balances synchronized with leave applications'), 'success');
+    if(syncLeaveBalances($db, $year)) {
+        prnMsg(_('Balances reconciled against approved/pending leave applications and encashment transactions.'), 'success');
+    } else {
+        prnMsg(_('Balance reconciliation failed. No success was reported; check the database error log.'), 'error');
+    }
 }
 
 function syncLeaveBalances($db, $year) {
