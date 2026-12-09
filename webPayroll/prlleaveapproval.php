@@ -150,7 +150,7 @@ if(isset($_POST['approve_leave'])) {
                                     }
                                 }
                             } else {
-                                $carryProcessingFailed = false;
+                                $carryProcessingFailed = (!$carryTypeResult || !$carryType);
                             }
 
                             if(!empty($carryProcessingFailed)) {
