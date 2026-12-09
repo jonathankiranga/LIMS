@@ -341,10 +341,6 @@ $MenuItems['Manufacturing']['Transactions']['Caption'] = array(_('Production Qua
 $MenuItems['Manufacturing']['Transactions']['URL'] = array('/LaboratoryDataEntry.php',
                                                              '/LaboratoryFinalReview.php');
 
-$MenuItems['Manufacturing']['Reports']['Caption'] = array(_('Quality Control Lab Test'));
-
-$MenuItems['Manufacturing']['Reports']['URL'] = array('/PDFLaboratorytest.php');
-
 $MenuItems['Manufacturing']['Maintenance']['Caption'] = array(_('Setup Laborotary Standards'));
 
 $MenuItems['Manufacturing']['Maintenance']['URL'] = array('/labarotoryStandards.php');
