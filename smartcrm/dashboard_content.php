@@ -11,6 +11,9 @@ include($PathPrefix . 'includes/crm_scope.php');
 $Title = _('Dashboard');
 include($PathPrefix . 'includes/header.inc');
 
+// Handle expired API sessions consistently across SmartCRM pages.
+echo '<script src="javascripts/crm-session.js"></script>';
+
 $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
 ?>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
