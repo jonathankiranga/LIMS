@@ -21,7 +21,7 @@ unset($extraCrumb);
 $LeadStatusArray = array('new', 'contacted', 'qualified', 'proposal', 'negotiation', 'converted', 'lost');
 $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn', 'Trade Show', 'Cold Call', 'Email Campaign', 'Walk-in', 'Other');
 
-$SQL = "SELECT * FROM crm_leads WHERE id = " . $LeadId;
+$SQL = "SELECT l.*, s.sector_name FROM crm_leads l LEFT JOIN crm_sectors s ON s.id=l.sector_id WHERE l.id = " . $LeadId;
 $Result = DB_query($SQL, $db);
 $lead = DB_fetch_array($Result);
 
@@ -113,8 +113,8 @@ if (!$lead) {
         <h3>Additional Information</h3>
         <div class="info-grid">
             <div class="info-item">
-                <label>Industry</label>
-                <span><?php echo htmlspecialchars($lead['industry'] ?: '-'); ?></span>
+                <label>Sector</label>
+                <span><?php echo htmlspecialchars($lead['sector_name'] ?: '-'); ?></span>
             </div>
             <div class="info-item">
                 <label>Source Details</label>
