@@ -76,6 +76,7 @@ if (!function_exists('ResolveLeaveApprovalRoute')) {
                                       FROM prlemployeemaster e
                                       INNER JOIN prlpositions p ON e.position = p.code
                                       WHERE (p.name LIKE '%HR%' OR p.name LIKE '%Human Resource%')
+                                        AND e.pf_no <> '$safePfno'
                                         AND COALESCE(e.Inactive, 0) = 0
                                         AND (e.dateterminated IS NULL OR e.dateterminated = '0000-00-00'
                                              OR e.dateterminated >= CURDATE())
@@ -103,16 +104,23 @@ if (!function_exists('ResolveLeaveApprovalRoute')) {
                 continue;
             }
 
+            $requiredLevel = (int)$workflow['requires_all_levels'] === 1;
             if ($approverPfno === '' || !LeaveApprovalEmployeeIsActive($approverPfno, $connection)) {
-                $errors[] = 'No active ' . $approverType . ' approver is assigned for approval level ' . (int)$workflow['approval_level'] . '.';
+                if ($requiredLevel) {
+                    $errors[] = 'No active ' . $approverType . ' approver is assigned for required approval level ' . (int)$workflow['approval_level'] . '.';
+                }
                 continue;
             }
             if ($approverPfno === (string)$employee['pf_no']) {
-                $errors[] = 'The employee cannot approve their own leave application (level ' . (int)$workflow['approval_level'] . ').';
+                if ($requiredLevel) {
+                    $errors[] = 'The employee cannot approve their own leave application (required level ' . (int)$workflow['approval_level'] . ').';
+                }
                 continue;
             }
             if (isset($seen[$approverPfno])) {
-                $errors[] = 'The same employee is assigned to more than one approval level (' . htmlspecialchars($approverPfno, ENT_QUOTES, 'UTF-8') . ').';
+                if ($requiredLevel) {
+                    $errors[] = 'The same employee is assigned to more than one required approval level (' . htmlspecialchars($approverPfno, ENT_QUOTES, 'UTF-8') . ').';
+                }
                 continue;
             }
             $seen[$approverPfno] = true;
@@ -135,6 +143,7 @@ if (!function_exists('ResolveLeaveApprovalRoute')) {
                                   FROM prlemployeemaster e
                                   INNER JOIN prlpositions p ON e.position = p.code
                                   WHERE (p.name LIKE '%HR%' OR p.name LIKE '%Human Resource%' OR p.name LIKE '%Director%')
+                                    AND e.pf_no <> '$safePfno'
                                     AND COALESCE(e.Inactive, 0) = 0
                                     AND (e.dateterminated IS NULL OR e.dateterminated = '0000-00-00'
                                          OR e.dateterminated >= CURDATE())
