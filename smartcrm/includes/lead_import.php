@@ -114,7 +114,7 @@ function crm_import_field_map()
         'company_name' => 'company_name', 'company name' => 'company_name', 'company' => 'company_name',
         'contact_name' => 'contact_name', 'contact name' => 'contact_name', 'contact' => 'contact_name',
         'email' => 'email', 'phone' => 'phone', 'mobile' => 'mobile', 'website' => 'website',
-        'sector' => 'sector', 'industry' => 'sector', 'sector name' => 'sector',
+        'sector' => 'sector', 'sector name' => 'sector',
         'source' => 'source', 'lead source' => 'source', 'source_details' => 'source_details',
         'status' => 'status', 'lead status' => 'status', 'lead_score' => 'lead_score',
         'lead score' => 'lead_score', 'notes' => 'notes', 'city' => 'city', 'country' => 'country',
@@ -248,6 +248,17 @@ function crm_handle_lead_import($action)
             if (isset($columnMap['assigned_to'])) {
                 $assigned = isset($row[$columnMap['assigned_to']]) ? trim((string)$row[$columnMap['assigned_to']]) : '';
                 if ($assigned !== '' && (!isset($userMap[$assigned]) || trim((string)$userMap[$assigned]) === '')) $rowErrors[] = 'Assigned user is not mapped';
+            }
+            if (isset($columnMap['status'])) {
+                $statusValue = isset($row[$columnMap['status']]) ? trim((string)$row[$columnMap['status']]) : '';
+                if ($statusValue !== '' && !in_array($statusValue, array('new','contacted','qualified','proposal','negotiation','converted','lost'), true)) $rowErrors[] = 'Invalid lead status';
+            }
+            if (isset($columnMap['next_followup'])) {
+                $dateValue = isset($row[$columnMap['next_followup']]) ? trim((string)$row[$columnMap['next_followup']]) : '';
+                if ($dateValue !== '' && !is_numeric($dateValue)) {
+                    $parsedDate = DateTime::createFromFormat('!Y-m-d', $dateValue);
+                    if (!$parsedDate || $parsedDate->format('Y-m-d') !== $dateValue) $rowErrors[] = 'Next Follow-up must use YYYY-MM-DD';
+                }
             }
             if ($rowErrors) $errors[] = array('row' => $rowIndex + 2, 'errors' => $rowErrors);
             if (count($preview) < 25) {
