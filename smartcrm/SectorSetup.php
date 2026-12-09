@@ -20,10 +20,10 @@ echo '<script src="javascripts/crm-session.js"></script>';
 <div class="crm-page">
  <div class="crm-head"><div><h2>Sector Setup</h2><div>Manage the Sector classifications used by Leads and Excel imports.</div></div><a href="Leads.php">Back to Leads</a></div>
  <div class="crm-panel">
-  <form id="sectorForm"><input type="hidden" id="sectorId" value="0"><input class="crm-input" id="sectorName" maxlength="150" required placeholder="Sector name"><button class="crm-btn primary" type="submit">Save Sector</button><button class="crm-btn muted" type="button" onclick="resetSectorForm()">Clear</button></form>
+  <form id="sectorForm"><input type="hidden" id="sectorId" value="0"><input class="crm-input" id="sectorName" maxlength="150" required placeholder="Sector description"><input class="crm-input" id="sectorKey" maxlength="150" required placeholder="Sector tag (e.g. HORT)"><button class="crm-btn primary" type="submit">Save Sector</button><button class="crm-btn muted" type="button" onclick="resetSectorForm()">Clear</button></form>
   <p id="sectorMessage" role="status"></p>
  </div>
- <div class="crm-panel"><table class="crm-table"><thead><tr><th>Sector</th><th>Key</th><th>Status</th><th>Actions</th></tr></thead><tbody id="sectorRows"><tr><td colspan="4">Loading sectors...</td></tr></tbody></table></div>
+ <div class="crm-panel"><table class="crm-table"><thead><tr><th>Sector Description</th><th>Sector Tag</th><th>Status</th><th>Actions</th></tr></thead><tbody id="sectorRows"><tr><td colspan="4">Loading sectors...</td></tr></tbody></table></div>
 </div>
 <script>
 function sectorRequest(data) {
@@ -49,9 +49,10 @@ function makeSectorButton(label, className, handler) {
     return button;
 }
 
-function editSector(id, name) {
+function editSector(id, name, key) {
     document.getElementById('sectorId').value = id;
     document.getElementById('sectorName').value = name;
+    document.getElementById('sectorKey').value = key;
     document.getElementById('sectorName').focus();
 }
 
@@ -90,7 +91,7 @@ function loadSectors() {
             statusCell.appendChild(status);
 
             actionsCell.appendChild(makeSectorButton('Edit', 'muted', function () {
-                editSector(sector.id, sector.sector_name || '');
+                editSector(sector.id, sector.sector_name || '', sector.sector_key || '');
             }));
             actionsCell.appendChild(document.createTextNode(' '));
             actionsCell.appendChild(makeSectorButton(
@@ -147,7 +148,8 @@ document.getElementById('sectorForm').addEventListener('submit', function (event
         action: 'manageSectors',
         mode: 'save',
         id: document.getElementById('sectorId').value,
-        sector_name: document.getElementById('sectorName').value
+        sector_name: document.getElementById('sectorName').value,
+        sector_key: document.getElementById('sectorKey').value
     }).then(function (response) {
         setSectorMessage(response.error || 'Sector saved.');
         if (!response.error) {
