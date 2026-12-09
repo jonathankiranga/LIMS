@@ -772,7 +772,7 @@ if ($action === 'saveContact') {
         $columns[] = 'owner';
         $values[] = "'" . DB_escape_string($owner) . "'";
     }
-    foreach (array('industry', 'lead_source', 'contact_status') as $optional) {
+    foreach (array('sector_id', 'lead_source', 'contact_status') as $optional) {
         if (isset($_POST[$optional])) {
             $columns[] = $optional;
             $values[] = "'" . DB_escape_string(trim($_POST[$optional])) . "'";
