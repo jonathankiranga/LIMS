@@ -184,7 +184,7 @@ function crm_condition_fields($entityType) {
         'status'        => 'status',
         'source'        => 'text',
         'assigned_to'   => 'text',
-        'industry'      => 'text',
+        'sector_id'     => 'number',
         'country'       => 'text',
         'city'          => 'text',
         'company_name'  => 'text',
