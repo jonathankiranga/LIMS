@@ -26,13 +26,139 @@ echo '<script src="javascripts/crm-session.js"></script>';
  <div class="crm-panel"><table class="crm-table"><thead><tr><th>Sector</th><th>Key</th><th>Status</th><th>Actions</th></tr></thead><tbody id="sectorRows"><tr><td colspan="4">Loading sectors...</td></tr></tbody></table></div>
 </div>
 <script>
-function sectorRequest(data){var fd=new FormData();Object.keys(data).forEach(function(k){fd.append(k,data[k]);});return fetch('api.php',{method:'POST',body:fd}).then(function(r){return r.json();});}
-function loadSectors(){sectorRequest({action:'manageSectors',mode:'list'}).then(function(r){var body=document.getElementById('sectorRows');if(r.error){body.innerHTML='<tr><td colspan="4">'+r.error+'</td></tr>';return;}body.innerHTML=(r.data||[]).map(function(s){return '<tr><td>'+escapeSector(s.sector_name)+'</td><td>'+escapeSector(s.sector_key)+'</td><td><span class="crm-status '+(s.is_active?'':'off')+'">'+(s.is_active?'Active':'Inactive')+'</span></td><td><button class="crm-btn muted" onclick="editSector('+s.id+',\''+escapeSector(s.sector_name).replace(/\\/g,'\\\\').replace(/'/g,\"\\\\'\")+'\')">Edit</button> <button class="crm-btn '+(s.is_active?'muted':'success')+'" onclick="toggleSector('+s.id+','+(s.is_active?0:1)+')">'+(s.is_active?'Deactivate':'Activate')+'</button></td></tr>';}).join('')||'<tr><td colspan="4">No sectors configured.</td></tr>';}).catch(function(){document.getElementById('sectorRows').innerHTML='<tr><td colspan="4">Unable to load sectors.</td></tr>';});}
-function escapeSector(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-function editSector(id,name){document.getElementById('sectorId').value=id;document.getElementById('sectorName').value=name;document.getElementById('sectorName').focus();}
-function resetSectorForm(){document.getElementById('sectorId').value='0';document.getElementById('sectorForm').reset();}
-function toggleSector(id,active){sectorRequest({action:'manageSectors',mode:'toggle',id:id,is_active:active}).then(function(r){if(r.error){document.getElementById('sectorMessage').textContent=r.error;return;}document.getElementById('sectorMessage').textContent='Sector status updated.';loadSectors();});}
-document.getElementById('sectorForm').addEventListener('submit',function(e){e.preventDefault();sectorRequest({action:'manageSectors',mode:'save',id:document.getElementById('sectorId').value,sector_name:document.getElementById('sectorName').value}).then(function(r){document.getElementById('sectorMessage').textContent=r.error||'Sector saved.';if(!r.error){resetSectorForm();loadSectors();}});});
+function sectorRequest(data) {
+    var fd = new FormData();
+    Object.keys(data).forEach(function (key) {
+        fd.append(key, data[key]);
+    });
+    return fetch('api.php', {method: 'POST', body: fd}).then(function (response) {
+        return response.json();
+    });
+}
+
+function setSectorMessage(message) {
+    document.getElementById('sectorMessage').textContent = message || '';
+}
+
+function makeSectorButton(label, className, handler) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'crm-btn ' + className;
+    button.textContent = label;
+    button.addEventListener('click', handler);
+    return button;
+}
+
+function editSector(id, name) {
+    document.getElementById('sectorId').value = id;
+    document.getElementById('sectorName').value = name;
+    document.getElementById('sectorName').focus();
+}
+
+function resetSectorForm() {
+    document.getElementById('sectorId').value = '0';
+    document.getElementById('sectorForm').reset();
+}
+
+function loadSectors() {
+    var body = document.getElementById('sectorRows');
+    sectorRequest({action: 'manageSectors', mode: 'list'}).then(function (response) {
+        if (response.error) {
+            body.textContent = '';
+            var errorRow = document.createElement('tr');
+            var errorCell = document.createElement('td');
+            errorCell.colSpan = 4;
+            errorCell.textContent = response.error;
+            errorRow.appendChild(errorCell);
+            body.appendChild(errorRow);
+            return;
+        }
+
+        body.textContent = '';
+        (response.data || []).forEach(function (sector) {
+            var row = document.createElement('tr');
+            var nameCell = document.createElement('td');
+            var keyCell = document.createElement('td');
+            var statusCell = document.createElement('td');
+            var actionsCell = document.createElement('td');
+            var status = document.createElement('span');
+
+            nameCell.textContent = sector.sector_name || '';
+            keyCell.textContent = sector.sector_key || '';
+            status.className = 'crm-status' + (Number(sector.is_active) ? '' : ' off');
+            status.textContent = Number(sector.is_active) ? 'Active' : 'Inactive';
+            statusCell.appendChild(status);
+
+            actionsCell.appendChild(makeSectorButton('Edit', 'muted', function () {
+                editSector(sector.id, sector.sector_name || '');
+            }));
+            actionsCell.appendChild(document.createTextNode(' '));
+            actionsCell.appendChild(makeSectorButton(
+                Number(sector.is_active) ? 'Deactivate' : 'Activate',
+                Number(sector.is_active) ? 'muted' : 'success',
+                function () {
+                    sectorRequest({
+                        action: 'manageSectors',
+                        mode: 'toggle',
+                        id: sector.id,
+                        is_active: Number(sector.is_active) ? 0 : 1
+                    }).then(function (result) {
+                        if (result.error) {
+                            setSectorMessage(result.error);
+                            return;
+                        }
+                        setSectorMessage('Sector status updated.');
+                        loadSectors();
+                    }).catch(function () {
+                        setSectorMessage('Unable to update sector status.');
+                    });
+                }
+            ));
+
+            row.appendChild(nameCell);
+            row.appendChild(keyCell);
+            row.appendChild(statusCell);
+            row.appendChild(actionsCell);
+            body.appendChild(row);
+        });
+
+        if (!body.children.length) {
+            var emptyRow = document.createElement('tr');
+            var emptyCell = document.createElement('td');
+            emptyCell.colSpan = 4;
+            emptyCell.textContent = 'No sectors configured.';
+            emptyRow.appendChild(emptyCell);
+            body.appendChild(emptyRow);
+        }
+    }).catch(function () {
+        body.textContent = '';
+        var errorRow = document.createElement('tr');
+        var errorCell = document.createElement('td');
+        errorCell.colSpan = 4;
+        errorCell.textContent = 'Unable to load sectors. Check the API response and database connection.';
+        errorRow.appendChild(errorCell);
+        body.appendChild(errorRow);
+    });
+}
+
+document.getElementById('sectorForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+    sectorRequest({
+        action: 'manageSectors',
+        mode: 'save',
+        id: document.getElementById('sectorId').value,
+        sector_name: document.getElementById('sectorName').value
+    }).then(function (response) {
+        setSectorMessage(response.error || 'Sector saved.');
+        if (!response.error) {
+            resetSectorForm();
+            loadSectors();
+        }
+    }).catch(function () {
+        setSectorMessage('Unable to save sector. Check the API response and database connection.');
+    });
+});
+
 loadSectors();
 </script>
 <?php include($PathPrefix . 'includes/footer.inc'); ?>
