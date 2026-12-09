@@ -2,8 +2,8 @@
 // API fallback guard. The main SmartCRM session include enforces this first,
 // but keep this check safe for endpoints that include this file independently.
 if (!isset($_SESSION['UserID']) || !is_string($_SESSION['UserID']) || trim($_SESSION['UserID']) === '') {
-    $scriptName = isset($_SERVER['SCRIPT_NAME']) ? str_replace('\\\\', '/', $_SERVER['SCRIPT_NAME']) : '';
-    $basePath = rtrim(str_replace('\\\\', '/', dirname($scriptName)), '/');
+    $scriptName = isset($_SERVER['SCRIPT_NAME']) ? str_replace('\\', '/', $_SERVER['SCRIPT_NAME']) : '';
+    $basePath = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
     if ($basePath === '.' || $basePath === '/') {
         $basePath = '';
     }
