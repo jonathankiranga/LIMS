@@ -22,8 +22,8 @@ if (!function_exists('crm_session_is_authenticated')) {
     }
 }
 
-$crmScriptName = isset($_SERVER['SCRIPT_NAME']) ? str_replace('\\\\', '/', $_SERVER['SCRIPT_NAME']) : '';
-$crmScriptBase = rtrim(str_replace('\\\\', '/', dirname($crmScriptName)), '/');
+$crmScriptName = isset($_SERVER['SCRIPT_NAME']) ? str_replace('\\', '/', $_SERVER['SCRIPT_NAME']) : '';
+$crmScriptBase = rtrim(str_replace('\\', '/', dirname($crmScriptName)), '/');
 if ($crmScriptBase === '.' || $crmScriptBase === '/') {
     $crmScriptBase = '';
 }
