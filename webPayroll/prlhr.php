@@ -127,12 +127,17 @@ if(isset($_POST['saverecord']) || isset($_POST['submitrecord'])){
         unset($_POST['submitrecord']);
     }
     
-    if(isset($_POST['saverecord'])){ 
-        savemployee(); 
-        cleardata(); 
+    if(isset($_POST['saverecord'])) {
+        if (savemployee()) {
+            cleardata();
+        }
     }
-    
-    if(isset($_POST['submitrecord'])){ editemployee(); cleardata(); }
+
+    if(isset($_POST['submitrecord'])) {
+        if (editemployee()) {
+            cleardata();
+        }
+    }
 }
 
 if(isset($_POST['pfno']) and !isset($_POST['editpfno'])){
