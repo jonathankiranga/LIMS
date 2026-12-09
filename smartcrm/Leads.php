@@ -272,7 +272,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
             <ul id="importValidationErrors" style="color:#b02a37;margin-top:10px;"></ul>
             <div style="overflow-x:auto;margin-top:12px;">
                 <table class="leads-table">
-                    <thead><tr><th>Excel row</th><th>Company</th><th>Sector</th><th>Assigned To</th><th>Validation</th></tr></thead>
+                    <thead><tr><th>Excel row</th><th>Company</th><th>Sector</th><th>Assigned To</th><th>Created_User</th><th>Validation</th></tr></thead>
                     <tbody id="importPreviewRows"></tbody>
                 </table>
             </div>
@@ -652,7 +652,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const body=document.getElementById('importPreviewRows'); body.innerHTML='';
             res.preview.forEach(function(row) {
                 const tr=document.createElement('tr');
-                [row.row,row.company,row.sector,row.assigned_to,row.errors.join('; ') || 'Ready'].forEach(function(value) {
+                [row.row,row.company,row.sector,row.assigned_to,row.created_by,row.errors.join('; ') || 'Ready'].forEach(function(value) {
                     const td=document.createElement('td'); td.textContent=value; tr.appendChild(td);
                 });
                 body.appendChild(tr);
