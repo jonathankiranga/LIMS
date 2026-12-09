@@ -361,8 +361,7 @@ function showemployee(){
         }
         
         
-        $diff  = mydatediff($row['dateterminated'],$row['dateemployed']);
-        if($diff > 0 && isset($row['dateterminated']) && $row['dateterminated'] != '0000-00-00 00:00:00' && !empty($row['dateterminated'])){
+        if(isset($row['dateterminated']) && $row['dateterminated'] != '0000-00-00 00:00:00' && !empty($row['dateterminated'])){
              $_POST['dot'] = substr($row['dateterminated'], 0, 10) ;
         } else {
             $_POST['dot'] = '';
