@@ -327,37 +327,35 @@ function SortSelect() {
 function initial(){
 	if (document.getElementsByTagName){
 		var as=document.getElementsByTagName("a");
-		for (i=0;i<as.length;i++){
-			var a=as[i];
-			if (a.getAttribute("href") &&
-				a.getAttribute("rel")=="external")
-				a.target="_blank";
+		for (var aIndex=0;aIndex<as.length;aIndex++){
+			var a=as[aIndex];
+			if (a.getAttribute("href") && a.getAttribute("rel")=="external") a.target="_blank";
 		}
 	}
 	var ds=document.getElementsByTagName("input");
-	for (i=0;i<ds.length;i++){
-		if (ds[i].className=="date"){
-			ds[i].onclick=clickDate;
-			ds[i].onchange=changeDate;
+	for (var i=0;i<ds.length;i++){
+		var input=ds[i];
+		var classes=(input.className || "").split(/\\s+/);
+		if (classes.indexOf("date") !== -1){
+			// Use the application's DefaultDateFormat supplied in the alt attribute.
+			input.onclick=clickDate;
+			input.onchange=changeDate;
 		}
-		if(ds[i].getAttribute("data-type") == 'no-illegal-chars') ds[i].pattern="(?!^ +$)[^?\'\u0022+.&\\\\><]*";
-		if (ds[i].className=="number") ds[i].onkeypress=rTN;
-		if (ds[i].className=="integer") ds[i].onkeypress=rTI;
-		if (ds[i].className=="number"){
-
-				ds[i].origonchange=ds[i].onchange;
-				ds[i].newonchange=rLocaleNumber;
-				ds[i].onchange=function(){
-					if(this.origonchange)
-						this.origonchange();
-					this.newonchange();
-				};
-
+		if(input.getAttribute("data-type") == 'no-illegal-chars') input.pattern="(?!^ +$)[^?'\\u0022+.&\\\\><]*";
+		if (input.className=="number") input.onkeypress=rTN;
+		if (input.className=="integer") input.onkeypress=rTI;
+		if (input.className=="number"){
+			input.origonchange=input.onchange;
+			input.newonchange=rLocaleNumber;
+			input.onchange=function(){
+				if(this.origonchange) this.origonchange();
+				this.newonchange();
+			};
 		}
 	}
-	var ds=document.getElementsByTagName("th");
-	for (i=0;i<ds.length;i++){
-		if (ds[i].className=="ascending") ds[i].onclick=SortSelect;
+	var headers=document.getElementsByTagName("th");
+	for (var j=0;j<headers.length;j++){
+		if (headers[j].className=="ascending") headers[j].onclick=SortSelect;
 	}
 }
 
