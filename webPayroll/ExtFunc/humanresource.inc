@@ -44,28 +44,21 @@ function chkemployee(){
 
 
 /**
- * Employee date inputs use native HTML date controls (ISO YYYY-MM-DD).
- * Accept ISO directly; retain configured-format compatibility for older callers.
+ * Employee Records use native HTML date controls, which submit ISO YYYY-MM-DD.
+ * Validate the ISO value and pass it directly to the database.
  */
 function PayrollEmployeeDateToSQL($value, $optional = false) {
     $value = trim((string)$value);
     if ($value === '') {
         return $optional ? null : false;
     }
-    if (preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $value, $matches)) {
-        if (checkdate((int)$matches[2], (int)$matches[3], (int)$matches[1])) {
-            return $value;
-        }
+    if (!preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $value, $matches)) {
         return false;
     }
-    if (!Is_date($value)) {
+    if (!checkdate((int)$matches[2], (int)$matches[3], (int)$matches[1])) {
         return false;
     }
-    $converted = FormatDateForSQL($value);
-    if (!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $converted)) {
-        return false;
-    }
-    return $converted;
+    return $value;
 }
 
 function savemployee(){
