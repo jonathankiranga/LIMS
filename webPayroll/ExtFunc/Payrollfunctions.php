@@ -705,7 +705,7 @@ function GetWorkingDays() {
 
 function GeneratePayslipData($pfno, $payroll_id) {
     global $db;
-    $emp = GetEmployee($pfno);
+    $emp = GetEmployeeRecord($pfno);
     if(!$emp) return null;
     
     $period = GetPayrollPeriod($payroll_id);
