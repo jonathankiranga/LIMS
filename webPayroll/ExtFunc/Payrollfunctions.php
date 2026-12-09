@@ -2,6 +2,27 @@
 
 
 
+/*
+ * Single-row employee lookup for payroll workflows. Kept distinct from the
+ * legacy GETEMPLOYEE() function in salary.inc, which returns a DB result
+ * resource rather than an associative employee row.
+ */
+function GetEmployeeRecord($pfno) {
+    global $db;
+    $safePfno = DB_escape_string(trim((string)$pfno));
+    if($safePfno === '') {
+        return false;
+    }
+    $result = DB_query("SELECT pm.*, prldepartments.name AS department_name,
+                               prlpositions.name AS position_name
+                        FROM prlemployeemaster pm
+                        LEFT JOIN prldepartments ON pm.department = prldepartments.code
+                        LEFT JOIN prlpositions ON pm.position = prlpositions.code
+                        WHERE pm.pf_no = '$safePfno'
+                        LIMIT 1", $db);
+    return $result ? DB_fetch_array($result) : false;
+}
+
 function GetEmployees($active_only = true) {
     global $db;
     $sql = "SELECT pm.*, 
@@ -54,7 +75,7 @@ function SearchEmployees($keyword) {
 }
 
 function GetEmployeeFullName($pfno) {
-    $emp = GetEmployee($pfno);
+    $emp = GetEmployeeRecord($pfno);
     if($emp) {
         return trim($emp['fname'] . ' ' . $emp['mname'] . ' ' . $emp['lname']);
     }
