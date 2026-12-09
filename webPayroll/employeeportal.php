@@ -136,7 +136,7 @@ function portal_create_approval_workflow($appRef, $employee, $leaveTypeId) {
             DB_query(sprintf("INSERT INTO prlleaveapprovaltrans
                 (application_ref, approval_level, approver_pfno, department, approval_status, sequence_order)
                 VALUES ('%s', %d, '%s', %d, 'PENDING', %d)",
-                DB_escape_string($appRef), $sequence, $safeApprover, (int)$department, $sequence), $db);
+                DB_escape_string($appRef), (int)$workflow['approval_level'], $safeApprover, (int)$department, $sequence), $db);
         }
         $sequence++;
     }
