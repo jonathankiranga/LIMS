@@ -43,6 +43,31 @@ function chkemployee(){
 }
 
 
+/**
+ * Employee date inputs use native HTML date controls (ISO YYYY-MM-DD).
+ * Accept ISO directly; retain configured-format compatibility for older callers.
+ */
+function PayrollEmployeeDateToSQL($value, $optional = false) {
+    $value = trim((string)$value);
+    if ($value === '') {
+        return $optional ? null : false;
+    }
+    if (preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $value, $matches)) {
+        if (checkdate((int)$matches[2], (int)$matches[3], (int)$matches[1])) {
+            return $value;
+        }
+        return false;
+    }
+    if (!Is_date($value)) {
+        return false;
+    }
+    $converted = FormatDateForSQL($value);
+    if (!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $converted)) {
+        return false;
+    }
+    return $converted;
+}
+
 function savemployee(){
     global $db;
     
@@ -50,15 +75,14 @@ function savemployee(){
     $dateEmployedInput = trim(isset($_POST['doe']) ? $_POST['doe'] : '');
     $dateTerminatedInput = trim(isset($_POST['dot']) ? $_POST['dot'] : '');
 
-    if (!Is_date($dateOfBirthInput) || !Is_date($dateEmployedInput) ||
-        ($dateTerminatedInput !== '' && !Is_date($dateTerminatedInput))) {
-        prnMsg(_('Enter valid dates using the configured application date format: ') . $_SESSION['DefaultDateFormat'], 'error');
+    $dateOfBirth = PayrollEmployeeDateToSQL($dateOfBirthInput);
+    $dateEmployed = PayrollEmployeeDateToSQL($dateEmployedInput);
+    $dateTerminated = PayrollEmployeeDateToSQL($dateTerminatedInput, true);
+
+    if ($dateOfBirth === false || $dateEmployed === false || $dateTerminated === false) {
+        prnMsg(_('Enter valid dates. Employee date fields use YYYY-MM-DD.'), 'error');
         return false;
     }
-
-    $dateOfBirth = FormatDateForSQL($dateOfBirthInput);
-    $dateEmployed = FormatDateForSQL($dateEmployedInput);
-    $dateTerminated = ($dateTerminatedInput === '') ? null : FormatDateForSQL($dateTerminatedInput);
 
     $birthDate = DateTime::createFromFormat('Y-m-d', $dateOfBirth);
     $today = new DateTime(date('Y-m-d'));
@@ -219,15 +243,14 @@ function editemployee(){
     $dateEmployedInput = trim(isset($_POST['doe']) ? $_POST['doe'] : '');
     $dateTerminatedInput = trim(isset($_POST['dot']) ? $_POST['dot'] : '');
 
-    if (!Is_date($dateOfBirthInput) || !Is_date($dateEmployedInput) ||
-        ($dateTerminatedInput !== '' && !Is_date($dateTerminatedInput))) {
-        prnMsg(_('Enter valid dates using the configured application date format: ') . $_SESSION['DefaultDateFormat'], 'error');
+    $dateOfBirth = PayrollEmployeeDateToSQL($dateOfBirthInput);
+    $dateEmployed = PayrollEmployeeDateToSQL($dateEmployedInput);
+    $dateTerminated = PayrollEmployeeDateToSQL($dateTerminatedInput, true);
+
+    if ($dateOfBirth === false || $dateEmployed === false || $dateTerminated === false) {
+        prnMsg(_('Enter valid dates. Employee date fields use YYYY-MM-DD.'), 'error');
         return false;
     }
-
-    $dateOfBirth = FormatDateForSQL($dateOfBirthInput);
-    $dateEmployed = FormatDateForSQL($dateEmployedInput);
-    $dateTerminated = ($dateTerminatedInput === '') ? null : FormatDateForSQL($dateTerminatedInput);
 
     $birthDate = DateTime::createFromFormat('Y-m-d', $dateOfBirth);
     $today = new DateTime(date('Y-m-d'));
@@ -326,13 +349,13 @@ function showemployee(){
         $_POST['bankbranch'] = $row['bankcode2']; 
        
         if(isset($row['dateob']) && $row['dateob'] != '0000-00-00 00:00:00' && !empty($row['dateob'])){
-           $_POST['dob']  = ConvertSQLDate($row['dateob']) ;
+           $_POST['dob']  = substr($row['dateob'], 0, 10) ;
         }else{
             $_POST['dob'] = '';
         }
         
         if(isset($row['dateemployed']) && $row['dateemployed'] != '0000-00-00 00:00:00' && !empty($row['dateemployed'])){
-           $_POST['doe']  = ConvertSQLDate($row['dateemployed']) ;
+           $_POST['doe']  = substr($row['dateemployed'], 0, 10) ;
         }else{
             $_POST['doe'] = '';
         }
@@ -340,7 +363,7 @@ function showemployee(){
         
         $diff  = mydatediff($row['dateterminated'],$row['dateemployed']);
         if($diff > 0 && isset($row['dateterminated']) && $row['dateterminated'] != '0000-00-00 00:00:00' && !empty($row['dateterminated'])){
-             $_POST['dot'] = ConvertSQLDate($row['dateterminated']) ;
+             $_POST['dot'] = substr($row['dateterminated'], 0, 10) ;
         } else {
             $_POST['dot'] = '';
         }
