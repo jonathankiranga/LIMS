@@ -108,8 +108,8 @@ function printLeaveLiabilityReport($pdf, $year, $db) {
             LEFT JOIN prldepartments d ON e.department = d.code
             LEFT JOIN prlleavebalances lb ON e.pf_no = lb.pfno AND lb.year = $year
             LEFT JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
-            WHERE (e.dateterminated IS NULL OR e.dateterminated > CURDATE())
-            AND COALESCE(e.Inactive, 0) = 0
+            WHERE (e.dateemployed IS NULL OR e.dateemployed = '0000-00-00' OR e.dateemployed <= '$year-12-31')
+              AND (e.dateterminated IS NULL OR e.dateterminated = '0000-00-00' OR e.dateterminated >= '$year-01-01')
             GROUP BY e.pf_no, e.basicpay, d.name
             HAVING total_available > 0
             ORDER BY d.name, emp_name";
@@ -377,8 +377,8 @@ $liability_sql = "SELECT
     INNER JOIN prlemployeemaster e ON lb.pfno = e.pf_no
     INNER JOIN prlleavetypes lt ON lb.leavetype_id = lt.leavetype_id
     WHERE lb.year = $year AND lb.available_days > 0 AND lt.encashable = 1 AND lt.paid_leave = 1 AND lt.entitlement_unit = 'WORKING_DAYS'
-    AND (e.dateterminated IS NULL OR e.dateterminated > CURDATE())
-    AND COALESCE(e.Inactive, 0) = 0";
+    AND (e.dateemployed IS NULL OR e.dateemployed = '0000-00-00' OR e.dateemployed <= '$year-12-31')
+    AND (e.dateterminated IS NULL OR e.dateterminated = '0000-00-00' OR e.dateterminated >= '$year-01-01')";
 $liability_result = DB_query($liability_sql, $db);
 $liability = DB_fetch_array($liability_result);
 
