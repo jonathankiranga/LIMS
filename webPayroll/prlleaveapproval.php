@@ -141,7 +141,19 @@ if(isset($_POST['approve_leave'])) {
                                                                      SET days_used = " . number_format($newCarryUsed, 2, '.', '') . ",
                                                                          status = '$newCarryStatus'
                                                                      WHERE carryover_id = " . (int)$carry['carryover_id'], $db, '', '', false, false);
-                                            if(!$carryUpdate) {
+                                            $carryUser = DB_escape_string(isset($_SESSION['UserID']) ? $_SESSION['UserID'] : 'SYSTEM');
+                                            $carryAudit = $carryUpdate ? DB_query("INSERT INTO prlleaveaudit
+                                                (audit_table, audit_action, record_id, pfno, field_name, old_value, new_value,
+                                                 user_id, ip_address, user_agent)
+                                                VALUES ('prlleavecarrovers', 'UPDATE', '" . (int)$carry['carryover_id'] . "',
+                                                        '$employeePfno', 'days_used',
+                                                        '" . DB_escape_string(number_format((float)$carry['days_used'], 2, '.', '')) . "',
+                                                        '" . DB_escape_string(number_format($newCarryUsed, 2, '.', '')) . "',
+                                                        '$carryUser',
+                                                        '" . DB_escape_string(isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '') . "',
+                                                        '" . DB_escape_string(isset($_SERVER['HTTP_USER_AGENT']) ? substr($_SERVER['HTTP_USER_AGENT'], 0, 255) : '') . "')",
+                                                $db, '', '', false, false) : false;
+                                            if(!$carryUpdate || !$carryAudit) {
                                                 $carryProcessingFailed = true;
                                                 break;
                                             }
