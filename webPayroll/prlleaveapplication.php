@@ -411,10 +411,23 @@ if(isset($_POST['submit_application'])) {
 }
 
 function createApprovalWorkflow($app_ref, $pfno, $leavetype_id, $days_applied, $db) {
-    $emp = GetEmployee($pfno);
-    $emp_dept = $emp['department'];
-    
-    $workflow_sql = "SELECT * FROM prlleaveworkflows WHERE leavetype_id = $leavetype_id AND active = 1 ORDER BY approval_level";
+    /*
+     * Do not depend on GetEmployee(): this page does not load salary.inc,
+     * where the legacy GETEMPLOYEE() helper is defined. Fetch only the
+     * employee field required by approval routing.
+     */
+    $safePfno = DB_escape_string($pfno);
+    $employeeResult = DB_query("SELECT department
+                                FROM prlemployeemaster
+                                WHERE pf_no = '$safePfno'
+                                LIMIT 1", $db, '', '', false, false);
+    $employee = $employeeResult ? DB_fetch_array($employeeResult) : false;
+    if(!$employee) {
+        return false;
+    }
+    $emp_dept = (int)$employee['department'];
+
+    $workflow_sql = "SELECT * FROM prlleaveworkflows WHERE leavetype_id = " . (int)$leavetype_id . " AND active = 1 ORDER BY approval_level";
     $workflow_result = DB_query($workflow_sql, $db);
     
     $level = 1;
