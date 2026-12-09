@@ -298,7 +298,7 @@ function crm_handle_lead_import($action)
             }
             if ($rowErrors) $errors[] = array('row' => $rowIndex + 2, 'errors' => $rowErrors);
             if (count($preview) < 25) {
-                $preview[] = array('row' => $rowIndex + 2, 'company' => $company, 'sector' => isset($columnMap['sector'], $row[$columnMap['sector']]) ? $row[$columnMap['sector']] : '', 'assigned_to' => isset($columnMap['assigned_to'], $row[$columnMap['assigned_to']]) ? $row[$columnMap['assigned_to']] : '', 'errors' => $rowErrors);
+                $preview[] = array('row' => $rowIndex + 2, 'company' => $company, 'sector' => isset($columnMap['sector'], $row[$columnMap['sector']]) ? $row[$columnMap['sector']] : '', 'assigned_to' => isset($columnMap['assigned_to'], $row[$columnMap['assigned_to']]) ? $row[$columnMap['assigned_to']] : '', 'created_by' => isset($columnMap['created_by'], $row[$columnMap['created_by']]) ? $row[$columnMap['created_by']] : '', 'errors' => $rowErrors);
             }
         }
         $_SESSION['crm_lead_import']['mapping'] = array('columns' => $columnMap, 'users' => $userMap, 'sectors' => $sectorMap);
@@ -351,7 +351,7 @@ function crm_handle_lead_import($action)
         if ($preflightErrors) {
             crm_import_json(422, array('ok' => false, 'error' => 'Validation errors were found. No leads were imported.', 'errors' => $preflightErrors));
         }
-        $allowedFields = array('company_name','contact_name','email','phone','website','location','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup');
+        $allowedFields = array('company_name','contact_name','email','phone','website','address','location','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup');
         $imported = 0;
         $failed = array();
         $statuses = array('new','contacted','qualified','proposal','negotiation','converted','lost');
