@@ -2,6 +2,7 @@
 require_once 'employeeportal_bootstrap.php';
 require_once 'ExtFunc/humanresource.inc';
 require_once 'ExtFunc/Payrollfunctions.php';
+require_once 'ExtFunc/LeaveApprovalWorkflow.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : '';
 $message = '';
@@ -96,72 +97,6 @@ function portal_leave_dates($from, $quantity, $unit) {
         $return->modify('+1 day');
     }
     return array('to_date'=>$end, 'return_date'=>$return->format('Y-m-d'));
-}
-function portal_create_approval_workflow($appRef, $employee, $leaveTypeId) {
-    global $db;
-    $pfno = DB_escape_string($employee['pf_no']);
-    $department = DB_escape_string($employee['department']);
-    $workflowResult = DB_query("SELECT * FROM prlleaveworkflows WHERE leavetype_id = " . (int)$leaveTypeId . " AND active = 1 ORDER BY approval_level", $db);
-    $sequence = 1;
-    $hrAdded = false;
-    while($workflowResult && ($workflow = DB_fetch_array($workflowResult))) {
-        $approver = '';
-        if($workflow['approver_type'] === 'HOD') {
-            $deptResult = DB_query("SELECT hod FROM prldepartments WHERE code = '$department' LIMIT 1", $db);
-            $dept = $deptResult ? DB_fetch_array($deptResult) : false;
-            if($dept && !empty($dept['hod'])) $approver = $dept['hod'];
-        } elseif($workflow['approver_type'] === 'HR') {
-            $hrResult = DB_query("SELECT e.pf_no FROM prlemployeemaster e
-                                  INNER JOIN prlpositions p ON e.position = p.code
-                                  WHERE (p.name LIKE '%HR%' OR p.name LIKE '%Human Resource%')
-                                    AND COALESCE(e.Inactive,0) = 0
-                                    AND (e.dateterminated IS NULL OR e.dateterminated >= CURDATE())
-                                  ORDER BY e.pf_no LIMIT 1", $db);
-            $hr = $hrResult ? DB_fetch_array($hrResult) : false;
-            if($hr) { $approver = $hr['pf_no']; $hrAdded = true; }
-        } elseif($workflow['approver_type'] === 'MANAGER') {
-            $managerResult = DB_query("SELECT e.pf_no FROM prlemployeemaster e
-                                       INNER JOIN prlpositions p ON e.position = p.code
-                                       WHERE e.department = '$department' AND p.name LIKE '%Manager%'
-                                         AND e.pf_no <> '$pfno' AND COALESCE(e.Inactive,0) = 0
-                                         AND (e.dateterminated IS NULL OR e.dateterminated >= CURDATE())
-                                       ORDER BY e.pf_no LIMIT 1", $db);
-            $manager = $managerResult ? DB_fetch_array($managerResult) : false;
-            if($manager) $approver = $manager['pf_no'];
-        } elseif($workflow['approver_type'] === 'SPECIFIC_USER' && !empty($workflow['approver_pfno'])) {
-            $approver = $workflow['approver_pfno'];
-        }
-        if($approver !== '') {
-            $safeApprover = DB_escape_string($approver);
-            DB_query(sprintf("INSERT INTO prlleaveapprovaltrans
-                (application_ref, approval_level, approver_pfno, department, approval_status, sequence_order)
-                VALUES ('%s', %d, '%s', %d, 'PENDING', %d)",
-                DB_escape_string($appRef), (int)$workflow['approval_level'], $safeApprover, (int)$department, $sequence), $db);
-        }
-        $sequence++;
-    }
-    $typeResult = DB_query("SELECT leavetype_code, requires_medical_certificate FROM prlleavetypes WHERE leavetype_id = " . (int)$leaveTypeId, $db);
-    $type = $typeResult ? DB_fetch_array($typeResult) : false;
-    if($type && in_array($type['leavetype_code'], array('SICK_FULL','SICK_HALF','MATERNITY')) && !$hrAdded) {
-        $hrResult = DB_query("SELECT e.pf_no FROM prlemployeemaster e
-                              INNER JOIN prlpositions p ON e.position = p.code
-                              WHERE (p.name LIKE '%HR%' OR p.name LIKE '%Human Resource%' OR p.name LIKE '%Director%')
-                                AND COALESCE(e.Inactive,0) = 0
-                              ORDER BY e.pf_no LIMIT 1", $db);
-        $hr = $hrResult ? DB_fetch_array($hrResult) : false;
-        if($hr) {
-            $sequence++;
-            DB_query(sprintf("INSERT INTO prlleaveapprovaltrans
-                (application_ref, approval_level, approver_pfno, department, approval_status, sequence_order)
-                VALUES ('%s', %d, '%s', %d, 'PENDING', %d)",
-                DB_escape_string($appRef), $sequence, DB_escape_string($hr['pf_no']), (int)$department, $sequence), $db);
-        }
-    }
-    $countResult = DB_query("SELECT COUNT(*) AS total FROM prlleaveapprovaltrans WHERE application_ref = '" . DB_escape_string($appRef) . "'", $db);
-    $countRow = $countResult ? DB_fetch_array($countResult) : false;
-    if(!$countRow || (int)$countRow['total'] === 0) {
-        DB_query("UPDATE prlleaveapplications SET status = 'PENDING_HR' WHERE application_ref = '" . DB_escape_string($appRef) . "'", $db);
-    }
 }
 
 if(isset($_GET['action']) && $_GET['action'] === 'activate') {
@@ -345,6 +280,13 @@ if($employee && isset($_POST['submit_leave'])) {
             $errors[] = 'This leave balance is maintained by calendar year. Split the application at 31 December and submit a separate request for each year.';
         }
         if(count($errors) === 0) {
+            $approvalRouteCheck = ResolveLeaveApprovalRoute($employee['pf_no'], $typeId, $quantity, $db);
+            if(!$approvalRouteCheck['valid']) {
+                error_log('[WebPayroll employee portal leave route] PF=' . $employee['pf_no'] . ' leave_type=' . $typeId . ' errors=' . implode(' | ', $approvalRouteCheck['errors']));
+                $errors[] = 'Leave applications for this leave type are temporarily unavailable. Please contact HR.';
+            }
+        }
+        if(count($errors) === 0) {
             $appRef = 'LV' . date('Ymd') . strtoupper(substr(bin2hex(random_bytes(5)), 0, 6));
             $safeRef = DB_escape_string($appRef);
             $safeReason = DB_escape_string($reason);
@@ -389,8 +331,8 @@ if($employee && isset($_POST['submit_leave'])) {
                     DB_Txn_Rollback($db);
                     $errors[] = 'The leave request and balance reservation could not both be saved. Contact HR.';
                 } else {
-                    portal_create_approval_workflow($appRef, $employee, $typeId);
-                    $approvalCountResult = DB_query("SELECT COUNT(*) AS approval_count
+                    $workflowCreated = CreateLeaveApprovalTransactions($appRef, $approvalRouteCheck['route'], $db);
+                    $approvalCountResult = $workflowCreated ? DB_query("SELECT COUNT(*) AS approval_count
                                                      FROM prlleaveapprovaltrans
                                                      WHERE application_ref = '$safeRef'
                                                        AND approval_status = 'PENDING'", $db, '', '', false, false);
@@ -473,7 +415,7 @@ if($employee) {
 <section class="card"><h2>Apply for leave</h2><form method="post" action="<?php echo portal_h(portal_url()); ?>">
 <input type="hidden" name="portal_csrf" value="<?php echo portal_h($_SESSION['portal_csrf']); ?>">
 <div class="grid"><div class="field"><label>Leave type</label><select name="leavetype_id" required><option value="">Select leave type</option>
-<?php while($type = DB_fetch_array($typeResult)): ?><option value="<?php echo (int)$type['leavetype_id']; ?>"><?php echo portal_h($type['leavetype_name'].' — '.strtolower(str_replace('_',' ',$type['entitlement_unit'])).' — '.$type['pay_percentage'].'% pay'); ?></option><?php endwhile; ?>
+<?php while($type = DB_fetch_array($typeResult)): $typeRouteCheck = ResolveLeaveApprovalRoute($employee['pf_no'], (int)$type['leavetype_id'], 1, $db); ?><option value="<?php echo (int)$type['leavetype_id']; ?>"<?php echo !$typeRouteCheck['valid'] ? ' disabled' : ''; ?>><?php echo portal_h($type['leavetype_name'].' — '.strtolower(str_replace('_',' ',$type['entitlement_unit'])).' — '.$type['pay_percentage'].'% pay'.(!$typeRouteCheck['valid'] ? ' — unavailable: contact HR' : '')); ?></option><?php endwhile; ?>
 </select></div><div class="field"><label>Start date</label><input type="date" name="from_date" min="<?php echo date('Y-m-d'); ?>" required></div><div class="field"><label>Quantity</label><input type="number" name="quantity" min="1" max="366" step="1" value="1" required></div></div>
 <div class="grid"><div class="field"><label>Medical certificate reference (if required)</label><input type="text" name="medical_certificate_no"></div><div class="field"><label>Medical certificate date</label><input type="date" name="medical_certificate_date"></div></div>
 <div class="field"><label>Handover to (if required)</label><input type="text" name="handover_to" placeholder="Colleague payroll number"></div><div class="field"><label>Reason / supporting document references</label><textarea name="reason" rows="3"></textarea></div>
