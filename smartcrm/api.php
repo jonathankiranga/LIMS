@@ -68,7 +68,7 @@ function log_api_error($message, array $context = array())
 {
     global $logFile;
     $timestamp = date('Y-m-d H:i:s');
-    $user = $_SESSION['UserID'] ?? 'guest';
+    $user = $_SESSION['UserID'] ?? 'unauthenticated';
     $action = $_POST['action'] ?? $_GET['action'] ?? '';
     $contextText = $context ? json_encode($context) : '';
     error_log(sprintf("[%s] user=%s action=%s %s %s\n", $timestamp, $user, $action ?: '-', $message, $contextText), 3, $logFile);
