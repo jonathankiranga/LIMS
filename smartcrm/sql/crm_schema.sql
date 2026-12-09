@@ -28,6 +28,21 @@ INSERT INTO crm_pipeline_stages (stage_name, stage_order, probability, is_defaul
 ON DUPLICATE KEY UPDATE stage_order=stage_order;
 
 -- ============================================
+-- SECTORS (Shared CRM classification)
+-- ============================================
+CREATE TABLE IF NOT EXISTS crm_sectors (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sector_name VARCHAR(150) NOT NULL,
+    sector_key VARCHAR(150) NOT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_by VARCHAR(50) DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_crm_sectors_key (sector_key),
+    INDEX idx_crm_sectors_active (is_active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============================================
 -- LEADS
 -- ============================================
 CREATE TABLE IF NOT EXISTS crm_leads (
@@ -38,7 +53,8 @@ CREATE TABLE IF NOT EXISTS crm_leads (
     phone VARCHAR(50) DEFAULT NULL,
     mobile VARCHAR(50) DEFAULT NULL,
     website VARCHAR(255) DEFAULT NULL,
-    industry VARCHAR(100) DEFAULT NULL,
+    industry VARCHAR(100) DEFAULT NULL COMMENT 'Legacy value retained for backward compatibility; use sector_id',
+    sector_id INT DEFAULT NULL,
     source VARCHAR(100) DEFAULT NULL,
     source_details VARCHAR(255) DEFAULT NULL,
     status VARCHAR(50) DEFAULT 'new',
@@ -60,6 +76,7 @@ CREATE TABLE IF NOT EXISTS crm_leads (
     INDEX idx_status (status),
     INDEX idx_assigned (assigned_to),
     INDEX idx_source (source),
+    INDEX idx_sector (sector_id),
     INDEX idx_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -294,6 +311,13 @@ SET @sql = (SELECT IF( (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TA
 PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
+
+SET @columnname = 'sector_id';
+SET @sql = (SELECT IF( (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = @tablename AND COLUMN_NAME = @columnname) > 0, 'SELECT 1', 'ALTER TABLE newcontacts ADD COLUMN sector_id INT DEFAULT NULL, ADD INDEX idx_newcontacts_sector (sector_id)' ));
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 
 SET @columnname = 'lead_source';
 SET @sql = (SELECT IF( (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = @tablename AND COLUMN_NAME = @columnname) > 0, 'SELECT 1', 'ALTER TABLE newcontacts ADD COLUMN lead_source VARCHAR(100) DEFAULT NULL' ));
