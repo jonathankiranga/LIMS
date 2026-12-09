@@ -211,22 +211,66 @@ if(isset($_POST['expire_carryover'])) {
     prnMsg(sprintf(_('Expired %d carryover records; %d could not be processed.'), $expired_count, $skipped_count), 'success');
 }
 
-if(isset($_GET['delete'])) {
-    $carryover_id = (int)$_GET['delete'];
-    $carryover_result = DB_query("SELECT * FROM prlleavecarrovers WHERE carryover_id = $carryover_id", $db);
-    $carryover = DB_fetch_array($carryover_result);
-    if($carryover && $carryover['status'] == 'ACTIVE' && (float)$carryover['days_used'] <= 0) {
-        $carried = (float)$carryover['days_carried'];
-        DB_query("UPDATE prlleavebalances
-                  SET carried_over_days = GREATEST(0, carried_over_days - $carried),
-                      available_days = GREATEST(0, entitled_days + GREATEST(0, carried_over_days - $carried) - used_days - pending_days - encashed_days)
-                  WHERE pfno = '" . addslashes($carryover['pfno']) . "'
-                    AND leavetype_id = " . (int)$carryover['leavetype_id'] . "
-                    AND year = " . (int)$carryover['to_year'], $db);
-        DB_query("DELETE FROM prlleavecarrovers WHERE carryover_id = $carryover_id", $db);
-        prnMsg(_('Carryover record deleted and balance reversed'), 'success');
+if(isset($_POST['delete_carryover'])) {
+    $carryover_id = isset($_POST['carryover_id']) ? (int)$_POST['carryover_id'] : 0;
+    DB_Txn_Begin($db);
+    $carryoverResult = DB_query("SELECT * FROM prlleavecarrovers
+                                 WHERE carryover_id = $carryover_id
+                                 FOR UPDATE", $db, '', '', false, false);
+    $carryover = $carryoverResult ? DB_fetch_array($carryoverResult) : false;
+
+    if(!$carryover || $carryover['status'] !== 'ACTIVE' ||
+       (float)$carryover['days_used'] > 0 || (float)$carryover['days_forfeited'] > 0) {
+        DB_Txn_Rollback($db);
+        prnMsg(_('Only unused active carryover records can be reversed.'), 'error');
     } else {
-        prnMsg(_('Only unused active carryover records can be deleted'), 'error');
+        $pfno = DB_escape_string($carryover['pfno']);
+        $leaveTypeId = (int)$carryover['leavetype_id'];
+        $toYear = (int)$carryover['to_year'];
+        $pendingResult = DB_query("SELECT COUNT(*) AS pending_count
+                                   FROM prlleaveapplications
+                                   WHERE pfno = '$pfno' AND leavetype_id = $leaveTypeId AND year = $toYear
+                                     AND status IN ('PENDING', 'PENDING_HOD', 'PENDING_HR')", $db, '', '', false, false);
+        $pendingRow = $pendingResult ? DB_fetch_array($pendingResult) : false;
+        $balanceResult = DB_query("SELECT balance_id, entitled_days, carried_over_days, used_days, pending_days, encashed_days
+                                   FROM prlleavebalances
+                                   WHERE pfno = '$pfno' AND leavetype_id = $leaveTypeId AND year = $toYear
+                                   FOR UPDATE", $db, '', '', false, false);
+        $balance = $balanceResult ? DB_fetch_array($balanceResult) : false;
+
+        if(!$pendingRow || (int)$pendingRow['pending_count'] > 0 || !$balance ||
+           (float)$balance['carried_over_days'] < (float)$carryover['days_carried']) {
+            DB_Txn_Rollback($db);
+            prnMsg(_('The carryover cannot be reversed because a leave request is pending or the balance no longer matches the carryover record.'), 'error');
+        } else {
+            $newCarry = max(0, (float)$balance['carried_over_days'] - (float)$carryover['days_carried']);
+            $newAvailable = max(0, (float)$balance['entitled_days'] + $newCarry -
+                (float)$balance['used_days'] - (float)$balance['pending_days'] - (float)$balance['encashed_days']);
+            $balanceUpdate = DB_query("UPDATE prlleavebalances
+                                       SET carried_over_days = " . number_format($newCarry, 2, '.', '') . ",
+                                           available_days = " . number_format($newAvailable, 2, '.', '') . "
+                                       WHERE balance_id = " . (int)$balance['balance_id'], $db, '', '', false, false);
+            $deleteResult = $balanceUpdate ? DB_query("DELETE FROM prlleavecarrovers
+                                                       WHERE carryover_id = $carryover_id AND status = 'ACTIVE'", $db, '', '', false, false) : false;
+            $userId = DB_escape_string(isset($_SESSION['UserID']) ? $_SESSION['UserID'] : 'SYSTEM');
+            $auditResult = $deleteResult ? DB_query("INSERT INTO prlleaveaudit
+                (audit_table, audit_action, record_id, pfno, field_name, old_value, new_value, user_id, ip_address, user_agent)
+                VALUES ('prlleavecarrovers', 'DELETE', '$carryover_id', '$pfno', 'carryover_reversal',
+                        '" . DB_escape_string('days_carried=' . number_format((float)$carryover['days_carried'], 2, '.', '')) . "',
+                        'reversed',
+                        '$userId',
+                        '" . DB_escape_string(isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '') . "',
+                        '" . DB_escape_string(isset($_SERVER['HTTP_USER_AGENT']) ? substr($_SERVER['HTTP_USER_AGENT'], 0, 255) : '') . "')",
+                $db, '', '', false, false) : false;
+
+            if(!$balanceUpdate || !$deleteResult || !$auditResult) {
+                DB_Txn_Rollback($db);
+                prnMsg(_('Carryover reversal and audit logging failed. No changes were committed.'), 'error');
+            } else {
+                DB_Txn_Commit($db);
+                prnMsg(_('Carryover record reversed and balance audit recorded.'), 'success');
+            }
+        }
     }
 }
 
@@ -323,7 +367,11 @@ while($row = DB_fetch_array($result)) {
     echo '<td><span class="badge badge-' . ($row['status'] == 'ACTIVE' ? 'success' : ($row['status'] == 'EXPIRED' ? 'danger' : 'info')) . '">' . $row['status'] . '</span></td>';
     echo '<td>';
     if($row['status'] == 'ACTIVE') {
-        echo '<a href="?delete=' . $row['carryover_id'] . '" class="btn btn-xs btn-danger" onclick="return confirm(\'' . _('Delete this carryover?') . '\');"><i class="fas fa-trash"></i></a>';
+        echo '<form method="post" style="display:inline;" onsubmit="return confirm(\'' . _('Reverse this unused carryover?') . '\');">';
+        echo '<input type="hidden" name="FormID" value="' . htmlspecialchars($_SESSION['FormID'], ENT_QUOTES, 'UTF-8') . '" />';
+        echo '<input type="hidden" name="carryover_id" value="' . (int)$row['carryover_id'] . '" />';
+        echo '<button type="submit" name="delete_carryover" value="1" class="btn btn-xs btn-danger" title="' . _('Reverse carryover') . '"><i class="fas fa-undo"></i></button>';
+        echo '</form>';
     }
     echo '</td>';
     echo '</tr>';
