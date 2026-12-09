@@ -13,6 +13,9 @@ $LeadId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $Title = _('Lead Details');
 include($PathPrefix . 'includes/header.inc');
 
+// Handle expired API sessions consistently across SmartCRM pages.
+echo '<script src="javascripts/crm-session.js"></script>';
+
 unset($extraCrumb);
 
 $LeadStatusArray = array('new', 'contacted', 'qualified', 'proposal', 'negotiation', 'converted', 'lost');
