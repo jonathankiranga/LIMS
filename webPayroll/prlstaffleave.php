@@ -15,12 +15,12 @@ if (isset($_GET['leaveid']) && is_scalar($_GET['leaveid'])) {
 } elseif (isset($_POST['pfno']) && is_scalar($_POST['pfno'])) {
     $legacyLeavePfno = trim((string)$_POST['pfno']);
 }
-if ((isset($_GET['leaveid']) || isset($_POST['applyforleave'])) && $legacyLeavePfno !== '') {
-    if (!empty($_SESSION['UserID'])) {
+if (isset($_GET['leaveid']) || isset($_POST['applyforleave'])) {
+    if (!empty($_SESSION['UserID']) && $legacyLeavePfno !== '') {
         header('Location: prlleaveapplication.php?selected_pfno=' . rawurlencode($legacyLeavePfno));
         exit;
     }
-    prnMsg('Please sign in to payroll before opening the leave application.', 'error');
+    prnMsg('A valid payroll employee selection and authenticated session are required. Open the current Leave Application page.', 'error');
     exit;
 }
 $Title = "Request for Leave";
