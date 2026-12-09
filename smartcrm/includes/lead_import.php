@@ -114,6 +114,7 @@ function crm_import_field_map()
         'company_name' => 'company_name', 'company name' => 'company_name', 'company' => 'company_name',
         'contact_name' => 'contact_name', 'contact name' => 'contact_name', 'contact' => 'contact_name',
         'email' => 'email', 'phone' => 'phone', 'website' => 'website',
+        'location' => 'location', 'address' => 'location',
         'sector' => 'sector', 'sector name' => 'sector',
         'source' => 'source', 'lead source' => 'source', 'source_details' => 'source_details',
         'status' => 'status', 'lead status' => 'status', 'lead_score' => 'lead_score',
@@ -122,7 +123,8 @@ function crm_import_field_map()
         'next_followup' => 'next_followup', 'next followup' => 'next_followup',
         'next follow up' => 'next_followup', 'assigned_to' => 'assigned_to',
         'assigned to' => 'assigned_to', 'assigned user' => 'assigned_to',
-        'sales rep' => 'assigned_to', 'owner' => 'assigned_to'
+        'sales rep' => 'assigned_to', 'owner' => 'assigned_to',
+        'created_user' => 'created_by', 'created user' => 'created_by', 'created_by' => 'created_by', 'created by' => 'created_by'
     );
 }
 
@@ -140,7 +142,7 @@ function crm_import_mapping_payload()
     if (!is_array($columnMap) || !is_array($userMap) || !is_array($sectorMap)) {
         crm_import_json(400, array('ok' => false, 'error' => 'The column and value mappings are invalid.'));
     }
-    $allowed = array('company_name','contact_name','email','phone','website','sector','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup','assigned_to');
+    $allowed = array('company_name','contact_name','email','phone','website','location','sector','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup','assigned_to','created_by');
     $normalised = array();
     foreach ($columnMap as $index => $field) {
         $index = (int)$index;
@@ -164,8 +166,9 @@ function crm_import_mapping_payload()
             }
         }
     }
-    if (isset($normalised['assigned_to'])) {
-        foreach (crm_import_distinct_values($state['rows'], $normalised['assigned_to']) as $value) {
+    foreach (array('assigned_to', 'created_by') as $userField) {
+        if (!isset($normalised[$userField])) continue;
+        foreach (crm_import_distinct_values($state['rows'], $normalised[$userField]) as $value) {
             if (!isset($userMap[$value]) || trim((string)$userMap[$value]) === '') {
                 crm_import_json(400, array('ok' => false, 'error' => 'Map every assigned-user value, or leave the Assigned To column unmapped.'));
             }
@@ -215,12 +218,15 @@ function crm_handle_lead_import($action)
             $columnValues[$index] = crm_import_distinct_values($rows, $index);
         }
         $assignedIndex = null;
+        $userIndexes = array();
         $sectorIndex = null;
         foreach ($suggested as $index => $field) {
-            if ($field === 'assigned_to') $assignedIndex = $index;
+            if ($field === 'assigned_to' || $field === 'created_by') $userIndexes[] = $index;
             if ($field === 'sector') $sectorIndex = $index;
         }
-        $assignedValues = crm_import_distinct_values($rows, $assignedIndex);
+        $assignedValues = array();
+        foreach ($userIndexes as $userIndex) $assignedValues = array_merge($assignedValues, crm_import_distinct_values($rows, $userIndex));
+        $assignedValues = array_values(array_unique($assignedValues));
         $sectorValues = crm_import_distinct_values($rows, $sectorIndex);
         $suggestedUserMap = array();
         foreach ($assignedValues as $value) {
@@ -247,7 +253,7 @@ function crm_handle_lead_import($action)
         crm_import_json(200, array(
             'ok' => true, 'stage' => 'mapping', 'import_token' => $token,
             'headers' => $headers, 'suggested_column_map' => $suggested, 'column_values' => $columnValues,
-            'assigned_values' => $assignedValues, 'sector_values' => $sectorValues,
+            'assigned_values' => $assignedValues, 'created_user_values' => $assignedValues, 'sector_values' => $sectorValues,
             'suggested_user_map' => $suggestedUserMap, 'suggested_sector_map' => $suggestedSectorMap,
             'users' => $users, 'sectors' => $sectors, 'row_count' => count($rows)
         ));
@@ -269,9 +275,10 @@ function crm_handle_lead_import($action)
                 $sector = isset($row[$columnMap['sector']]) ? trim((string)$row[$columnMap['sector']]) : '';
                 if ($sector !== '' && (!isset($sectorMap[$sector]) || (int)$sectorMap[$sector] <= 0)) $rowErrors[] = 'Sector is not mapped';
             }
-            if (isset($columnMap['assigned_to'])) {
-                $assigned = isset($row[$columnMap['assigned_to']]) ? trim((string)$row[$columnMap['assigned_to']]) : '';
-                if ($assigned !== '' && (!isset($userMap[$assigned]) || trim((string)$userMap[$assigned]) === '')) $rowErrors[] = 'Assigned user is not mapped';
+            foreach (array('assigned_to', 'created_by') as $userField) {
+                if (!isset($columnMap[$userField])) continue;
+                $userValue = isset($row[$columnMap[$userField]]) ? trim((string)$row[$columnMap[$userField]]) : '';
+                if ($userValue !== '' && (!isset($userMap[$userValue]) || trim((string)$userMap[$userValue]) === '')) $rowErrors[] = ($userField === 'created_by' ? 'Created_User is not mapped' : 'Assigned user is not mapped');
             }
             if (isset($columnMap['status'])) {
                 $statusValue = isset($row[$columnMap['status']]) ? trim((string)$row[$columnMap['status']]) : '';
@@ -323,9 +330,10 @@ function crm_handle_lead_import($action)
                 $sectorValue = isset($row[$columnMap['sector']]) ? trim((string)$row[$columnMap['sector']]) : '';
                 if ($sectorValue !== '' && (!isset($sectorMap[$sectorValue]) || (int)$sectorMap[$sectorValue] <= 0)) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Sector is not mapped';
             }
-            if (isset($columnMap['assigned_to'])) {
-                $userValue = isset($row[$columnMap['assigned_to']]) ? trim((string)$row[$columnMap['assigned_to']]) : '';
-                if ($userValue !== '' && (!isset($userMap[$userValue]) || trim((string)$userMap[$userValue]) === '')) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Assigned user is not mapped';
+            foreach (array('assigned_to', 'created_by') as $userField) {
+                if (!isset($columnMap[$userField])) continue;
+                $userValue = isset($row[$columnMap[$userField]]) ? trim((string)$row[$columnMap[$userField]]) : '';
+                if ($userValue !== '' && (!isset($userMap[$userValue]) || trim((string)$userMap[$userValue]) === '')) $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': ' . ($userField === 'created_by' ? 'Created_User' : 'Assigned user') . ' is not mapped';
             }
             if (isset($columnMap['lead_score'])) {
                 $scoreValue = isset($row[$columnMap['lead_score']]) ? trim((string)$row[$columnMap['lead_score']]) : '';
@@ -343,7 +351,7 @@ function crm_handle_lead_import($action)
         if ($preflightErrors) {
             crm_import_json(422, array('ok' => false, 'error' => 'Validation errors were found. No leads were imported.', 'errors' => $preflightErrors));
         }
-        $allowedFields = array('company_name','contact_name','email','phone','website','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup');
+        $allowedFields = array('company_name','contact_name','email','phone','website','location','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup');
         $imported = 0;
         $failed = array();
         $statuses = array('new','contacted','qualified','proposal','negotiation','converted','lost');
@@ -357,6 +365,10 @@ function crm_handle_lead_import($action)
                     if ($sectorId > 0) $data['sector_id'] = $sectorId;
                 } elseif ($field === 'assigned_to') {
                     $data['assigned_to'] = isset($userMap[$value]) ? trim((string)$userMap[$value]) : '';
+                } elseif ($field === 'created_by') {
+                    $data['created_by'] = isset($userMap[$value]) ? trim((string)$userMap[$value]) : '';
+                } elseif ($field === 'location') {
+                    $data['address'] = $value;
                 } else {
                     $data[$field] = $value;
                 }
@@ -391,10 +403,10 @@ function crm_handle_lead_import($action)
             $insert = array();
             foreach ($data as $field => $value) {
                 if ($field === 'sector_id') $insert[$field] = (int)$value;
-                elseif ($field === 'assigned_to') $insert[$field] = "'" . DB_escape_string($value) . "'";
+                elseif ($field === 'assigned_to' || $field === 'created_by') $insert[$field] = "'" . DB_escape_string($value) . "'";
                 elseif (in_array($field, $allowedFields, true)) $insert[$field] = "'" . DB_escape_string($value) . "'";
             }
-            $insert['created_by'] = "'" . DB_escape_string($currentUser) . "'";
+            if (!isset($insert['created_by']) || $insert['created_by'] === "''") $insert['created_by'] = "'" . DB_escape_string($currentUser) . "'";
             $insert['created_at'] = 'NOW()';
             $insert['updated_at'] = 'NOW()';
             $columns = implode(',', array_keys($insert));
