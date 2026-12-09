@@ -338,7 +338,12 @@ if($employee && isset($_POST['submit_leave'])) {
         $available = $balance ? max(0, (float)$balance['entitled_days'] + (float)$balance['carried_over_days'] - (float)$balance['used_days'] - (float)$balance['pending_days'] - (float)$balance['encashed_days']) : 0;
         if($balance && $quantity > $available) $errors[] = 'Insufficient leave balance. Available: ' . number_format($available, 2);
         $dateRange = ($leaveType && $from && $quantity > 0) ? portal_leave_dates($from, $quantity, $leaveType['entitlement_unit']) : false;
-        if(!$dateRange) $errors[] = 'Unable to calculate the leave dates using the configured working days and public holidays.';
+        if(!$dateRange) {
+            $errors[] = 'Unable to calculate the leave dates using the configured working days and public holidays.';
+        } elseif($leaveType['entitlement_unit'] !== 'CALENDAR_MONTHS' &&
+                 date('Y', strtotime($from)) !== date('Y', strtotime($dateRange['to_date']))) {
+            $errors[] = 'This leave balance is maintained by calendar year. Split the application at 31 December and submit a separate request for each year.';
+        }
         if(count($errors) === 0) {
             $appRef = 'LV' . date('Ymd') . strtoupper(substr(bin2hex(random_bytes(5)), 0, 6));
             $safeRef = DB_escape_string($appRef);
