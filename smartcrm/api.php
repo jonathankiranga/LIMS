@@ -2023,7 +2023,7 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
         $values = array(
             $row['id'], $row['posting_date'], $row['created_at'], $row['communication_type'], $row['direction'],
             $row['subject'], $row['content'], $row['lead_company'],
-            $row['lead_contact'], $row['lead_email'], $row['lead_phone'], $row['lead_industry'],
+            $row['lead_contact'], $row['lead_email'], $row['lead_phone'], $row['lead_sector'],
             $row['opportunity_name'], $row['expected_business_value'],
             $row['opportunity_expected_value'], $row['logged_pipeline_stage'],
             $row['current_opportunity_stage'], $row['contact_id'], $row['linked_contact_company'],
