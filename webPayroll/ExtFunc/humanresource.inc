@@ -42,45 +42,32 @@ function chkemployee(){
     return $status;
 }
 
-/**
- * Convert an HTML date input (YYYY-MM-DD) to a validated MySQL DATE value.
- * Do not use FormatDateForSQL here: that function expects the configured
- * display format, while input[type=date] always submits ISO format.
- * Returns null for an optional blank date and false for an invalid date.
- */
-function PayrollNormalizeEmployeeDate($value) {
-    $value = trim((string)$value);
-    if ($value === '') {
-        return null;
-    }
-    if (!preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $value, $parts) ||
-        !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
-        return false;
-    }
-    return $value;
-}
 
 function savemployee(){
     global $db;
     
-    $dateOfBirth = PayrollNormalizeEmployeeDate(isset($_POST['dob']) ? $_POST['dob'] : '');
-    $dateEmployed = PayrollNormalizeEmployeeDate(isset($_POST['doe']) ? $_POST['doe'] : '');
-    $dateTerminated = PayrollNormalizeEmployeeDate(isset($_POST['dot']) ? $_POST['dot'] : '');
+    $dateOfBirthInput = trim(isset($_POST['dob']) ? $_POST['dob'] : '');
+    $dateEmployedInput = trim(isset($_POST['doe']) ? $_POST['doe'] : '');
+    $dateTerminatedInput = trim(isset($_POST['dot']) ? $_POST['dot'] : '');
 
-    if ($dateOfBirth === false || $dateEmployed === false || $dateTerminated === false ||
-        $dateOfBirth === null || $dateEmployed === null) {
-        prnMsg(_('Enter valid Date of Birth and Date Employed values. Use the date picker.'), 'error');
+    if (!Is_date($dateOfBirthInput) || !Is_date($dateEmployedInput) ||
+        ($dateTerminatedInput !== '' && !Is_date($dateTerminatedInput))) {
+        prnMsg(_('Enter valid dates using the configured application date format: ') . $_SESSION['DefaultDateFormat'], 'error');
+        return false;
+    }
+
+    $dateOfBirth = FormatDateForSQL($dateOfBirthInput);
+    $dateEmployed = FormatDateForSQL($dateEmployedInput);
+    $dateTerminated = ($dateTerminatedInput === '') ? null : FormatDateForSQL($dateTerminatedInput);
+
+    $birthDate = DateTime::createFromFormat('Y-m-d', $dateOfBirth);
+    $today = new DateTime(date('Y-m-d'));
+    if (!$birthDate || $birthDate > $today || $birthDate->diff($today)->y < 18) {
+        prnMsg(_('Check the Date of Birth. The employee must be at least 18 years old.'), 'warn');
         return false;
     }
     if ($dateTerminated !== null && $dateTerminated < $dateEmployed) {
         prnMsg(_('Contract End Date must be on or after Date Employed.'), 'error');
-        return false;
-    }
-
-    $birthDate = new DateTime($dateOfBirth);
-    $today = new DateTime(date('Y-m-d'));
-    if ($birthDate > $today || $birthDate->diff($today)->y < 18) {
-        prnMsg(_('Check the Date of Birth. The employee must be at least 18 years old.'), 'warn');
         return false;
     }
 
@@ -228,24 +215,28 @@ function editemployee(){
         return false;
     }
 
-    $dateOfBirth = PayrollNormalizeEmployeeDate(isset($_POST['dob']) ? $_POST['dob'] : '');
-    $dateEmployed = PayrollNormalizeEmployeeDate(isset($_POST['doe']) ? $_POST['doe'] : '');
-    $dateTerminated = PayrollNormalizeEmployeeDate(isset($_POST['dot']) ? $_POST['dot'] : '');
+    $dateOfBirthInput = trim(isset($_POST['dob']) ? $_POST['dob'] : '');
+    $dateEmployedInput = trim(isset($_POST['doe']) ? $_POST['doe'] : '');
+    $dateTerminatedInput = trim(isset($_POST['dot']) ? $_POST['dot'] : '');
 
-    if ($dateOfBirth === false || $dateEmployed === false || $dateTerminated === false ||
-        $dateOfBirth === null || $dateEmployed === null) {
-        prnMsg(_('Enter valid Date of Birth and Date Employed values. Use the date picker.'), 'error');
+    if (!Is_date($dateOfBirthInput) || !Is_date($dateEmployedInput) ||
+        ($dateTerminatedInput !== '' && !Is_date($dateTerminatedInput))) {
+        prnMsg(_('Enter valid dates using the configured application date format: ') . $_SESSION['DefaultDateFormat'], 'error');
+        return false;
+    }
+
+    $dateOfBirth = FormatDateForSQL($dateOfBirthInput);
+    $dateEmployed = FormatDateForSQL($dateEmployedInput);
+    $dateTerminated = ($dateTerminatedInput === '') ? null : FormatDateForSQL($dateTerminatedInput);
+
+    $birthDate = DateTime::createFromFormat('Y-m-d', $dateOfBirth);
+    $today = new DateTime(date('Y-m-d'));
+    if (!$birthDate || $birthDate > $today || $birthDate->diff($today)->y < 18) {
+        prnMsg(_('Check the Date of Birth. The employee must be at least 18 years old.'), 'warn');
         return false;
     }
     if ($dateTerminated !== null && $dateTerminated < $dateEmployed) {
         prnMsg(_('Contract End Date must be on or after Date Employed.'), 'error');
-        return false;
-    }
-
-    $birthDate = new DateTime($dateOfBirth);
-    $today = new DateTime(date('Y-m-d'));
-    if ($birthDate > $today || $birthDate->diff($today)->y < 18) {
-        prnMsg(_('Check the Date of Birth. The employee must be at least 18 years old.'), 'warn');
         return false;
     }
 
@@ -335,13 +326,13 @@ function showemployee(){
         $_POST['bankbranch'] = $row['bankcode2']; 
        
         if(isset($row['dateob']) && $row['dateob'] != '0000-00-00 00:00:00' && !empty($row['dateob'])){
-           $_POST['dob']  = date('Y-m-d', strtotime($row['dateob'])) ;
+           $_POST['dob']  = ConvertSQLDate($row['dateob']) ;
         }else{
             $_POST['dob'] = '';
         }
         
         if(isset($row['dateemployed']) && $row['dateemployed'] != '0000-00-00 00:00:00' && !empty($row['dateemployed'])){
-           $_POST['doe']  = date('Y-m-d', strtotime($row['dateemployed'])) ;
+           $_POST['doe']  = ConvertSQLDate($row['dateemployed']) ;
         }else{
             $_POST['doe'] = '';
         }
@@ -349,7 +340,7 @@ function showemployee(){
         
         $diff  = mydatediff($row['dateterminated'],$row['dateemployed']);
         if($diff > 0 && isset($row['dateterminated']) && $row['dateterminated'] != '0000-00-00 00:00:00' && !empty($row['dateterminated'])){
-             $_POST['dot'] = date('Y-m-d', strtotime($row['dateterminated'])) ;
+             $_POST['dot'] = ConvertSQLDate($row['dateterminated']) ;
         } else {
             $_POST['dot'] = '';
         }
