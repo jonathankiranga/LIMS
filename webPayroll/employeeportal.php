@@ -78,7 +78,7 @@ function portal_leave_dates($from, $quantity, $unit) {
         $month = ($target % 12) + 1;
         $last = (int)date('t', strtotime(sprintf('%04d-%02d-01', $year, $month)));
         $date = new DateTime(sprintf('%04d-%02d-%02d', $year, $month, min($startDay, $last)));
-        $date->modify('-1 day');
+        if($startDay <= $last) $date->modify('-1 day');
         $end = $date->format('Y-m-d');
     } else {
         return false;
