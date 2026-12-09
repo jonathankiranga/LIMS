@@ -419,19 +419,24 @@ if ($action === 'manageSectors') {
     }
     $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
     $name = trim((string)($_POST['sector_name'] ?? ''));
+    $key = strtoupper(trim((string)($_POST['sector_key'] ?? '')));
     if ($mode === 'save') {
         if ($name === '' || strlen($name) > 150) {
             http_response_code(400);
-            echo json_encode(array('error' => 'Enter a Sector name (maximum 150 characters).'));
+            echo json_encode(array('error' => 'Enter a Sector description (maximum 150 characters).'));
             exit;
         }
-        $key = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $name), '-'));
+        if ($key === '' || strlen($key) > 150 || !preg_match('/^[A-Z0-9_-]+$/', $key)) {
+            http_response_code(400);
+            echo json_encode(array('error' => 'Enter a Sector tag using only letters, numbers, hyphens or underscores (maximum 150 characters).'));
+            exit;
+        }
         $safeName = DB_escape_string($name);
         $safeKey = DB_escape_string($key);
         $duplicate = DB_query("SELECT id FROM crm_sectors WHERE sector_key='$safeKey' AND id<>" . $id . " LIMIT 1", $db, '', '', false, false);
         if ($duplicate === false || DB_num_rows($duplicate) > 0) {
             http_response_code(409);
-            echo json_encode(array('error' => 'A Sector with that name already exists.'));
+            echo json_encode(array('error' => 'That Sector tag is already in use. Choose a unique tag.'));
             exit;
         }
         if ($id > 0) {
