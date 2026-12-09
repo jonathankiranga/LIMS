@@ -53,7 +53,6 @@ CREATE TABLE IF NOT EXISTS crm_leads (
     phone VARCHAR(50) DEFAULT NULL,
     mobile VARCHAR(50) DEFAULT NULL,
     website VARCHAR(255) DEFAULT NULL,
-    industry VARCHAR(100) DEFAULT NULL COMMENT 'Legacy value retained for backward compatibility; use sector_id',
     sector_id INT DEFAULT NULL,
     source VARCHAR(100) DEFAULT NULL,
     source_details VARCHAR(255) DEFAULT NULL,
@@ -306,12 +305,6 @@ CREATE TABLE IF NOT EXISTS crm_sales_targets (
 -- ============================================
 SET @dbname = DATABASE();
 SET @tablename = 'newcontacts';
-SET @columnname = 'industry';
-SET @sql = (SELECT IF( (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = @tablename AND COLUMN_NAME = @columnname) > 0, 'SELECT 1', 'ALTER TABLE newcontacts ADD COLUMN industry VARCHAR(100) DEFAULT NULL' ));
-PREPARE stmt FROM @sql;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
 SET @columnname = 'sector_id';
 SET @sql = (SELECT IF( (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = @tablename AND COLUMN_NAME = @columnname) > 0, 'SELECT 1', 'ALTER TABLE newcontacts ADD COLUMN sector_id INT DEFAULT NULL, ADD INDEX idx_newcontacts_sector (sector_id)' ));
 PREPARE stmt FROM @sql;
