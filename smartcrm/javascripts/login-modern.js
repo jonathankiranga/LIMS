@@ -34,7 +34,7 @@ function handleLogin(btn) {
         success: function(resp) {
             if (resp && resp.success) {
                 var pagePath = window.location.pathname;
-                var crmBase = pagePath.replace(/\\/index\\.php$/, '').replace(/\\/$/, '');
+                var crmBase = pagePath.replace(/\/index\.php$/, '').replace(/\/$/, '');
                 var requestedReturn = '';
                 try {
                     requestedReturn = new URLSearchParams(window.location.search).get('return_to') || '';
