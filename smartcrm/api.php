@@ -158,7 +158,7 @@ function crm_condition_fields($entityType) {
         'status'        => 'status',
         'source'        => 'text',
         'assigned_to'   => 'text',
-        'industry'      => 'text',
+        'sector_id'     => 'number',
         'country'       => 'text',
         'city'          => 'text',
         'company_name'  => 'text',
@@ -1095,7 +1095,7 @@ if ($action === 'listLeads') {
     }
     
     $where = empty($whereParts) ? '' : 'WHERE ' . implode(' AND ', $whereParts);
-    $SQL = "SELECT * FROM crm_leads $where ORDER BY created_at DESC LIMIT 200";
+    $SQL = "SELECT l.*, s.sector_name FROM crm_leads l LEFT JOIN crm_sectors s ON s.id=l.sector_id $where ORDER BY l.created_at DESC LIMIT 200";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         log_api_error('listLeads query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
@@ -1114,6 +1114,8 @@ if ($action === 'listLeads') {
             'mobile' => $row['mobile'],
             'website' => $row['website'],
             'industry' => $row['industry'],
+            'sector_id' => isset($row['sector_id']) ? (int)$row['sector_id'] : null,
+            'sector_name' => isset($row['sector_name']) ? $row['sector_name'] : '',
             'source' => $row['source'],
             'source_details' => $row['source_details'],
             'status' => $row['status'],
@@ -1158,11 +1160,20 @@ if ($action === 'saveLead') {
     $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
     $fields = array(
         'company_name', 'contact_name', 'email', 'phone', 'mobile', 'website',
-        'industry', 'source', 'source_details', 'status', 'assigned_to',
+        'source', 'source_details', 'status', 'assigned_to',
         'lead_score', 'notes', 'address', 'city', 'country', 'pin_vat',
         'next_followup'
     );
-    $data = array();
+    $sectorId = isset($_POST['sector_id']) && trim((string)$_POST['sector_id']) !== '' ? (int)$_POST['sector_id'] : 0;
+    if ($sectorId > 0) {
+        $sectorCheck = DB_query("SELECT id FROM crm_sectors WHERE id=" . $sectorId . " AND is_active=1 LIMIT 1", $db, '', '', false, false);
+        if ($sectorCheck === false || DB_num_rows($sectorCheck) === 0) {
+            http_response_code(400);
+            echo json_encode(array('error' => 'Select a valid active Sector'));
+            exit;
+        }
+    }
+    $data = array('sector_id' => $sectorId > 0 ? (string)$sectorId : 'NULL');
     foreach ($fields as $f) {
         $val = trim($_POST[$f] ?? '');
         if ($val === '') {
@@ -1523,6 +1534,22 @@ if ($action === 'deleteLead') {
     $SQL = "DELETE FROM crm_leads WHERE id=" . $id;
     $Result = DB_query($SQL, $db, '', '', false, false);
     echo json_encode(array('ok' => true));
+    exit;
+}
+
+if ($action === 'listSectors') {
+    $SQL = "SELECT id, sector_name FROM crm_sectors WHERE is_active=1 ORDER BY sector_name";
+    $Result = DB_query($SQL, $db, '', '', false, false);
+    if ($Result === false) {
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to load Sectors'));
+        exit;
+    }
+    $sectors = array();
+    while ($row = DB_fetch_array($Result)) {
+        $sectors[] = array('id' => (int)$row['id'], 'sector_name' => $row['sector_name']);
+    }
+    echo json_encode(array('data' => $sectors));
     exit;
 }
 
