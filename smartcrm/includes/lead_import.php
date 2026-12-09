@@ -170,7 +170,7 @@ function crm_import_mapping_payload()
         if (!isset($normalised[$userField])) continue;
         foreach (crm_import_distinct_values($state['rows'], $normalised[$userField]) as $value) {
             if (!isset($userMap[$value]) || trim((string)$userMap[$value]) === '') {
-                crm_import_json(400, array('ok' => false, 'error' => 'Map every assigned-user value, or leave the Assigned To column unmapped.'));
+                crm_import_json(400, array('ok' => false, 'error' => 'Map every non-blank ' . ($userField === 'created_by' ? 'Created_User' : 'Assigned To') . ' value to an active CRM user.'));
             }
         }
     }
