@@ -175,9 +175,17 @@ if(isset($_POST['approve_leave'])) {
                             }
                         }
                     } else {
-                        $nextResult = DB_query("SELECT COALESCE(w.approver_type, 'HOD') AS approver_type
+                        $nextResult = DB_query("SELECT
+                                                    CASE
+                                                        WHEN p.name LIKE '%HR%'
+                                                          OR p.name LIKE '%Human Resource%'
+                                                          OR p.name LIKE '%Director%' THEN 'HR'
+                                                        ELSE COALESCE(w.approver_type, 'HOD')
+                                                    END AS approver_type
                                                 FROM prlleaveapprovaltrans t
                                                 INNER JOIN prlleaveapplications la ON la.application_ref = t.application_ref
+                                                LEFT JOIN prlemployeemaster e ON e.pf_no = t.approver_pfno
+                                                LEFT JOIN prlpositions p ON p.code = e.position
                                                 LEFT JOIN prlleaveworkflows w
                                                   ON w.leavetype_id = la.leavetype_id
                                                  AND w.approval_level = t.approval_level
