@@ -540,35 +540,93 @@ if ($action === 'downloadLeadImportTemplate') {
     $sheet->setTitle('Lead Import');
 
     $headers = array(
-        'company_name', 'contact_name', 'email', 'phone', 'mobile',
+        'company_name', 'contact_name', 'email', 'phone',
         'website', 'sector', 'assigned_to', 'source', 'status', 'lead_score',
         'notes', 'city', 'country', 'pin_vat', 'next_followup'
     );
-    // Keep the template empty: users populate it with their real lead records.
-    $sampleRows = array();
 
     foreach ($headers as $columnIndex => $header) {
-        $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1);
+        $column = \\PhpOffice\\PhpSpreadsheet\\Cell\\Coordinate::stringFromColumnIndex($columnIndex + 1);
         $sheet->setCellValue($column . '1', $header);
         $sheet->getColumnDimension($column)->setAutoSize(true);
     }
 
-    foreach ($sampleRows as $rowIndex => $sampleRow) {
-        $excelRow = $rowIndex + 2;
-        foreach ($sampleRow as $columnIndex => $value) {
-            $column = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnIndex + 1);
-            $cell = $column . $excelRow;
-            // Explicit string type prevents Excel from converting phone/mobile values.
-            $sheet->setCellValueExplicit(
-                $cell,
-                (string)$value,
-                \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
-            );
+    // Populate validation lists from the current active CRM setup.
+    $lookupSheet = $spreadsheet->createSheet();
+    $lookupSheet->setTitle('Lookup Lists');
+    $lookupSheet->setCellValue('A1', 'Active Sectors');
+    $lookupSheet->setCellValue('B1', 'Active CRM Users');
+
+    $sectorResult = DB_query("SELECT sector_name FROM crm_sectors WHERE is_active = 1 ORDER BY sector_name ASC", $db, '', '', false, false);
+    if ($sectorResult === false) {
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Unable to load active CRM Sectors for the Excel template.';
+        exit;
+    }
+    $sectorRow = 2;
+    while ($sector = DB_fetch_array($sectorResult)) {
+        $lookupSheet->setCellValueExplicit('A' . $sectorRow, (string)$sector['sector_name'], \\PhpOffice\\PhpSpreadsheet\\Cell\\DataType::TYPE_STRING);
+        $sectorRow++;
+    }
+
+    $userResult = DB_query("SELECT userid, realname FROM www_users WHERE blocked = 0 ORDER BY realname ASC, userid ASC", $db, '', '', false, false);
+    if ($userResult === false) {
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Unable to load active CRM users for the Excel template.';
+        exit;
+    }
+    $userRow = 2;
+    while ($user = DB_fetch_array($userResult)) {
+        $userId = trim((string)$user['userid']);
+        $userName = trim((string)$user['realname']);
+        $label = ($userName !== '' ? $userName : $userId) . ' (' . $userId . ')';
+        $lookupSheet->setCellValueExplicit('B' . $userRow, $label, \\PhpOffice\\PhpSpreadsheet\\Cell\\DataType::TYPE_STRING);
+        $userRow++;
+    }
+
+    // Named ranges permit Excel validation lists to use values on a hidden worksheet.
+    if ($sectorRow > 2) {
+        $spreadsheet->addDefinedName(new \\PhpOffice\\PhpSpreadsheet\\NamedRange('SectorOptions', $lookupSheet, '$A$2:$A$' . ($sectorRow - 1)));
+        $validation = new \\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation();
+        $validation->setType(\\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::TYPE_LIST);
+        $validation->setErrorStyle(\\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::STYLE_STOP);
+        $validation->setAllowBlank(true);
+        $validation->setShowInputMessage(true);
+        $validation->setPromptTitle('Select a CRM Sector');
+        $validation->setPrompt('Choose a Sector configured in CRM Setup.');
+        $validation->setShowErrorMessage(true);
+        $validation->setErrorTitle('Invalid Sector');
+        $validation->setError('Select a Sector from the drop-down list.');
+        $validation->setFormula1('=SectorOptions');
+        for ($row = 2; $row <= 5001; $row++) {
+            $sheet->getCell('F' . $row)->setDataValidation(clone $validation);
+        }
+    }
+    if ($userRow > 2) {
+        $spreadsheet->addDefinedName(new \\PhpOffice\\PhpSpreadsheet\\NamedRange('AssignedUserOptions', $lookupSheet, '$B$2:$B$' . ($userRow - 1)));
+        $validation = new \\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation();
+        $validation->setType(\\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::TYPE_LIST);
+        $validation->setErrorStyle(\\PhpOffice\\PhpSpreadsheet\\Cell\\DataValidation::STYLE_STOP);
+        $validation->setAllowBlank(true);
+        $validation->setShowInputMessage(true);
+        $validation->setPromptTitle('Assign to a CRM User');
+        $validation->setPrompt('Choose an active CRM user. Leave blank to keep the lead unassigned.');
+        $validation->setShowErrorMessage(true);
+        $validation->setErrorTitle('Invalid CRM User');
+        $validation->setError('Select an active CRM user from the drop-down list.');
+        $validation->setFormula1('=AssignedUserOptions');
+        for ($row = 2; $row <= 5001; $row++) {
+            $sheet->getCell('G' . $row)->setDataValidation(clone $validation);
         }
     }
 
-    $sheet->getStyle('A1:P1')->getFont()->setBold(true);
+    $sheet->getStyle('A1:O1')->getFont()->setBold(true);
     $sheet->freezePane('A2');
+    $lookupSheet->getColumnDimension('A')->setAutoSize(true);
+    $lookupSheet->getColumnDimension('B')->setAutoSize(true);
+    $lookupSheet->setSheetState(\\PhpOffice\\PhpSpreadsheet\\Worksheet\\Worksheet::SHEETSTATE_HIDDEN);
 
     header_remove('Content-Type');
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
