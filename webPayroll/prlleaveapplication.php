@@ -436,7 +436,7 @@ function createApprovalWorkflow($app_ref, $pfno, $leavetype_id, $days_applied, $
             $sql = sprintf("INSERT INTO prlleaveapprovaltrans 
                 (application_ref, approval_level, approver_pfno, department, approval_status, sequence_order)
                 VALUES ('%s', %d, '%s', %d, 'PENDING', %d)",
-                $app_ref, $level, $approver_pfno, $emp_dept, $level
+                $app_ref, (int)$workflow['approval_level'], $approver_pfno, $emp_dept, $level
             );
             DB_query($sql, $db);
         }
