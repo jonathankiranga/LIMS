@@ -405,6 +405,7 @@ if($employee && isset($_POST['submit_leave'])) {
         } else {
             $error = implode(' ', $errors);
         }
+        if(count($errors) > 0) $error = implode(' ', $errors);
     }
 }
 
