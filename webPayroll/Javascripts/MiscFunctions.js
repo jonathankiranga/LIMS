@@ -89,37 +89,21 @@ function inArray(v,tA,m){
 	return false;
 }
 function isDate(dS,dF){
-	var mA=dS.match(/^(\d{1,2})(\/|-|.)(\d{1,2})(\/|-|.)(\d{4})$/);
-	if (mA==null){
+	if (!dS || !String(dS).replace(/\\s/g,"")) return true;
+	var parts=String(dS).trim().match(/^(\\d{1,4})[\\/.-](\\d{1,2})[\\/.-](\\d{1,4})$/);
+	if (!parts){
 		alert("Please enter the date in the format "+dF);
 		return false;
 	}
-	if (dF=="d/m/Y"){
-		d=mA[1];
-		m=mA[3];
-	}else{
-		d=mA[3];
-		m=mA[1];
-	}
-	y=mA[5];
-	if (m<1 || m>12){
-		alert("Month must be between 1 and 12");
+	var first=parseInt(parts[1],10), second=parseInt(parts[2],10), third=parseInt(parts[3],10);
+	var day,month,year;
+	if (dF==="d/m/Y" || dF==="d.m.Y") { day=first; month=second; year=third; }
+	else if (dF==="Y/m/d" || dF==="Y-m-d") { year=first; month=second; day=third; }
+	else { month=first; day=second; year=third; }
+	var date=new Date(year,month-1,day);
+	if (year<1000 || date.getFullYear()!==year || date.getMonth()!==month-1 || date.getDate()!==day){
+		alert("Please enter a valid date in the format "+dF);
 		return false;
-	}
-	if (d<1 || d>31){
-		alert("Day must be between 1 and 31");
-		return false;
-	}
-	if ((m==4 || m==6 || m==9 || m==11) && d==31){
-		alert("Month "+m+" doesn`t have 31 days");
-		return false;
-	}
-	if (m==2){
-		var isleap=(y%4==0);
-		if (d>29 || (d==29 && !isleap)){
-			alert("February "+y+" doesn`t have "+d+" days");
-			return false;
-		}
 	}
 	return true;
 }
@@ -215,35 +199,17 @@ function formatDate(dV,dF){
 	}
 }
 function convertDate(dS,dF){
-	var d,m,y;
-	if (dF=="d.m.Y")
-		dA=dS.split(".");
-	else
-		dA=dS.split("/");
-	switch (dF){
-		case "d/m/Y":
-			d=parseInt(dA[0],10);
-			m=parseInt(dA[1],10)-1;
-			y=parseInt(dA[2],10);
-			break;
-	case "d.m.Y":
-		d=parseInt(dA[0],10);
-		m=parseInt(dA[1],10)-1;
-		y=parseInt(dA[2],10);
-		break;
-	case "Y-m-d":
-	case "Y/m/d":
-		d=parseInt(dA[2],10);
-		m=parseInt(dA[1],10)-1;
-		y=parseInt(dA[0],10);
-		break;
-	default :
-		d=parseInt(dA[1],10);
-		m=parseInt(dA[0],10)-1;
-		y=parseInt(dA[2],10);
-		break;
-}
-return new Date(y,m,d);
+	if (!dS || !String(dS).replace(/\\s/g,"")) return new Date();
+	var parts=String(dS).trim().match(/^(\\d{1,4})[\\/.-](\\d{1,2})[\\/.-](\\d{1,4})$/);
+	if (!parts) return new Date();
+	var first=parseInt(parts[1],10), second=parseInt(parts[2],10), third=parseInt(parts[3],10);
+	var day,month,year;
+	if (dF==="d/m/Y" || dF==="d.m.Y") { day=first; month=second; year=third; }
+	else if (dF==="Y/m/d" || dF==="Y-m-d") { year=first; month=second; day=third; }
+	else { month=first; day=second; year=third; }
+	var date=new Date(year,month-1,day);
+	if (year<1000 || date.getFullYear()!==year || date.getMonth()!==month-1 || date.getDate()!==day) return new Date();
+	return date;
 }
 function postDate(mydate,dS){
 var iF=document.getElementsByName(mydate).item(0);
