@@ -4,6 +4,7 @@ $Title = _('Leave Application');
 include('includes/header.inc');
 include('includes/SQL_CommonFunctions.inc');
 include('ExtFunc/Payrollfunctions.php');
+include_once('ExtFunc/humanresource.inc');
 
 $PageSecurity = 1;
 
@@ -27,6 +28,7 @@ $requestPfno = isset($_GET['emp']) ? trim((string)$_GET['emp']) :
 $requestToken = isset($_GET['token']) ? trim((string)$_GET['token']) :
     (isset($_POST['leave_link_token']) ? trim((string)$_POST['leave_link_token']) : '');
 $hasValidLeaveLink = false;
+$isPayrollUser = isset($_SESSION['UserID']) && trim((string)$_SESSION['UserID']) !== '';
 
 if($requestPfno !== '' && $requestToken !== '' && strlen($leaveLinkSecret) >= 32) {
     $expectedToken = hash_hmac('sha256', $requestPfno, $leaveLinkSecret);
@@ -42,19 +44,22 @@ if($requestToken !== '' && !$hasValidLeaveLink) {
     $emp_pfno = $requestPfno;
     $_POST['selected_pfno'] = $emp_pfno;
 } else {
-    // HR users without an emailed employee link retain the employee selector.
+    // The HR employee selector is used only inside the authenticated payroll session.
+    // Do not silently replace the selected employee with the logged-in HR user's PF number.
     $emp_pfno = isset($_POST['selected_pfno']) ? trim((string)$_POST['selected_pfno']) : '';
-    if(isset($_SESSION['pfno']) && trim((string)$_SESSION['pfno']) !== '') {
-        $emp_pfno = trim((string)$_SESSION['pfno']);
-        $_POST['selected_pfno'] = $emp_pfno;
-    }
 }
 
 if(isset($_POST['submit_application'])) {
-    if(!$hasValidLeaveLink || !isset($_POST['selected_pfno']) ||
-       trim((string)$_POST['selected_pfno']) !== $emp_pfno) {
-        prnMsg(_('A valid employee-specific leave portal link is required to submit this employee application. Open the original link sent by HR.'), 'error');
+    $postedPfno = isset($_POST['selected_pfno']) ? trim((string)$_POST['selected_pfno']) : '';
+    $identityValid = $hasValidLeaveLink
+        ? ($postedPfno !== '' && $postedPfno === $requestPfno)
+        : ($isPayrollUser && $postedPfno !== '');
+
+    if(!$identityValid) {
+        prnMsg(_('A valid employee leave link or an authenticated payroll session with an employee selection is required.'), 'error');
         unset($_POST['submit_application']);
+    } else {
+        $emp_pfno = $postedPfno;
     }
 }
 
@@ -176,6 +181,11 @@ if(isset($_POST['submit_application'])) {
         prnMsg(_('The selected leave type is invalid or inactive.'), 'error');
         $errors++;
     } else {
+    $eligibility = CheckLeaveEligibility($_POST['selected_pfno'], (int)$_POST['leavetype_id'], $_POST['from_date']);
+    if(!$eligibility['eligible']) {
+        prnMsg(_($eligibility['reason']), 'error');
+        $errors++;
+    }
     $applicationDate = $_POST['from_date'];
     $todayDate = date('Y-m-d');
     if(in_array($leavetype['leavetype_code'], array('SICK_FULL', 'SICK_HALF'))) {
