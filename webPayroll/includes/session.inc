@@ -52,19 +52,21 @@ to limit possibility for SQL injection attacks and cross scripting attacks
 */
 
 if (isset($_SESSION['DatabaseName'])){
+	$magicQuotesEnabled = function_exists('get_magic_quotes_gpc') && get_magic_quotes_gpc();
 	foreach ($_POST as $PostVariableName => $PostVariableValue) {
-		if (gettype($PostVariableValue) != 'array') {
-			if(get_magic_quotes_gpc()) {
-				$_POST['name'] = stripslashes($_POST['name']);
+		if (!is_array($PostVariableValue)) {
+			if($magicQuotesEnabled && is_string($PostVariableValue)) {
+				$PostVariableValue = stripslashes($PostVariableValue);
 			}
 			$_POST[$PostVariableName] = DB_escape_string($PostVariableValue);
 		} else {
 			foreach ($PostVariableValue as $PostArrayKey => $PostArrayValue) {
-				if(get_magic_quotes_gpc()) {
-					$PostVariableValue[$PostArrayKey] = stripslashes($value[$PostArrayKey]);
+				if($magicQuotesEnabled && is_string($PostArrayValue)) {
+					$PostArrayValue = stripslashes($PostArrayValue);
 				}
 				$PostVariableValue[$PostArrayKey] = DB_escape_string($PostArrayValue);
 			}
+			$_POST[$PostVariableName] = $PostVariableValue;
 		}
 	}
 
