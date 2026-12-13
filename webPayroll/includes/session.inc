@@ -49,6 +49,12 @@ include($PathPrefix . 'includes/PHPobjects.inc');
 include($PathPrefix . 'includes/ConnectDB.inc');
 include($PathPrefix . 'includes/DateFunctions.inc');
 
+/* FormID is required by the leave form even though its employee identity is token-based. */
+if (!isset($_SESSION['FormID'])) {
+    $_SESSION['FormID'] = sha1(uniqid(mt_rand(), true));
+}
+
+
 /*
  * Validate a passwordless employee leave token after the company database is
  * connected but before GetConfig.php loads company settings. The helper is
