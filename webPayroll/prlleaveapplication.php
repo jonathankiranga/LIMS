@@ -2,6 +2,27 @@
 require_once('leave_link_access.inc.php');
 include('includes/session.inc');
 
+if ($LeaveLinkAccess) {
+    $safeLinkPfno = DB_escape_string($LeaveLinkPfno);
+    $linkEmployeeCheck = DB_query(
+        "SELECT pf_no FROM prlemployeemaster
+         WHERE pf_no = '$safeLinkPfno'
+           AND COALESCE(Inactive, 0) = 0
+           AND (dateterminated IS NULL OR dateterminated = '0000-00-00' OR dateterminated >= CURDATE())
+         LIMIT 1",
+        $db,
+        '',
+        '',
+        false,
+        false
+    );
+    if (!$linkEmployeeCheck || DB_num_rows($linkEmployeeCheck) !== 1) {
+        http_response_code(403);
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Employee access unavailable</title></head><body style="font-family:Arial,sans-serif;background:#f4f6f8;padding:30px"><main style="max-width:620px;margin:40px auto;background:#fff;padding:28px;border:1px solid #ddd;border-radius:8px"><h2>Employee access unavailable</h2><p>This leave link is not available for an active employee record. Please contact HR.</p></main></body></html>';
+        exit;
+    }
+}
+
 if ($LeaveLinkBootstrapNew) {
     session_regenerate_id(true);
     $_SESSION['LeaveLinkPFNo'] = $LeaveLinkPfno;
