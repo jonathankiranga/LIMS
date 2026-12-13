@@ -64,6 +64,8 @@ if ($leaveLinkPfnoRequest !== '' || $leaveLinkTokenRequest !== '' || $leaveLinkC
     /* Select the tenant before the legacy database bootstrap; bypass login only for this request. */
     $DatabaseName = $leaveLinkCompanyRequest;
     $AllowAnyone = true;
+    /* Isolate the legacy bootstrap from any normal payroll login cookie. */
+    $SessionName = 'EmployeeLeaveLink';
     $LeaveLinkCandidate = true;
     $LeaveLinkPfno = $leaveLinkPfnoRequest;
     $LeaveLinkCompany = $leaveLinkCompanyRequest;
