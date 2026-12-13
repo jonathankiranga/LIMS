@@ -70,8 +70,10 @@ if(isset($_POST['revoke_leave_portal_link'])) {
         );
         if(!$revokeResult) {
             prnMsg(_('The leave-link table is not available. Run SQL/employee_leave_link_tokens.sql in this company payroll database.'), 'error');
-        } else {
+        } elseif(DB_affected_rows($revokeResult) > 0) {
             prnMsg(_('The employee leave application link has been revoked. Any previously issued copy will no longer work.'), 'success');
+        } else {
+            prnMsg(_('There was no active employee leave link to revoke.'), 'info');
         }
     }
 }
