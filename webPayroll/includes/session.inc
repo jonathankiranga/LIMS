@@ -43,6 +43,16 @@ include($PathPrefix . 'includes/PHPobjects.inc');
 include($PathPrefix . 'includes/ConnectDB.inc');
 include($PathPrefix . 'includes/DateFunctions.inc');
 
+/*
+ * Validate a passwordless employee leave token after the company database is
+ * connected but before GetConfig.php loads company settings. The helper is
+ * present only on the leave application and its AJAX endpoint.
+ */
+if (isset($LeaveLinkCandidate) && $LeaveLinkCandidate &&
+    function_exists('leave_link_validate')) {
+    leave_link_validate($db);
+}
+
 if (!isset($_SESSION['AttemptsCounter']) OR $AllowDemoMode==true){
 	$_SESSION['AttemptsCounter'] = 0;
 }
