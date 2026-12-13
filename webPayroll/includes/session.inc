@@ -36,8 +36,14 @@ if( !ini_get('safe_mode') ){
     ini_set('max_execution_time',$MaximumExecutionTime);
 }
 session_write_close(); //in case a previous session is not closed
-session_name('Smartpayrollsystem');
+session_name(isset($SessionName) && $SessionName !== '' ? $SessionName : 'Smartpayrollsystem');
 session_start();
+
+/* Public employee links must always connect to the company named in the signed URL,
+ * even if this browser previously used a different payroll company. */
+if (isset($LeaveLinkCandidate) && $LeaveLinkCandidate) {
+    unset($_SESSION['DatabaseName'], $_SESSION['CompanyName']);
+}
 
 include($PathPrefix . 'includes/PHPobjects.inc');
 include($PathPrefix . 'includes/ConnectDB.inc');
@@ -146,6 +152,11 @@ if (!isset($AllowAnyone)){ /* only do security checks if AllowAnyone is not true
 /*User is logged in so get configuration parameters  - save in session*/
 include($PathPrefix.'includes/GetConfig.php');
 
+/* Public employee submissions are attributed to the PF number in the leave record,
+ * not to a payroll UserID. Avoid the legacy audit hook expecting a logged-in UserID. */
+if (isset($LeaveLinkCandidate) && $LeaveLinkCandidate && !empty($LeaveLinkAccess)) {
+    $_SESSION['Monthsaudittrail'] = 0;
+}
 
 //purge the audit trail if necessary
 if (isset($_SESSION['MonthsAuditTrail'])){
