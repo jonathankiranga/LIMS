@@ -7,8 +7,9 @@ require_once('leave_link_access.inc.php');
 require_once('includes/session.inc');
 require_once('includes/SQL_CommonFunctions.inc');
 
-if ($LeaveLinkCandidate) {
-    leave_link_validate($db);
+/* Public employee requests have no payroll UserID for the legacy audit hook. */
+if ($LeaveLinkAccess) {
+    $_SESSION['Monthsaudittrail'] = 0;
 }
 
 header('Content-Type: application/json');
