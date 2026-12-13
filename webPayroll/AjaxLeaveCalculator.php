@@ -2,6 +2,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
+require_once('leave_link_access.inc.php');
 require_once('includes/session.inc');
 require_once('includes/SQL_CommonFunctions.inc');
 
@@ -9,12 +10,31 @@ header('Content-Type: application/json');
 
 $response = ['success' => false, 'data' => null, 'message' => ''];
 
+if ($LeaveLinkSessionExpired) {
+    http_response_code(440);
+    echo json_encode(['success' => false, 'message' => 'Your leave application session expired. Reopen the link sent by HR.']);
+    exit;
+}
+
 if(!isset($db)) {
     echo json_encode(['success' => false, 'message' => 'Database connection not established']);
     exit;
 }
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
+
+if ($LeaveLinkAccess) {
+    /* Employee-link sessions may use only the three read-only helpers needed by the form. */
+    if (!in_array($action, array('getLeaveBalance', 'calculateDates', 'checkMedicalCertRequired'), true)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'This action is not available in the employee leave portal.']);
+        exit;
+    }
+    if ($action === 'getLeaveBalance') {
+        /* Never trust a PF number supplied by the browser in a public employee session. */
+        $_POST['pfno'] = $LeaveLinkPfno;
+    }
+}
 
 switch($action) {
     case 'getLeaveBalance':
