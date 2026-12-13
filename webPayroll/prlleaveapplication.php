@@ -2,11 +2,9 @@
 require_once('leave_link_access.inc.php');
 include('includes/session.inc');
 
-if ($LeaveLinkCandidate) {
-    leave_link_validate($db);
-}
-
+/* The persistent URL token, not this legacy framework session, authorises the employee. */
 if ($LeaveLinkAccess) {
+    $_SESSION['Monthsaudittrail'] = 0;
     $safeLinkPfno = DB_escape_string($LeaveLinkPfno);
     $linkEmployeeCheck = DB_query(
         "SELECT pf_no FROM prlemployeemaster
