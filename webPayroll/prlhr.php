@@ -132,6 +132,7 @@ if(isset($_POST['send_leave_portal_link'])) {
                     $savedToken = DB_query($saveTokenSql, $db, '', '', false, false);
                     if(!$savedToken) {
                         DB_Txn_Rollback($db);
+                        DB_query('SET autocommit=1', $db);
                         prnMsg(_('The leave-link table is not installed. Run SQL/employee_leave_link_tokens.sql in this company payroll database.'), 'error');
                     } else {
                         $portalUrl = 'https://payroll.erplabworks.co.ke/prlleaveapplication.php?company=' .
@@ -155,6 +156,7 @@ if(isset($_POST['send_leave_portal_link'])) {
                             prnMsg(_('A reusable leave application link has been sent to ') . htmlspecialchars($linkEmployee['email'], ENT_QUOTES, 'UTF-8') . '.', 'success');
                         } else {
                             DB_Txn_Rollback($db);
+                            DB_query('SET autocommit=1', $db);
                             prnMsg(_('Unable to send the leave application link. The previous link remains unchanged. SMTP error: ') . htmlspecialchars($mailer->lastError, ENT_QUOTES, 'UTF-8'), 'error');
                         }
                     }
