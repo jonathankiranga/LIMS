@@ -52,57 +52,114 @@ if(isset($_POST['editpfno'])){
     $PFNO = $_POST['editpfno'];
 }
 
-/* Send the employee leave portal link from the Edit Employee window. */
+/* Revoke the employee's current passwordless leave application link. */
+if(isset($_POST['revoke_leave_portal_link'])) {
+    $linkPfno = isset($_POST['editpfno']) ? trim($_POST['editpfno']) : '';
+    if($linkPfno === '') {
+        prnMsg(_('Open an employee record before revoking its leave application link.'), 'error');
+    } else {
+        $safePfno = DB_escape_string($linkPfno);
+        $revokeResult = DB_query(
+            "UPDATE prlemployeeleavelinks SET revoked_at = NOW()
+             WHERE pf_no = '$safePfno' AND revoked_at IS NULL",
+            $db,
+            '',
+            '',
+            false,
+            false
+        );
+        if(!$revokeResult) {
+            prnMsg(_('The leave-link table is not available. Run SQL/employee_leave_link_tokens.sql in this company payroll database.'), 'error');
+        } elseif(DB_affected_rows($revokeResult) > 0) {
+            prnMsg(_('The employee leave application link has been revoked. Any previously issued copy will no longer work.'), 'success');
+        } else {
+            prnMsg(_('There was no active employee leave link to revoke.'), 'info');
+        }
+    }
+}
+
+/* Generate a new reusable link. Issuing a new link automatically invalidates the previous one. */
 if(isset($_POST['send_leave_portal_link'])) {
     $linkPfno = isset($_POST['editpfno']) ? trim($_POST['editpfno']) : '';
     if($linkPfno === '') {
-        prnMsg(_('Save or open an employee record before sending the leave portal link.'), 'error');
+        prnMsg(_('Save or open an employee record before sending the leave application link.'), 'error');
     } else {
         $safePfno = DB_escape_string($linkPfno);
         $employeeResult = DB_query(
-            "SELECT pf_no, fname, mname, lname, email FROM prlemployeemaster WHERE pf_no = '" . $safePfno . "' LIMIT 1",
+            "SELECT pf_no, fname, mname, lname, email
+             FROM prlemployeemaster
+             WHERE pf_no = '$safePfno'
+               AND COALESCE(Inactive, 0) = 0
+               AND (dateterminated IS NULL OR dateterminated = '0000-00-00' OR dateterminated >= CURDATE())
+             LIMIT 1",
             $db
         );
         $linkEmployee = DB_fetch_array($employeeResult);
 
         if(!$linkEmployee) {
-            prnMsg(_('The employee record could not be found.'), 'error');
+            prnMsg(_('The employee record could not be found or the employee is inactive/terminated.'), 'error');
         } elseif(trim($linkEmployee['email']) === '' || !filter_var(trim($linkEmployee['email']), FILTER_VALIDATE_EMAIL)) {
-            prnMsg(_('Enter a valid email address in this employee record before sending the leave portal link.'), 'error');
+            prnMsg(_('Enter a valid email address in this employee record before sending the leave application link.'), 'error');
         } else {
-            $configFile = dirname(__FILE__) . '/Mailer/EmailConfig.php';
-            if (!defined('PAYROLL_MAILER_CONFIG')) {
-                define('PAYROLL_MAILER_CONFIG', true);
-            }
-            $mailConfig = is_file($configFile) && is_readable($configFile) ? require $configFile : array();
-            $linkSecret = isset($mailConfig['leave_link_secret']) ? trim((string)$mailConfig['leave_link_secret']) : '';
-
-            if(strlen($linkSecret) < 32) {
-                prnMsg(_('The leave portal link secret is not configured. Add a random leave_link_secret of at least 32 characters to Mailer/EmailConfig.php.'), 'error');
+            $employeePfno = trim($linkEmployee['pf_no']);
+            $companyDatabase = isset($_SESSION['DatabaseName']) ? trim((string)$_SESSION['DatabaseName']) : '';
+            if($companyDatabase === '') {
+                prnMsg(_('The current payroll company could not be identified.'), 'error');
             } else {
-                $employeePfno = trim($linkEmployee['pf_no']);
-                $companyDatabase = isset($_SESSION['DatabaseName']) ? trim((string)$_SESSION['DatabaseName']) : '';
-                $token = hash_hmac('sha256', $companyDatabase . '|' . $employeePfno, $linkSecret);
-                $portalUrl = 'https://payroll.erplabworks.co.ke/prlleaveapplication.php?company=' .
-                    rawurlencode($companyDatabase) . '&emp=' . rawurlencode($employeePfno) .
-                    '&token=' . rawurlencode($token);
-                $recipientName = trim($linkEmployee['fname'] . ' ' . $linkEmployee['mname'] . ' ' . $linkEmployee['lname']);
-                $safeName = htmlspecialchars($recipientName, ENT_QUOTES, 'UTF-8');
-                $safeId = htmlspecialchars($employeePfno, ENT_QUOTES, 'UTF-8');
-                $safeUrl = htmlspecialchars($portalUrl, ENT_QUOTES, 'UTF-8');
-                $subject = _('Your Employee Leave Application Portal Link');
-                $body = '<p>Dear ' . $safeName . ',</p>' .
-                    '<p>Use the link below to open your employee leave application portal:</p>' .
-                    '<p><a href="' . $safeUrl . '">Open Leave Application Portal</a></p>' .
-                    '<p><strong>Payroll ID:</strong> ' . $safeId . '</p>' .
-                    '<p>You will be taken directly to your personal leave application. No payroll username or password is required. The secure session closes after five minutes of inactivity.</p>' .
-                    '<p>If you did not expect this email, contact your HR department.</p>';
+                try {
+                    $token = bin2hex(random_bytes(32));
+                } catch (Exception $tokenError) {
+                    $token = '';
+                }
 
-                $mailer = new MyMailer();
-                if($mailer->sendmail(trim($linkEmployee['email']), $subject, $body)) {
-                    prnMsg(_('Leave portal link sent to ') . htmlspecialchars($linkEmployee['email'], ENT_QUOTES, 'UTF-8') . '.', 'success');
+                if($token === '') {
+                    prnMsg(_('A secure leave-link token could not be generated. Please try again.'), 'error');
                 } else {
-                    prnMsg(_('Unable to send the leave portal link. SMTP error: ') . htmlspecialchars($mailer->lastError, ENT_QUOTES, 'UTF-8'), 'error');
+                    $tokenHash = hash('sha256', $token);
+                    $issuedBy = isset($_SESSION['UserID']) ? trim((string)$_SESSION['UserID']) : '';
+                    $safeTokenHash = DB_escape_string($tokenHash);
+                    $safeIssuedBy = DB_escape_string($issuedBy);
+                    $saveTokenSql = "INSERT INTO prlemployeeleavelinks
+                        (pf_no, token_hash, issued_at, issued_by, revoked_at)
+                        VALUES ('$safePfno', '$safeTokenHash', NOW(), '$safeIssuedBy', NULL)
+                        ON DUPLICATE KEY UPDATE
+                            token_hash = VALUES(token_hash),
+                            issued_at = VALUES(issued_at),
+                            issued_by = VALUES(issued_by),
+                            revoked_at = NULL";
+
+                    DB_Txn_Begin($db);
+                    $savedToken = DB_query($saveTokenSql, $db, '', '', false, false);
+                    if(!$savedToken) {
+                        DB_Txn_Rollback($db);
+                        DB_query('SET autocommit=1', $db);
+                        prnMsg(_('The leave-link table is not installed. Run SQL/employee_leave_link_tokens.sql in this company payroll database.'), 'error');
+                    } else {
+                        $portalUrl = 'https://payroll.erplabworks.co.ke/prlleaveapplication.php?company=' .
+                            rawurlencode($companyDatabase) . '&emp=' . rawurlencode($employeePfno) .
+                            '&token=' . rawurlencode($token);
+                        $recipientName = trim($linkEmployee['fname'] . ' ' . $linkEmployee['mname'] . ' ' . $linkEmployee['lname']);
+                        $safeName = htmlspecialchars($recipientName, ENT_QUOTES, 'UTF-8');
+                        $safeId = htmlspecialchars($employeePfno, ENT_QUOTES, 'UTF-8');
+                        $safeUrl = htmlspecialchars($portalUrl, ENT_QUOTES, 'UTF-8');
+                        $subject = _('Your Employee Leave Application Link');
+                        $body = '<p>Dear ' . $safeName . ',</p>' .
+                            '<p>Use the personal link below whenever you need to apply for leave:</p>' .
+                            '<p><a href="' . $safeUrl . '">Open Leave Application</a></p>' .
+                            '<p><strong>Payroll ID:</strong> ' . $safeId . '</p>' .
+                            '<p>No payroll username or password is required. This link does not expire and can be reused from your phone or another device.</p>' .
+                            '<p>Please keep the link private. If it is lost or shared, contact HR so it can be replaced or revoked.</p>';
+
+                        $mailer = new MyMailer();
+                        if($mailer->sendmail(trim($linkEmployee['email']), $subject, $body)) {
+                            DB_Txn_Commit($db);
+                            prnMsg(_('A reusable leave application link has been sent to ') . htmlspecialchars($linkEmployee['email'], ENT_QUOTES, 'UTF-8') . '.', 'success');
+                        } else {
+                            DB_Txn_Rollback($db);
+                            DB_query('SET autocommit=1', $db);
+                            prnMsg(_('Unable to send the leave application link. The previous link remains unchanged. SMTP error: ') . htmlspecialchars($mailer->lastError, ENT_QUOTES, 'UTF-8'), 'error');
+                        }
+                    }
                 }
             }
         }
@@ -410,7 +467,10 @@ $self = htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES, 'UTF-8');
                             <i class="fas fa-save"></i> <?php echo _('Update Employee'); ?>
                         </button>
                         <button type="submit" name="send_leave_portal_link" value="1" class="sp-btn sp-btn-secondary" formnovalidate>
-                            <i class="fas fa-envelope"></i> <?php echo _('Send Leave Portal Link'); ?>
+                            <i class="fas fa-envelope"></i> <?php echo _('Send / Replace Leave Link'); ?>
+                        </button>
+                        <button type="submit" name="revoke_leave_portal_link" value="1" class="sp-btn sp-btn-danger" formnovalidate onclick="return confirm('<?php echo _('Revoke the employee leave application link? Existing copies will stop working.'); ?>');">
+                            <i class="fas fa-ban"></i> <?php echo _('Revoke Leave Link'); ?>
                         </button>
                     <?php endif; ?>
                 </div>
