@@ -2,21 +2,20 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
+define('LEAVE_LINK_AJAX_REQUEST', true);
 require_once('leave_link_access.inc.php');
 require_once('includes/session.inc');
 require_once('includes/SQL_CommonFunctions.inc');
+
+if ($LeaveLinkCandidate) {
+    leave_link_validate($db);
+}
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
 $response = ['success' => false, 'data' => null, 'message' => ''];
-
-if ($LeaveLinkSessionExpired) {
-    http_response_code(440);
-    echo json_encode(['success' => false, 'message' => 'Your leave application session expired. Reopen the link sent by HR.']);
-    exit;
-}
 
 if(!isset($db)) {
     echo json_encode(['success' => false, 'message' => 'Database connection not established']);
