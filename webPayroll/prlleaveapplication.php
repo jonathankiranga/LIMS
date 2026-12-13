@@ -2,6 +2,10 @@
 require_once('leave_link_access.inc.php');
 include('includes/session.inc');
 
+if ($LeaveLinkCandidate) {
+    leave_link_validate($db);
+}
+
 if ($LeaveLinkAccess) {
     $safeLinkPfno = DB_escape_string($LeaveLinkPfno);
     $linkEmployeeCheck = DB_query(
@@ -23,22 +27,6 @@ if ($LeaveLinkAccess) {
     }
 }
 
-if ($LeaveLinkBootstrapNew) {
-    session_regenerate_id(true);
-    $_SESSION['LeaveLinkPFNo'] = $LeaveLinkPfno;
-    $_SESSION['LeaveLinkCompany'] = $LeaveLinkCompany;
-    $_SESSION['LeaveLinkLastActivity'] = time();
-    unset($_SESSION['LeaveLinkSessionExpired']);
-    header('Location: prlleaveapplication.php');
-    exit;
-}
-
-if ($LeaveLinkSessionExpired) {
-    http_response_code(440);
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leave link session expired</title></head><body style="font-family:Arial,sans-serif;background:#f4f6f8;padding:30px"><main style="max-width:620px;margin:40px auto;background:#fff;padding:28px;border:1px solid #ddd;border-radius:8px"><h2>Leave application session expired</h2><p>Your leave application session expired after five minutes of inactivity.</p><p>For security, open the original link sent to your email again. If you no longer have it, ask HR to resend your leave application link.</p></main></body></html>';
-    exit;
-}
-
 $Title = _('Leave Application');
 include('includes/header.inc');
 include('includes/SQL_CommonFunctions.inc');
@@ -48,7 +36,7 @@ require_once 'ExtFunc/LeaveApprovalWorkflow.php';
 
 $PageSecurity = 1;
 
-/* Employee self-service is scoped to the PF number held in the restricted session. */
+/* Employee self-service is scoped to the PF number verified by the persistent URL token. */
 $requestPfno = $LeaveLinkAccess ? $LeaveLinkPfno : '';
 $hasValidLeaveLink = $LeaveLinkAccess;
 $isPayrollUser = isset($_SESSION['UserID']) && trim((string)$_SESSION['UserID']) !== '';
@@ -734,7 +722,7 @@ function calculateEndDate() {
     
     if(fromDate && days > 0 && $("#leavetype_id").val()) {
         $.ajax({
-            url: "<?php echo $RootPath; ?>/AjaxLeaveCalculator.php",
+            url: "<?php echo $RootPath; ?>/AjaxLeaveCalculator.php<?php echo $LeaveLinkUrlSuffix; ?>",
             type: "POST",
             dataType: "json",
             data: {
@@ -775,7 +763,7 @@ function refreshLeaveBalance() {
     var pfno = $("input[name='selected_pfno']").val();
     if(!pfno) return;
     $.ajax({
-        url: "<?php echo $RootPath; ?>/AjaxLeaveCalculator.php",
+        url: "<?php echo $RootPath; ?>/AjaxLeaveCalculator.php<?php echo $LeaveLinkUrlSuffix; ?>",
         type: "POST",
         dataType: "json",
         data: {action: "getLeaveBalance", pfno: pfno, year: selectedYear},
@@ -832,7 +820,7 @@ function checkMedicalCertRequirement() {
         return;
     }
     $.ajax({
-        url: "<?php echo $RootPath; ?>/AjaxLeaveCalculator.php",
+        url: "<?php echo $RootPath; ?>/AjaxLeaveCalculator.php<?php echo $LeaveLinkUrlSuffix; ?>",
         type: "POST",
         dataType: "json",
         data: {action: "checkMedicalCertRequired", leavetype_id: leavetypeId, days: days},
