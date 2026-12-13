@@ -44,6 +44,9 @@ if ($leaveLinkPfnoRequest !== '' || $leaveLinkTokenRequest !== '') {
         leave_link_reject('This leave application link does not identify a valid payroll company.', 403);
     }
 
+    if (!defined('PAYROLL_MAILER_CONFIG')) {
+        define('PAYROLL_MAILER_CONFIG', true);
+    }
     $leaveLinkConfigFile = 'Mailer/EmailConfig.php';
     $leaveLinkConfig = is_file($leaveLinkConfigFile) && is_readable($leaveLinkConfigFile)
         ? require $leaveLinkConfigFile : array();
@@ -83,7 +86,14 @@ if ($leaveLinkPfnoRequest !== '' || $leaveLinkTokenRequest !== '') {
     session_name('Smartpayrollsystem');
     session_start();
 
-    if (!empty($_SESSION['LeaveLinkPFNo']) &&
+    if (!empty($_SESSION['LeaveLinkSessionExpired'])) {
+        $LeaveLinkSessionExpired = true;
+        $LeaveLinkCompany = isset($_SESSION['DatabaseName']) ? (string)$_SESSION['DatabaseName'] : '';
+        if ($LeaveLinkCompany !== '') {
+            $DatabaseName = $LeaveLinkCompany;
+            $AllowAnyone = true;
+        }
+    } elseif (!empty($_SESSION['LeaveLinkPFNo']) &&
         !empty($_SESSION['LeaveLinkCompany']) &&
         !empty($_SESSION['LeaveLinkLastActivity'])) {
         $LeaveLinkCompany = (string)$_SESSION['LeaveLinkCompany'];
