@@ -199,7 +199,7 @@ Run `SQL/employee_leave_link_tokens.sql` once in **each company payroll database
 - The link contains a cryptographically random 256-bit token. Only its SHA-256 hash is stored in the database.
 - The link has **no automatic expiry**. It remains usable after a year and can be reused for multiple leave applications from different devices and browsers.
 - Every page request and AJAX request validates the token against the database. No employee identity or link validity is stored in PHP session variables.
-- The legacy payroll bootstrap still starts its normal PHP session internally, but the public employee's access is authorised by the persistent database token, not by that session.
+- The legacy payroll bootstrap starts a separate, isolated PHP framework session for page rendering and its form identifier. It does not store the employee identity or determine whether the link is valid; the database token is checked on every request.
 - Sending/replacing a link generates a new token and invalidates the previous link for that employee.
 - **Revoke Leave Link** invalidates the active link without sending a replacement.
 - The employee PF number is taken from the verified token record and cannot be changed in the browser.
