@@ -1,5 +1,44 @@
 <?php
+require_once('leave_link_access.inc.php');
 include('includes/session.inc');
+
+if ($LeaveLinkAccess) {
+    $safeLinkPfno = DB_escape_string($LeaveLinkPfno);
+    $linkEmployeeCheck = DB_query(
+        "SELECT pf_no FROM prlemployeemaster
+         WHERE pf_no = '$safeLinkPfno'
+           AND COALESCE(Inactive, 0) = 0
+           AND (dateterminated IS NULL OR dateterminated = '0000-00-00' OR dateterminated >= CURDATE())
+         LIMIT 1",
+        $db,
+        '',
+        '',
+        false,
+        false
+    );
+    if (!$linkEmployeeCheck || DB_num_rows($linkEmployeeCheck) !== 1) {
+        http_response_code(403);
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Employee access unavailable</title></head><body style="font-family:Arial,sans-serif;background:#f4f6f8;padding:30px"><main style="max-width:620px;margin:40px auto;background:#fff;padding:28px;border:1px solid #ddd;border-radius:8px"><h2>Employee access unavailable</h2><p>This leave link is not available for an active employee record. Please contact HR.</p></main></body></html>';
+        exit;
+    }
+}
+
+if ($LeaveLinkBootstrapNew) {
+    session_regenerate_id(true);
+    $_SESSION['LeaveLinkPFNo'] = $LeaveLinkPfno;
+    $_SESSION['LeaveLinkCompany'] = $LeaveLinkCompany;
+    $_SESSION['LeaveLinkLastActivity'] = time();
+    unset($_SESSION['LeaveLinkSessionExpired']);
+    header('Location: prlleaveapplication.php');
+    exit;
+}
+
+if ($LeaveLinkSessionExpired) {
+    http_response_code(440);
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leave link session expired</title></head><body style="font-family:Arial,sans-serif;background:#f4f6f8;padding:30px"><main style="max-width:620px;margin:40px auto;background:#fff;padding:28px;border:1px solid #ddd;border-radius:8px"><h2>Leave application session expired</h2><p>Your leave application session expired after five minutes of inactivity.</p><p>For security, open the original link sent to your email again. If you no longer have it, ask HR to resend your leave application link.</p></main></body></html>';
+    exit;
+}
+
 $Title = _('Leave Application');
 include('includes/header.inc');
 include('includes/SQL_CommonFunctions.inc');
@@ -9,44 +48,16 @@ require_once 'ExtFunc/LeaveApprovalWorkflow.php';
 
 $PageSecurity = 1;
 
-/*
- * Employee identity comes from prlemployeemaster.pf_no, never from
- * www_users.payrollid. A mailed link carries an HMAC signed employee number.
- * The signed token is checked again on form submission so the hidden employee
- * number cannot be changed in the browser.
- */
-$leaveLinkConfigFile = dirname(__FILE__) . '/Mailer/EmailConfig.php';
-if (!defined('PAYROLL_MAILER_CONFIG')) {
-    define('PAYROLL_MAILER_CONFIG', true);
-}
-$leaveLinkConfig = is_file($leaveLinkConfigFile) && is_readable($leaveLinkConfigFile)
-    ? require $leaveLinkConfigFile : array();
-$leaveLinkSecret = isset($leaveLinkConfig['leave_link_secret'])
-    ? trim((string)$leaveLinkConfig['leave_link_secret']) : '';
-
-$requestPfno = isset($_GET['emp']) ? trim((string)$_GET['emp']) :
-    (isset($_POST['leave_link_emp']) ? trim((string)$_POST['leave_link_emp']) : '');
-$requestToken = isset($_GET['token']) ? trim((string)$_GET['token']) :
-    (isset($_POST['leave_link_token']) ? trim((string)$_POST['leave_link_token']) : '');
-$hasValidLeaveLink = false;
+/* Employee self-service is scoped to the PF number held in the restricted session. */
+$requestPfno = $LeaveLinkAccess ? $LeaveLinkPfno : '';
+$hasValidLeaveLink = $LeaveLinkAccess;
 $isPayrollUser = isset($_SESSION['UserID']) && trim((string)$_SESSION['UserID']) !== '';
 
-if($requestPfno !== '' && $requestToken !== '' && strlen($leaveLinkSecret) >= 32) {
-    $expectedToken = hash_hmac('sha256', $requestPfno, $leaveLinkSecret);
-    $hasValidLeaveLink = function_exists('hash_equals')
-        ? hash_equals($expectedToken, $requestToken)
-        : ($expectedToken === $requestToken);
-}
-
-if($requestToken !== '' && !$hasValidLeaveLink) {
-    prnMsg(_('This employee leave link is invalid or has been altered. Request a new link from HR.'), 'error');
-    $emp_pfno = '';
-} elseif($hasValidLeaveLink) {
+if ($hasValidLeaveLink) {
     $emp_pfno = $requestPfno;
     $_POST['selected_pfno'] = $emp_pfno;
 } else {
-    // The HR employee selector is used only inside the authenticated payroll session.
-    // Do not silently replace the selected employee with the logged-in HR user's PF number.
+    // The HR employee selector is available only inside an authenticated payroll session.
     $emp_pfno = isset($_POST['selected_pfno']) ? trim((string)$_POST['selected_pfno']) :
         (isset($_GET['selected_pfno']) && $isPayrollUser ? trim((string)$_GET['selected_pfno']) : '');
 }
@@ -342,7 +353,8 @@ if(isset($_POST['submit_application'])) {
         $safeReason = DB_escape_string(isset($_POST['reason']) ? $_POST['reason'] : '');
         $safeMedicalNo = !empty($_POST['medical_cert_no']) ? "'" . DB_escape_string($_POST['medical_cert_no']) . "'" : 'NULL';
         $safeMedicalDate = !empty($_POST['medical_cert_date']) ? "'" . DB_escape_string($_POST['medical_cert_date']) . "'" : 'NULL';
-        $safeCreatedBy = DB_escape_string(isset($_SESSION['UserID']) ? $_SESSION['UserID'] : '');
+        $createdBy = $hasValidLeaveLink ? $emp_pfno : (isset($_SESSION['UserID']) ? $_SESSION['UserID'] : '');
+        $safeCreatedBy = DB_escape_string($createdBy);
 
         DB_Txn_Begin($db);
         $lockedBalanceResult = DB_query("SELECT entitled_days, carried_over_days, used_days, pending_days, encashed_days
@@ -517,10 +529,6 @@ $current_year = date('Y');
                         <form method="post" id="leaveApplicationForm">
                             <input type="hidden" name="FormID" value="<?php echo $_SESSION['FormID']; ?>" />
                             <input type="hidden" name="selected_pfno" value="<?php echo $emp_pfno; ?>" />
-                            <?php if($hasValidLeaveLink): ?>
-                                <input type="hidden" name="leave_link_emp" value="<?php echo htmlspecialchars($emp_pfno, ENT_QUOTES, 'UTF-8'); ?>" />
-                                <input type="hidden" name="leave_link_token" value="<?php echo htmlspecialchars($requestToken, ENT_QUOTES, 'UTF-8'); ?>" />
-                            <?php endif; ?>
 
                             <div class="sp-form-group">
                                 <label class="sp-label"><?php echo _('Leave Type'); ?> *</label>

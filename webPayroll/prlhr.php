@@ -81,10 +81,11 @@ if(isset($_POST['send_leave_portal_link'])) {
                 prnMsg(_('The leave portal link secret is not configured. Add a random leave_link_secret of at least 32 characters to Mailer/EmailConfig.php.'), 'error');
             } else {
                 $employeePfno = trim($linkEmployee['pf_no']);
-                $token = hash_hmac('sha256', $employeePfno, $linkSecret);
-                $portalUrl = 'https://payroll.erplabworks.co.ke/employeeportal.php?company=' .
-                    rawurlencode(isset($_SESSION['DatabaseName']) ? $_SESSION['DatabaseName'] : '') .
-                    '&emp=' . rawurlencode($employeePfno) . '&token=' . rawurlencode($token);
+                $companyDatabase = isset($_SESSION['DatabaseName']) ? trim((string)$_SESSION['DatabaseName']) : '';
+                $token = hash_hmac('sha256', $companyDatabase . '|' . $employeePfno, $linkSecret);
+                $portalUrl = 'https://payroll.erplabworks.co.ke/prlleaveapplication.php?company=' .
+                    rawurlencode($companyDatabase) . '&emp=' . rawurlencode($employeePfno) .
+                    '&token=' . rawurlencode($token);
                 $recipientName = trim($linkEmployee['fname'] . ' ' . $linkEmployee['mname'] . ' ' . $linkEmployee['lname']);
                 $safeName = htmlspecialchars($recipientName, ENT_QUOTES, 'UTF-8');
                 $safeId = htmlspecialchars($employeePfno, ENT_QUOTES, 'UTF-8');
@@ -94,7 +95,7 @@ if(isset($_POST['send_leave_portal_link'])) {
                     '<p>Use the link below to open your employee leave application portal:</p>' .
                     '<p><a href="' . $safeUrl . '">Open Leave Application Portal</a></p>' .
                     '<p><strong>Payroll ID:</strong> ' . $safeId . '</p>' .
-                    '<p>You will be taken directly to your personal leave portal. No username or password is required for this email link. For security, the portal closes after five minutes of inactivity.</p>' .
+                    '<p>You will be taken directly to your personal leave application. No payroll username or password is required. The secure session closes after five minutes of inactivity.</p>' .
                     '<p>If you did not expect this email, contact your HR department.</p>';
 
                 $mailer = new MyMailer();
@@ -115,7 +116,7 @@ if(isset($_POST['saverecord']) || isset($_POST['submitrecord'])){
     if(mb_strlen($_POST['fname']) == 0){ prnMsg(_('Please enter the First Name'), 'warn'); $errors = 1;}
     if(mb_strlen($_POST['idno']) == 0){ prnMsg(_('Please enter the ID'), 'warn'); $errors = 1;}
     if(mb_strlen($_POST['telno']) == 0){ prnMsg(_('Please enter the Telephone No'), 'warn'); $errors = 1;}
-    if(isset($_POST['saverecord']) && !filter_var(trim($_POST['email']), FILTER_VALIDATE_EMAIL)){ prnMsg(_('Enter a valid employee email address. It is required to send the employee leave portal activation link.'), 'warn'); $errors = 1;}
+    if(isset($_POST['saverecord']) && !filter_var(trim($_POST['email']), FILTER_VALIDATE_EMAIL)){ prnMsg(_('Enter a valid employee email address before sending the employee leave application link.'), 'warn'); $errors = 1;}
     if(mb_strlen($_POST['dob']) == 0){ prnMsg(_('Please enter the Date of Birth'), 'warn'); $errors = 1;}
     if(mb_strlen($_POST['doe']) == 0){ prnMsg(_('Please enter the Date Employed'), 'warn'); $errors = 1;}
     if($_POST['freqcode'] == '2' || $_POST['freqcode'] == '3'){ 
