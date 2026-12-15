@@ -31,7 +31,7 @@ $LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1
 .qr-table{width:100%;border-collapse:collapse;min-width:1100px}
 .qr-table th,.qr-table td{padding:10px;border-bottom:1px solid #e7ebef;text-align:left;vertical-align:top}
 .qr-table th{background:#f5f7f9;font-size:12px}
-.qr-status{display:inline-block;padding:3px 8px;border-radius:12px;background:#edf2f7;font-size:12px}
+.qr-status{display:inline-block;padding:3px 8px;border-radius:3px;background:#eee;font-size:11px;font-weight:600;text-transform:capitalize}.qr-status-submitted{background:#e8eef7;color:#345b8c}.qr-status-in_progress{background:#fff0d9;color:#986515}.qr-status-quoted{background:#dff2e5;color:#216b3a}.qr-status-cancelled{background:#fbe5e5;color:#a33232}
 .qr-error{color:#b42318;margin-top:10px}
 .qr-muted{color:#687782;font-size:12px}
 #qrQuotePicker{display:none;margin-top:12px;padding:12px;border:1px solid #dce3e8;border-radius:6px}
@@ -128,7 +128,8 @@ function loadRequests(){
      } else { actions='<span class="qr-muted">Cancelled</span>'; }
      var responsible=esc(r.requested_by_name||r.requested_by||'');
      var assigned=esc(r.assigned_to_name||'Unassigned');
-     return '<tr><td><strong>'+esc(r.request_ref)+'</strong></td><td>'+esc(r.request_date)+'</td><td>'+esc(r.customer_name)+'<div class="qr-muted">'+esc(r.opportunity_name)+'</div></td><td>'+responsible+'<div class="qr-muted">Responsible: '+assigned+'</div></td><td>'+esc(r.scope_description)+'</td><td><span class="qr-status">'+esc(r.status)+'</span></td><td>'+quote+'</td><td>'+actions+'</td></tr>';
+     var statusKey=String(r.status||'submitted').toLowerCase().replace(/[^a-z0-9_-]/g,'');
+     return '<tr><td><strong>'+esc(r.request_ref)+'</strong></td><td>'+esc(r.request_date)+'</td><td>'+esc(r.customer_name)+'<div class="qr-muted">'+esc(r.opportunity_name)+'</div></td><td>'+responsible+'<div class="qr-muted">Responsible: '+assigned+'</div></td><td>'+esc(r.scope_description)+'</td><td><span class="qr-status qr-status-'+statusKey+'">'+esc(r.status)+'</span></td><td>'+quote+'</td><td>'+actions+'</td></tr>';
    }).join(''); }).catch(function(e){document.getElementById('qrRows').innerHTML='<tr><td colspan="8" class="qr-error">'+esc(e.message)+'</td></tr>';});
 }
 window.openQuotePicker=function(id){
