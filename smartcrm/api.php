@@ -2688,7 +2688,7 @@ if ($action === 'updateQuotationRequestStatus') {
         $request['opportunity_id'],
         $request['lead_id'],
         $request['contact_id'],
-        'crm:quotation_request:' . $id . ':status:' . $request['status'] . ':' . $status,
+        'crm:quotation_request:' . $id . ':status:' . $request['status'] . ':' . $status . ':' . uniqid('', true),
         'quotation_request_status_changed',
         'crm_quotation_request',
         (string)$id,
