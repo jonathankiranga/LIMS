@@ -3,7 +3,7 @@
 
 **Application:** SmartCRM  
 **Audience:** Marketers, Business Development staff and team leaders  
-**Related systems:** SmartERPLIMS (Accounting ERP) and SmartLIMS (Blockchain Laboratory Management)
+**Related systems:** Accounting System (Accounting ERP) and Laboratory Management System
 
 ---
 
@@ -16,8 +16,8 @@ SmartCRM is not the accounting ledger and it is not the laboratory workflow syst
 | Application | Owns |
 |---|---|
 | SmartCRM | Leads, CRM customer classification, opportunities, quotation requests, communications, follow-ups and marketing reporting |
-| SmartERPLIMS | Debtor accounts, formal quotations, sales orders, invoices, receipts, allocations and customer balances |
-| SmartLIMS (Blockchain) | Sample registration and receipt, laboratory workflow, results, approvals and laboratory records |
+| Accounting System | Debtor accounts, formal quotations, sales orders, invoices, receipts, allocations and customer balances |
+| Laboratory Management System | Sample registration and receipt, laboratory workflow, results, approvals and laboratory records |
 
 A link or summary in CRM does not transfer ownership of the underlying ERP or laboratory record to CRM.
 
@@ -36,7 +36,7 @@ The dashboard provides a summary of CRM activity and a Sales Performance panel.
 
 ### Sales Performance KPI
 
-The KPI reads posted sales transactions from SmartERPLIMS. It is not based on opportunity expected values or on the marketer who happens to be logged in.
+The KPI reads posted sales transactions from Accounting System. It is not based on opportunity expected values or on the marketer who happens to be logged in.
 
 - **Sales attribution:** the salesperson code on each ERP sales document (`salesheader.salespersoncode`).
 - **Sales period:** ERP posting date, grouped into the selected calendar month.
@@ -57,7 +57,7 @@ The KPI reads posted sales transactions from SmartERPLIMS. It is not based on op
 
 Targets are monthly. Setting a target for one month does not automatically create targets for other months. Enter amounts in the company's functional currency displayed by the KPI.
 
-**Important:** the KPI follows the salesperson recorded on each ERP sales document. If a transaction is attributed to the wrong salesperson in SmartERPLIMS, correct the source ERP attribution; do not try to correct the KPI by changing a CRM opportunity owner.
+**Important:** the KPI follows the salesperson recorded on each ERP sales document. If a transaction is attributed to the wrong salesperson in Accounting System, correct the source ERP attribution; do not try to correct the KPI by changing a CRM opportunity owner.
 
 ## 4. Leads
 
@@ -124,7 +124,7 @@ If an ERP quotation cannot be found for a request, check that:
 - The opportunity is linked to the correct lead/contact.
 - The lead/contact has the correct ERP debtor mapping.
 - The debtor account has a unique ERP customer code.
-- The quotation exists in SmartERPLIMS for that debtor.
+- The quotation exists in Accounting System for that debtor.
 
 Do not create a second debtor account merely to make a CRM quotation request work.
 
@@ -208,18 +208,18 @@ The register is limited to the most recent 250 matching requests. Use the custom
 
 The user can change an unlinked request between Submitted and In Progress, or cancel it. Once an ERP quotation is linked, the request status is controlled by that link and cannot be changed through the ordinary status action. A cancelled request cannot be linked.
 
-### 7.5 Prepare the actual quotation in SmartERPLIMS
+### 7.5 Prepare the actual quotation in Accounting System
 
 The marketer's CRM request does not generate prices, quotation lines, taxes or commercial terms.
 
-1. Finance or another authorised quotation preparer opens **SmartERPLIMS**.
+1. Finance or another authorised quotation preparer opens **Accounting System**.
 2. Locate the correct ERP debtor/customer account.
 3. Prepare the actual customer quotation using the normal ERP quotation process.
 4. Verify the customer, requested scope, quantities, prices, taxes, currency and terms.
-5. Save/complete the quotation in SmartERPLIMS according to the ERP process.
+5. Save/complete the quotation in Accounting System according to the ERP process.
 6. Return to SmartCRM to link the resulting ERP quotation to the request.
 
-The CRM integration searches existing SmartERPLIMS quotation documents (ERP document type 54) for the mapped debtor account. It does not create an ERP quotation.
+The CRM integration searches existing Accounting System quotation documents (ERP document type 54) for the mapped debtor account. It does not create an ERP quotation.
 
 ### 7.6 Link the completed ERP quotation to the CRM request
 
@@ -236,7 +236,7 @@ On success, the request becomes **Quoted** and the ERP quotation is associated w
 
 Select the ERP quotation document link in the request register, or use the customer/opportunity smart button where available. SmartCRM opens **ERPQuotationView**.
 
-The view displays the original ERP quotation header and lines, including item code, description, unit of measure, quantity, unit price, VAT, line amount, document date, customer, currency and ERP status. It is read-only. To amend prices, lines, taxes or terms, use the authorised SmartERPLIMS quotation screen.
+The view displays the original ERP quotation header and lines, including item code, description, unit of measure, quantity, unit price, VAT, line amount, document date, customer, currency and ERP status. It is read-only. To amend prices, lines, taxes or terms, use the authorised Accounting System quotation screen.
 
 ### 7.8 Common quotation-request problems
 
@@ -244,7 +244,7 @@ The view displays the original ERP quotation header and lines, including item co
 |---|---|
 | No opportunities in the selector | Create or locate an active opportunity within your access scope. |
 | Opportunity not found or outside access scope | Check that you have access to the opportunity and that it is not archived. |
-| No ERP quotations found | Confirm that Finance has created the quotation in SmartERPLIMS for the correct debtor account. |
+| No ERP quotations found | Confirm that Finance has created the quotation in Accounting System for the correct debtor account. |
 | Link this opportunity to an ERP debtor account | Map the CRM lead/contact to the correct ERP debtor account. |
 | Lead and contact point to different ERP debtor accounts | Correct the conflicting CRM-to-debtor mapping before linking. |
 | ERP debtor account code is not unique | Finance/ERP administration must resolve duplicate debtor item codes; CRM will not guess which account is correct. |
@@ -258,11 +258,11 @@ The view displays the original ERP quotation header and lines, including item co
 |---|---|
 | Capture business need and request scope | SmartCRM / Marketer |
 | Track request and responsible marketer | SmartCRM |
-| Price tests/services and prepare formal quotation | SmartERPLIMS / authorised quotation preparer |
-| Maintain quotation lines, tax, currency and terms | SmartERPLIMS |
+| Price tests/services and prepare formal quotation | Accounting System / authorised quotation preparer |
+| Maintain quotation lines, tax, currency and terms | Accounting System |
 | Link the ERP quotation to the request | SmartCRM / authorised user with request access |
 | View linked quotation | SmartCRM (read-only view of ERP data) |
-| Amend or issue the formal quotation | SmartERPLIMS |
+| Amend or issue the formal quotation | Accounting System |
 
 ## 8. Communications and follow-ups
 
@@ -331,7 +331,7 @@ Open **Archived** to review opportunities removed from the active pipeline. Arch
 - Keep opportunity ownership accurate because quotation-request responsibility is inherited from the opportunity.
 - Put enough detail in the quotation scope for Finance to prepare a correct quotation without repeatedly chasing the marketer.
 - Do not enter or change formal prices, taxes, receipts, invoice allocations or debtor balances in CRM.
-- Do not use CRM to change sample status, laboratory results or approvals. Those belong to SmartLIMS.
+- Do not use CRM to change sample status, laboratory results or approvals. Those belong to Laboratory Management System.
 - If a page reports that your session has expired, sign in again and retry the action. Confirm whether the record was saved before submitting it a second time.
 
 ## 14. Current feature boundaries and deployment notes
