@@ -68,9 +68,13 @@ The SmartLIMS publisher uses the sample's `sample_header.CustomerID` as the ERP 
 - `smartcrm/CRMChatter.php` displays the consolidated event timeline.
 - `smartcrm/Customers.php` exposes a Customer Chatter smart button when the CRM contact has a `debtor_pkey`.
 - Users can post CRM messages and internal notes to the customer timeline.
+- Creating or changing a CRM quotation request writes a CRM Chatter event.
+- Linking an ERP quotation to a CRM request writes a CRM event and a system handover message into that ERP quotation's Chatter.
 - When opened for a specific debtor, Chatter also displays live ERP net balance, open invoice balance and overdue invoice balance. These are read from Accounting tables; CRM does not store a second financial balance.
 
 ## Current boundaries
+
+The CRM request-to-ERP quotation association currently occurs through the existing CRM **Link ERP quotation** action after the ERP quotation exists. Opening the request picker or smart button does not create the link. Once the user selects and links the quotation, the CRM request is updated and the original request summary is copied into the ERP quotation Chatter in the same database transaction.
 
 The current event publishers cover the listed lifecycle milestones. They do not yet publish every possible ERP or laboratory mutation. In particular, quotation dispatch/delivery, credit-note posting, receipt reversal/deletion, manual allocation reversal, dispatch/delivery of sales orders, and COA download without email need their own confirmed source transaction hooks before they can be represented as events.
 
