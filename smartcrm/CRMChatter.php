@@ -171,7 +171,11 @@ if ($debtorPkey > 0) {
     <span><?php echo htmlspecialchars((string)($message['event_at'] ?: $message['created_at']), ENT_QUOTES, 'UTF-8'); ?></span>
     <span>By <?php echo htmlspecialchars((string)$message['created_by'], ENT_QUOTES, 'UTF-8'); ?></span>
    </div>
-   <div class="crm-chatter-message"><?php echo htmlspecialchars($message['message'], ENT_QUOTES, 'UTF-8'); ?></div>
+   <div class="crm-chatter-message"><?php
+    $displayMessage = (string)$message['message'];
+    $displayMessage = str_ireplace(array('SmartERPLIMS', 'SmartLIMS (Blockchain)', 'SmartLIMS', 'Blockchain'), array('Accounting System', 'Laboratory Management System', 'Laboratory Management System', 'Laboratory Management System'), $displayMessage);
+    echo htmlspecialchars($displayMessage, ENT_QUOTES, 'UTF-8');
+   ?></div>
    <?php
     $messageMetadata = json_decode((string)($message['metadata_json'] ?? ''), true);
     if (!is_array($messageMetadata)) $messageMetadata = array();
