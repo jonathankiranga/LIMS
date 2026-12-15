@@ -91,7 +91,8 @@ function assignReportCommunicationLog(id, selectId) {
     var select = document.getElementById(selectId);
     var userId = select ? select.value : '';
     if (!userId) { window.alert('Select a user before assigning this log.'); return; }
-    if (!window.confirm('Assign this communication log to ' + userId + '? This assignment cannot be changed afterwards.')) return;
+    var selectedUserName = select && select.options[select.selectedIndex] ? select.options[select.selectedIndex].text : 'the selected user';
+    if (!window.confirm('Assign this communication log to ' + selectedUserName + '? This assignment cannot be changed afterwards.')) return;
     var body = new URLSearchParams();
     body.set('communication_id', id);
     body.set('user_id', userId);
@@ -113,8 +114,8 @@ function reportAssignmentCell(row) {
         return '<td><a class="report-btn" style="display:inline-block;text-decoration:none;padding:6px 10px;" href="Communications.php?edit_id=' + encodeURIComponent(row.id) + '">Open Log</a></td>';
     }
     var selectId = 'report-assign-user-' + row.id;
-    var options = '<option value="">Select User ID</option>' + reportAssignmentUsers.map(function(user) {
-        return '<option value="' + reportEscape(user.id) + '">' + reportEscape(user.id + ' — ' + user.name) + '</option>';
+    var options = '<option value="">Select User</option>' + reportAssignmentUsers.map(function(user) {
+        return '<option value="' + reportEscape(user.id) + '">' + reportEscape(user.name || 'Unknown user') + '</option>';
     }).join('');
     return '<td><strong style="color:#9a6700;">Assign Log</strong><br><select id="' + selectId + '" style="padding:5px;max-width:210px;">' + options + '</select> <button class="report-btn" type="button" style="padding:6px 10px;" onclick="assignReportCommunicationLog(' + Number(row.id) + ', \'' + selectId + '\')">Assign</button></td>';
 }
