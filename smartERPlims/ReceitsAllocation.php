@@ -127,7 +127,8 @@ function db_autoallocatedebtors($accountno){
                     WHERE ra.journalno = cs.JournalNo
                       AND ra.itemcode = '" . $accountno . "'
                 ),0)) AS AMOUNT2,
-                cs.JournalNo
+                cs.JournalNo,
+                cs.Documentno
             FROM `customerstatement` cs
             WHERE cs.Accountno = '" . $accountno . "'
               AND (cs.Grossamount + IFNULL((
@@ -151,6 +152,18 @@ function db_autoallocatedebtors($accountno){
                     FROM `customerstatement`
                     WHERE JournalNo = '" . $journalNoInv . "'", $db);
 
+                ERPCRMChatterPublishEvent(
+                    $db,
+                    'accounting:payment_allocation:' . $journalReceipt . ':' . $journalNoInv,
+                    'customer_payment_allocated',
+                    $accountno,
+                    'receipt_allocation',
+                    $journalReceipt,
+                    $receiptNo,
+                    'Receipt ' . $receiptNo . ' was allocated to invoice ' . $invoiceRow['Documentno'] . '.',
+                    array('receipt_no' => $receiptNo, 'invoice_no' => $invoiceRow['Documentno'], 'allocated_amount' => $amountInvoice, 'allocation_date' => $receiptDate)
+                );
+
                 $amountReceipt = $amountReceipt + $amountInvoice;
             } else {
                 DB_query("INSERT INTO `receiptsallocation`
@@ -159,6 +172,18 @@ function db_autoallocatedebtors($accountno){
                            '" . $receiptNo . "', " . $amountReceipt . ", '" . $journalReceipt . "'
                     FROM `customerstatement`
                     WHERE JournalNo = '" . $journalNoInv . "'", $db);
+
+                ERPCRMChatterPublishEvent(
+                    $db,
+                    'accounting:payment_allocation:' . $journalReceipt . ':' . $journalNoInv,
+                    'customer_payment_allocated',
+                    $accountno,
+                    'receipt_allocation',
+                    $journalReceipt,
+                    $receiptNo,
+                    'Receipt ' . $receiptNo . ' was partially allocated to invoice ' . $invoiceRow['Documentno'] . '.',
+                    array('receipt_no' => $receiptNo, 'invoice_no' => $invoiceRow['Documentno'], 'allocated_amount' => abs($amountReceipt), 'allocation_date' => $receiptDate)
+                );
 
                 $amountReceipt = 0;
             }
