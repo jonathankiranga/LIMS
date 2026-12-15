@@ -727,6 +727,11 @@ function loadQuote() {
   quoteFetch({ action: 'load_quote', documentno: docno }).then(function (d) {
     if (!d || d.status !== 'ok') { quoteLoadMsg(d && d.message ? d.message : 'Quote not found.', 'warn'); return; }
     var h = d.header;
+    var chatterButton = document.getElementById('openQuoteChatterBtn');
+    if (chatterButton && h.entryno) {
+      chatterButton.href = 'ERPChatter.php?documenttype=54&entryno=' + encodeURIComponent(h.entryno);
+      chatterButton.style.display = 'inline-block';
+    }
     if (document.getElementById('date')) document.getElementById('date').value = h.date;
     if (document.getElementById('salesid')) document.getElementById('salesid').value = h.documentno;
     if (document.getElementById('CustomerID')) document.getElementById('CustomerID').value = h.customercode;
@@ -891,9 +896,10 @@ function saveQuote() {
       var msg = d.message ? d.message : ('Sales Quote :' + d.documentno + ' has been created');
       var printLink = '<a class="btn btn-primary btn-sm" href="' + url + '" target="_blank"><i class="fa fa-print"></i> Print ' + d.documentno + '</a>';
       var emailLink = '<a class="btn btn-outline-primary btn-sm" href="' + url + '&emailto=1" target="_blank"><i class="fa fa-envelope"></i> Email ' + d.documentno + '</a>';
+      var chatterLink = d.entryno ? '<a class="btn btn-outline-info btn-sm" href="ERPChatter.php?documenttype=54&entryno=' + encodeURIComponent(d.entryno) + '"><i class="fa fa-comments"></i> Chatter</a>' : '';
       box.innerHTML = '<div class="alert alert-success">' +
         '<h5 class="alert-heading">' + msg + '</h5>' +
-        '<p>' + printLink + ' &nbsp; ' + emailLink + ' &nbsp; ' +
+        '<p>' + printLink + ' &nbsp; ' + emailLink + ' &nbsp; ' + chatterLink + ' &nbsp; ' +
         '<button type="button" id="afterSaveNewBtn" class="btn btn-outline-secondary btn-sm">New Quote</button></p></div>';
       var nb = document.getElementById('afterSaveNewBtn');
       if (nb) nb.addEventListener('click', function () { quoteNew(); });
@@ -908,6 +914,8 @@ function quoteNew() {
   window.customerFlags = { vatinclusive: false, istaxed: false };
   ['salespersoncode', 'terms', 'loadQuoteNo', 'selectedImages']
     .forEach(function (id) { var e = document.getElementById(id); if (e) e.value = ''; });
+  var chatterButton = document.getElementById('openQuoteChatterBtn');
+  if (chatterButton) { chatterButton.style.display = 'none'; chatterButton.removeAttribute('href'); }
   var disc = document.getElementById('DiscountPercent'); if (disc) disc.value = '';
   var pt = document.getElementById('ParameterName'); if (pt) pt.value = '';
   var lb = document.getElementById('loadQuoteMsg'); if (lb) lb.innerHTML = '';
