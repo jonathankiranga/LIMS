@@ -5,7 +5,6 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require '../db_connection.php';
-require_once '../functions/crm_event_outbox.php';
 
 header('Content-Type: application/json');
 
@@ -136,14 +135,6 @@ try {
     }
     $activityID = (int)$activityStmt->insert_id;
     $activityStmt->close();
-
-    lims_queue_crm_sample_stage(
-        $conn,
-        'sample_reopened_for_analysis',
-        $sampleID,
-        'Sample ' . $sampleID . ' was reopened and returned to Analysis.',
-        array('reason' => $reason, 'reopened_by' => $userID, 'previous_status' => $previousStatus, 'new_status' => $newStatus, 'updated_results' => $updatedRows)
-    );
 
     $conn->commit();
 
