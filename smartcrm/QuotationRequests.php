@@ -40,7 +40,7 @@ $LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1
     <div><h2>Quotation Requests</h2><div class="qr-muted">Track requests here; prepare and issue the actual quotation in SmartERPLIMS.</div></div>
     <a class="qr-btn secondary" href="Opportunities.php" style="text-decoration:none">Back to Opportunities</a>
   </div>
-  <div class="qr-panel">
+  <div class="qr-panel" style="display:<?php echo $LinkedOnly ? 'none' : 'block'; ?>">
     <h3 style="margin-top:0">Submit a quotation request</h3>
     <form id="qrForm">
       <div class="qr-form-grid">

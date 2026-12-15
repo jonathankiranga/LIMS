@@ -29,8 +29,10 @@ if ($headerResult === false || DB_num_rows($headerResult) === 0) {
 }
 $quote = DB_fetch_array($headerResult);
 $docno = DB_escape_string((string)$quote['documentno']);
+$docdate = DB_escape_string((string)$quote['docdate']);
 $lineSQL = "SELECT code, description, unitofmeasure, Quantity, UnitPrice, vatamount, invoiceamount
             FROM salesline WHERE documenttype=54 AND documentno='".$docno."'
+              AND docdate='".$docdate."'
             ORDER BY entryno";
 $lineResult = DB_query($lineSQL, $db, '', '', false, false);
 ?>

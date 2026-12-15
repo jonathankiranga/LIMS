@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS crm_quotation_requests (
     KEY idx_crm_qr_debtor (debtor_pkey),
     KEY idx_crm_qr_requested_by (requested_by),
     KEY idx_crm_qr_quote (erp_quote_entryno),
-    CONSTRAINT fk_crm_qr_opportunity FOREIGN KEY (opportunity_id) REFERENCES crm_opportunities(id) ON DELETE CASCADE,
+    CONSTRAINT fk_crm_qr_opportunity FOREIGN KEY (opportunity_id) REFERENCES crm_opportunities(id) ON DELETE RESTRICT,
     CONSTRAINT fk_crm_qr_lead FOREIGN KEY (lead_id) REFERENCES crm_leads(id) ON DELETE SET NULL,
     CONSTRAINT fk_crm_qr_contact FOREIGN KEY (contact_id) REFERENCES newcontacts(pkey) ON DELETE SET NULL,
     CONSTRAINT fk_crm_qr_debtor FOREIGN KEY (debtor_pkey) REFERENCES debtors(pkey) ON UPDATE CASCADE ON DELETE SET NULL
