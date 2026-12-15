@@ -1,6 +1,7 @@
 <?php
 require_once '../db_connection.php';
 require_once '../functions/functions.php';
+require_once '../functions/crm_event_outbox.php';
 require_once '../functions/tasks.php';
 require_once 'getrefferencesfunction.inc';
 
@@ -418,6 +419,18 @@ try {
             throw new Exception("Create initial chain-of-custody record failed: " . $custodyError);
         }
         $custodyStmt->close();
+
+        // Queue a durable CRM notification in the same SmartLIMS transaction.
+        lims_queue_crm_event(
+            $conn,
+            'sample_registered',
+            $SampleID_for_tests,
+            $customerId,
+            $customerName,
+            $documentNo,
+            'Sample ' . $SampleID_for_tests . ' was registered in SmartLIMS.',
+            array('header_id' => (int)$HeaderID, 'registered_by' => $username, 'sampling_date' => $samplingDateFormatted)
+        );
 
         // Insert parameters once per row (do not multiply per sample instance)
         if (isset($testData[$id]) && is_array($testData[$id])) {
