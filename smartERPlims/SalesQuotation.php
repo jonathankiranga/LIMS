@@ -250,8 +250,19 @@ $sqldebtors = DB_query("SELECT itemcode, creditlimit, customer, phone, email, ci
         }
     }
 
-    foreach ($sql as $value) {
+    // Insert the quotation header first and capture its stable AUTO_INCREMENT entryno.
+    // DB_query writes audittrail rows, so LAST_INSERT_ID() is used instead of mysqli->insert_id.
+    $quoteEntryNo = 0;
+    foreach ($sql as $sqlIndex => $value) {
         $ResultIndex = DB_query($value, $db);
+        if ($sqlIndex === 0 && $ResultIndex !== false) {
+            $idResult = $db->query("SELECT LAST_INSERT_ID()");
+            if ($idResult) {
+                $idRow = $idResult->fetch_row();
+                $quoteEntryNo = isset($idRow[0]) ? (int)$idRow[0] : 0;
+                $idResult->free();
+            }
+        }
     }
 
     if (DB_error_no($db) > 0 && stripos((string)DB_error_msg($db), 'pricingmode') !== false) {
@@ -259,21 +270,47 @@ $sqldebtors = DB_query("SELECT itemcode, creditlimit, customer, phone, email, ci
         DB_Txn_Rollback($db);
         $transstart = DB_Txn_Begin($db);
         $sql[0] = $legacyHeaderFallback;
-        foreach ($sql as $value) {
+        $quoteEntryNo = 0;
+        foreach ($sql as $sqlIndex => $value) {
             $ResultIndex = DB_query($value, $db);
+            if ($sqlIndex === 0 && $ResultIndex !== false) {
+                $idResult = $db->query("SELECT LAST_INSERT_ID()");
+                if ($idResult) {
+                    $idRow = $idResult->fetch_row();
+                    $quoteEntryNo = isset($idRow[0]) ? (int)$idRow[0] : 0;
+                    $idResult->free();
+                }
+            }
         }
     }
 
-    if (DB_error_no($db) > 0) {
+    if (DB_error_no($db) > 0 || $quoteEntryNo <= 0) {
         DB_Txn_Rollback($db);
         return array('status' => 'error', 'message' => _('Failed to save sales Quote :') . $_POST['documentno']);
     }
+
+    // Every quotation starts with an immutable system-history entry.
+    $historyMessage = 'Sales quotation created.';
+    $historyUser = (string)($_SESSION['UserID'] ?? '');
+    $historyStmt = $db->prepare("INSERT INTO erp_chatter_messages (document_type, document_entryno, message_type, message, created_by) VALUES (54, ?, 'system', ?, ?)");
+    if (!$historyStmt) {
+        DB_Txn_Rollback($db);
+        return array('status' => 'error', 'message' => _('The quotation was not saved because Chatter history could not be recorded.'));
+    }
+    $historyStmt->bind_param('iss', $quoteEntryNo, $historyMessage, $historyUser);
+    $historySaved = $historyStmt->execute();
+    $historyStmt->close();
+    if (!$historySaved) {
+        DB_Txn_Rollback($db);
+        return array('status' => 'error', 'message' => _('The quotation was not saved because Chatter history could not be recorded.'));
+    }
+
     DB_Txn_Commit($db);
 
     $filename = 'quotes/' . trim($_POST['documentno']) . '.terms';
     @file_put_contents($filename, strip_tags($_POST['paymentterms'] ?? '') . "\r\n\r\n", FILE_APPEND);
 
-    return array('status' => 'saved', 'documentno' => $_POST['documentno'], 'message' => _('Sales Quote :') . $_POST['documentno'] . _(' has been created'));
+    return array('status' => 'saved', 'entryno' => $quoteEntryNo, 'documentno' => $_POST['documentno'], 'message' => _('Sales Quote :') . $_POST['documentno'] . _(' has been created'));
 }
 
 if (isset($_POST['submit']) && $_POST['submit'] === 'Save Quote') {
@@ -316,14 +353,17 @@ if (isset($_POST['submit']) && $_POST['submit'] === 'Save Quote') {
         $pdfUrl = 'PDFPrintSalesQuote.php?No=' . urlencode($savedDocNo);
         echo '<div class="card mt-3"><div class="card-body">';
         echo '<h5 class="card-title">' . $saveResult['message'] . '</h5>';
+        $chatterUrl = 'ERPChatter.php?documenttype=54&entryno=' . (int)$saveResult['entryno'];
         echo '<p><a id="' . htmlspecialchars($savedDocNo, ENT_QUOTES) . '" href="' . htmlspecialchars($pdfUrl, ENT_QUOTES) . '" target="_blank">'
             . '<img src="' . $RootPath . '/css/' . $Theme . '/images/pdf.png" title="' . _('Print Sales Quote') . '" alt="" /> '
             . _('Print Sales Quote ') . htmlspecialchars($savedDocNo, ENT_QUOTES) . '</a>'
             . ' &nbsp; '
             . '<a href="' . htmlspecialchars($pdfUrl . '&emailto=1', ENT_QUOTES) . '" target="_blank">'
             . '<img src="' . $RootPath . '/css/' . $Theme . '/images/email.png" title="' . _('Email Sales Quote') . '" alt="" /> '
-            . _('Email Sales Quote ') . htmlspecialchars($savedDocNo, ENT_QUOTES) . '</a></p>';
-        echo '<script type="text/javascript">setTimeout(function(){ window.location.replace(\'' . $CurrentPath . '?new=1\'); }, 2500);</script>';
+            . _('Email Sales Quote ') . htmlspecialchars($savedDocNo, ENT_QUOTES) . '</a>'
+            . ' &nbsp; <a class="btn btn-primary btn-sm" href="' . htmlspecialchars($chatterUrl, ENT_QUOTES) . '">'
+            . _('Open Chatter') . '</a>'
+            . ' &nbsp; <a href="SalesQuotation.php?new=1">' . _('Create another quotation') . '</a></p>';
         echo '</div></div>';
     } else {
         prnMsg($saveResult['message'], 'warn');
