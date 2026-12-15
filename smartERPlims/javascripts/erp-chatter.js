@@ -54,7 +54,7 @@
     function renderActivities(items) {
         if (!items.length) return '<div class="erp-chatter-empty">No activities scheduled.</div>';
         return items.map(function (item) {
-            var meta = 'Assigned to: ' + (item.assigned_to || 'Unassigned') + ' · Due: ' + (item.due_at || 'No due date') + ' · ' + item.status;
+            var meta = 'Assigned to: ' + (item.assigned_name || 'Unassigned') + ' · Due: ' + (item.due_at || 'No due date') + ' · ' + item.status;
             var action = item.status === 'open' ? '<div class="erp-chatter-activity-actions"><button type="button" data-complete-activity="' + Number(item.id) + '">Mark done</button></div>' : '';
             return '<article class="erp-chatter-item"><div class="erp-chatter-item-head"><strong>' + escapeHtml(item.subject) + '</strong><span class="erp-chatter-kind">' + escapeHtml(item.activity_type) + '</span></div><div class="erp-chatter-item-body">' + escapeHtml(item.description || '') + '</div><div class="erp-chatter-activity-meta">' + escapeHtml(meta) + '</div>' + action + '</article>';
         }).join('');
@@ -88,6 +88,14 @@
             }
             cache.messages = response.messages || [];
             cache.activities = response.activities || [];
+            var assigneeSelect = document.getElementById('erpChatterActivityAssignee');
+            if (assigneeSelect && response.users) {
+                var currentAssignee = assigneeSelect.value;
+                assigneeSelect.innerHTML = '<option value="">Unassigned</option>' + response.users.map(function (user) {
+                    return '<option value="' + escapeHtml(user.userid) + '">' + escapeHtml(user.realname || user.userid) + '</option>';
+                }).join('');
+                assigneeSelect.value = currentAssignee;
+            }
             render();
         });
     }
