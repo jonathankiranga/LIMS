@@ -11,6 +11,7 @@ include('../config.php');
 include('../includes/ConnectDB_mysqli.inc');
 include('../includes/LanguageSetup.php');
 include('../includes/SQL_CommonFunctions.inc');
+include('../includes/CRMChatterIntegration.inc');
 include('../includes/DateFunctions.inc');
 
 header('Content-Type: application/json');
@@ -1035,6 +1036,18 @@ switch ($action) {
         }
 
         $db->commit();
+
+        ERPCRMChatterPublishEvent(
+            $db,
+            'accounting:quotation:' . $quoteEntryNo . ':' . ($isEdit ? 'revised' : 'created'),
+            $isEdit ? 'quotation_revised' : 'quotation_created',
+            $customerid,
+            'sales_quotation',
+            (string)$quoteEntryNo,
+            $docno,
+            $isEdit ? 'Sales quotation ' . $docno . ' was revised in SmartERPLIMS.' : 'Sales quotation ' . $docno . ' was created in SmartERPLIMS.',
+            array('entryno' => $quoteEntryNo, 'document_type' => 54, 'salesperson' => $salesman, 'created_by' => ($_SESSION['UserID'] ?? ''))
+        );
 
         if ($paymentterms !== '') {
             @file_put_contents(__DIR__ . '/../quotes/' . $docno . '.terms', strip_tags($paymentterms) . "\r\n\r\n");
