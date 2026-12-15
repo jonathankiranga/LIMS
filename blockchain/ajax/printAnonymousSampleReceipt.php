@@ -67,6 +67,12 @@ $sql = "
         ON bp.ParameterID = tp.BaseID
     WHERE st.HeaderID = ?
       AND LOWER(tp.Category) = ?
+      AND EXISTS (
+          SELECT 1
+          FROM samples_received sr
+          WHERE sr.sample_id = st.SampleID
+            AND sr.assigned_department = ?
+      )
     ORDER BY st.SampleID, tr.resultsID, tp.ParameterName
 ";
 $stmt = $conn->prepare($sql);
@@ -76,7 +82,7 @@ if (!$stmt) {
     exit('Unable to prepare department parameter lookup. Please check the server PHP error log.');
 }
 $category = $departments[$department]['category'];
-$stmt->bind_param('is', $headerId, $category);
+$stmt->bind_param('iss', $headerId, $category, $category);
 $stmt->execute();
 $result = $stmt->get_result();
 $rows = [];
