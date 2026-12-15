@@ -61,7 +61,7 @@ This provides one connected customer journey without making CRM the owner of eve
 
 ### 4.1 Quotation requests
 
-Create a CRM quotation-request record with a unique request reference, client and contact inherited from the related opportunity, requesting marketer, responsible marketer, request date, description or scope, status and timestamps. The request register shows the requester and responsible marketer and exposes the linked ERP quotation's live document number, date, currency and status from the ERP record.
+Create a CRM quotation-request record with a unique request reference, client and contact inherited from the related opportunity, requesting marketer, responsible marketer, request date, description or scope, status and timestamps. The request register shows the requester and responsible marketer and exposes the linked ERP quotation's live document number, date, currency and status from the ERP record. The requester and assigned responsible marketer can access the request; the Unassigned scope is based on the request's assignee, while All remains team-wide. Supported request states are submitted, in progress, cancelled and quoted (the last is set when an ERP quotation is linked). If the ERP debtor mapping is added after the request was submitted, the link workflow resolves the current opportunity mapping and stores the resolved debtor key when the quotation is linked.
 
 The quotation request and the quotation are separate records with separate responsibilities. The CRM request tracks the work requested; Accounting ERP owns the actual quotation, its lines, prices, taxes, terms and issued document.
 
