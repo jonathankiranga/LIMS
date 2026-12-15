@@ -242,7 +242,7 @@ The page styling standardises list views, table headers/hover states, form contr
 This is an Odoo-inspired visual treatment, not an Odoo code or framework dependency. Existing PHP endpoints, database ownership and business workflow behaviour are unchanged by the theme. Browser-level visual review and responsive testing are still required before calling the UI pass fully verified.
 
 
-## 8. Sales performance KPI and monthly targets
+## 13. Sales performance KPI and monthly targets
 
 The SmartCRM dashboard includes a sales-performance panel backed by SmartERPLIMS. It uses the existing `salesrepsinfo` register as the representative directory and `salesheader.salespersoncode` as transaction-level sales attribution.
 
