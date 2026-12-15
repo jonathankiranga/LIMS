@@ -3240,7 +3240,7 @@ if ($action === 'testSMTP') {
 /* Monthly sales KPI: ERP invoices remain the source of actual sales. */
 if ($action === 'getSalesKpi') {
     $month = isset($_GET['month']) ? trim((string)$_GET['month']) : date('Y-m');
-    if (!preg_match('/^\\d{4}-\\d{2}$/', $month)) {
+    if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
         http_response_code(400);
         echo json_encode(array('error' => 'Month must use YYYY-MM format.'));
         exit;
@@ -3342,7 +3342,7 @@ if ($action === 'saveSalesKpiTarget') {
     $month = isset($_POST['month']) ? trim((string)$_POST['month']) : '';
     $salespersonCode = isset($_POST['salespersoncode']) ? trim((string)$_POST['salespersoncode']) : '';
     $targetRaw = isset($_POST['target_amount']) ? trim((string)$_POST['target_amount']) : '';
-    if (!preg_match('/^\\d{4}-\\d{2}$/', $month)) {
+    if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
         http_response_code(400);
         echo json_encode(array('error' => 'Month must use YYYY-MM format.'));
         exit;
