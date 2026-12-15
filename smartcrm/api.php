@@ -804,6 +804,41 @@ $stageDays = $stageDays < 1 ? 1 : $stageDays;
 $dueDays = isset($_POST['dueDays']) ? (int)$_POST['dueDays'] : (isset($_GET['dueDays']) ? (int)$_GET['dueDays'] : 7);
 $dueDays = $dueDays < 1 ? 1 : $dueDays;
 
+if ($action === 'searchDebtors') {
+    $query = trim((string)($_GET['query'] ?? $_POST['query'] ?? ''));
+    if (strlen($query) < 2) {
+        echo json_encode(array('data' => array()));
+        exit;
+    }
+    $safeQuery = DB_escape_string($query);
+    $SQL = "SELECT pkey, itemcode, customer, company, inactive
+            FROM debtors
+            WHERE itemcode LIKE '%$safeQuery%'
+               OR customer LIKE '%$safeQuery%'
+               OR company LIKE '%$safeQuery%'
+            ORDER BY CASE WHEN itemcode = '$safeQuery' THEN 0 ELSE 1 END, customer ASC
+            LIMIT 20";
+    $Result = DB_query($SQL, $db, '', '', false, false);
+    if ($Result === false) {
+        log_api_error('searchDebtors query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
+        http_response_code(200);
+        echo json_encode(array('error' => 'Unable to search ERP customer accounts'));
+        exit;
+    }
+    $debtors = array();
+    while ($row = DB_fetch_array($Result)) {
+        $debtors[] = array(
+            'pkey' => (string)$row['pkey'],
+            'itemcode' => trim((string)$row['itemcode']),
+            'customer' => trim((string)$row['customer']),
+            'company' => trim((string)$row['company']),
+            'inactive' => (int)$row['inactive']
+        );
+    }
+    echo json_encode(array('data' => $debtors));
+    exit;
+}
+
 if ($action === 'listContacts') {
     $contacts = array();
     $SQL = "SELECT pkey, Company, owner FROM newcontacts"
@@ -1324,7 +1359,13 @@ if ($action === 'listLeads') {
     }
     $offset = ($page - 1) * $perPage;
 
-    $SQL = "SELECT l.*, s.sector_name FROM crm_leads l LEFT JOIN crm_sectors s ON s.id=l.sector_id $where ORDER BY l.created_at DESC, l.id DESC LIMIT $perPage OFFSET $offset";
+    $SQL = "SELECT l.*, s.sector_name, d.itemcode AS debtor_itemcode, d.customer AS debtor_customer
+            FROM crm_leads l
+            LEFT JOIN crm_sectors s ON s.id=l.sector_id
+            LEFT JOIN debtors d ON d.pkey=l.debtor_pkey
+            $where
+            ORDER BY l.created_at DESC, l.id DESC
+            LIMIT $perPage OFFSET $offset";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         log_api_error('listLeads query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
@@ -1354,6 +1395,9 @@ if ($action === 'listLeads') {
             'city' => $row['city'],
             'country' => $row['country'],
             'pin_vat' => $row['pin_vat'],
+            'debtor_pkey' => isset($row['debtor_pkey']) ? (string)$row['debtor_pkey'] : '',
+            'debtor_itemcode' => isset($row['debtor_itemcode']) ? trim((string)$row['debtor_itemcode']) : '',
+            'debtor_customer' => isset($row['debtor_customer']) ? trim((string)$row['debtor_customer']) : '',
             'next_followup' => $row['next_followup'],
             'created_at' => $row['created_at'],
             'updated_at' => $row['updated_at']
@@ -1370,8 +1414,10 @@ if ($action === 'getLead') {
         echo json_encode(array('error' => 'Missing lead id'));
         exit;
     }
-    $SQL = "SELECT * FROM crm_leads"
-        . crm_scope_where(array('id=' . $id, crm_scope_owner_clause('assigned_to')))
+    $SQL = "SELECT l.*, d.itemcode AS debtor_itemcode, d.customer AS debtor_customer, d.company AS debtor_company
+            FROM crm_leads l
+            LEFT JOIN debtors d ON d.pkey = l.debtor_pkey"
+        . crm_scope_where(array('l.id=' . $id, crm_scope_owner_clause('l.assigned_to')))
         . ' LIMIT 1';
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false || DB_num_rows($Result) === 0) {
@@ -1402,6 +1448,25 @@ if ($action === 'saveLead') {
         }
     }
     $data = array('sector_id' => $sectorId > 0 ? (string)$sectorId : 'NULL');
+    if (array_key_exists('debtor_pkey', $_POST)) {
+        $debtorPkeyRaw = trim((string)$_POST['debtor_pkey']);
+        if ($debtorPkeyRaw === '') {
+            $data['debtor_pkey'] = 'NULL';
+        } elseif (!ctype_digit($debtorPkeyRaw) || (int)$debtorPkeyRaw <= 0) {
+            http_response_code(400);
+            echo json_encode(array('error' => 'Select a valid ERP customer account'));
+            exit;
+        } else {
+            $debtorPkey = (int)$debtorPkeyRaw;
+            $debtorCheck = DB_query("SELECT pkey FROM debtors WHERE pkey=" . $debtorPkey . " LIMIT 1", $db, '', '', false, false);
+            if ($debtorCheck === false || DB_num_rows($debtorCheck) === 0) {
+                http_response_code(400);
+                echo json_encode(array('error' => 'The selected ERP customer account no longer exists'));
+                exit;
+            }
+            $data['debtor_pkey'] = (string)$debtorPkey;
+        }
+    }
     foreach ($fields as $f) {
         $val = trim($_POST[$f] ?? '');
         if ($val === '') {

@@ -151,6 +151,16 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
                     <input type="text" id="contact_name" name="contact_name">
                 </div>
             </div>
+            <div class="form-group">
+                <label><?php echo _('Existing ERP Customer Account'); ?></label>
+                <input type="search" id="debtorSearch" autocomplete="off"
+                       placeholder="<?php echo _('Search by ERP account code, customer or company'); ?>"
+                       oninput="searchDebtorAccounts()">
+                <select id="debtor_pkey" name="debtor_pkey" onchange="updateDebtorSearchLabel()">
+                    <option value="">Not linked to an ERP account</option>
+                </select>
+                <small><?php echo _('Leave this empty for a prospective lead. Link an account when the customer already exists in SmartERPLIMS.'); ?></small>
+            </div>
             <div class="form-row">
                 <div class="form-group">
                     <label><?php echo _('Email'); ?></label>
@@ -415,6 +425,71 @@ function loadLeads(resetPage) {
     });
 }
 
+let debtorSearchTimer = null;
+
+function searchDebtorAccounts() {
+    const query = document.getElementById('debtorSearch').value.trim();
+    const select = document.getElementById('debtor_pkey');
+    if (debtorSearchTimer) clearTimeout(debtorSearchTimer);
+    if (query.length < 2) return;
+
+    debtorSearchTimer = setTimeout(function() {
+        fetch('api.php?action=searchDebtors&query=' + encodeURIComponent(query))
+        .then(r => r.json())
+        .then(res => {
+            if (!res.data) return;
+            const selected = select.value;
+            const selectedText = selected && select.options[select.selectedIndex]
+                ? select.options[select.selectedIndex].textContent : '';
+            select.innerHTML = '<option value="">Not linked to an ERP account</option>';
+            if (selected) {
+                const current = document.createElement('option');
+                current.value = selected;
+                current.textContent = selectedText;
+                select.appendChild(current);
+            }
+            res.data.forEach(function(debtor) {
+                if (String(debtor.pkey) === String(selected)) return;
+                const option = document.createElement('option');
+                option.value = debtor.pkey;
+                const account = debtor.itemcode ? debtor.itemcode + ' — ' : '';
+                const company = debtor.company && debtor.company !== debtor.customer ? ' (' + debtor.company + ')' : '';
+                option.textContent = account + (debtor.customer || debtor.company || 'Unnamed customer') + company + (debtor.inactive ? ' [Inactive]' : '');
+                select.appendChild(option);
+            });
+            if (selected) select.value = selected;
+        })
+        .catch(function() {});
+    }, 250);
+}
+
+function updateDebtorSearchLabel() {
+    const select = document.getElementById('debtor_pkey');
+    const option = select.options[select.selectedIndex];
+    if (option && select.value) {
+        document.getElementById('debtorSearch').value = option.textContent;
+    } else {
+        document.getElementById('debtorSearch').value = '';
+    }
+}
+
+function setLeadDebtorAccount(lead) {
+    const select = document.getElementById('debtor_pkey');
+    const search = document.getElementById('debtorSearch');
+    select.innerHTML = '<option value="">Not linked to an ERP account</option>';
+    if (lead && lead.debtor_pkey) {
+        const option = document.createElement('option');
+        option.value = String(lead.debtor_pkey);
+        const account = lead.debtor_itemcode ? lead.debtor_itemcode + ' — ' : '';
+        option.textContent = account + (lead.debtor_customer || lead.debtor_company || 'Linked ERP customer');
+        select.appendChild(option);
+        select.value = String(lead.debtor_pkey);
+        search.value = option.textContent;
+    } else {
+        search.value = '';
+    }
+}
+
 function loadSectors(selectedId) {
     fetch('api.php?action=listSectors')
     .then(r => r.json())
@@ -454,6 +529,7 @@ function openLeadModal(id = 0) {
     document.getElementById('leadModalTitle').textContent = id ? 'Edit Lead' : 'New Lead';
     document.getElementById('leadForm').reset();
     document.getElementById('leadId').value = id;
+    setLeadDebtorAccount(null);
     loadSectors();
 }
 
@@ -471,8 +547,9 @@ function editLead(id) {
             loadSectors(lead.sector_id);
             Object.keys(lead).forEach(k => {
                 const el = document.getElementById(k);
-                if (el) el.value = lead[k] || '';
+                if (el && k !== 'debtor_pkey') el.value = lead[k] || '';
             });
+            setLeadDebtorAccount(lead);
         }
     });
 }
