@@ -55,6 +55,44 @@ function crm_last_insert_id($db, $default = null) {
     return $id > 0 ? $id : $default;
 }
 
+/** Add an auditable CRM-originated event to the canonical customer Chatter. */
+function crm_chatter_log_event($db, $debtorPkey, $opportunityId, $leadId, $contactId, $eventKey, $eventType, $sourceRecordType, $sourceRecordId, $sourceDocumentNo, $message, $createdBy) {
+    $debtorValue = ($debtorPkey === null || $debtorPkey === '') ? null : (int)$debtorPkey;
+    $opportunityValue = ($opportunityId === null || (int)$opportunityId <= 0) ? null : (int)$opportunityId;
+    $leadValue = ($leadId === null || (int)$leadId <= 0) ? null : (int)$leadId;
+    $contactValue = ($contactId === null || (int)$contactId <= 0) ? null : (int)$contactId;
+    $stmt = $db->prepare(
+        'INSERT INTO crm_chatter_messages
+         (debtor_pkey, opportunity_id, lead_id, contact_id, message_type, source_system,
+          event_type, source_event_key, source_record_type, source_record_id,
+          source_document_no, message, created_by, event_at)
+         VALUES (?, ?, ?, ?, "system", "crm", ?, ?, ?, ?, ?, ?, ?, NOW())'
+    );
+    if (!$stmt) {
+        log_api_error('CRM Chatter event prepare failed', array('error' => $db->error, 'event_type' => $eventType));
+        return false;
+    }
+    $stmt->bind_param(
+        'iiiisssssss',
+        $debtorValue,
+        $opportunityValue,
+        $leadValue,
+        $contactValue,
+        $eventType,
+        $eventKey,
+        $sourceRecordType,
+        $sourceRecordId,
+        $sourceDocumentNo,
+        $message,
+        $createdBy
+    );
+    $ok = $stmt->execute();
+    $duplicate = (!$ok && $stmt->errno === 1062);
+    if (!$ok && !$duplicate) log_api_error('CRM Chatter event insert failed', array('error' => $stmt->error, 'event_type' => $eventType));
+    $stmt->close();
+    return $ok || $duplicate;
+}
+
 $logDir = __DIR__ . '/logs';
 $logFile = $logDir . '/api_errors.log';
 if (!is_dir($logDir)) {
@@ -2576,6 +2614,25 @@ if ($action === 'saveQuotationRequest') {
     if ($requestId <= 0) {
         $db->rollback();
         echo json_encode(array('error'=>'Unable to retrieve the new quotation request ID.'));
+        exit;
+    }
+    $requestMessage = 'CRM quotation request ' . $requestRef . ' was submitted. Scope: ' . $description;
+    if (!crm_chatter_log_event(
+        $db,
+        $debtorPkey,
+        $opportunityId,
+        (int)($opportunity['lead_id'] ?? 0),
+        (int)($opportunity['contact_id'] ?? 0),
+        'crm:quotation_request:' . $requestId . ':created',
+        'quotation_request_created',
+        'crm_quotation_request',
+        (string)$requestId,
+        $requestRef,
+        $requestMessage,
+        $user
+    )) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to record the quotation request in CRM Chatter.'));
         exit;
     }
     if (!$db->commit()) {
