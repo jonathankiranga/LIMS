@@ -1385,9 +1385,11 @@ if ($action === 'listLeads') {
     $offset = ($page - 1) * $perPage;
 
     $SQL = "SELECT l.*, s.sector_name,
+                   COALESCE(NULLIF(assigned_user.realname, ''), CASE WHEN l.assigned_to IS NULL OR l.assigned_to='' THEN 'Unassigned' ELSE 'Unknown user' END) AS assigned_to_name,
                    (SELECT d.itemcode FROM debtors d WHERE d.pkey=l.debtor_pkey LIMIT 1) AS debtor_itemcode
             FROM crm_leads l
             LEFT JOIN crm_sectors s ON s.id=l.sector_id
+            LEFT JOIN www_users assigned_user ON BINARY assigned_user.userid = BINARY l.assigned_to
             $where
             ORDER BY l.created_at DESC, l.id DESC
             LIMIT $perPage OFFSET $offset";
@@ -1414,6 +1416,7 @@ if ($action === 'listLeads') {
             'source_details' => $row['source_details'],
             'status' => $row['status'],
             'assigned_to' => $row['assigned_to'],
+            'assigned_to_name' => $row['assigned_to_name'],
             'lead_score' => (int)$row['lead_score'],
             'notes' => $row['notes'],
             'address' => $row['address'],
@@ -1932,9 +1935,11 @@ if ($action === 'listOpportunities') {
     }
     
     $where = empty($whereParts) ? '' : 'WHERE ' . implode(' AND ', $whereParts);
-    $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability
+    $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability,
+                   COALESCE(NULLIF(creator.realname, ''), CASE WHEN o.created_by IS NULL OR o.created_by='' THEN 'Unassigned' ELSE 'Unknown user' END) AS created_by_name
             FROM crm_opportunities o
             LEFT JOIN crm_pipeline_stages s ON o.pipeline_stage_id = s.id
+            LEFT JOIN www_users creator ON BINARY creator.userid = BINARY o.created_by
             $where ORDER BY o.created_at DESC, o.id DESC";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
@@ -1955,6 +1960,7 @@ if ($action === 'listOpportunities') {
             'stage_probability' => $row['stage_probability'],
             'assigned_to' => $row['assigned_to'],
             'created_by' => $row['created_by'],
+            'created_by_name' => $row['created_by_name'],
             'expected_value' => $row['expected_value'],
             'probability' => (int)$row['probability'],
             'expected_close_date' => $row['expected_close_date'],
@@ -3323,9 +3329,13 @@ if ($action === 'getWeeklyReport') {
     }
     $report['tasks_created'] = count($report['recent_tasks']);
     
-    $leadsResult = DB_query("SELECT * FROM crm_leads WHERE created_at BETWEEN '$safeStart' AND '$safeEnd 23:59:59'"
+    $leadsResult = DB_query("SELECT l.*,
+                                      COALESCE(NULLIF(assigned_user.realname, ''), CASE WHEN l.assigned_to IS NULL OR l.assigned_to='' THEN 'Unassigned' ELSE 'Unknown user' END) AS assigned_to_name
+                               FROM crm_leads l
+                               LEFT JOIN www_users assigned_user ON BINARY assigned_user.userid = BINARY l.assigned_to
+                               WHERE l.created_at BETWEEN '$safeStart' AND '$safeEnd 23:59:59'"
         . ($leadOwnerClause !== '' ? " AND $leadOwnerClause" : '')
-        . " ORDER BY created_at DESC LIMIT 10", $db, '', '', false, false);
+        . " ORDER BY l.created_at DESC LIMIT 10", $db, '', '', false, false);
     while ($row = DB_fetch_array($leadsResult)) {
         $report['recent_leads'][] = $row;
         $report['leads_created']++;
@@ -3376,11 +3386,15 @@ if ($action === 'exportWeeklyReport') {
     
     fputcsv($output, array(''));
     fputcsv($output, array('Leads Created'));
-    $leadsResult = DB_query("SELECT company_name, contact_name, status, assigned_to FROM crm_leads WHERE created_at BETWEEN '$safeStart' AND '$weekEnd 23:59:59'"
+    $leadsResult = DB_query("SELECT l.company_name, l.contact_name, l.status,
+                                    COALESCE(NULLIF(assigned_user.realname, ''), CASE WHEN l.assigned_to IS NULL OR l.assigned_to='' THEN 'Unassigned' ELSE 'Unknown user' END) AS assigned_to_name
+                             FROM crm_leads l
+                             LEFT JOIN www_users assigned_user ON BINARY assigned_user.userid = BINARY l.assigned_to
+                             WHERE l.created_at BETWEEN '$safeStart' AND '$weekEnd 23:59:59'"
         . ($leadOwnerClause !== '' ? " AND $leadOwnerClause" : ''), $db, '', '', false, false);
     fputcsv($output, array('Company', 'Contact', 'Status', 'Assigned To'));
     while ($row = DB_fetch_array($leadsResult)) {
-        fputcsv($output, array($row['company_name'], $row['contact_name'], $row['status'], $row['assigned_to']));
+        fputcsv($output, array($row['company_name'], $row['contact_name'], $row['status'], $row['assigned_to_name']));
     }
     
     fclose($output);
