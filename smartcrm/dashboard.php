@@ -16,95 +16,26 @@ echo '<script src="javascripts/crm-session.js"></script>';
 $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
 ?>
 <style>
-html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; width: 100vw; max-width: 100%; font-family: 'Segoe UI', sans-serif; }
-* { box-sizing: border-box; }
-
-#smartcrm-app { 
-    display: flex; 
-    flex-direction: column; 
-    height: 100vh; 
-    width: 100vw; 
-    max-width: 100%; 
-    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-}
-
-#smartcrm-header {
-    background: linear-gradient(90deg, #e94560 0%, #ff6b6b 100%);
-    color: white;
-    padding: 0 25px;
-    height: 60px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    box-shadow: 0 4px 20px rgba(233,69,96,0.4);
-}
-
-#smartcrm-header .brand { font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 12px; }
-#smartcrm-header .brand i { font-size: 28px; }
-#smartcrm-header .user-info { display: flex; align-items: center; gap: 20px; }
-#smartcrm-header .user-info span { font-weight: 500; }
-#smartcrm-header .user-info a { color: white; text-decoration: none; font-size: 14px; opacity: 0.9; transition: opacity 0.3s; }
-#smartcrm-header .user-info a:hover { opacity: 1; }
-
-#smartcrm-nav {
-    background: linear-gradient(90deg, #16213e 0%, #1a1a2e 100%);
-    padding: 0 25px;
-    height: 50px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
-}
-
-#smartcrm-nav a {
-    color: #a0a0a0;
-    text-decoration: none;
-    padding: 12px 20px;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 500;
-    transition: all 0.3s;
-}
-
-#smartcrm-nav a:hover { 
-    background: rgba(233,69,96,0.2); 
-    color: #ff6b6b; 
-}
-
-#smartcrm-nav a.active { 
-    background: linear-gradient(90deg, #e94560, #ff6b6b); 
-    color: white; 
-    box-shadow: 0 4px 15px rgba(233,69,96,0.4);
-}
-
-#smartcrm-breadcrumb {
-    background: rgba(255,255,255,0.05);
-    padding: 12px 25px;
-    font-size: 13px;
-    color: #a0a0a0;
-    border-bottom: 1px solid rgba(255,255,255,0.1);
-}
-
-#smartcrm-breadcrumb a { color: #ff6b6b; text-decoration: none; }
-#smartcrm-breadcrumb a:hover { text-decoration: underline; }
-#smartcrm-breadcrumb span { color: white; font-weight: 500; }
-
-#smartcrm-main {
-    flex: 1;
-    overflow: hidden;
-    position: relative;
-    width: 100vw;
-    max-width: 100%;
-    background: #0f0f1a;
-}
-
-#contentFrame {
-    width: 100vw;
-    height: 100%;
-    border: none;
-    background: transparent;
-    display: block;
-}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;width:100%;font-family:"Segoe UI",Arial,sans-serif;background:#f5f5f5;color:#3b3b3b}
+*{box-sizing:border-box}
+#smartcrm-app{display:grid;grid-template-columns:218px minmax(0,1fr);grid-template-rows:56px minmax(0,1fr);height:100vh;width:100%;background:#f5f5f5}
+#smartcrm-header{grid-column:1/-1;grid-row:1;background:#714b67;color:#fff;padding:0 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 3px rgba(0,0,0,.18);z-index:2}
+#smartcrm-header .brand{font-size:20px;font-weight:600;display:flex;align-items:center;gap:10px;letter-spacing:.1px}
+#smartcrm-header .brand span{display:flex;align-items:center;gap:9px}
+#smartcrm-header .user-info{display:flex;align-items:center;gap:18px;font-size:13px}
+#smartcrm-header .user-info a{color:#fff;text-decoration:none;padding:7px 10px;border:1px solid rgba(255,255,255,.4);border-radius:3px}
+#smartcrm-header .user-info a:hover{background:rgba(255,255,255,.12)}
+#smartcrm-nav{grid-column:1;grid-row:2;background:#fff;border-right:1px solid #dedede;padding:14px 9px;display:flex;flex-direction:column;align-items:stretch;gap:3px;overflow-y:auto}
+#smartcrm-nav:before{content:"WORKSPACE";font-size:10px;font-weight:700;letter-spacing:1px;color:#999;padding:8px 12px 10px}
+#smartcrm-nav a{display:flex;align-items:center;min-height:38px;padding:9px 12px;color:#555;text-decoration:none;border-radius:3px;font-size:13px;font-weight:500;border-left:3px solid transparent}
+#smartcrm-nav a:hover{background:#f5f1f4;color:#714b67}
+#smartcrm-nav a.active{background:#eee7ec;color:#714b67;border-left-color:#714b67;font-weight:600}
+#smartcrm-main{grid-column:2;grid-row:2;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:#f5f5f5}
+#smartcrm-breadcrumb{height:42px;flex:0 0 42px;background:#fff;padding:12px 22px;font-size:12px;color:#777;border-bottom:1px solid #dedede}
+#smartcrm-breadcrumb a{color:#017e84;text-decoration:none}
+#smartcrm-breadcrumb span{color:#333;font-weight:600}
+#contentFrame{width:100%;height:100%;min-height:0;flex:1;border:0;background:#f5f5f5;display:block}
+@media(max-width:760px){#smartcrm-app{grid-template-columns:1fr;grid-template-rows:54px auto minmax(0,1fr)}#smartcrm-header{grid-column:1;grid-row:1;padding:0 12px}#smartcrm-header .brand{font-size:17px}#smartcrm-nav{grid-column:1;grid-row:2;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:6px;gap:4px;border-right:0;border-bottom:1px solid #dedede}#smartcrm-nav:before{display:none}#smartcrm-nav a{white-space:nowrap;min-height:34px;padding:7px 10px;border-left:0;border-bottom:2px solid transparent}#smartcrm-nav a.active{border-bottom-color:#714b67}#smartcrm-main{grid-column:1;grid-row:3}#smartcrm-breadcrumb{height:34px;flex-basis:34px;padding:9px 12px}}
 </style>
 
 <div id="smartcrm-app">
@@ -130,11 +61,10 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; width: 100vw
         <a href="ArchivedOpportunities.php" data-page="archivedopportunities" target="contentFrame">Archived</a>
     </div>
     
-    <div id="smartcrm-breadcrumb">
-        <a href="dashboard.php">Home</a> &raquo; <span id="crumb-current">Dashboard</span>
-    </div>
-    
     <div id="smartcrm-main">
+        <div id="smartcrm-breadcrumb">
+            <a href="dashboard.php">Home</a> <span style="padding:0 7px;color:#aaa">/</span> <span id="crumb-current">Dashboard</span>
+        </div>
         <iframe id="contentFrame" name="contentFrame" src="dashboard_content.php"></iframe>
     </div>
 </div>
