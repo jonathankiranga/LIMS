@@ -73,16 +73,24 @@ if ($action === 'list') {
     $stmt->close();
 
     $activities = array();
-    $stmt = $db->prepare('SELECT id, activity_type, subject, description, assigned_to, DATE_FORMAT(due_at, "%Y-%m-%d %H:%i") AS due_at, status FROM erp_chatter_activities WHERE document_type = 54 AND document_entryno = ? ORDER BY (status = "open") DESC, due_at IS NULL, due_at ASC, id DESC LIMIT 200');
+    $stmt = $db->prepare('SELECT a.id, a.activity_type, a.subject, a.description, a.assigned_to, COALESCE(NULLIF(u.realname, ""), a.assigned_to, "Unassigned") AS assigned_name, DATE_FORMAT(a.due_at, "%Y-%m-%d %H:%i") AS due_at, a.status FROM erp_chatter_activities a LEFT JOIN www_users u ON u.userid = a.assigned_to WHERE a.document_type = 54 AND a.document_entryno = ? ORDER BY (a.status = "open") DESC, a.due_at IS NULL, a.due_at ASC, a.id DESC LIMIT 200');
     if (!$stmt) erp_chatter_reply('error', 'Unable to load Chatter activities.');
     $stmt->bind_param('i', $entryNo);
     $stmt->execute();
-    $stmt->bind_result($activityId, $activityType, $subject, $description, $assignedTo, $dueAt, $activityStatus);
+    $stmt->bind_result($activityId, $activityType, $subject, $description, $assignedTo, $assignedName, $dueAt, $activityStatus);
     while ($stmt->fetch()) {
-        $activities[] = array('id' => (int)$activityId, 'activity_type' => $activityType, 'subject' => $subject, 'description' => $description, 'assigned_to' => $assignedTo, 'due_at' => $dueAt, 'status' => $activityStatus);
+        $activities[] = array('id' => (int)$activityId, 'activity_type' => $activityType, 'subject' => $subject, 'description' => $description, 'assigned_to' => $assignedTo, 'assigned_name' => $assignedName, 'due_at' => $dueAt, 'status' => $activityStatus);
     }
     $stmt->close();
-    erp_chatter_reply('success', 'Chatter loaded.', array('messages' => $messages, 'activities' => $activities));
+    $users = array();
+    $userResult = $db->query("SELECT userid, realname FROM www_users WHERE blocked = 0 OR blocked IS NULL ORDER BY realname");
+    if ($userResult) {
+        while ($userRow = $userResult->fetch_assoc()) {
+            $users[] = array('userid' => $userRow['userid'], 'realname' => $userRow['realname']);
+        }
+        $userResult->free();
+    }
+    erp_chatter_reply('success', 'Chatter loaded.', array('messages' => $messages, 'activities' => $activities, 'users' => $users));
 }
 
 if ($action === 'post_message') {
@@ -105,6 +113,16 @@ if ($action === 'create_activity') {
     $dueRaw = isset($_POST['due_at']) ? trim((string)$_POST['due_at']) : '';
     if ($subject === '' || strlen($subject) > 255) erp_chatter_reply('error', 'Activity title is required (maximum 255 characters).');
     if (strlen($assignedTo) > 50) erp_chatter_reply('error', 'Assigned user ID is too long.');
+    if ($assignedTo !== '') {
+        $userCheck = $db->prepare('SELECT userid FROM www_users WHERE userid = ? AND (blocked = 0 OR blocked IS NULL) LIMIT 1');
+        if (!$userCheck) erp_chatter_reply('error', 'Unable to validate the assigned ERP user.');
+        $userCheck->bind_param('s', $assignedTo);
+        $userCheck->execute();
+        $userCheck->store_result();
+        $userExists = ($userCheck->num_rows > 0);
+        $userCheck->close();
+        if (!$userExists) erp_chatter_reply('error', 'The selected ERP user is not active.');
+    }
     $dueAt = null;
     if ($dueRaw !== '') {
         $date = DateTime::createFromFormat('Y-m-d\\TH:i', $dueRaw);
