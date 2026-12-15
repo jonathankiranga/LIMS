@@ -2601,7 +2601,7 @@ if ($action === 'listErpQuotesForRequest') {
         exit;
     }
     $resolvedDebtorPkey = $storedDebtorPkey !== '' ? $storedDebtorPkey : ($leadDebtorPkey !== '' ? $leadDebtorPkey : $contactDebtorPkey);
-        if ($request['status'] === 'cancelled') {
+    if ($request['status'] === 'cancelled') {
         echo json_encode(array('data'=>array(),'error'=>'Cancelled quotation requests cannot be linked to ERP quotations.'));
         exit;
     }
@@ -2673,7 +2673,7 @@ if ($action === 'linkErpQuotation') {
         exit;
     }
     $resolvedDebtorPkey = $storedDebtorPkey !== '' ? $storedDebtorPkey : ($leadDebtorPkey !== '' ? $leadDebtorPkey : $contactDebtorPkey);
-        if ($request['status'] === 'cancelled') {
+    if ($request['status'] === 'cancelled') {
         http_response_code(409);
         echo json_encode(array('error'=>'Cancelled quotation requests cannot be linked to ERP quotations.'));
         exit;
