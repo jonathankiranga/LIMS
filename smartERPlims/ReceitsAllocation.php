@@ -3,6 +3,7 @@ include('includes/session.inc');
 $Title = _('Customer Receipts Allocation');
 include('includes/header.inc');  
 include('includes/chartbalancing.inc'); // To get the currency name from the currency code.
+include_once('includes/CRMChatterIntegration.inc');
 
     $FR = new financialperiods();
     
