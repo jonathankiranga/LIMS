@@ -156,7 +156,7 @@ function db_autoallocatedebtors($accountno){
                 if ($allocationInsert !== false) {
                     ERPCRMChatterPublishEvent(
                         $db,
-                        'accounting:payment_allocation:' . $journalReceipt . ':' . $journalNoInv,
+                        'accounting:payment_allocation:' . $journalReceipt . ':' . $journalNoInv . ':' . bin2hex(random_bytes(4)),
                         'customer_payment_allocated',
                         $accountno,
                         'receipt_allocation',
