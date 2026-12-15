@@ -5,6 +5,49 @@ $inIframe = true;
 $extraCrumb = 'Customer Chatter';
 include($PathPrefix . 'includes/session.inc');
 include($PathPrefix . 'includes/SQL_CommonFunctions.inc');
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'post_message') {
+    $postDebtorPkey = isset($_POST['debtor_pkey']) ? (int)$_POST['debtor_pkey'] : 0;
+    $postMessage = trim((string)($_POST['message'] ?? ''));
+    $postType = isset($_POST['message_type']) && $_POST['message_type'] === 'note' ? 'note' : 'message';
+    $postUser = isset($_SESSION['UserID']) ? trim((string)$_SESSION['UserID']) : '';
+    if ($postDebtorPkey <= 0 || $postMessage === '' || strlen($postMessage) > 40000 || $postUser === '') {
+        http_response_code(400);
+        die('A customer, message and authenticated CRM user are required. Messages are limited to 10,000 characters.');
+    }
+    if (!isset($_POST['FormID'], $_SESSION['FormID']) || !hash_equals((string)$_SESSION['FormID'], (string)$_POST['FormID'])) {
+        http_response_code(403);
+        die('The request could not be verified. Refresh the page and try again.');
+    }
+    $customerCheck = $db->prepare('SELECT pkey FROM debtors WHERE pkey = ? LIMIT 1');
+    if (!$customerCheck) die('Unable to validate the customer account.');
+    $customerCheck->bind_param('i', $postDebtorPkey);
+    $customerCheck->execute();
+    $customerCheck->store_result();
+    $customerExists = ($customerCheck->num_rows > 0);
+    $customerCheck->close();
+    if (!$customerExists) {
+        http_response_code(404);
+        die('The ERP customer account could not be found.');
+    }
+    $createdBy = $postUser;
+    $eventType = ($postType === 'note') ? 'crm_internal_note' : 'crm_message';
+    $insert = $db->prepare(
+        'INSERT INTO crm_chatter_messages
+         (debtor_pkey, message_type, source_system, event_type, message, created_by, event_at)
+         VALUES (?, ?, "crm", ?, ?, ?, NOW())'
+    );
+    if (!$insert) die('Unable to prepare the Chatter message.');
+    $insert->bind_param('issss', $postDebtorPkey, $postType, $eventType, $postMessage, $createdBy);
+    if (!$insert->execute()) {
+        $insert->close();
+        die('Unable to save the Chatter message.');
+    }
+    $insert->close();
+    header('Location: CRMChatter.php?debtor_pkey=' . $postDebtorPkey . '&posted=1');
+    exit;
+}
+
 $Title = _('Customer Chatter');
 include($PathPrefix . 'includes/header.inc');
 
@@ -72,6 +115,22 @@ if ($debtorPkey > 0) {
    <a class="btn btn-default" href="Customers.php">Back to Customers</a>
   <?php } ?>
  </div>
+ <?php if ($debtorPkey > 0) { ?>
+  <form method="post" class="crm-chatter-card">
+   <input type="hidden" name="action" value="post_message">
+   <input type="hidden" name="debtor_pkey" value="<?php echo (int)$debtorPkey; ?>">
+   <input type="hidden" name="FormID" value="<?php echo htmlspecialchars($_SESSION['FormID'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
+   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+    <strong>Post to customer Chatter</strong>
+    <select name="message_type" style="padding:6px;border:1px solid #ccd3da;border-radius:4px">
+     <option value="message">Message</option>
+     <option value="note">Internal note</option>
+    </select>
+   </div>
+   <textarea name="message" required maxlength="10000" rows="3" style="width:100%;padding:9px;border:1px solid #ccd3da;border-radius:5px;box-sizing:border-box" placeholder="Record a customer update, discussion or internal note..."></textarea>
+   <div style="text-align:right;margin-top:8px"><button class="btn btn-primary" type="submit">Post message</button></div>
+  </form>
+ <?php } ?>
  <?php if ($accountSummary) { ?>
   <div class="crm-chatter-card">
    <div class="crm-chatter-meta"><span class="crm-chatter-source">ACCOUNTING SNAPSHOT</span><span>Live values from SmartERPLIMS</span></div>
