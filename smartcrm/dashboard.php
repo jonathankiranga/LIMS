@@ -54,6 +54,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;width:100%;font-family:
         <a href="Leads.php" data-page="leads" target="contentFrame">Leads</a>
         <a href="Customers.php" data-page="customers" target="contentFrame">Customers</a>
         <a href="QuotationRequests.php" data-page="quotationrequests" target="contentFrame">Quotation Requests</a>
+        <a href="CRMChatter.php" data-page="chatter" target="contentFrame">Customer Chatter</a>
         <a href="Communications.php" data-page="communications" target="contentFrame">Communications</a>
         <a href="Reports.php" data-page="reports" target="contentFrame">Reports</a>
         <a href="Opportunities.php" data-page="opportunities" target="contentFrame">Pipeline</a>
