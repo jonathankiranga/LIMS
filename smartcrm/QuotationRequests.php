@@ -40,7 +40,7 @@ $LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1
 </style>
 <div class="qr-wrap">
   <div class="qr-head">
-    <div><h2>Quotation Requests</h2><div class="qr-muted">Track requests here; prepare and issue the actual quotation in SmartERPLIMS.</div></div>
+    <div><h2>Quotation Requests</h2><div class="qr-muted">Track requests here; prepare and issue the actual quotation in the Accounting System.</div></div>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <label class="qr-scope" for="qrScope">Visibility
         <select id="qrScope" onchange="setCrmScope(this.value)">
@@ -72,7 +72,7 @@ $LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1
   </div>
   <div id="qrQuotePicker">
     <strong id="qrQuotePickerTitle">Link an ERP quotation</strong>
-    <div class="qr-muted">Only existing SmartERPLIMS quotations for the uniquely mapped debtor account are listed. CRM does not create or copy quotation lines or values.</div>
+    <div class="qr-muted">Only existing the Accounting System quotations for the uniquely mapped debtor account are listed. CRM does not create or copy quotation lines or values.</div>
     <div class="qr-form-grid" style="margin-top:10px">
       <div class="qr-field"><label for="qrQuoteSelect">Existing ERP quotation</label><select id="qrQuoteSelect"><option value="">Select quotation...</option></select></div>
     </div>
