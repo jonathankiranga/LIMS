@@ -16,12 +16,33 @@ if ($q === '') {
 
 $like = '%' . $q . '%';
 $sql = "
-    SELECT sh.HeaderID, sh.DocumentNo, sh.Date,
-           COUNT(DISTINCT st.TestID) AS SampleCount
+    SELECT
+        sh.HeaderID,
+        sh.DocumentNo,
+        sh.Date,
+        (SELECT COUNT(DISTINCT st_count.SampleID)
+         FROM sample_tests st_count
+         WHERE st_count.HeaderID = sh.HeaderID) AS SampleCount,
+        (SELECT COUNT(DISTINCT sr.sample_id)
+         FROM sample_tests st_chemical
+         INNER JOIN samples_received sr
+             ON sr.sample_id = st_chemical.SampleID
+            AND sr.assigned_department = 'chemical'
+         WHERE st_chemical.HeaderID = sh.HeaderID) AS ChemicalReceivedCount,
+        (SELECT COUNT(DISTINCT sr.sample_id)
+         FROM sample_tests st_micro
+         INNER JOIN samples_received sr
+             ON sr.sample_id = st_micro.SampleID
+            AND sr.assigned_department = 'microbiological'
+         WHERE st_micro.HeaderID = sh.HeaderID) AS MicrobiologicalReceivedCount
     FROM sample_header sh
-    LEFT JOIN sample_tests st ON st.HeaderID = sh.HeaderID
-    WHERE sh.DocumentNo LIKE ? OR st.SampleID LIKE ?
-    GROUP BY sh.HeaderID, sh.DocumentNo, sh.Date
+    WHERE sh.DocumentNo LIKE ?
+       OR EXISTS (
+            SELECT 1
+            FROM sample_tests st_match
+            WHERE st_match.HeaderID = sh.HeaderID
+              AND st_match.SampleID LIKE ?
+       )
     ORDER BY sh.HeaderID DESC
     LIMIT 30
 ";
@@ -40,7 +61,9 @@ while ($result && ($row = $result->fetch_assoc())) {
         'header_id' => (int)$row['HeaderID'],
         'document_no' => (string)$row['DocumentNo'],
         'date' => (string)$row['Date'],
-        'sample_count' => (int)$row['SampleCount']
+        'sample_count' => (int)$row['SampleCount'],
+        'chemical_received_count' => (int)$row['ChemicalReceivedCount'],
+        'microbiological_received_count' => (int)$row['MicrobiologicalReceivedCount']
     ];
 }
 $stmt->close();
