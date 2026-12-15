@@ -9,6 +9,7 @@ include($PathPrefix . 'includes/crm_scope.php');
 $Title = _('Quotation Requests');
 include($PathPrefix . 'includes/header.inc');
 echo '<script src="javascripts/crm-session.js"></script>';
+echo '<link rel="stylesheet" href="odoo-crm.css">';
 unset($extraCrumb);
 $OpportunityId = isset($_GET['opportunity_id']) ? (int)$_GET['opportunity_id'] : 0;
 $LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1';
