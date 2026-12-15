@@ -118,7 +118,7 @@ if ($debtorPkey > 0) {
  <div class="crm-chatter-head">
   <div>
    <h2 style="margin:0">Chatter<?php echo $customerName !== '' ? ' — ' . htmlspecialchars($customerName, ENT_QUOTES, 'UTF-8') : ''; ?></h2>
-   <div style="color:#697782;font-size:13px">Customer history from SmartCRM, Accounting and SmartLIMS.</div>
+   <div style="color:#697782;font-size:13px">Customer history from the CRM, Accounting and Laboratory Management systems.</div>
   </div>
   <?php if ($debtorPkey > 0) { ?>
    <a class="btn btn-default" href="Customers.php">Back to Customers</a>
@@ -162,7 +162,11 @@ if ($debtorPkey > 0) {
  <?php foreach ($messages as $message) { ?>
   <div class="crm-chatter-card">
    <div class="crm-chatter-meta">
-    <span class="crm-chatter-source"><?php echo htmlspecialchars($message['source_system'], ENT_QUOTES, 'UTF-8'); ?></span>
+    <span class="crm-chatter-source"><?php
+     $sourceLabels = array('crm' => 'CRM', 'smartcrm' => 'CRM', 'erp' => 'Accounting', 'accounting' => 'Accounting', 'smarterplims' => 'Accounting', 'lims' => 'Laboratory', 'smartlims' => 'Laboratory', 'blockchain' => 'Laboratory');
+     $sourceKey = strtolower(trim((string)$message['source_system']));
+     echo htmlspecialchars(isset($sourceLabels[$sourceKey]) ? $sourceLabels[$sourceKey] : 'System', ENT_QUOTES, 'UTF-8');
+    ?></span>
     <span><?php echo htmlspecialchars(str_replace('_', ' ', (string)$message['event_type']), ENT_QUOTES, 'UTF-8'); ?></span>
     <span><?php echo htmlspecialchars((string)($message['event_at'] ?: $message['created_at']), ENT_QUOTES, 'UTF-8'); ?></span>
     <span>By <?php echo htmlspecialchars((string)$message['created_by'], ENT_QUOTES, 'UTF-8'); ?></span>
