@@ -105,6 +105,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
                 <th>Contact</th>
                 <th>Email</th>
                 <th>Phone</th>
+                <th>ERP Account</th>
                 <th>Sector</th>
                 <th>Source</th>
                 <th>Status</th>
@@ -114,7 +115,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
             </tr>
         </thead>
         <tbody id="leadsBody">
-            <tr><td colspan="10" style="text-align:center;">Loading leads...</td></tr>
+            <tr><td colspan="11" style="text-align:center;">Loading leads...</td></tr>
         </tbody>
     </table>
     <div id="leadsPagination" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;">
@@ -391,7 +392,7 @@ function loadLeads(resetPage) {
     .then(res => {
         const tbody = document.getElementById('leadsBody');
         if (!res.data || res.data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;">No leads found</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;">No leads found</td></tr>';
         } else {
             tbody.innerHTML = res.data.map(lead => `
                 <tr>
@@ -399,6 +400,7 @@ function loadLeads(resetPage) {
                     <td>${lead.contact_name || '-'}</td>
                     <td>${lead.email || '-'}</td>
                     <td>${lead.phone || '-'}</td>
+                    <td>${lead.debtor_itemcode || (lead.debtor_pkey ? 'Linked' : '-')}</td>
                     <td>${lead.sector_name || '-'}</td>
                     <td>${lead.source || '-'}</td>
                     <td><span class="status-badge status-${lead.status}">${lead.status || 'new'}</span></td>
@@ -419,7 +421,7 @@ function loadLeads(resetPage) {
         }
     })
     .catch(error => {
-        document.getElementById('leadsBody').innerHTML = '<tr><td colspan="10" style="text-align:center;">Unable to load leads. Please try again.</td></tr>';
+        document.getElementById('leadsBody').innerHTML = '<tr><td colspan="11" style="text-align:center;">Unable to load leads. Please try again.</td></tr>';
         document.getElementById('leadsPageSummary').textContent = 'Lead list unavailable';
         document.getElementById('leadsPageButtons').innerHTML = '';
     });

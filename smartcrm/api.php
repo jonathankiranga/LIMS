@@ -1359,7 +1359,8 @@ if ($action === 'listLeads') {
     }
     $offset = ($page - 1) * $perPage;
 
-    $SQL = "SELECT l.*, s.sector_name
+    $SQL = "SELECT l.*, s.sector_name,
+                   (SELECT d.itemcode FROM debtors d WHERE d.pkey=l.debtor_pkey LIMIT 1) AS debtor_itemcode
             FROM crm_leads l
             LEFT JOIN crm_sectors s ON s.id=l.sector_id
             $where
@@ -1395,6 +1396,7 @@ if ($action === 'listLeads') {
             'country' => $row['country'],
             'pin_vat' => $row['pin_vat'],
             'debtor_pkey' => isset($row['debtor_pkey']) ? (string)$row['debtor_pkey'] : '',
+            'debtor_itemcode' => isset($row['debtor_itemcode']) ? trim((string)$row['debtor_itemcode']) : '',
             'next_followup' => $row['next_followup'],
             'created_at' => $row['created_at'],
             'updated_at' => $row['updated_at']
