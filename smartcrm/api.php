@@ -2653,7 +2653,7 @@ if ($action === 'updateQuotationRequestStatus') {
         exit;
     }
     $scope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
-    $requestSQL = "SELECT qr.id, qr.erp_quote_entryno FROM crm_quotation_requests qr WHERE qr.id=".$id
+    $requestSQL = "SELECT qr.id, qr.erp_quote_entryno, qr.debtor_pkey, qr.opportunity_id, qr.lead_id, qr.contact_id, qr.request_ref, qr.status FROM crm_quotation_requests qr WHERE qr.id=".$id
         . ($scope !== '' ? ' AND '.$scope : '') . ' LIMIT 1';
     $requestResult = DB_query($requestSQL, $db, '', '', false, false);
     if ($requestResult === false || DB_num_rows($requestResult) === 0) {
@@ -2667,9 +2667,42 @@ if ($action === 'updateQuotationRequestStatus') {
         echo json_encode(array('error'=>'The status is controlled by the linked ERP quotation and cannot be changed here.'));
         exit;
     }
+    if ((string)$request['status'] === $status) {
+        echo json_encode(array('ok'=>true));
+        exit;
+    }
+    if (!$db->begin_transaction()) {
+        echo json_encode(array('error'=>'Unable to start quotation request status update.'));
+        exit;
+    }
     $update = "UPDATE crm_quotation_requests SET status='".DB_escape_string($status)."' WHERE id=".$id;
     if (DB_query($update, $db, '', '', false, false) === false) {
+        $db->rollback();
         echo json_encode(array('error'=>'Unable to update quotation request status.'));
+        exit;
+    }
+    $statusMessage = 'CRM quotation request ' . $request['request_ref'] . ' status changed from ' . $request['status'] . ' to ' . $status . '.';
+    if (!crm_chatter_log_event(
+        $db,
+        $request['debtor_pkey'],
+        $request['opportunity_id'],
+        $request['lead_id'],
+        $request['contact_id'],
+        'crm:quotation_request:' . $id . ':status:' . $request['status'] . ':' . $status,
+        'quotation_request_status_changed',
+        'crm_quotation_request',
+        (string)$id,
+        (string)$request['request_ref'],
+        $statusMessage,
+        crm_user_id()
+    )) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to record the quotation request status in Chatter.'));
+        exit;
+    }
+    if (!$db->commit()) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to commit quotation request status.'));
         exit;
     }
     echo json_encode(array('ok'=>true));
@@ -2756,6 +2789,8 @@ if ($action === 'linkErpQuotation') {
     }
     $scope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
     $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status, qr.erp_quote_entryno,
+                          qr.opportunity_id, qr.lead_id, qr.contact_id, qr.request_ref, qr.scope_description, qr.requested_by, qr.assigned_to,
+                          o.opportunity_name,
                           l.debtor_pkey AS lead_debtor_pkey,
                           n.debtor_pkey AS contact_debtor_pkey,
                           d.itemcode
@@ -2821,6 +2856,10 @@ if ($action === 'linkErpQuotation') {
         echo json_encode(array('error'=>'This ERP quotation is already linked to another quotation request.'));
         exit;
     }
+    if (!$db->begin_transaction()) {
+        echo json_encode(array('error'=>'Unable to start the CRM-to-ERP quotation link transaction.'));
+        exit;
+    }
     $update = "UPDATE crm_quotation_requests
                SET debtor_pkey=COALESCE(debtor_pkey, ".(int)$resolvedDebtorPkey."),
                    erp_quote_entryno=".$entryno.",
@@ -2828,7 +2867,65 @@ if ($action === 'linkErpQuotation') {
                    erp_customercode='".$safeCode."', status='quoted'
                WHERE id=".$id;
     if (DB_query($update, $db, '', '', false, false) === false) {
+        $db->rollback();
         echo json_encode(array('error'=>'Unable to link ERP quotation.'));
+        exit;
+    }
+
+    $requestRef = (string)($request['request_ref'] ?? ('Request #' . $id));
+    $requestScope = trim((string)($request['scope_description'] ?? ''));
+    $opportunityName = trim((string)($request['opportunity_name'] ?? ''));
+    $requester = trim((string)($request['requested_by'] ?? ''));
+    $responsible = trim((string)($request['assigned_to'] ?? ''));
+    $crmMessage = 'CRM quotation request ' . $requestRef . ' was linked to ERP quotation ' . $quote['documentno'] . '.'
+        . ($opportunityName !== '' ? ' Opportunity: ' . $opportunityName . '.' : '')
+        . ($requester !== '' ? ' Requested by: ' . $requester . '.' : '')
+        . ($responsible !== '' ? ' Responsible marketer: ' . $responsible . '.' : '')
+        . ($requestScope !== '' ? ' Original scope: ' . $requestScope : '');
+
+    if (!crm_chatter_log_event(
+        $db,
+        $resolvedDebtorPkey,
+        $request['opportunity_id'],
+        $request['lead_id'],
+        $request['contact_id'],
+        'crm:quotation_request:' . $id . ':linked:' . $entryno,
+        'quotation_request_linked_to_erp',
+        'crm_quotation_request',
+        (string)$id,
+        $requestRef,
+        $crmMessage,
+        crm_user_id()
+    )) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to record the quotation link in CRM Chatter.'));
+        exit;
+    }
+
+    $erpMessage = 'CRM quotation request ' . $requestRef . ' handed over to Accounting and linked to quotation ' . $quote['documentno'] . '.'
+        . ($opportunityName !== '' ? "\nOpportunity: " . $opportunityName : '')
+        . ($requester !== '' ? "\nRequested by: " . $requester : '')
+        . ($responsible !== '' ? "\nResponsible marketer: " . $responsible : '')
+        . ($requestScope !== '' ? "\nOriginal requested scope: " . $requestScope : '');
+    $erpUser = 'integration:crm';
+    $erpHistory = $db->prepare("INSERT INTO erp_chatter_messages (document_type, document_entryno, message_type, message, created_by) VALUES (54, ?, 'system', ?, ?)");
+    if (!$erpHistory) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to prepare the ERP Chatter handover entry.'));
+        exit;
+    }
+    $erpHistory->bind_param('iss', $entryno, $erpMessage, $erpUser);
+    $erpHistorySaved = $erpHistory->execute();
+    $erpHistory->close();
+    if (!$erpHistorySaved) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to record the CRM request in ERP Chatter.'));
+        exit;
+    }
+
+    if (!$db->commit()) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to commit the CRM-to-ERP quotation link.'));
         exit;
     }
     echo json_encode(array('ok'=>true,'documentno'=>$quote['documentno']));
