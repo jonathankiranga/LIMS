@@ -3256,16 +3256,40 @@ if ($action === 'getSalesKpi') {
     $safeMonthStart = DB_escape_string($monthStart);
     $safeMonthEnd = DB_escape_string($monthEnd);
 
+    $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault'])
+        ? trim((string)$_SESSION['CompanyRecord']['currencydefault']) : 'KES';
+    if ($functionalCurrency === '') {
+        $functionalCurrency = 'KES';
+    }
+    $safeFunctionalCurrency = DB_escape_string($functionalCurrency);
+    $baseCurrencySQL = "SELECT rate FROM currencies WHERE currabrev='$safeFunctionalCurrency' LIMIT 1";
+    $baseCurrencyResult = DB_query($baseCurrencySQL, $db, '', '', false, false);
+    $baseCurrencyRow = $baseCurrencyResult !== false ? DB_fetch_array($baseCurrencyResult) : false;
+    if (!$baseCurrencyRow || (float)$baseCurrencyRow['rate'] <= 0) {
+        http_response_code(500);
+        echo json_encode(array('error' => 'The company functional currency or its exchange rate is not configured in SmartERPLIMS.'));
+        exit;
+    }
+
     $actualByRep = array();
     $unassignedActual = 0.0;
     $invoiceCount = 0;
-    $actualSQL = "SELECT h.salespersoncode, COALESCE(SUM(l.invoiceamount),0) AS actual_sales,
+    $actualSQL = "SELECT h.salespersoncode,
+                         COALESCE(SUM(
+                             CASE WHEN h.documenttype=13 THEN -1 ELSE 1 END
+                             * l.invoiceamount
+                             * (document_currency.rate / NULLIF(base_currency.rate,0))
+                         ),0) AS actual_sales,
                          COUNT(DISTINCT h.documentno) AS invoice_count
                   FROM salesheader h
                   INNER JOIN salesline l
                     ON l.documentno=h.documentno AND l.documenttype=h.documenttype
-                  WHERE h.documenttype=10
-                    AND h.released=2
+                  INNER JOIN currencies document_currency
+                    ON document_currency.currabrev=h.currencycode
+                  INNER JOIN currencies base_currency
+                    ON base_currency.currabrev='$safeFunctionalCurrency'
+                  WHERE ((h.documenttype=10 AND h.released=2)
+                      OR (h.documenttype=13 AND h.released=3))
                     AND h.postingdate >= '$safeMonthStart'
                     AND h.postingdate < '$safeMonthEnd'
                   GROUP BY h.salespersoncode";
@@ -3333,7 +3357,8 @@ if ($action === 'getSalesKpi') {
         'total_target' => $totalTarget,
         'total_actual' => $totalActual,
         'unassigned_actual' => $unassignedActual,
-        'invoice_count' => $invoiceCount
+        'invoice_count' => $invoiceCount,
+        'currency_code' => $functionalCurrency
     )));
     exit;
 }
