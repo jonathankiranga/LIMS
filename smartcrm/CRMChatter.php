@@ -62,7 +62,7 @@ $result = DB_query($sql, $db);
 while ($row = DB_fetch_array($result)) $messages[] = $row;
 
 $customerName = '';
-$accountSummary = null;
+$accountSummaries = array();
 if ($debtorPkey > 0) {
     $customerResult = DB_query("SELECT customer, itemcode FROM debtors WHERE pkey = " . $debtorPkey . " LIMIT 1", $db);
     if ($customerRow = DB_fetch_array($customerResult)) {
@@ -70,6 +70,7 @@ if ($debtorPkey > 0) {
         $accountCode = DB_escape_string((string)$customerRow['itemcode']);
         if ($accountCode !== '') {
             $summarySql = "SELECT
+                cs.Currency,
                 COALESCE(SUM(cs.Grossamount),0) AS net_balance,
                 COALESCE(SUM(CASE WHEN cs.Documenttype = 10 THEN
                     GREATEST(cs.Grossamount + IFNULL((
@@ -87,9 +88,10 @@ if ($debtorPkey > 0) {
                     ),0),0) ELSE 0 END),0) AS overdue
                 FROM customerstatement cs
                 LEFT JOIN salesheader sh ON sh.documentno = cs.Documentno AND sh.documenttype = cs.Documenttype
-                WHERE cs.Accountno = '" . $accountCode . "'";
+                WHERE cs.Accountno = '" . $accountCode . "'
+                GROUP BY cs.Currency ORDER BY cs.Currency";
             $summaryResult = DB_query($summarySql, $db);
-            $accountSummary = DB_fetch_array($summaryResult);
+            while ($summaryRow = DB_fetch_array($summaryResult)) $accountSummaries[] = $summaryRow;
         }
     }
 }
@@ -131,14 +133,17 @@ if ($debtorPkey > 0) {
    <div style="text-align:right;margin-top:8px"><button class="btn btn-primary" type="submit">Post message</button></div>
   </form>
  <?php } ?>
- <?php if ($accountSummary) { ?>
+ <?php if ($accountSummaries) { ?>
   <div class="crm-chatter-card">
-   <div class="crm-chatter-meta"><span class="crm-chatter-source">ACCOUNTING SNAPSHOT</span><span>Live values from SmartERPLIMS</span></div>
-   <div style="display:flex;gap:28px;flex-wrap:wrap">
-    <div><div class="crm-chatter-meta">Net account balance</div><strong><?php echo number_format((float)$accountSummary['net_balance'], 2); ?></strong></div>
-    <div><div class="crm-chatter-meta">Open invoices</div><strong><?php echo number_format((float)$accountSummary['open_invoices'], 2); ?></strong></div>
-    <div><div class="crm-chatter-meta">Overdue invoices</div><strong><?php echo number_format((float)$accountSummary['overdue'], 2); ?></strong></div>
-   </div>
+   <div class="crm-chatter-meta"><span class="crm-chatter-source">ACCOUNTING SNAPSHOT</span><span>Live values from SmartERPLIMS · grouped by currency</span></div>
+   <?php foreach ($accountSummaries as $summary) { ?>
+    <div style="display:flex;gap:28px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #edf0f2">
+     <div><div class="crm-chatter-meta">Currency</div><strong><?php echo htmlspecialchars((string)$summary['Currency'], ENT_QUOTES, 'UTF-8'); ?></strong></div>
+     <div><div class="crm-chatter-meta">Net account balance</div><strong><?php echo number_format((float)$summary['net_balance'], 2); ?></strong></div>
+     <div><div class="crm-chatter-meta">Open invoices</div><strong><?php echo number_format((float)$summary['open_invoices'], 2); ?></strong></div>
+     <div><div class="crm-chatter-meta">Overdue invoices</div><strong><?php echo number_format((float)$summary['overdue'], 2); ?></strong></div>
+    </div>
+   <?php } ?>
   </div>
  <?php } ?>
  <?php if (!$messages) { ?>
