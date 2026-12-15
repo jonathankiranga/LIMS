@@ -270,3 +270,8 @@ For the selected month, show total configured target, actual posted sales, varia
 ### Deployment and validation
 
 Apply `smartcrm/sql/migrations/20261215_create_sales_kpi_monthly_targets.sql` to the shared `mozillaerpv2` database before enabling the KPI. Validate representative codes, posted invoice status and sales-line amount semantics against the live database. The current source review confirms the invoice posting flow writes document type 10 and sets `released=2`, while credit notes use document type 13 and `released=3`. Both preserve `salespersoncode`. The General Ledger posting uses the currency rate from `currencies`; the KPI converts to the company functional currency on the same rate basis. Live database and browser testing are still required.
+
+
+## 14. SmartCRM user documentation
+
+A user-facing manual is maintained at `smartcrm/docs/USER_GUIDE.md`. It documents the CRM workspaces, operational boundaries between SmartCRM, SmartERPLIMS and SmartLIMS, lead-to-opportunity handling, customer/debtor mapping, the full quotation-request-to-ERP-quotation workflow, monthly sales KPI targets, communications, reports, automation, sector setup, archived opportunities and common quotation-link errors. The in-application `smartcrm/Help.php` page provides an accessible quick guide and links to the full manual. `smartcrm/dashboard.php` exposes Help in the primary CRM navigation. Keep the manual aligned with actual implemented controls and update it whenever workflow or UI behaviour changes.
