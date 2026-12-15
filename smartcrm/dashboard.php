@@ -60,6 +60,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;width:100%;font-family:
         <a href="Automation.php" data-page="automation" target="contentFrame">Automation</a>
         <a href="SectorSetup.php" data-page="sectorsetup" target="contentFrame">Setup</a>
         <a href="ArchivedOpportunities.php" data-page="archivedopportunities" target="contentFrame">Archived</a>
+        <a href="Help.php" data-page="help" target="contentFrame">Help</a>
     </div>
     
     <div id="smartcrm-main">
