@@ -2526,7 +2526,7 @@ if ($action === 'listErpQuotesForRequest') {
         exit;
     }
     $scope = crm_scope_owner_clause('qr.requested_by');
-    $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status, d.itemcode
+    $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status, qr.erp_quote_entryno, d.itemcode
                    FROM crm_quotation_requests qr
                    LEFT JOIN debtors d ON d.pkey=qr.debtor_pkey
                    WHERE qr.id=".$id.($scope !== '' ? ' AND '.$scope : '').' LIMIT 1';
@@ -2597,6 +2597,11 @@ if ($action === 'linkErpQuotation') {
     if ($request['status'] === 'cancelled') {
         http_response_code(409);
         echo json_encode(array('error'=>'Cancelled quotation requests cannot be linked to ERP quotations.'));
+        exit;
+    }
+    if (!empty($request['erp_quote_entryno']) && (int)$request['erp_quote_entryno'] !== $entryno) {
+        http_response_code(409);
+        echo json_encode(array('error'=>'This request is already linked to an ERP quotation. Remove or correct the existing link through an authorised correction process.'));
         exit;
     }
     $customerCode = trim((string)($request['itemcode'] ?? ''));
