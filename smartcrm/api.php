@@ -3236,6 +3236,158 @@ if ($action === 'testSMTP') {
 // DASHBOARD STATS API
 // ============================================
 
+
+/* Monthly sales KPI: ERP invoices remain the source of actual sales. */
+if ($action === 'getSalesKpi') {
+    $month = isset($_GET['month']) ? trim((string)$_GET['month']) : date('Y-m');
+    if (!preg_match('/^\\d{4}-\\d{2}$/', $month)) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Month must use YYYY-MM format.'));
+        exit;
+    }
+    $monthDate = DateTime::createFromFormat('!Y-m-d', $month . '-01');
+    if (!$monthDate || $monthDate->format('Y-m') !== $month) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Invalid performance month.'));
+        exit;
+    }
+    $monthStart = $monthDate->format('Y-m-01');
+    $monthEnd = $monthDate->modify('+1 month')->format('Y-m-01');
+    $safeMonthStart = DB_escape_string($monthStart);
+    $safeMonthEnd = DB_escape_string($monthEnd);
+
+    $actualByRep = array();
+    $unassignedActual = 0.0;
+    $invoiceCount = 0;
+    $actualSQL = "SELECT h.salespersoncode, COALESCE(SUM(l.invoiceamount),0) AS actual_sales,
+                         COUNT(DISTINCT h.documentno) AS invoice_count
+                  FROM salesheader h
+                  INNER JOIN salesline l
+                    ON l.documentno=h.documentno AND l.documenttype=h.documenttype
+                  WHERE h.documenttype=10
+                    AND h.released=2
+                    AND h.postingdate >= '$safeMonthStart'
+                    AND h.postingdate < '$safeMonthEnd'
+                  GROUP BY h.salespersoncode";
+    $actualResult = DB_query($actualSQL, $db, '', '', false, false);
+    if ($actualResult === false) {
+        log_api_error('getSalesKpi invoice query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$actualSQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to read posted sales invoices from SmartERPLIMS.'));
+        exit;
+    }
+    while ($actualRow = DB_fetch_array($actualResult)) {
+        $code = trim((string)$actualRow['salespersoncode']);
+        $amount = (float)$actualRow['actual_sales'];
+        $invoiceCount += (int)$actualRow['invoice_count'];
+        if ($code === '') {
+            $unassignedActual += $amount;
+        } else {
+            $actualByRep[$code] = $amount;
+        }
+    }
+
+    $repSQL = "SELECT r.code, r.salesman,
+                      COALESCE(t.target_amount,0) AS target_amount
+               FROM salesrepsinfo r
+               LEFT JOIN crm_sales_kpi_monthly_targets t
+                 ON t.salespersoncode=r.code AND t.target_month='$safeMonthStart'
+               WHERE r.inactive IS NULL OR r.inactive=0
+               ORDER BY r.salesman";
+    $repResult = DB_query($repSQL, $db, '', '', false, false);
+    if ($repResult === false) {
+        log_api_error('getSalesKpi representative query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$repSQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to load sales representatives or monthly targets. Apply the KPI target migration first.'));
+        exit;
+    }
+    $representatives = array();
+    $totalTarget = 0.0;
+    $totalActual = $unassignedActual;
+    while ($rep = DB_fetch_array($repResult)) {
+        $code = trim((string)$rep['code']);
+        $target = (float)$rep['target_amount'];
+        $actual = isset($actualByRep[$code]) ? (float)$actualByRep[$code] : 0.0;
+        $totalTarget += $target;
+        $totalActual += $actual;
+        $representatives[] = array(
+            'code' => $code,
+            'salesman' => $rep['salesman'],
+            'target_amount' => $target,
+            'actual_sales' => $actual,
+            'variance' => $actual - $target,
+            'achievement_percent' => $target > 0 ? ($actual / $target * 100) : null
+        );
+        unset($actualByRep[$code]);
+    }
+    // Preserve actuals attached to inactive/unknown codes rather than dropping sales.
+    foreach ($actualByRep as $code => $amount) {
+        $unassignedActual += (float)$amount;
+    }
+    if (!empty($actualByRep)) {
+        $totalActual += array_sum($actualByRep);
+    }
+    echo json_encode(array('data' => array(
+        'month' => $month,
+        'representatives' => $representatives,
+        'total_target' => $totalTarget,
+        'total_actual' => $totalActual,
+        'unassigned_actual' => $unassignedActual,
+        'invoice_count' => $invoiceCount
+    )));
+    exit;
+}
+
+if ($action === 'saveSalesKpiTarget') {
+    $month = isset($_POST['month']) ? trim((string)$_POST['month']) : '';
+    $salespersonCode = isset($_POST['salespersoncode']) ? trim((string)$_POST['salespersoncode']) : '';
+    $targetRaw = isset($_POST['target_amount']) ? trim((string)$_POST['target_amount']) : '';
+    if (!preg_match('/^\\d{4}-\\d{2}$/', $month)) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Month must use YYYY-MM format.'));
+        exit;
+    }
+    $monthDate = DateTime::createFromFormat('!Y-m-d', $month . '-01');
+    if (!$monthDate || $monthDate->format('Y-m') !== $month) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Invalid target month.'));
+        exit;
+    }
+    if ($salespersonCode === '' || $targetRaw === '' || !is_numeric($targetRaw) || (float)$targetRaw < 0) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Select a sales representative and enter a valid non-negative target.'));
+        exit;
+    }
+    $safeCode = DB_escape_string($salespersonCode);
+    $safeMonth = DB_escape_string($monthDate->format('Y-m-01'));
+    $safeTarget = sprintf('%.2F', (float)$targetRaw);
+    $repCheckSQL = "SELECT code FROM salesrepsinfo WHERE code='$safeCode' LIMIT 1";
+    $repCheck = DB_query($repCheckSQL, $db, '', '', false, false);
+    if ($repCheck === false || DB_num_rows($repCheck) === 0) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'The selected sales representative does not exist in SmartERPLIMS.'));
+        exit;
+    }
+    $user = DB_escape_string(isset($_SESSION['UserID']) ? (string)$_SESSION['UserID'] : '');
+    $saveSQL = "INSERT INTO crm_sales_kpi_monthly_targets
+                    (salespersoncode,target_month,target_amount,created_by,updated_by,created_at,updated_at)
+                VALUES ('$safeCode','$safeMonth',$safeTarget,'$user','$user',NOW(),NOW())
+                ON DUPLICATE KEY UPDATE
+                    target_amount=VALUES(target_amount),
+                    updated_by=VALUES(updated_by),
+                    updated_at=NOW()";
+    $saveResult = DB_query($saveSQL, $db, '', '', false, false);
+    if ($saveResult === false) {
+        log_api_error('saveSalesKpiTarget failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$saveSQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to save the monthly sales target.'));
+        exit;
+    }
+    echo json_encode(array('ok' => true, 'month' => $month, 'salespersoncode' => $salespersonCode, 'target_amount' => (float)$targetRaw));
+    exit;
+}
+
+
 if ($action === 'getDashboardStats') {
     $stats = array('totalLeads' => 0, 'new' => 0, 'converted' => 0, 'oppCount' => 0, 'oppValue' => 0.0);
 
