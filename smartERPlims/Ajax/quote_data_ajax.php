@@ -551,17 +551,18 @@ switch ($action) {
         }
         $docnoEsc = mysqli_real_escape_string($db, $docno);
         $hdr = null;
-        $ResultIndex = ajaxDB_query("SELECT documentno, docdate, customercode, customername, currencycode, salespersoncode,
+        $ResultIndex = ajaxDB_query("SELECT entryno, documentno, docdate, customercode, customername, currencycode, salespersoncode,
                                             QtyDiscount, locationcode, externaldocumentno AS Bank_Code2, paymentterms, picture, pricingmode
                                      FROM `salesheader` WHERE documenttype=54 AND documentno='$docnoEsc' LIMIT 1");
         if ($ResultIndex === false) {
             // Pre-migration fallback: pricingmode column not yet added (see sql/migration_add_pricingmode_column.sql).
-            $ResultIndex = ajaxDB_query("SELECT documentno, docdate, customercode, customername, currencycode, salespersoncode,
+            $ResultIndex = ajaxDB_query("SELECT entryno, documentno, docdate, customercode, customername, currencycode, salespersoncode,
                                                 QtyDiscount, locationcode, externaldocumentno AS Bank_Code2, paymentterms, picture
                                          FROM `salesheader` WHERE documenttype=54 AND documentno='$docnoEsc' LIMIT 1");
         }
         if ($ResultIndex && ($row = DB_fetch_array($ResultIndex))) {
             $hdr = [
+                'entryno' => (int)$row['entryno'],
                 'documentno' => $row['documentno'],
                 'date' => ConvertSQLDate($row['docdate']),
                 'customercode' => $row['customercode'],
@@ -829,8 +830,10 @@ switch ($action) {
             }
         }
 
-        $ResultIndex = ajaxDB_query("SELECT documentno FROM `salesheader` WHERE documenttype='54' AND documentno='$docnoEsc' LIMIT 1");
-        $isEdit = (DB_fetch_row($ResultIndex) !== null);
+        $ResultIndex = ajaxDB_query("SELECT entryno FROM `salesheader` WHERE documenttype='54' AND documentno='$docnoEsc' LIMIT 1");
+        $existingHeader = DB_fetch_row($ResultIndex);
+        $isEdit = ($existingHeader !== null);
+        $quoteEntryNo = $isEdit ? (int)$existingHeader[0] : 0;
 
         if (!$isEdit && preg_match('/(\d+)$/', $docno, $m)) {
             ajaxDB_query("UPDATE systypes_1 SET typeno=" . (int)$m[1] . " WHERE typeid='54'");
@@ -839,39 +842,31 @@ switch ($action) {
         $db->begin_transaction();
 
         if ($isEdit) {
+            // Preserve salesheader.entryno so Chatter and all transaction references remain stable.
             ajaxDB_query("UPDATE `salesheader` SET released=0 WHERE documenttype='54' AND documentno='$docnoEsc'");
             ajaxDB_query("DELETE FROM `salesline` WHERE documenttype='54' AND documentno='$docnoEsc'");
-            ajaxDB_query("DELETE FROM `salesheader` WHERE documenttype='54' AND documentno='$docnoEsc'");
-        }
-
-        $SQL = "INSERT INTO `salesheader`
-                (documenttype, documentno, docdate, customercode, customername, externaldocumentno,
-                 locationcode, postinggroup, currencycode, salespersoncode, status, userid, period,
-                 vatinclusive, picture, QtyDiscount, pricingmode)
-                VALUES
-                ('54', '$docnoEsc', '" . mysqli_real_escape_string($db, $DATE) . "',
-                 '$customerEsc',
-                 '" . mysqli_real_escape_string($db, $customerName) . "',
-                 '" . mysqli_real_escape_string($db, $quoteBank2) . "',
-                 " . ($Bank_Code !== '' ? "'" . mysqli_real_escape_string($db, $Bank_Code) . "'" : 'NULL') . ",
-                 '" . mysqli_real_escape_string($db, $postinggroup) . "',
-                 '" . mysqli_real_escape_string($db, $quoteCurrency) . "',
-                 '" . mysqli_real_escape_string($db, $salesman) . "',
-                 '1', '" . mysqli_real_escape_string($db, ($_SESSION['UserID'] ?? '')) . "', '" . (int)$PeriodNo . "',
-                 '" . (int)$VATinclusive . "',
-                 '" . mysqli_real_escape_string($db, $imagesArray2) . "',
-                 '" . (float)$qtyDiscount . "',
-                 '$pmEsc')";
-        ajaxDB_query($SQL);
-        $hdrErrno = $db->errno;
-        $hdrError = $db->error;
-        if ($hdrErrno == 1054 && stripos($hdrError, 'pricingmode') !== false) {
-            // Pre-migration fallback: pricingmode column not yet added (see sql/migration_add_pricingmode_column.sql).
-            quoteLog('pricingmode column missing, saving without it. Run sql/migration_add_pricingmode_column.sql');
+            $SQL = "UPDATE `salesheader` SET
+                        docdate='" . mysqli_real_escape_string($db, $DATE) . "',
+                        customercode='$customerEsc',
+                        customername='" . mysqli_real_escape_string($db, $customerName) . "',
+                        externaldocumentno='" . mysqli_real_escape_string($db, $quoteBank2) . "',
+                        locationcode=" . ($Bank_Code !== '' ? "'" . mysqli_real_escape_string($db, $Bank_Code) . "'" : 'NULL') . ",
+                        postinggroup='" . mysqli_real_escape_string($db, $postinggroup) . "',
+                        currencycode='" . mysqli_real_escape_string($db, $quoteCurrency) . "',
+                        salespersoncode='" . mysqli_real_escape_string($db, $salesman) . "',
+                        status=1,
+                        userid='" . mysqli_real_escape_string($db, ($_SESSION['UserID'] ?? '')) . "',
+                        period='" . (int)$PeriodNo . "',
+                        vatinclusive='" . (int)$VATinclusive . "',
+                        picture='" . mysqli_real_escape_string($db, $imagesArray2) . "',
+                        QtyDiscount='" . (float)$qtyDiscount . "',
+                        pricingmode='$pmEsc'
+                    WHERE documenttype=54 AND documentno='$docnoEsc'";
+        } else {
             $SQL = "INSERT INTO `salesheader`
                     (documenttype, documentno, docdate, customercode, customername, externaldocumentno,
                      locationcode, postinggroup, currencycode, salespersoncode, status, userid, period,
-                     vatinclusive, picture, QtyDiscount)
+                     vatinclusive, picture, QtyDiscount, pricingmode)
                     VALUES
                     ('54', '$docnoEsc', '" . mysqli_real_escape_string($db, $DATE) . "',
                      '$customerEsc',
@@ -884,18 +879,68 @@ switch ($action) {
                      '1', '" . mysqli_real_escape_string($db, ($_SESSION['UserID'] ?? '')) . "', '" . (int)$PeriodNo . "',
                      '" . (int)$VATinclusive . "',
                      '" . mysqli_real_escape_string($db, $imagesArray2) . "',
-                     '" . (float)$qtyDiscount . "')";
+                     '" . (float)$qtyDiscount . "',
+                     '$pmEsc')";
+        }
+        ajaxDB_query($SQL);
+        $hdrErrno = $db->errno;
+        $hdrError = $db->error;
+        if ($hdrErrno == 1054 && stripos($hdrError, 'pricingmode') !== false) {
+            // Pre-migration fallback: pricingmode column not yet added (see sql/migration_add_pricingmode_column.sql).
+            quoteLog('pricingmode column missing, saving without it. Run sql/migration_add_pricingmode_column.sql');
+            if ($isEdit) {
+                $SQL = "UPDATE `salesheader` SET
+                            docdate='" . mysqli_real_escape_string($db, $DATE) . "',
+                            customercode='$customerEsc',
+                            customername='" . mysqli_real_escape_string($db, $customerName) . "',
+                            externaldocumentno='" . mysqli_real_escape_string($db, $quoteBank2) . "',
+                            locationcode=" . ($Bank_Code !== '' ? "'" . mysqli_real_escape_string($db, $Bank_Code) . "'" : 'NULL') . ",
+                            postinggroup='" . mysqli_real_escape_string($db, $postinggroup) . "',
+                            currencycode='" . mysqli_real_escape_string($db, $quoteCurrency) . "',
+                            salespersoncode='" . mysqli_real_escape_string($db, $salesman) . "',
+                            status=1,
+                            userid='" . mysqli_real_escape_string($db, ($_SESSION['UserID'] ?? '')) . "',
+                            period='" . (int)$PeriodNo . "',
+                            vatinclusive='" . (int)$VATinclusive . "',
+                            picture='" . mysqli_real_escape_string($db, $imagesArray2) . "',
+                            QtyDiscount='" . (float)$qtyDiscount . "'
+                        WHERE documenttype=54 AND documentno='$docnoEsc'";
+            } else {
+                $SQL = "INSERT INTO `salesheader`
+                        (documenttype, documentno, docdate, customercode, customername, externaldocumentno,
+                         locationcode, postinggroup, currencycode, salespersoncode, status, userid, period,
+                         vatinclusive, picture, QtyDiscount)
+                        VALUES
+                        ('54', '$docnoEsc', '" . mysqli_real_escape_string($db, $DATE) . "',
+                         '$customerEsc',
+                         '" . mysqli_real_escape_string($db, $customerName) . "',
+                         '" . mysqli_real_escape_string($db, $quoteBank2) . "',
+                         " . ($Bank_Code !== '' ? "'" . mysqli_real_escape_string($db, $Bank_Code) . "'" : 'NULL') . ",
+                         '" . mysqli_real_escape_string($db, $postinggroup) . "',
+                         '" . mysqli_real_escape_string($db, $quoteCurrency) . "',
+                         '" . mysqli_real_escape_string($db, $salesman) . "',
+                         '1', '" . mysqli_real_escape_string($db, ($_SESSION['UserID'] ?? '')) . "', '" . (int)$PeriodNo . "',
+                         '" . (int)$VATinclusive . "',
+                         '" . mysqli_real_escape_string($db, $imagesArray2) . "',
+                         '" . (float)$qtyDiscount . "')";
+            }
             ajaxDB_query($SQL);
             $hdrErrno = $db->errno;
             $hdrError = $db->error;
         }
-        $hdrCheck = ajaxDB_query("SELECT documentno FROM `salesheader` WHERE documenttype='54' AND documentno='$docnoEsc' LIMIT 1");
-        if (DB_fetch_row($hdrCheck) === null) {
+        $hdrCheck = ajaxDB_query("SELECT entryno FROM `salesheader` WHERE documenttype='54' AND documentno='$docnoEsc' LIMIT 1");
+        $hdrRow = DB_fetch_row($hdrCheck);
+        if ($hdrRow === null) {
             quoteLog('save header failed: errno=' . $hdrErrno . ' error=' . $hdrError . ' docno=' . $docno . ' customer=' . $customerid
                 . ' bank=' . ($Bank_Code !== '' ? $Bank_Code : 'NULL') . ' period=' . $PeriodNo . ' date=' . $DATE
                 . ' | ' . preg_replace('/\s+/', ' ', $SQL));
             $db->rollback();
             quoteFail('Failed to save the quote header (errno ' . $hdrErrno . '): ' . $hdrError);
+        }
+        if (!$isEdit) {
+            $quoteEntryNo = (int)$hdrRow[0];
+        } else {
+            $quoteEntryNo = (int)$hdrRow[0];
         }
 
         $codes = (array)($req['itemcode[]'] ?? []);
@@ -973,6 +1018,22 @@ switch ($action) {
             $db->rollback();
             quoteFail('Failed to finalize the quote (errno ' . $finErrno . '): ' . $finError);
         }
+        // Persist the initial creation event or an immutable revision event in the same transaction.
+        $historyMessage = $isEdit ? 'Sales quotation revised.' : 'Sales quotation created.';
+        $historyUser = (string)($_SESSION['UserID'] ?? '');
+        $historyStmt = $db->prepare("INSERT INTO erp_chatter_messages (document_type, document_entryno, message_type, message, created_by) VALUES (54, ?, 'system', ?, ?)");
+        if (!$historyStmt) {
+            $db->rollback();
+            quoteFail('Failed to record quotation history in Chatter.');
+        }
+        $historyStmt->bind_param('iss', $quoteEntryNo, $historyMessage, $historyUser);
+        $historySaved = $historyStmt->execute();
+        $historyStmt->close();
+        if (!$historySaved) {
+            $db->rollback();
+            quoteFail('Failed to record quotation history in Chatter.');
+        }
+
         $db->commit();
 
         if ($paymentterms !== '') {
@@ -982,6 +1043,7 @@ switch ($action) {
         echo json_encode([
             'status' => 'saved',
             'documentno' => $docno,
+            'entryno' => $quoteEntryNo,
             'released' => true,
             'message' => 'Sales Quote :' . $docno . ' has been created',
             'print_url' => 'PDFPrintSalesQuote.php?No=' . rawurlencode($docno)
