@@ -14,7 +14,7 @@ if ($entryno <= 0) {
     include($PathPrefix . 'includes/footer.inc');
     exit;
 }
-$scope = crm_scope_owner_clause("COALESCE(NULLIF(qr.assigned_to,''), qr.requested_by)");
+$scope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
 $headerSQL = "SELECT sh.*
               FROM salesheader sh
               INNER JOIN crm_quotation_requests qr ON qr.erp_quote_entryno=sh.entryno
