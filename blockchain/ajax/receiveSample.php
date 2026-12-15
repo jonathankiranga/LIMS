@@ -1,6 +1,7 @@
 <?php
 require_once '../db_connection.php';
 require_once '../functions/functions.php';
+require_once '../functions/crm_event_outbox.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -136,6 +137,14 @@ try {
     $custodyId = $conn->insert_id;
     $stmt->close();
     log_transaction_metadata($conn, $blockId, $custodyId, 'sample_custody');
+
+    lims_queue_crm_sample_stage(
+        $conn,
+        'sample_physically_received',
+        $sampleId,
+        'Sample ' . $sampleId . ' was physically received by the laboratory.',
+        array('received_by' => $username, 'department' => $assignedDepartment, 'storage_location' => $storageLocation, 'condition' => $condition)
+    );
 
     logAction($conn, 'INSERT', $sampleId, $current_hash, $user_id, 'SUCCESS');
 
