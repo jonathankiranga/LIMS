@@ -85,7 +85,11 @@ if ($debtorPkey <= 0 && $customerCode !== '') {
 
 /* If mapping is missing/ambiguous, retain the event as unlinked for reconciliation. */
 $entityId = $debtorPkey > 0 ? $debtorPkey : null;
-$metadata = isset($event['metadata']) ? json_encode($event['metadata']) : null;
+$metadataValues = (isset($event['metadata']) && is_array($event['metadata'])) ? $event['metadata'] : array();
+if ($customerCode !== '') $metadataValues['customer_code'] = $customerCode;
+$customerName = trim((string)($event['customer_name'] ?? ''));
+if ($customerName !== '') $metadataValues['customer_name'] = $customerName;
+$metadata = $metadataValues ? json_encode($metadataValues) : null;
 if ($metadata === false) $metadata = null;
 $createdBy = 'integration:' . $source;
 $stmt = $db->prepare(
