@@ -61,11 +61,10 @@ unset($extraCrumb);
  <section class="help-card" style="margin-top:16px">
   <h3>System boundaries</h3>
   <table><thead><tr><th>Work</th><th>Where it is done</th></tr></thead><tbody>
-   <tr><td>Lead, opportunity, quotation request and customer follow-up</td><td>SmartCRM</td></tr>
+   <tr><td>Lead, opportunity, quotation request and customer follow-up</td><td>CRM</td></tr>
    <tr><td>Formal quotation, pricing, taxes, invoices, receipts and debtor balances</td><td>Accounting System</td></tr>
    <tr><td>Sample registration, physical receipt, laboratory processing and results</td><td>Laboratory Management System</td></tr>
   </tbody></table>
-  <p>For the full step-by-step instructions, troubleshooting table and operating rules, read the <a href="https://github.com/jonathankiranga/LIMS/blob/DAMARIS/smartcrm/docs/USER_GUIDE.md" target="_blank" rel="noopener">complete SmartCRM User Guide</a>.</p>
  </section>
 </div>
 <?php include($PathPrefix . 'includes/footer.inc'); ?>
