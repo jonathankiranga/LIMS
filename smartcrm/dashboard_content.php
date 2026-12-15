@@ -258,7 +258,7 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
         <div class="sales-kpi-heading">
             <div>
                 <h3 id="salesKpiTitle">Sales Performance</h3>
-                <p>Posted SmartERPLIMS invoices compared with each sales representative's monthly target.</p>
+                <p>Posted SmartERPLIMS sales invoices less posted credit notes, converted to the company functional currency and compared with each representative's monthly target.</p>
             </div>
             <div class="sales-kpi-controls">
                 <label>Performance month
@@ -275,7 +275,7 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
         </div>
         <div class="sales-kpi-table-wrap">
             <table class="sales-kpi-table">
-                <thead><tr><th>Sales Representative</th><th>Monthly Target (KSh)</th><th>Actual Sales (KSh)</th><th>Variance (KSh)</th><th>Achievement</th><th>Save Target</th></tr></thead>
+                <thead><tr><th>Sales Representative</th><th>Monthly Target</th><th>Net Actual Sales</th><th>Variance</th><th>Achievement</th><th>Save Target</th></tr></thead>
                 <tbody id="salesKpiRows"><tr><td colspan="6">Loading sales performance…</td></tr></tbody>
             </table>
         </div>
@@ -337,6 +337,7 @@ var LEAD_STATS = <?php echo json_encode($leadStats); ?>;
 var TOTAL_LEADS = <?php echo $totalLeads; ?>;
 var OPP_STATS = <?php echo json_encode($oppStats); ?>;
 var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
+var CRM_KPI_CURRENCY = <?php echo json_encode(isset($_SESSION['CompanyRecord']['currencydefault']) ? $_SESSION['CompanyRecord']['currencydefault'] : 'KES'); ?>;
 <?php echo crm_scope_js(); ?>
 
 var allTasks = SMARTCRM_TASKS.slice();
@@ -351,7 +352,7 @@ function kpiEscapeHtml(value) {
     });
 }
 function kpiMoney(value) {
-    return 'KSh ' + Number(value || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+    return CRM_KPI_CURRENCY + ' ' + Number(value || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
 }
 function loadSalesKpi() {
     var monthInput = document.getElementById('salesKpiMonth');
@@ -396,7 +397,7 @@ function loadSalesKpi() {
             if (unassigned > 0) {
                 rows.innerHTML += '<tr class="sales-kpi-unassigned"><td>Unassigned invoices</td><td>—</td><td>' + kpiMoney(unassigned) + '</td><td>Not attributed</td><td>—</td><td>—</td></tr>';
             }
-            if (status) status.textContent = 'Updated for ' + month + '. ' + Number(data.invoice_count || 0) + ' posted invoice(s) included.';
+            if (status) status.textContent = 'Updated for ' + month + '. ' + Number(data.invoice_count || 0) + ' posted sales document(s) included. Amounts in ' + (data.currency_code || CRM_KPI_CURRENCY) + '.';
         })
         .catch(function(error) {
             if (status) status.textContent = error.message || 'Unable to load sales KPI.';
