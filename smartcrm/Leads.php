@@ -405,7 +405,7 @@ function loadLeads(resetPage) {
                     <td>${lead.sector_name || '-'}</td>
                     <td>${lead.source || '-'}</td>
                     <td><span class="status-badge status-${lead.status}">${lead.status || 'new'}</span></td>
-                    <td>${lead.assigned_to || '-'}</td>
+                    <td>${lead.assigned_to_name || 'Unassigned'}</td>
                     <td>${lead.lead_score || 0}</td>
                     <td class="action-btns">
                         <button class="btn-primary" onclick="editLead(${lead.id})">Edit</button>
