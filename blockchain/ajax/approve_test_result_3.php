@@ -202,12 +202,14 @@ if (isset($_POST['reviewBlockApproval']) && (int)$_POST['reviewBlockApproval'] =
             }
             error_log('[LIMS blockchain approval audit failure] Sample review block ' . $sampleID . ', user ' . $userID . ': ' . $blockchainError->getMessage());
         }
+        $finalDecision = ($approvalStatus === 1) ? 'approved' : 'rejected';
+        $finalEventType = ($approvalStatus === 1) ? 'sample_final_approved' : 'sample_final_rejected';
         lims_queue_crm_sample_stage(
             $conn,
-            'department_review_decision',
+            $finalEventType,
             $sampleID,
-            'Departmental review for sample ' . $sampleID . ': ' . $decisionText . '.',
-            array('decision' => $decisionText, 'reviewed_by' => $userID, 'approval_status' => $approvalStatus)
+            'Sample ' . $sampleID . ' was ' . $finalDecision . ' during final laboratory review.',
+            array('decision' => $finalDecision, 'reviewed_by' => $userID, 'approval_status' => $approvalStatus, 'header_id' => $headerID)
         );
         $conn->commit();
         $word=[1=>'approved',4=>'rejected'][$approvalStatus];
@@ -426,14 +428,14 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
             }
             error_log('[LIMS blockchain approval audit failure] Sample block ' . $sampleID . ', user ' . $userID . ': ' . $blockchainError->getMessage());
         }
-        $stageWord = [1=>'approved', 2=>'sent for reanalysis', 4=>'rejected'][$approvalStatus];
-        $stageType = ($approvalStatus === 1) ? 'sample_final_approved' : (($approvalStatus === 4) ? 'sample_final_rejected' : 'sample_sent_for_reanalysis');
+        $stageWord = [1=>'approved by department', 2=>'sent for reanalysis', 4=>'rejected by department'][$approvalStatus];
+        $stageType = ($approvalStatus === 1) ? 'department_approved' : (($approvalStatus === 4) ? 'department_rejected' : 'department_reanalysis_requested');
         lims_queue_crm_sample_stage(
             $conn,
             $stageType,
             $sampleID,
-            'Sample ' . $sampleID . ' was ' . $stageWord . ' during final laboratory review.',
-            array('decision' => $stageWord, 'reviewed_by' => $userID, 'header_id' => $headerID, 'updated_results' => $updated)
+            'Sample ' . $sampleID . ' was ' . $stageWord . ' during departmental review.',
+            array('decision' => $stageWord, 'reviewed_by' => $userID, 'department' => $department, 'header_id' => $headerID, 'updated_results' => $updated)
         );
         $conn->commit();
         $words = [1=>'approved',2=>'sent for reanalysis',4=>'rejected'];
