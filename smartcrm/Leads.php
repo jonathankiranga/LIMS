@@ -14,6 +14,7 @@ include($PathPrefix . 'includes/header.inc');
 
 // Handle expired API sessions consistently across SmartCRM pages.
 echo '<script src="javascripts/crm-session.js"></script>';
+echo '<link rel="stylesheet" href="odoo-crm.css">';
 
 unset($extraCrumb);
 
@@ -105,6 +106,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
                 <th>Contact</th>
                 <th>Email</th>
                 <th>Phone</th>
+                <th>ERP Account</th>
                 <th>Sector</th>
                 <th>Source</th>
                 <th>Status</th>
@@ -114,7 +116,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
             </tr>
         </thead>
         <tbody id="leadsBody">
-            <tr><td colspan="10" style="text-align:center;">Loading leads...</td></tr>
+            <tr><td colspan="11" style="text-align:center;">Loading leads...</td></tr>
         </tbody>
     </table>
     <div id="leadsPagination" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;">
@@ -150,6 +152,16 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
                     <label><?php echo _('Contact Name'); ?></label>
                     <input type="text" id="contact_name" name="contact_name">
                 </div>
+            </div>
+            <div class="form-group">
+                <label><?php echo _('Existing ERP Customer Account'); ?></label>
+                <input type="search" id="debtorSearch" autocomplete="off"
+                       placeholder="<?php echo _('Search by ERP account code, customer or company'); ?>"
+                       oninput="searchDebtorAccounts()">
+                <select id="debtor_pkey" name="debtor_pkey" onchange="updateDebtorSearchLabel()">
+                    <option value="">Not linked to an ERP account</option>
+                </select>
+                <small><?php echo _('Leave this empty for a prospective lead. Link an account when the customer already exists in SmartERPLIMS.'); ?></small>
             </div>
             <div class="form-row">
                 <div class="form-group">
@@ -381,7 +393,7 @@ function loadLeads(resetPage) {
     .then(res => {
         const tbody = document.getElementById('leadsBody');
         if (!res.data || res.data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;">No leads found</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;">No leads found</td></tr>';
         } else {
             tbody.innerHTML = res.data.map(lead => `
                 <tr>
@@ -389,10 +401,11 @@ function loadLeads(resetPage) {
                     <td>${lead.contact_name || '-'}</td>
                     <td>${lead.email || '-'}</td>
                     <td>${lead.phone || '-'}</td>
+                    <td>${lead.debtor_itemcode || (lead.debtor_pkey ? 'Linked' : '-')}</td>
                     <td>${lead.sector_name || '-'}</td>
                     <td>${lead.source || '-'}</td>
                     <td><span class="status-badge status-${lead.status}">${lead.status || 'new'}</span></td>
-                    <td>${lead.assigned_to || '-'}</td>
+                    <td>${lead.assigned_to_name || 'Unassigned'}</td>
                     <td>${lead.lead_score || 0}</td>
                     <td class="action-btns">
                         <button class="btn-primary" onclick="editLead(${lead.id})">Edit</button>
@@ -409,10 +422,75 @@ function loadLeads(resetPage) {
         }
     })
     .catch(error => {
-        document.getElementById('leadsBody').innerHTML = '<tr><td colspan="10" style="text-align:center;">Unable to load leads. Please try again.</td></tr>';
+        document.getElementById('leadsBody').innerHTML = '<tr><td colspan="11" style="text-align:center;">Unable to load leads. Please try again.</td></tr>';
         document.getElementById('leadsPageSummary').textContent = 'Lead list unavailable';
         document.getElementById('leadsPageButtons').innerHTML = '';
     });
+}
+
+let debtorSearchTimer = null;
+
+function searchDebtorAccounts() {
+    const query = document.getElementById('debtorSearch').value.trim();
+    const select = document.getElementById('debtor_pkey');
+    if (debtorSearchTimer) clearTimeout(debtorSearchTimer);
+    if (query.length < 2) return;
+
+    debtorSearchTimer = setTimeout(function() {
+        fetch('api.php?action=searchDebtors&query=' + encodeURIComponent(query))
+        .then(r => r.json())
+        .then(res => {
+            if (!res.data) return;
+            const selected = select.value;
+            const selectedText = selected && select.options[select.selectedIndex]
+                ? select.options[select.selectedIndex].textContent : '';
+            select.innerHTML = '<option value="">Not linked to an ERP account</option>';
+            if (selected) {
+                const current = document.createElement('option');
+                current.value = selected;
+                current.textContent = selectedText;
+                select.appendChild(current);
+            }
+            res.data.forEach(function(debtor) {
+                if (String(debtor.pkey) === String(selected)) return;
+                const option = document.createElement('option');
+                option.value = debtor.pkey;
+                const account = debtor.itemcode ? debtor.itemcode + ' — ' : '';
+                const company = debtor.company && debtor.company !== debtor.customer ? ' (' + debtor.company + ')' : '';
+                option.textContent = account + (debtor.customer || debtor.company || 'Unnamed customer') + company + (debtor.inactive ? ' [Inactive]' : '');
+                select.appendChild(option);
+            });
+            if (selected) select.value = selected;
+        })
+        .catch(function() {});
+    }, 250);
+}
+
+function updateDebtorSearchLabel() {
+    const select = document.getElementById('debtor_pkey');
+    const option = select.options[select.selectedIndex];
+    if (option && select.value) {
+        document.getElementById('debtorSearch').value = option.textContent;
+    } else {
+        document.getElementById('debtorSearch').value = '';
+    }
+}
+
+function setLeadDebtorAccount(lead) {
+    const select = document.getElementById('debtor_pkey');
+    const search = document.getElementById('debtorSearch');
+    select.innerHTML = '<option value="">Not linked to an ERP account</option>';
+    if (lead && lead.debtor_pkey) {
+        const option = document.createElement('option');
+        option.value = String(lead.debtor_pkey);
+        const account = lead.debtor_itemcode ? lead.debtor_itemcode + ' — ' : '';
+        option.textContent = account + (lead.debtor_customer || lead.debtor_company || 'Linked ERP customer');
+        select.appendChild(option);
+        select.value = String(lead.debtor_pkey);
+        search.value = option.textContent;
+    } else {
+        search.value = '';
+    }
 }
 
 function loadSectors(selectedId) {
@@ -454,6 +532,7 @@ function openLeadModal(id = 0) {
     document.getElementById('leadModalTitle').textContent = id ? 'Edit Lead' : 'New Lead';
     document.getElementById('leadForm').reset();
     document.getElementById('leadId').value = id;
+    setLeadDebtorAccount(null);
     loadSectors();
 }
 
@@ -471,8 +550,9 @@ function editLead(id) {
             loadSectors(lead.sector_id);
             Object.keys(lead).forEach(k => {
                 const el = document.getElementById(k);
-                if (el) el.value = lead[k] || '';
+                if (el && k !== 'debtor_pkey') el.value = lead[k] || '';
             });
+            setLeadDebtorAccount(lead);
         }
     });
 }

@@ -7,6 +7,7 @@ $PathPrefix = '../';
 include('../config.php');
 include('../includes/ConnectDB_mysqli.inc');
 include('../includes/SQL_CommonFunctions.inc');
+include('../includes/CRMChatterIntegration.inc');
 include('../includes/DateFunctions.inc');
 include('../includes/CashJournalClass.inc');
 
@@ -178,6 +179,34 @@ switch ($action) {
         }
 
         DB_Txn_Commit($db);
+
+        // Publish customer receipt/payment entries after the cash journal commits.
+        foreach ($savedNos as $savedJournalNo) {
+            $savedJournalEsc = mysqli_real_escape_string($db, $savedJournalNo);
+            $paymentRows = DB_query(
+                "SELECT Documentno, Accountno, Grossamount, Currency, Date, JournalNo
+                 FROM customerstatement
+                 WHERE Documentno = '" . $savedJournalEsc . "'
+                   AND Documenttype = '0'
+                   AND Grossamount < 0",
+                $db
+            );
+            while ($paymentRow = DB_fetch_array($paymentRows)) {
+                $paymentAmount = abs((float)$paymentRow['Grossamount']);
+                ERPCRMChatterPublishEvent(
+                    $db,
+                    'accounting:customer_payment:' . $savedJournalNo . ':' . $paymentRow['Accountno'],
+                    'customer_payment_recorded',
+                    $paymentRow['Accountno'],
+                    'customer_receipt',
+                    (string)$paymentRow['JournalNo'],
+                    $savedJournalNo,
+                    'Customer payment of ' . number_format($paymentAmount, 2) . ' ' . $paymentRow['Currency'] . ' was recorded in Accounting.',
+                    array('journal_no' => $savedJournalNo, 'gl_journal_no' => $paymentRow['JournalNo'], 'amount' => $paymentAmount, 'currency' => $paymentRow['Currency'], 'receipt_date' => $paymentRow['Date'])
+                );
+            }
+        }
+
         echo json_encode(['success' => true, 'journalnos' => $savedNos, 'message' => count($savedNos) . ' journal(s) saved']);
         break;
 

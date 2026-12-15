@@ -61,7 +61,7 @@ This provides one connected customer journey without making CRM the owner of eve
 
 ### 4.1 Quotation requests
 
-Create a CRM quotation-request record with a unique request reference, client and contact, related opportunity, requesting marketer, request date, description or scope, status and relevant timestamps, and a link/reference to the resulting ERP quotation.
+Create a CRM quotation-request record with a unique request reference, client and contact inherited from the related opportunity, requesting marketer, responsible marketer, request date, description or scope, status and timestamps. The request register shows the requester and responsible marketer and exposes the linked ERP quotation's live document number, date, currency and status from the ERP record. The requester and assigned responsible marketer can access the request; the Unassigned scope is based on the request's assignee, while All remains team-wide. Supported request states are submitted, in progress, cancelled and quoted (the last is set when an ERP quotation is linked). If the ERP debtor mapping is added after the request was submitted, the link workflow resolves the current opportunity mapping and stores the resolved debtor key when the quotation is linked.
 
 The quotation request and the quotation are separate records with separate responsibilities. The CRM request tracks the work requested; Accounting ERP owns the actual quotation, its lines, prices, taxes, terms and issued document.
 
@@ -69,7 +69,7 @@ Do not build a second quotation calculator or duplicate quotation document in CR
 
 ### 4.2 Quotation links
 
-Show quotations related to the client and opportunity in CRM. Display appropriate summary information from Accounting ERP and provide a link to the actual ERP record.
+Show quotations related to the client and opportunity in CRM. Display live summary information from Accounting ERP (document number, date, customer, currency and ERP status) and provide a read-only CRM link to the actual ERP quotation record. The link resolves only when the quotation is linked to a CRM request visible to the current user.
 
 The ERP quotation remains the authoritative record. Avoid independently maintained copies of quotation amounts or statuses.
 
@@ -153,7 +153,7 @@ Visibility in CRM does not imply permission to modify the source record in anoth
 
 1. **Audit existing CRM structures:** inspect client/lead identity, opportunity relationships, ownership, communications and automation before changing schema or UI.
 2. **Client and opportunity classification:** implement category/classification behaviour and consistent colour presentation without breaking existing records.
-3. **Quotation requests:** add request tracking and link requests/opportunities to actual ERP quotations.
+3. **Quotation requests:** implement request tracking, requester/responsible-marketer visibility, request status handling, debtor-safe ERP quotation lookup, one-to-one quotation linking and a read-only view of the authoritative ERP quotation.
 4. **Sample event integration:** identify available SmartLIMS registration and receipt events; implement reliable CRM notifications and linked sample visibility.
 5. **TAT view:** agree start/stop rules and expose progress, expected completion and overdue state.
 6. **Payment follow-ups:** expose relevant ERP financial information and add marketer activity tracking without permitting financial posting in CRM.
@@ -208,3 +208,70 @@ These are audit starting points, not confirmation that all required integration 
 The target is a coordinated business environment in which a marketer can follow a client from lead and opportunity, through quotation and sample submission, to laboratory completion and payment follow-up—all from CRM—while the Accounting ERP and SmartLIMS remain authoritative for their own operations.
 
 **Borrow Odoo's workflow discipline; preserve the existing three-application architecture and its sources of truth.**
+
+## 11. Step 3 — Quotation request and ERP quotation workflow implementation
+
+The Step 3 application code has been developed on the `DAMARIS` branch.
+
+Implemented components:
+
+- `smartcrm/QuotationRequests.php`: quotation request submission, request register, request status actions, marketer visibility scope, ERP quotation selection and linking.
+- `smartcrm/api.php`: request creation and listing, ownership/assignee access, ERP quotation lookup by the mapped debtor account, one-to-one linking and live ERP quotation summary fields.
+- `smartcrm/ERPQuotationView.php`: read-only display of the original ERP quotation header and lines.
+- `smartcrm/Customers.php` and `smartcrm/Opportunities.php`: customer/opportunity smart-button access to requests and linked ERP quotations.
+- `smartcrm/includes/crm_scope.php`: shared request visibility rule. The requester and assigned responsible marketer can access a request; Unassigned is based on the assignee field; All provides team-wide visibility.
+- `smartcrm/sql/migrations/20261215_create_quotation_requests.sql`: CRM request table, debtor/opportunity relationships and a unique ERP quotation link constraint.
+
+Integration rules:
+
+1. The CRM request stores the business requirement, not quotation lines, prices, taxes or totals.
+2. ERP quotation lookup is restricted to document type `54` and the uniquely mapped ERP debtor account code.
+3. An ERP quotation can be linked to only one CRM request. The database unique key is the final duplicate-link safeguard.
+4. A request created before its CRM lead/contact receives an ERP debtor mapping can resolve that mapping later when the marketer links the quotation. Conflicting lead/contact debtor mappings are rejected.
+5. Linking sets the request status to `quoted`. CRM reads the document number, date, customer, currency and status from the live ERP sales header.
+6. The CRM quotation view is read-only; changes to the actual quotation remain in SmartERPLIMS.
+
+**Deployment dependency:** apply `smartcrm/sql/migrations/20261215_create_quotation_requests.sql` to the shared CRM/ERP database before using the request workflow. The code commits do not execute the database migration. PHP lint, live database integration and browser workflow verification remain outstanding; these are verification tasks after the development sequence is complete.
+
+## 12. SmartCRM Odoo-inspired UI pass
+
+A shared presentation layer has been added in `smartcrm/odoo-crm.css` and applied to the CRM workspace pages. The application shell now uses a compact purple top bar, a light left navigation rail, a breadcrumb strip and a light-grey content workspace. The navigation includes a direct Quotation Requests entry.
+
+The page styling standardises list views, table headers/hover states, form controls, action buttons, status pills, modal surfaces and pipeline cards. Customer Workspace smart buttons now use compact count-bearing links for Opportunities, Activities, Quotation Requests and ERP Quotations, with client-side customer search. Quotation request states use distinct status treatments.
+
+This is an Odoo-inspired visual treatment, not an Odoo code or framework dependency. Existing PHP endpoints, database ownership and business workflow behaviour are unchanged by the theme. Browser-level visual review and responsive testing are still required before calling the UI pass fully verified.
+
+
+## 13. Sales performance KPI and monthly targets
+
+The SmartCRM dashboard includes a sales-performance panel backed by SmartERPLIMS. It uses the existing `salesrepsinfo` register as the representative directory and `salesheader.salespersoncode` as transaction-level sales attribution.
+
+### Monthly target configuration
+
+- Each active SmartERPLIMS sales representative has an independently configurable target for each calendar month.
+- Targets are stored in `crm_sales_kpi_monthly_targets`, keyed by `salespersoncode` and the first day of the target month.
+- A target is not copied forward automatically. Each month is independently configured so management can vary targets by season or business plan.
+- Target changes are auditable through the shared database audit trail and retain created/updated user metadata.
+
+### Actual sales calculation
+
+- Source: `salesheader` joined to `salesline` on document number and document type.
+- Include posted sales invoices (`documenttype=10`, `released=2`) and subtract posted sales credit notes (`documenttype=13`, `released=3`).
+- Use `postingdate` to assign each document to the month in which it was posted.
+- Sum `salesline.invoiceamount` as the line gross amount, applying a negative sign to credit notes.
+- Convert each document currency to the company's functional currency using the same `currencies.rate` basis used by SmartERPLIMS General Ledger posting. Targets and dashboard amounts are expressed in that functional currency.
+- Attribute each invoice using `salesheader.salespersoncode`; do not silently substitute `debtors.salesman` or the logged-in ERP user.
+- Invoices with a blank, inactive or unknown representative remain visible in the unassigned/unattributed amount rather than being credited to another representative.
+
+### Dashboard measures
+
+For the selected month, show total configured target, actual posted sales, variance (actual less target), and achievement percentage (actual / target × 100). The representative table shows each person's target, actual, variance and achievement. A zero target is shown as “Not set” for achievement to avoid division by zero.
+
+### Deployment and validation
+
+Apply `smartcrm/sql/migrations/20261215_create_sales_kpi_monthly_targets.sql` to the shared `mozillaerpv2` database before enabling the KPI. Validate representative codes, posted invoice status and sales-line amount semantics against the live database. The current source review confirms the invoice posting flow writes document type 10 and sets `released=2`, while credit notes use document type 13 and `released=3`. Both preserve `salespersoncode`. The General Ledger posting uses the currency rate from `currencies`; the KPI converts to the company functional currency on the same rate basis. Live database and browser testing are still required.
+
+
+## 14. SmartCRM user documentation
+
+A user-facing manual is maintained at `smartcrm/docs/USER_GUIDE.md`. It documents the CRM workspaces, operational boundaries between SmartCRM, SmartERPLIMS and SmartLIMS, lead-to-opportunity handling, customer/debtor mapping, the full quotation-request-to-ERP-quotation workflow, monthly sales KPI targets, communications, reports, automation, sector setup, archived opportunities and common quotation-link errors. The in-application `smartcrm/Help.php` page provides an accessible quick guide and links to the full manual. `smartcrm/dashboard.php` exposes Help in the primary CRM navigation. Keep the manual aligned with actual implemented controls and update it whenever workflow or UI behaviour changes.

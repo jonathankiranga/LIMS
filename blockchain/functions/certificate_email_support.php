@@ -4,6 +4,7 @@ use PHPMailer\PHPMailer\Exception as PHPMailerException;
 use PHPMailer\PHPMailer\PHPMailer;
 
 require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/crm_event_outbox.php';
 
 function certificate_email_table_exists(mysqli $conn, $tableName)
 {
@@ -739,6 +740,16 @@ function process_certificate_email_delivery(mysqli $conn, $sampleID, $reportOpti
             $trackingMessage,
             (string)$sentBy
         );
+
+        if (!empty($mailResult['success'])) {
+            lims_queue_crm_sample_stage(
+                $conn,
+                'coa_emailed_to_customer',
+                $sampleID,
+                'The Certificate of Analysis for sample ' . $sampleID . ' was emailed to ' . (string)($mailResult['recipient_email'] ?? '') . '.',
+                array('recipient_email' => (string)($mailResult['recipient_email'] ?? ''), 'report_option' => $reportOption, 'sent_by' => (string)$sentBy, 'document_no' => (string)($context['DocumentNo'] ?? ''))
+            );
+        }
 
         $recentLogs = get_recent_certificate_email_logs($conn, $testId, 5, $reportOption);
 

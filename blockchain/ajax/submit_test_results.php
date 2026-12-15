@@ -1,6 +1,7 @@
 <?php
 require_once '../db_connection.php'; 
-require_once '../functions/functions.php'; 
+require_once '../functions/functions.php';
+require_once '../functions/crm_event_outbox.php'; 
 
 // Retrieve and decode JSON data
 $jsonInput = file_get_contents('php://input');
@@ -108,6 +109,16 @@ try {
         $stmtUpdate->bind_param('sss', $resultValue, $username, $resultsID);
         if (!$stmtUpdate->execute()) throw new Exception("Execute failed: " . $stmtUpdate->error);
         $stmtUpdate->close();
+    }
+
+    if ($saveAction === 'review') {
+        lims_queue_crm_sample_stage(
+            $conn,
+            'results_submitted_for_review',
+            $sampleID,
+            'Test results for sample ' . $sampleID . ' were submitted for review.',
+            array('submitted_by' => $username, 'result_id' => (string)$resultsID)
+        );
     }
 
     // 3. Metadata and Actions

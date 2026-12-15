@@ -14,6 +14,7 @@ include('../config.php');
 include('../includes/ConnectDB_mysqli.inc');
 include('../includes/LanguageSetup.php');
 include('../includes/SQL_CommonFunctions.inc');
+include('../includes/CRMChatterIntegration.inc');
 include('../includes/DateFunctions.inc');
 
 header('Content-Type: application/json');
@@ -1130,6 +1131,22 @@ switch ($action) {
             labFail('Failed to save sales order ' . $documentno . ' (statement ' . $stmtIdx . ' of ' . $stmtCount . ', DB ' . $errNo . '): ' . $errMsg, 'DB_SAVE');
         }
         DB_Txn_Commit($db);
+        $orderDocEsc = mysqli_real_escape_string($db, $documentno);
+        $orderHeaderResult = labDB("SELECT entryno, customercode FROM salesheader WHERE documenttype=1 AND documentno='$orderDocEsc' LIMIT 1");
+        $orderHeaderRow = DB_fetch_array($orderHeaderResult);
+        if ($orderHeaderRow) {
+            ERPCRMChatterPublishEvent(
+                $db,
+                'accounting:sales_order:' . $orderHeaderRow['entryno'] . ':created',
+                'sales_order_created',
+                $orderHeaderRow['customercode'],
+                'sales_order',
+                (string)$orderHeaderRow['entryno'],
+                $documentno,
+                'Sales order ' . $documentno . ' was created in SmartERPLIMS.',
+                array('entryno' => (string)$orderHeaderRow['entryno'], 'document_type' => 1, 'created_by' => ($_SESSION['UserID'] ?? ''))
+            );
+        }
         $_SESSION['sales_orders'] = array();
         $_SESSION['sales_orders_category'] = '';
         $resp = [
@@ -1161,6 +1178,21 @@ switch ($action) {
         }
         if ($db->affected_rows <= 0) {
             labFail('Order not found (it may have been deleted): ' . $docno, 'NOT_FOUND');
+        }
+        $confirmedOrderResult = labDB("SELECT entryno, customercode FROM salesheader WHERE documenttype=1 AND documentno='$docnoEsc' LIMIT 1");
+        $confirmedOrderRow = DB_fetch_array($confirmedOrderResult);
+        if ($confirmedOrderRow) {
+            ERPCRMChatterPublishEvent(
+                $db,
+                'accounting:sales_order:' . $confirmedOrderRow['entryno'] . ':confirmed',
+                'sales_order_confirmed',
+                $confirmedOrderRow['customercode'],
+                'sales_order',
+                (string)$confirmedOrderRow['entryno'],
+                $docno,
+                'Sales order ' . $docno . ' was confirmed in SmartERPLIMS.',
+                array('entryno' => (string)$confirmedOrderRow['entryno'], 'document_type' => 1, 'confirmed_by' => ($_SESSION['UserID'] ?? ''))
+            );
         }
         unset($_SESSION['CompleteDocument']);
         echo json_encode([

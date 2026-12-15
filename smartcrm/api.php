@@ -55,6 +55,44 @@ function crm_last_insert_id($db, $default = null) {
     return $id > 0 ? $id : $default;
 }
 
+/** Add an auditable CRM-originated event to the canonical customer Chatter. */
+function crm_chatter_log_event($db, $debtorPkey, $opportunityId, $leadId, $contactId, $eventKey, $eventType, $sourceRecordType, $sourceRecordId, $sourceDocumentNo, $message, $createdBy) {
+    $debtorValue = ($debtorPkey === null || $debtorPkey === '') ? null : (int)$debtorPkey;
+    $opportunityValue = ($opportunityId === null || (int)$opportunityId <= 0) ? null : (int)$opportunityId;
+    $leadValue = ($leadId === null || (int)$leadId <= 0) ? null : (int)$leadId;
+    $contactValue = ($contactId === null || (int)$contactId <= 0) ? null : (int)$contactId;
+    $stmt = $db->prepare(
+        'INSERT INTO crm_chatter_messages
+         (debtor_pkey, opportunity_id, lead_id, contact_id, message_type, source_system,
+          event_type, source_event_key, source_record_type, source_record_id,
+          source_document_no, message, created_by, event_at)
+         VALUES (?, ?, ?, ?, "system", "crm", ?, ?, ?, ?, ?, ?, ?, NOW())'
+    );
+    if (!$stmt) {
+        log_api_error('CRM Chatter event prepare failed', array('error' => $db->error, 'event_type' => $eventType));
+        return false;
+    }
+    $stmt->bind_param(
+        'iiiisssssss',
+        $debtorValue,
+        $opportunityValue,
+        $leadValue,
+        $contactValue,
+        $eventType,
+        $eventKey,
+        $sourceRecordType,
+        $sourceRecordId,
+        $sourceDocumentNo,
+        $message,
+        $createdBy
+    );
+    $ok = $stmt->execute();
+    $duplicate = (!$ok && $stmt->errno === 1062);
+    if (!$ok && !$duplicate) log_api_error('CRM Chatter event insert failed', array('error' => $stmt->error, 'event_type' => $eventType));
+    $stmt->close();
+    return $ok || $duplicate;
+}
+
 $logDir = __DIR__ . '/logs';
 $logFile = $logDir . '/api_errors.log';
 if (!is_dir($logDir)) {
@@ -804,11 +842,57 @@ $stageDays = $stageDays < 1 ? 1 : $stageDays;
 $dueDays = isset($_POST['dueDays']) ? (int)$_POST['dueDays'] : (isset($_GET['dueDays']) ? (int)$_GET['dueDays'] : 7);
 $dueDays = $dueDays < 1 ? 1 : $dueDays;
 
+if ($action === 'searchDebtors') {
+    $query = trim((string)($_GET['query'] ?? $_POST['query'] ?? ''));
+    if (strlen($query) < 2) {
+        echo json_encode(array('data' => array()));
+        exit;
+    }
+    $safeQuery = DB_escape_string($query);
+    $SQL = "SELECT pkey, itemcode, customer, company, inactive
+            FROM debtors
+            WHERE itemcode LIKE '%$safeQuery%'
+               OR customer LIKE '%$safeQuery%'
+               OR company LIKE '%$safeQuery%'
+            ORDER BY CASE WHEN itemcode = '$safeQuery' THEN 0 ELSE 1 END, customer ASC
+            LIMIT 20";
+    $Result = DB_query($SQL, $db, '', '', false, false);
+    if ($Result === false) {
+        log_api_error('searchDebtors query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
+        http_response_code(200);
+        echo json_encode(array('error' => 'Unable to search ERP customer accounts'));
+        exit;
+    }
+    $debtors = array();
+    while ($row = DB_fetch_array($Result)) {
+        $debtors[] = array(
+            'pkey' => (string)$row['pkey'],
+            'itemcode' => trim((string)$row['itemcode']),
+            'customer' => trim((string)$row['customer']),
+            'company' => trim((string)$row['company']),
+            'inactive' => (int)$row['inactive']
+        );
+    }
+    echo json_encode(array('data' => $debtors));
+    exit;
+}
+
 if ($action === 'listContacts') {
     $contacts = array();
-    $SQL = "SELECT pkey, Company, owner FROM newcontacts"
-        . crm_scope_where(array(crm_scope_owner_clause('owner')))
-        . " ORDER BY Company ASC LIMIT 500";
+    $opportunityScope = crm_scope_owner_clause('o.created_by');
+    $opportunityScopeSql = $opportunityScope !== '' ? ' AND ' . $opportunityScope : '';
+    $activityScope = crm_scope_owner_clause('c.created_by');
+    $activityScopeSql = $activityScope !== '' ? ' AND ' . $activityScope : '';
+    $quotationScope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
+    $quotationScopeSql = $quotationScope !== '' ? ' AND ' . $quotationScope : '';
+    $SQL = "SELECT n.pkey, n.debtor_pkey, n.Company, n.owner, n.client_category,
+                   (SELECT COUNT(*) FROM crm_opportunities o WHERE o.contact_id=n.pkey AND o.is_archived=0" . $opportunityScopeSql . ") AS opportunity_count,
+                   (SELECT COUNT(*) FROM crm_communications c WHERE c.contact_id=n.pkey" . $activityScopeSql . ") AS activity_count,
+                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.contact_id=n.pkey" . $quotationScopeSql . ") AS quotation_request_count,
+                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.contact_id=n.pkey AND qr.erp_quote_entryno IS NOT NULL" . $quotationScopeSql . ") AS erp_quotation_count
+            FROM newcontacts n"
+        . crm_scope_where(array(crm_scope_owner_clause('n.owner')))
+        . " ORDER BY n.Company ASC LIMIT 500";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         log_api_error('listContacts query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db), 'sql' => $SQL));
@@ -819,8 +903,14 @@ if ($action === 'listContacts') {
     while ($row = DB_fetch_array($Result)) {
         $contacts[] = array(
             'id' => (int)$row['pkey'],
+            'debtor_pkey' => isset($row['debtor_pkey']) ? (int)$row['debtor_pkey'] : null,
             'name' => $row['Company'],
             'owner' => $row['owner'],
+            'client_category' => $row['client_category'],
+            'opportunity_count' => (int)$row['opportunity_count'],
+            'activity_count' => (int)$row['activity_count'],
+            'quotation_request_count' => (int)$row['quotation_request_count'],
+            'erp_quotation_count' => (int)$row['erp_quotation_count'],
         );
     }
     echo json_encode(array('data' => $contacts));
@@ -947,6 +1037,15 @@ if ($action === 'saveContact') {
     if (isset($_POST['company'])) {
         $updates[] = "Company='" . DB_escape_string($company) . "'";
     }
+    if (isset($_POST['client_category'])) {
+        $category = trim((string)$_POST['client_category']);
+        if (!in_array($category, array('New Client', 'Existing Client'), true)) {
+            http_response_code(400);
+            echo json_encode(array('error' => 'Invalid client category'));
+            exit;
+        }
+        $updates[] = "client_category='" . DB_escape_string($category) . "'";
+    }
     foreach (array('lead_source', 'contact_status') as $optional) {
         if (isset($_POST[$optional])) {
             $updates[] = $optional . "='" . DB_escape_string(trim($_POST[$optional])) . "'";
@@ -976,7 +1075,7 @@ if ($action === 'saveContact') {
         $columns[] = 'owner';
         $values[] = "'" . DB_escape_string($owner) . "'";
     }
-    foreach (array('sector_id', 'lead_source', 'contact_status') as $optional) {
+    foreach (array('sector_id', 'lead_source', 'contact_status', 'client_category') as $optional) {
         if (isset($_POST[$optional])) {
             $columns[] = $optional;
             $values[] = "'" . DB_escape_string(trim($_POST[$optional])) . "'";
@@ -1324,7 +1423,15 @@ if ($action === 'listLeads') {
     }
     $offset = ($page - 1) * $perPage;
 
-    $SQL = "SELECT l.*, s.sector_name FROM crm_leads l LEFT JOIN crm_sectors s ON s.id=l.sector_id $where ORDER BY l.created_at DESC, l.id DESC LIMIT $perPage OFFSET $offset";
+    $SQL = "SELECT l.*, s.sector_name,
+                   COALESCE(NULLIF(assigned_user.realname, ''), CASE WHEN l.assigned_to IS NULL OR l.assigned_to='' THEN 'Unassigned' ELSE 'Unknown user' END) AS assigned_to_name,
+                   (SELECT d.itemcode FROM debtors d WHERE d.pkey=l.debtor_pkey LIMIT 1) AS debtor_itemcode
+            FROM crm_leads l
+            LEFT JOIN crm_sectors s ON s.id=l.sector_id
+            LEFT JOIN www_users assigned_user ON BINARY assigned_user.userid = BINARY l.assigned_to
+            $where
+            ORDER BY l.created_at DESC, l.id DESC
+            LIMIT $perPage OFFSET $offset";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         log_api_error('listLeads query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db)));
@@ -1348,12 +1455,15 @@ if ($action === 'listLeads') {
             'source_details' => $row['source_details'],
             'status' => $row['status'],
             'assigned_to' => $row['assigned_to'],
+            'assigned_to_name' => $row['assigned_to_name'],
             'lead_score' => (int)$row['lead_score'],
             'notes' => $row['notes'],
             'address' => $row['address'],
             'city' => $row['city'],
             'country' => $row['country'],
             'pin_vat' => $row['pin_vat'],
+            'debtor_pkey' => isset($row['debtor_pkey']) ? (string)$row['debtor_pkey'] : '',
+            'debtor_itemcode' => isset($row['debtor_itemcode']) ? trim((string)$row['debtor_itemcode']) : '',
             'next_followup' => $row['next_followup'],
             'created_at' => $row['created_at'],
             'updated_at' => $row['updated_at']
@@ -1370,8 +1480,10 @@ if ($action === 'getLead') {
         echo json_encode(array('error' => 'Missing lead id'));
         exit;
     }
-    $SQL = "SELECT * FROM crm_leads"
-        . crm_scope_where(array('id=' . $id, crm_scope_owner_clause('assigned_to')))
+    $SQL = "SELECT l.*, d.itemcode AS debtor_itemcode, d.customer AS debtor_customer, d.company AS debtor_company
+            FROM crm_leads l
+            LEFT JOIN debtors d ON d.pkey = l.debtor_pkey"
+        . crm_scope_where(array('l.id=' . $id, crm_scope_owner_clause('l.assigned_to')))
         . ' LIMIT 1';
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false || DB_num_rows($Result) === 0) {
@@ -1402,6 +1514,25 @@ if ($action === 'saveLead') {
         }
     }
     $data = array('sector_id' => $sectorId > 0 ? (string)$sectorId : 'NULL');
+    if (array_key_exists('debtor_pkey', $_POST)) {
+        $debtorPkeyRaw = trim((string)$_POST['debtor_pkey']);
+        if ($debtorPkeyRaw === '') {
+            $data['debtor_pkey'] = 'NULL';
+        } elseif (!ctype_digit($debtorPkeyRaw) || (int)$debtorPkeyRaw <= 0) {
+            http_response_code(400);
+            echo json_encode(array('error' => 'Select a valid ERP customer account'));
+            exit;
+        } else {
+            $debtorPkey = (int)$debtorPkeyRaw;
+            $debtorCheck = DB_query("SELECT pkey FROM debtors WHERE pkey=" . $debtorPkey . " LIMIT 1", $db, '', '', false, false);
+            if ($debtorCheck === false || DB_num_rows($debtorCheck) === 0) {
+                http_response_code(400);
+                echo json_encode(array('error' => 'The selected ERP customer account no longer exists'));
+                exit;
+            }
+            $data['debtor_pkey'] = (string)$debtorPkey;
+        }
+    }
     foreach ($fields as $f) {
         $val = trim($_POST[$f] ?? '');
         if ($val === '') {
@@ -1828,6 +1959,10 @@ if ($action === 'listOpportunities') {
     if ($stageId !== '') {
         $whereParts[] = "pipeline_stage_id=" . (int)$stageId;
     }
+    $contactFilter = isset($_GET['contact_id']) ? (int)$_GET['contact_id'] : (isset($_POST['contact_id']) ? (int)$_POST['contact_id'] : 0);
+    if ($contactFilter > 0) {
+        $whereParts[] = 'o.contact_id=' . $contactFilter;
+    }
     if ($assignedTo !== '') {
         $whereParts[] = "o.assigned_to='" . DB_escape_string($assignedTo) . "'";
     }
@@ -1839,9 +1974,11 @@ if ($action === 'listOpportunities') {
     }
     
     $where = empty($whereParts) ? '' : 'WHERE ' . implode(' AND ', $whereParts);
-    $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability
+    $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability,
+                   COALESCE(NULLIF(creator.realname, ''), CASE WHEN o.created_by IS NULL OR o.created_by='' THEN 'Unassigned' ELSE 'Unknown user' END) AS created_by_name
             FROM crm_opportunities o
             LEFT JOIN crm_pipeline_stages s ON o.pipeline_stage_id = s.id
+            LEFT JOIN www_users creator ON BINARY creator.userid = BINARY o.created_by
             $where ORDER BY o.created_at DESC, o.id DESC";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
@@ -1854,6 +1991,7 @@ if ($action === 'listOpportunities') {
         $opps[] = array(
             'id' => (int)$row['id'],
             'opportunity_name' => $row['opportunity_name'],
+            'opportunity_type' => $row['opportunity_type'],
             'lead_id' => $row['lead_id'],
             'contact_id' => $row['contact_id'],
             'pipeline_stage_id' => $row['pipeline_stage_id'],
@@ -1861,6 +1999,7 @@ if ($action === 'listOpportunities') {
             'stage_probability' => $row['stage_probability'],
             'assigned_to' => $row['assigned_to'],
             'created_by' => $row['created_by'],
+            'created_by_name' => $row['created_by_name'],
             'expected_value' => $row['expected_value'],
             'probability' => (int)$row['probability'],
             'expected_close_date' => $row['expected_close_date'],
@@ -1885,9 +2024,17 @@ if ($action === 'getOpportunity') {
         echo json_encode(array('error' => 'Missing opportunity id'));
         exit;
     }
-    $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability 
-            FROM crm_opportunities o 
-            LEFT JOIN crm_pipeline_stages s ON o.pipeline_stage_id = s.id "
+    $activityScope = crm_scope_owner_clause('c.created_by');
+    $activityScopeSql = $activityScope !== '' ? ' AND ' . $activityScope : '';
+    $quotationScope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
+    $quotationScopeSql = $quotationScope !== '' ? ' AND ' . $quotationScope : '';
+    $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability,
+                   (SELECT COUNT(*) FROM crm_communications c
+                    WHERE c.opportunity_id=o.id" . $activityScopeSql . ") AS activity_count,
+                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.opportunity_id=o.id" . $quotationScopeSql . ") AS quotation_request_count,
+                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.opportunity_id=o.id AND qr.erp_quote_entryno IS NOT NULL" . $quotationScopeSql . ") AS erp_quotation_count
+            FROM crm_opportunities o
+            LEFT JOIN crm_pipeline_stages s ON s.id=o.pipeline_stage_id "
         . crm_scope_where(array('o.id=' . $id, 'o.is_archived=0', crm_scope_owner_clause('o.created_by')))
         . ' LIMIT 1';
     $Result = DB_query($SQL, $db, '', '', false, false);
@@ -1897,14 +2044,19 @@ if ($action === 'getOpportunity') {
         exit;
     }
     $row = DB_fetch_array($Result);
+    $row['activity_count'] = (int)$row['activity_count'];
+    $row['quotation_request_count'] = (int)$row['quotation_request_count'];
+    $row['erp_quotation_count'] = (int)$row['erp_quotation_count'];
     echo json_encode(array('data' => $row));
     exit;
 }
 
+
+
 if ($action === 'saveOpportunity') {
     $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
     $fields = array(
-        'opportunity_name', 'lead_id', 'contact_id', 'pipeline_stage_id', 'assigned_to',
+        'opportunity_name', 'lead_id', 'contact_id', 'opportunity_type', 'pipeline_stage_id', 'assigned_to',
         'expected_value', 'probability', 'expected_close_date', 'actual_close_date',
         'closed_value', 'won_reason', 'lost_reason', 'competitor', 'description', 'next_step'
     );
@@ -1919,6 +2071,11 @@ if ($action === 'saveOpportunity') {
             }
             $data[$f] = DB_escape_string($val);
         }
+    }
+    if (isset($_POST['opportunity_type']) && !in_array(trim((string)$_POST['opportunity_type']), array('New Business', 'Business Expansion'), true)) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Invalid opportunity classification'));
+        exit;
     }
     $user = $_SESSION['UserID'] ?? '';
     $now = date('Y-m-d H:i:s');
@@ -2292,6 +2449,489 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
     $writer->save('php://output');
     exit;
 }
+
+// ============================================
+/* DAMARIS: quotation request intake and ERP quote linking.
+ * CRM stores the request and a pointer to the ERP quotation only.
+ */
+/* Return the next CRM quotation-request reference for display only.
+ * GetTempNextNo() reads systypes_1 without incrementing the stored sequence.
+ */
+if ($action === 'previewQuotationRequestNumber') {
+    $typeResult = DB_query("SELECT typename FROM systypes_1 WHERE typeid=27 LIMIT 1", $db, '', '', false, false);
+    if ($typeResult === false || DB_num_rows($typeResult) === 0) {
+        http_response_code(500);
+        echo json_encode(array('error'=>'CRM quotation request numbering is not configured. Apply the transaction type 27 migration.'));
+        exit;
+    }
+    $typeRow = DB_fetch_array($typeResult);
+    if (trim((string)$typeRow['typename']) !== 'CRM Quotation Request') {
+        http_response_code(409);
+        echo json_encode(array('error'=>'Transaction type 27 is assigned to a different transaction. Resolve the systypes_1 configuration before continuing.'));
+        exit;
+    }
+    $previewRef = GetTempNextNo(27);
+    if ($previewRef === null || trim((string)$previewRef) === '') {
+        http_response_code(500);
+        echo json_encode(array('error'=>'Unable to preview the next quotation request reference.'));
+        exit;
+    }
+    echo json_encode(array('data'=>array('request_ref'=>$previewRef)));
+    exit;
+}
+
+if ($action === 'listQuotationRequests') {
+    $opportunityId = isset($_GET['opportunity_id']) ? (int)$_GET['opportunity_id'] : 0;
+    $conditions = array(crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to'));
+    if ($opportunityId > 0) {
+        $conditions[] = 'qr.opportunity_id=' . $opportunityId;
+    }
+    $contactId = isset($_GET['contact_id']) ? (int)$_GET['contact_id'] : 0;
+    if ($contactId > 0) {
+        $conditions[] = 'qr.contact_id=' . $contactId;
+    }
+    $linkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1';
+    if ($linkedOnly) {
+        $conditions[] = 'qr.erp_quote_entryno IS NOT NULL';
+    }
+    $SQL = "SELECT qr.*, o.opportunity_name,
+                   COALESCE(NULLIF(l.company_name,''), NULLIF(n.Company,''), '') AS customer_name,
+                   COALESCE(NULLIF(ru.realname,''), qr.requested_by) AS requested_by_name,
+                   COALESCE(NULLIF(au.realname,''), NULLIF(qr.assigned_to,''), 'Unassigned') AS assigned_to_name,
+                   sh.documentno AS live_erp_quote_documentno,
+                   sh.docdate AS live_erp_quote_date,
+                   sh.customername AS live_erp_customer_name,
+                   sh.currencycode AS live_erp_currency,
+                   sh.status AS live_erp_quote_status
+            FROM crm_quotation_requests qr
+            INNER JOIN crm_opportunities o ON o.id=qr.opportunity_id
+            LEFT JOIN crm_leads l ON l.id=qr.lead_id
+            LEFT JOIN newcontacts n ON n.pkey=qr.contact_id
+            LEFT JOIN www_users ru ON BINARY ru.userid = BINARY qr.requested_by
+            LEFT JOIN www_users au ON BINARY au.userid = BINARY qr.assigned_to
+            LEFT JOIN salesheader sh ON sh.entryno=qr.erp_quote_entryno AND sh.documenttype=54"
+            . crm_scope_where($conditions) . "
+            ORDER BY qr.created_at DESC, qr.id DESC LIMIT 250";
+    $Result = DB_query($SQL, $db, '', '', false, false);
+    if ($Result === false) {
+        log_api_error('listQuotationRequests failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db)));
+        echo json_encode(array('error'=>'Unable to load quotation requests'));
+        exit;
+    }
+    $rows = array();
+    while ($row = DB_fetch_array($Result)) {
+        $row['id'] = (int)$row['id'];
+        $row['opportunity_id'] = (int)$row['opportunity_id'];
+        $row['debtor_pkey'] = $row['debtor_pkey'] === null ? null : (string)$row['debtor_pkey'];
+        $rows[] = $row;
+    }
+    echo json_encode(array('data'=>$rows));
+    exit;
+}
+
+if ($action === 'saveQuotationRequest') {
+    $opportunityId = isset($_POST['opportunity_id']) ? (int)$_POST['opportunity_id'] : 0;
+    $requestDate = trim((string)($_POST['request_date'] ?? date('Y-m-d')));
+    $description = trim((string)($_POST['scope_description'] ?? ''));
+    $user = crm_user_id();
+    $dateCheck = DateTime::createFromFormat('!Y-m-d', $requestDate);
+    if ($opportunityId <= 0 || $user === '' || !$dateCheck || $dateCheck->format('Y-m-d') !== $requestDate || $description === '' || strlen($description) > 10000) {
+        http_response_code(400);
+        echo json_encode(array('error'=>'Select an opportunity, enter a valid request date and describe the quotation scope.'));
+        exit;
+    }
+    $opportunitySQL = "SELECT o.id, o.lead_id, o.contact_id, o.assigned_to,
+                              l.debtor_pkey AS lead_debtor_pkey,
+                              n.debtor_pkey AS contact_debtor_pkey
+                       FROM crm_opportunities o
+                       LEFT JOIN crm_leads l ON l.id=o.lead_id
+                       LEFT JOIN newcontacts n ON n.pkey=o.contact_id"
+                       . crm_scope_where(array('o.id='.$opportunityId, 'o.is_archived=0', crm_scope_owner_clause('o.created_by')))
+                       . ' LIMIT 1';
+    $opportunityResult = DB_query($opportunitySQL, $db, '', '', false, false);
+    if ($opportunityResult === false || DB_num_rows($opportunityResult) === 0) {
+        http_response_code(404);
+        echo json_encode(array('error'=>'Opportunity not found or outside your CRM access scope.'));
+        exit;
+    }
+    $opportunity = DB_fetch_array($opportunityResult);
+    $leadDebtor = trim((string)($opportunity['lead_debtor_pkey'] ?? ''));
+    $contactDebtor = trim((string)($opportunity['contact_debtor_pkey'] ?? ''));
+    if ($leadDebtor !== '' && $contactDebtor !== '' && $leadDebtor !== $contactDebtor) {
+        http_response_code(409);
+        echo json_encode(array('error'=>'The opportunity lead and customer contact point to different ERP debtor accounts. Resolve the customer mapping before requesting a quotation.'));
+        exit;
+    }
+    $debtorPkey = $leadDebtor !== '' ? $leadDebtor : ($contactDebtor !== '' ? $contactDebtor : null);
+    $safeUser = DB_escape_string($user);
+    $safeDescription = DB_escape_string($description);
+    $safeDate = DB_escape_string($requestDate);
+    $assignedTo = trim((string)($opportunity['assigned_to'] ?? ''));
+    $assignedSql = $assignedTo === '' ? 'NULL' : "'" . DB_escape_string($assignedTo) . "'";
+    $debtorSql = $debtorPkey === null ? 'NULL' : (string)(int)$debtorPkey;
+    if (!$db->begin_transaction()) {
+        echo json_encode(array('error'=>'Unable to start the quotation request transaction.'));
+        exit;
+    }
+
+    // Allocate the permanent document number only when saving. The sequence
+    // update is part of this transaction, so a failed request insert rolls it back.
+    $typeResult = DB_query("SELECT typename FROM systypes_1 WHERE typeid=27 LIMIT 1", $db, '', '', false, false);
+    if ($typeResult === false || DB_num_rows($typeResult) === 0) {
+        $db->rollback();
+        echo json_encode(array('error'=>'CRM quotation request numbering is not configured. Apply the transaction type 27 migration.'));
+        exit;
+    }
+    $typeRow = DB_fetch_array($typeResult);
+    if (trim((string)$typeRow['typename']) !== 'CRM Quotation Request') {
+        $db->rollback();
+        echo json_encode(array('error'=>'Transaction type 27 is assigned to a different transaction. Resolve the systypes_1 configuration before continuing.'));
+        exit;
+    }
+
+    $requestRef = GetNextTransNo(27, $db);
+    if ($requestRef === null || trim((string)$requestRef) === '') {
+        $db->rollback();
+        log_api_error('saveQuotationRequest sequence allocation failed', array('typeid'=>27));
+        echo json_encode(array('error'=>'Unable to allocate the quotation request reference.'));
+        exit;
+    }
+    $safeRequestRef = DB_escape_string($requestRef);
+
+    $SQL = "INSERT INTO crm_quotation_requests
+            (request_ref, opportunity_id, lead_id, contact_id, debtor_pkey, requested_by, assigned_to, request_date, scope_description, status)
+            VALUES ('".$safeRequestRef."', ".$opportunityId.",
+                    ".((int)$opportunity['lead_id'] > 0 ? (int)$opportunity['lead_id'] : 'NULL').",
+                    ".((int)$opportunity['contact_id'] > 0 ? (int)$opportunity['contact_id'] : 'NULL').",
+                    ".$debtorSql.", '".$safeUser."', ".$assignedSql.", '".$safeDate."', '".$safeDescription."', 'submitted')";
+    if (DB_query($SQL, $db, '', '', false, false) === false) {
+        $db->rollback();
+        log_api_error('saveQuotationRequest insert failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'request_ref'=>$requestRef));
+        echo json_encode(array('error'=>'Unable to save quotation request'));
+        exit;
+    }
+    $requestId = crm_last_insert_id($db, 0);
+    if ($requestId <= 0) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to retrieve the new quotation request ID.'));
+        exit;
+    }
+    $requestMessage = 'CRM quotation request ' . $requestRef . ' was submitted. Scope: ' . $description;
+    if (!crm_chatter_log_event(
+        $db,
+        $debtorPkey,
+        $opportunityId,
+        (int)($opportunity['lead_id'] ?? 0),
+        (int)($opportunity['contact_id'] ?? 0),
+        'crm:quotation_request:' . $requestId . ':created',
+        'quotation_request_created',
+        'crm_quotation_request',
+        (string)$requestId,
+        $requestRef,
+        $requestMessage,
+        $user
+    )) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to record the quotation request in CRM Chatter.'));
+        exit;
+    }
+    if (!$db->commit()) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to commit the quotation request.'));
+        exit;
+    }
+    echo json_encode(array('ok'=>true,'id'=>$requestId,'request_ref'=>$requestRef));
+    exit;
+}
+
+if ($action === 'updateQuotationRequestStatus') {
+    $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
+    $status = trim((string)($_POST['status'] ?? ''));
+    if ($id <= 0 || !in_array($status, array('submitted','in_progress','cancelled'), true)) {
+        http_response_code(400);
+        echo json_encode(array('error'=>'Invalid quotation request status.'));
+        exit;
+    }
+    $scope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
+    $requestSQL = "SELECT qr.id, qr.erp_quote_entryno, qr.debtor_pkey, qr.opportunity_id, qr.lead_id, qr.contact_id, qr.request_ref, qr.status FROM crm_quotation_requests qr WHERE qr.id=".$id
+        . ($scope !== '' ? ' AND '.$scope : '') . ' LIMIT 1';
+    $requestResult = DB_query($requestSQL, $db, '', '', false, false);
+    if ($requestResult === false || DB_num_rows($requestResult) === 0) {
+        http_response_code(404);
+        echo json_encode(array('error'=>'Quotation request not found or outside your access scope.'));
+        exit;
+    }
+    $request = DB_fetch_array($requestResult);
+    if (!empty($request['erp_quote_entryno'])) {
+        http_response_code(409);
+        echo json_encode(array('error'=>'The status is controlled by the linked ERP quotation and cannot be changed here.'));
+        exit;
+    }
+    if ((string)$request['status'] === $status) {
+        echo json_encode(array('ok'=>true));
+        exit;
+    }
+    if (!$db->begin_transaction()) {
+        echo json_encode(array('error'=>'Unable to start quotation request status update.'));
+        exit;
+    }
+    $update = "UPDATE crm_quotation_requests SET status='".DB_escape_string($status)."' WHERE id=".$id;
+    if (DB_query($update, $db, '', '', false, false) === false) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to update quotation request status.'));
+        exit;
+    }
+    $statusMessage = 'CRM quotation request ' . $request['request_ref'] . ' status changed from ' . $request['status'] . ' to ' . $status . '.';
+    if (!crm_chatter_log_event(
+        $db,
+        $request['debtor_pkey'],
+        $request['opportunity_id'],
+        $request['lead_id'],
+        $request['contact_id'],
+        'crm:quotation_request:' . $id . ':status:' . $request['status'] . ':' . $status . ':' . uniqid('', true),
+        'quotation_request_status_changed',
+        'crm_quotation_request',
+        (string)$id,
+        (string)$request['request_ref'],
+        $statusMessage,
+        crm_user_id()
+    )) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to record the quotation request status in Chatter.'));
+        exit;
+    }
+    if (!$db->commit()) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to commit quotation request status.'));
+        exit;
+    }
+    echo json_encode(array('ok'=>true));
+    exit;
+}
+
+if ($action === 'listErpQuotesForRequest') {
+    $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+    if ($id <= 0) {
+        echo json_encode(array('error'=>'Missing quotation request ID.'));
+        exit;
+    }
+    $scope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
+    $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status, qr.erp_quote_entryno,
+                          l.debtor_pkey AS lead_debtor_pkey,
+                          n.debtor_pkey AS contact_debtor_pkey,
+                          d.itemcode
+                   FROM crm_quotation_requests qr
+                   INNER JOIN crm_opportunities o ON o.id=qr.opportunity_id
+                   LEFT JOIN crm_leads l ON l.id=o.lead_id
+                   LEFT JOIN newcontacts n ON n.pkey=o.contact_id
+                   LEFT JOIN debtors d ON d.pkey=COALESCE(qr.debtor_pkey, l.debtor_pkey, n.debtor_pkey)
+                   WHERE qr.id=".$id.($scope !== '' ? ' AND '.$scope : '').' LIMIT 1';
+    $requestResult = DB_query($requestSQL, $db, '', '', false, false);
+    if ($requestResult === false || DB_num_rows($requestResult) === 0) {
+        http_response_code(404);
+        echo json_encode(array('error'=>'Quotation request not found or outside your access scope.'));
+        exit;
+    }
+    $request = DB_fetch_array($requestResult);
+    $storedDebtorPkey = trim((string)($request['debtor_pkey'] ?? ''));
+    $leadDebtorPkey = trim((string)($request['lead_debtor_pkey'] ?? ''));
+    $contactDebtorPkey = trim((string)($request['contact_debtor_pkey'] ?? ''));
+    if ($storedDebtorPkey === '' && $leadDebtorPkey !== '' && $contactDebtorPkey !== '' && $leadDebtorPkey !== $contactDebtorPkey) {
+        http_response_code(409);
+        echo json_encode(array('error'=>'The opportunity lead and customer contact now point to different ERP debtor accounts. Resolve the mapping before linking a quotation.'));
+        exit;
+    }
+    $resolvedDebtorPkey = $storedDebtorPkey !== '' ? $storedDebtorPkey : ($leadDebtorPkey !== '' ? $leadDebtorPkey : $contactDebtorPkey);
+    if ($request['status'] === 'cancelled') {
+        echo json_encode(array('data'=>array(),'error'=>'Cancelled quotation requests cannot be linked to ERP quotations.'));
+        exit;
+    }
+    $customerCode = trim((string)($request['itemcode'] ?? ''));
+    if ($customerCode === '') {
+        echo json_encode(array('data'=>array(),'error'=>'Link this opportunity to an ERP debtor account before selecting an ERP quotation.'));
+        exit;
+    }
+    $safeCode = DB_escape_string($customerCode);
+    $duplicateCode = DB_query("SELECT COUNT(*) AS total FROM debtors WHERE itemcode='".$safeCode."'", $db, '', '', false, false);
+    $duplicateRow = $duplicateCode ? DB_fetch_array($duplicateCode) : array('total'=>0);
+    if ((int)$duplicateRow['total'] !== 1) {
+        echo json_encode(array('data'=>array(),'error'=>'The ERP debtor account code is not unique. A quotation cannot be safely matched to this debtor.'));
+        exit;
+    }
+    $SQL = "SELECT sh.entryno, sh.documentno, sh.docdate, sh.customername, sh.currencycode, sh.status
+            FROM salesheader sh
+            WHERE sh.documenttype=54 AND sh.customercode='".$safeCode."'
+              AND NOT EXISTS (SELECT 1 FROM crm_quotation_requests linked
+                              WHERE linked.erp_quote_entryno=sh.entryno AND linked.id<>".$id.")
+            ORDER BY sh.docdate DESC, sh.entryno DESC LIMIT 100";
+    $Result = DB_query($SQL, $db, '', '', false, false);
+    if ($Result === false) {
+        log_api_error('listErpQuotesForRequest failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db)));
+        echo json_encode(array('error'=>'Unable to read ERP quotations.'));
+        exit;
+    }
+    $rows = array();
+    while ($row = DB_fetch_array($Result)) {
+        $row['entryno'] = (int)$row['entryno'];
+        $rows[] = $row;
+    }
+    echo json_encode(array('data'=>$rows));
+    exit;
+}
+
+if ($action === 'linkErpQuotation') {
+    $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
+    $entryno = isset($_POST['erp_quote_entryno']) ? (int)$_POST['erp_quote_entryno'] : 0;
+    if ($id <= 0 || $entryno <= 0) {
+        http_response_code(400);
+        echo json_encode(array('error'=>'Select a quotation request and ERP quotation.'));
+        exit;
+    }
+    $scope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
+    $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status, qr.erp_quote_entryno,
+                          qr.opportunity_id, qr.lead_id, qr.contact_id, qr.request_ref, qr.scope_description, qr.requested_by, qr.assigned_to,
+                          o.opportunity_name,
+                          l.debtor_pkey AS lead_debtor_pkey,
+                          n.debtor_pkey AS contact_debtor_pkey,
+                          d.itemcode
+                   FROM crm_quotation_requests qr
+                   INNER JOIN crm_opportunities o ON o.id=qr.opportunity_id
+                   LEFT JOIN crm_leads l ON l.id=o.lead_id
+                   LEFT JOIN newcontacts n ON n.pkey=o.contact_id
+                   LEFT JOIN debtors d ON d.pkey=COALESCE(qr.debtor_pkey, l.debtor_pkey, n.debtor_pkey)
+                   WHERE qr.id=".$id.($scope !== '' ? ' AND '.$scope : '').' LIMIT 1';
+    $requestResult = DB_query($requestSQL, $db, '', '', false, false);
+    if ($requestResult === false || DB_num_rows($requestResult) === 0) {
+        http_response_code(404);
+        echo json_encode(array('error'=>'Quotation request not found or outside your access scope.'));
+        exit;
+    }
+    $request = DB_fetch_array($requestResult);
+    $storedDebtorPkey = trim((string)($request['debtor_pkey'] ?? ''));
+    $leadDebtorPkey = trim((string)($request['lead_debtor_pkey'] ?? ''));
+    $contactDebtorPkey = trim((string)($request['contact_debtor_pkey'] ?? ''));
+    if ($storedDebtorPkey === '' && $leadDebtorPkey !== '' && $contactDebtorPkey !== '' && $leadDebtorPkey !== $contactDebtorPkey) {
+        http_response_code(409);
+        echo json_encode(array('error'=>'The opportunity lead and customer contact now point to different ERP debtor accounts. Resolve the mapping before linking a quotation.'));
+        exit;
+    }
+    $resolvedDebtorPkey = $storedDebtorPkey !== '' ? $storedDebtorPkey : ($leadDebtorPkey !== '' ? $leadDebtorPkey : $contactDebtorPkey);
+    if ($request['status'] === 'cancelled') {
+        http_response_code(409);
+        echo json_encode(array('error'=>'Cancelled quotation requests cannot be linked to ERP quotations.'));
+        exit;
+    }
+    if (!empty($request['erp_quote_entryno']) && (int)$request['erp_quote_entryno'] !== $entryno) {
+        http_response_code(409);
+        echo json_encode(array('error'=>'This request is already linked to an ERP quotation. Remove or correct the existing link through an authorised correction process.'));
+        exit;
+    }
+    $customerCode = trim((string)($request['itemcode'] ?? ''));
+    if ($customerCode === '') {
+        http_response_code(409);
+        echo json_encode(array('error'=>'The quotation request has no mapped ERP debtor account.'));
+        exit;
+    }
+    $safeCode = DB_escape_string($customerCode);
+    $duplicateCode = DB_query("SELECT COUNT(*) AS total FROM debtors WHERE itemcode='".$safeCode."'", $db, '', '', false, false);
+    $duplicateRow = $duplicateCode ? DB_fetch_array($duplicateCode) : array('total'=>0);
+    if ((int)$duplicateRow['total'] !== 1) {
+        http_response_code(409);
+        echo json_encode(array('error'=>'The ERP debtor account code is not unique. The quotation cannot be safely linked.'));
+        exit;
+    }
+    $quoteSQL = "SELECT entryno, documentno, customercode
+                 FROM salesheader WHERE entryno=".$entryno." AND documenttype=54
+                   AND customercode='".$safeCode."' LIMIT 1";
+    $quoteResult = DB_query($quoteSQL, $db, '', '', false, false);
+    if ($quoteResult === false || DB_num_rows($quoteResult) === 0) {
+        http_response_code(404);
+        echo json_encode(array('error'=>'The selected ERP quotation does not belong to the mapped debtor account.'));
+        exit;
+    }
+    $quote = DB_fetch_array($quoteResult);
+    $linkedElsewhere = DB_query("SELECT id FROM crm_quotation_requests WHERE erp_quote_entryno=".$entryno." AND id<>".$id." LIMIT 1", $db, '', '', false, false);
+    if ($linkedElsewhere && DB_num_rows($linkedElsewhere) > 0) {
+        http_response_code(409);
+        echo json_encode(array('error'=>'This ERP quotation is already linked to another quotation request.'));
+        exit;
+    }
+    if (!$db->begin_transaction()) {
+        echo json_encode(array('error'=>'Unable to start the CRM-to-ERP quotation link transaction.'));
+        exit;
+    }
+    $update = "UPDATE crm_quotation_requests
+               SET debtor_pkey=COALESCE(debtor_pkey, ".(int)$resolvedDebtorPkey."),
+                   erp_quote_entryno=".$entryno.",
+                   erp_quote_documentno='".DB_escape_string($quote['documentno'])."',
+                   erp_customercode='".$safeCode."', status='quoted'
+               WHERE id=".$id;
+    if (DB_query($update, $db, '', '', false, false) === false) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to link ERP quotation.'));
+        exit;
+    }
+
+    $requestRef = (string)($request['request_ref'] ?? ('Request #' . $id));
+    $requestScope = trim((string)($request['scope_description'] ?? ''));
+    $opportunityName = trim((string)($request['opportunity_name'] ?? ''));
+    $requester = trim((string)($request['requested_by'] ?? ''));
+    $responsible = trim((string)($request['assigned_to'] ?? ''));
+    $crmMessage = 'CRM quotation request ' . $requestRef . ' was linked to ERP quotation ' . $quote['documentno'] . '.'
+        . ($opportunityName !== '' ? ' Opportunity: ' . $opportunityName . '.' : '')
+        . ($requester !== '' ? ' Requested by: ' . $requester . '.' : '')
+        . ($responsible !== '' ? ' Responsible marketer: ' . $responsible . '.' : '')
+        . ($requestScope !== '' ? ' Original scope: ' . $requestScope : '');
+
+    if (!crm_chatter_log_event(
+        $db,
+        $resolvedDebtorPkey,
+        $request['opportunity_id'],
+        $request['lead_id'],
+        $request['contact_id'],
+        'crm:quotation_request:' . $id . ':linked:' . $entryno,
+        'quotation_request_linked_to_erp',
+        'crm_quotation_request',
+        (string)$id,
+        $requestRef,
+        $crmMessage,
+        crm_user_id()
+    )) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to record the quotation link in CRM Chatter.'));
+        exit;
+    }
+
+    $erpMessage = 'CRM quotation request ' . $requestRef . ' handed over to Accounting and linked to quotation ' . $quote['documentno'] . '.'
+        . ($opportunityName !== '' ? "\nOpportunity: " . $opportunityName : '')
+        . ($requester !== '' ? "\nRequested by: " . $requester : '')
+        . ($responsible !== '' ? "\nResponsible marketer: " . $responsible : '')
+        . ($requestScope !== '' ? "\nOriginal requested scope: " . $requestScope : '');
+    $erpUser = 'integration:crm';
+    $erpHistory = $db->prepare("INSERT INTO erp_chatter_messages (document_type, document_entryno, message_type, message, created_by) VALUES (54, ?, 'system', ?, ?)");
+    if (!$erpHistory) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to prepare the ERP Chatter handover entry.'));
+        exit;
+    }
+    $erpHistory->bind_param('iss', $entryno, $erpMessage, $erpUser);
+    $erpHistorySaved = $erpHistory->execute();
+    $erpHistory->close();
+    if (!$erpHistorySaved) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to record the CRM request in ERP Chatter.'));
+        exit;
+    }
+
+    if (!$db->commit()) {
+        $db->rollback();
+        echo json_encode(array('error'=>'Unable to commit the CRM-to-ERP quotation link.'));
+        exit;
+    }
+    echo json_encode(array('ok'=>true,'documentno'=>$quote['documentno']));
+    exit;
+}
+
 
 if ($action === 'listCommunications') {
     $leadId = isset($_GET['lead_id']) ? (int)$_GET['lead_id'] : 0;
@@ -2795,6 +3435,183 @@ if ($action === 'testSMTP') {
 // DASHBOARD STATS API
 // ============================================
 
+
+/* Monthly sales KPI: ERP invoices remain the source of actual sales. */
+if ($action === 'getSalesKpi') {
+    $month = isset($_GET['month']) ? trim((string)$_GET['month']) : date('Y-m');
+    if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Month must use YYYY-MM format.'));
+        exit;
+    }
+    $monthDate = DateTime::createFromFormat('!Y-m-d', $month . '-01');
+    if (!$monthDate || $monthDate->format('Y-m') !== $month) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Invalid performance month.'));
+        exit;
+    }
+    $monthStart = $monthDate->format('Y-m-01');
+    $monthEnd = $monthDate->modify('+1 month')->format('Y-m-01');
+    $safeMonthStart = DB_escape_string($monthStart);
+    $safeMonthEnd = DB_escape_string($monthEnd);
+
+    $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault'])
+        ? trim((string)$_SESSION['CompanyRecord']['currencydefault']) : 'KES';
+    if ($functionalCurrency === '') {
+        $functionalCurrency = 'KES';
+    }
+    $safeFunctionalCurrency = DB_escape_string($functionalCurrency);
+    $baseCurrencySQL = "SELECT rate FROM currencies WHERE currabrev='$safeFunctionalCurrency' LIMIT 1";
+    $baseCurrencyResult = DB_query($baseCurrencySQL, $db, '', '', false, false);
+    $baseCurrencyRow = $baseCurrencyResult !== false ? DB_fetch_array($baseCurrencyResult) : false;
+    if (!$baseCurrencyRow || (float)$baseCurrencyRow['rate'] <= 0) {
+        http_response_code(500);
+        echo json_encode(array('error' => 'The company functional currency or its exchange rate is not configured in SmartERPLIMS.'));
+        exit;
+    }
+
+    $actualByRep = array();
+    $unassignedActual = 0.0;
+    $invoiceCount = 0;
+    $actualSQL = "SELECT h.salespersoncode,
+                         COALESCE(SUM(
+                             CASE WHEN h.documenttype=13 THEN -1 ELSE 1 END
+                             * l.invoiceamount
+                             * (document_currency.rate / NULLIF(base_currency.rate,0))
+                         ),0) AS actual_sales,
+                         COUNT(DISTINCT h.documentno) AS invoice_count
+                  FROM salesheader h
+                  INNER JOIN salesline l
+                    ON l.documentno=h.documentno AND l.documenttype=h.documenttype
+                  INNER JOIN currencies document_currency
+                    ON document_currency.currabrev=h.currencycode
+                  INNER JOIN currencies base_currency
+                    ON base_currency.currabrev='$safeFunctionalCurrency'
+                  WHERE ((h.documenttype=10 AND h.released=2)
+                      OR (h.documenttype=13 AND h.released=3))
+                    AND h.postingdate >= '$safeMonthStart'
+                    AND h.postingdate < '$safeMonthEnd'
+                  GROUP BY h.salespersoncode";
+    $actualResult = DB_query($actualSQL, $db, '', '', false, false);
+    if ($actualResult === false) {
+        log_api_error('getSalesKpi invoice query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$actualSQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to read posted sales invoices from SmartERPLIMS.'));
+        exit;
+    }
+    while ($actualRow = DB_fetch_array($actualResult)) {
+        $code = trim((string)$actualRow['salespersoncode']);
+        $amount = (float)$actualRow['actual_sales'];
+        $invoiceCount += (int)$actualRow['invoice_count'];
+        if ($code === '') {
+            $unassignedActual += $amount;
+        } else {
+            $actualByRep[$code] = $amount;
+        }
+    }
+
+    $repSQL = "SELECT r.code, r.salesman,
+                      COALESCE(t.target_amount,0) AS target_amount
+               FROM salesrepsinfo r
+               LEFT JOIN crm_sales_kpi_monthly_targets t
+                 ON t.salespersoncode=r.code AND t.target_month='$safeMonthStart'
+               WHERE r.inactive IS NULL OR r.inactive=0
+               ORDER BY r.salesman";
+    $repResult = DB_query($repSQL, $db, '', '', false, false);
+    if ($repResult === false) {
+        log_api_error('getSalesKpi representative query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$repSQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to load sales representatives or monthly targets. Apply the KPI target migration first.'));
+        exit;
+    }
+    $representatives = array();
+    $totalTarget = 0.0;
+    $totalActual = $unassignedActual;
+    while ($rep = DB_fetch_array($repResult)) {
+        $code = trim((string)$rep['code']);
+        $target = (float)$rep['target_amount'];
+        $actual = isset($actualByRep[$code]) ? (float)$actualByRep[$code] : 0.0;
+        $totalTarget += $target;
+        $totalActual += $actual;
+        $representatives[] = array(
+            'code' => $code,
+            'salesman' => $rep['salesman'],
+            'target_amount' => $target,
+            'actual_sales' => $actual,
+            'variance' => $actual - $target,
+            'achievement_percent' => $target > 0 ? ($actual / $target * 100) : null
+        );
+        unset($actualByRep[$code]);
+    }
+    // Preserve actuals attached to inactive/unknown codes rather than dropping sales.
+    foreach ($actualByRep as $code => $amount) {
+        $unassignedActual += (float)$amount;
+    }
+    if (!empty($actualByRep)) {
+        $totalActual += array_sum($actualByRep);
+    }
+    echo json_encode(array('data' => array(
+        'month' => $month,
+        'representatives' => $representatives,
+        'total_target' => $totalTarget,
+        'total_actual' => $totalActual,
+        'unassigned_actual' => $unassignedActual,
+        'invoice_count' => $invoiceCount,
+        'currency_code' => $functionalCurrency
+    )));
+    exit;
+}
+
+if ($action === 'saveSalesKpiTarget') {
+    $month = isset($_POST['month']) ? trim((string)$_POST['month']) : '';
+    $salespersonCode = isset($_POST['salespersoncode']) ? trim((string)$_POST['salespersoncode']) : '';
+    $targetRaw = isset($_POST['target_amount']) ? trim((string)$_POST['target_amount']) : '';
+    if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Month must use YYYY-MM format.'));
+        exit;
+    }
+    $monthDate = DateTime::createFromFormat('!Y-m-d', $month . '-01');
+    if (!$monthDate || $monthDate->format('Y-m') !== $month) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Invalid target month.'));
+        exit;
+    }
+    if ($salespersonCode === '' || $targetRaw === '' || !is_numeric($targetRaw) || (float)$targetRaw < 0) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Select a sales representative and enter a valid non-negative target.'));
+        exit;
+    }
+    $safeCode = DB_escape_string($salespersonCode);
+    $safeMonth = DB_escape_string($monthDate->format('Y-m-01'));
+    $safeTarget = sprintf('%.2F', (float)$targetRaw);
+    $repCheckSQL = "SELECT code FROM salesrepsinfo WHERE code='$safeCode' LIMIT 1";
+    $repCheck = DB_query($repCheckSQL, $db, '', '', false, false);
+    if ($repCheck === false || DB_num_rows($repCheck) === 0) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'The selected sales representative does not exist in SmartERPLIMS.'));
+        exit;
+    }
+    $user = DB_escape_string(isset($_SESSION['UserID']) ? (string)$_SESSION['UserID'] : '');
+    $saveSQL = "INSERT INTO crm_sales_kpi_monthly_targets
+                    (salespersoncode,target_month,target_amount,created_by,updated_by,created_at,updated_at)
+                VALUES ('$safeCode','$safeMonth',$safeTarget,'$user','$user',NOW(),NOW())
+                ON DUPLICATE KEY UPDATE
+                    target_amount=VALUES(target_amount),
+                    updated_by=VALUES(updated_by),
+                    updated_at=NOW()";
+    $saveResult = DB_query($saveSQL, $db, '', '', false, false);
+    if ($saveResult === false) {
+        log_api_error('saveSalesKpiTarget failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$saveSQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to save the monthly sales target.'));
+        exit;
+    }
+    echo json_encode(array('ok' => true, 'month' => $month, 'salespersoncode' => $salespersonCode, 'target_amount' => (float)$targetRaw));
+    exit;
+}
+
+
 if ($action === 'getDashboardStats') {
     $stats = array('totalLeads' => 0, 'new' => 0, 'converted' => 0, 'oppCount' => 0, 'oppValue' => 0.0);
 
@@ -2888,9 +3705,13 @@ if ($action === 'getWeeklyReport') {
     }
     $report['tasks_created'] = count($report['recent_tasks']);
     
-    $leadsResult = DB_query("SELECT * FROM crm_leads WHERE created_at BETWEEN '$safeStart' AND '$safeEnd 23:59:59'"
+    $leadsResult = DB_query("SELECT l.*,
+                                      COALESCE(NULLIF(assigned_user.realname, ''), CASE WHEN l.assigned_to IS NULL OR l.assigned_to='' THEN 'Unassigned' ELSE 'Unknown user' END) AS assigned_to_name
+                               FROM crm_leads l
+                               LEFT JOIN www_users assigned_user ON BINARY assigned_user.userid = BINARY l.assigned_to
+                               WHERE l.created_at BETWEEN '$safeStart' AND '$safeEnd 23:59:59'"
         . ($leadOwnerClause !== '' ? " AND $leadOwnerClause" : '')
-        . " ORDER BY created_at DESC LIMIT 10", $db, '', '', false, false);
+        . " ORDER BY l.created_at DESC LIMIT 10", $db, '', '', false, false);
     while ($row = DB_fetch_array($leadsResult)) {
         $report['recent_leads'][] = $row;
         $report['leads_created']++;
@@ -2941,11 +3762,15 @@ if ($action === 'exportWeeklyReport') {
     
     fputcsv($output, array(''));
     fputcsv($output, array('Leads Created'));
-    $leadsResult = DB_query("SELECT company_name, contact_name, status, assigned_to FROM crm_leads WHERE created_at BETWEEN '$safeStart' AND '$weekEnd 23:59:59'"
+    $leadsResult = DB_query("SELECT l.company_name, l.contact_name, l.status,
+                                    COALESCE(NULLIF(assigned_user.realname, ''), CASE WHEN l.assigned_to IS NULL OR l.assigned_to='' THEN 'Unassigned' ELSE 'Unknown user' END) AS assigned_to_name
+                             FROM crm_leads l
+                             LEFT JOIN www_users assigned_user ON BINARY assigned_user.userid = BINARY l.assigned_to
+                             WHERE l.created_at BETWEEN '$safeStart' AND '$weekEnd 23:59:59'"
         . ($leadOwnerClause !== '' ? " AND $leadOwnerClause" : ''), $db, '', '', false, false);
     fputcsv($output, array('Company', 'Contact', 'Status', 'Assigned To'));
     while ($row = DB_fetch_array($leadsResult)) {
-        fputcsv($output, array($row['company_name'], $row['contact_name'], $row['status'], $row['assigned_to']));
+        fputcsv($output, array($row['company_name'], $row['contact_name'], $row['status'], $row['assigned_to_name']));
     }
     
     fclose($output);

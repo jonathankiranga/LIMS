@@ -108,6 +108,28 @@ function crm_scope_owner_clause($column)
     return crm_owner_clause($user, $column, false);
 }
 
+/* Scope records where the logged-in user is either the creator/requester or
+ * the assigned responsible user. Unassigned is based on the assignee field. */
+function crm_scope_owner_or_assignee_clause($ownerColumn, $assigneeColumn)
+{
+    if ($ownerColumn === '' || $assigneeColumn === '') {
+        return '';
+    }
+    $scope = crm_scope();
+    if ($scope === 'all') {
+        return '';
+    }
+    if ($scope === 'unassigned') {
+        return '(' . $assigneeColumn . ' IS NULL OR ' . $assigneeColumn . " = '')";
+    }
+    $user = crm_user_id();
+    if ($user === '') {
+        return '1=0';
+    }
+    $safe = DB_escape_string($user);
+    return '(' . $ownerColumn . " = '" . $safe . "' OR " . $assigneeColumn . " = '" . $safe . "')";
+}
+
 /* Compatibility helper for callers that explicitly need strict ownership. */
 function crm_scope_owner_strict_clause($column)
 {

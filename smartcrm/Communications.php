@@ -13,6 +13,7 @@ include($PathPrefix . 'includes/header.inc');
 
 // Handle expired API sessions consistently across SmartCRM pages.
 echo '<script src="javascripts/crm-session.js"></script>';
+echo '<link rel="stylesheet" href="odoo-crm.css">';
 
 unset($extraCrumb);
 ?>
@@ -458,6 +459,11 @@ function loadCommunicationPipelineStages() {
     }).catch(() => toastError('Unable to load pipeline stages'));
 }
 document.addEventListener('DOMContentLoaded', function() {
+    var requestedOpportunityId = new URLSearchParams(window.location.search).get('opportunity_id');
+    if (requestedOpportunityId) {
+        document.getElementById('entityType').value = 'opportunity';
+        currentEntityType = 'opportunity';
+    }
     loadEntityList();
     loadCommunicationPipelineStages();
     loadCommunicationAssignmentUsers().then(function() {

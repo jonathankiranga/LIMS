@@ -1,0 +1,27 @@
+.erp-chatter{margin:18px 0;padding:18px;background:#fff;border:1px solid #d9dee7;border-radius:10px;box-shadow:0 2px 8px rgba(25,35,50,.05);color:#202938;font-family:Arial,sans-serif}
+.erp-chatter *{box-sizing:border-box}
+.erp-chatter-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.erp-chatter-heading h3{font-size:19px;margin:0 0 4px;font-weight:700}
+.erp-chatter-subtitle,.erp-chatter-loading{font-size:12px;color:#687386}
+.erp-chatter-label{font-size:11px;padding:5px 9px;border-radius:20px;background:#eef2f7;color:#475467}
+.erp-chatter-tabs{display:flex;gap:4px;border-bottom:1px solid #e4e8ef;margin-bottom:14px}
+.erp-chatter-tabs button{border:0;background:transparent;padding:9px 13px;color:#667085;cursor:pointer;border-bottom:2px solid transparent}
+.erp-chatter-tabs button.active{color:#1d4ed8;border-bottom-color:#2563eb;font-weight:700}
+.erp-chatter-compose,.erp-chatter-activity-form{padding:12px;background:#f8fafc;border:1px solid #e4e8ef;border-radius:8px;margin-bottom:14px}
+.erp-chatter-compose-type{display:flex;gap:18px;margin-bottom:8px;font-size:12px}
+.erp-chatter-compose textarea,.erp-chatter-activity-form textarea,.erp-chatter-activity-form input{width:100%;border:1px solid #cfd6e1;border-radius:6px;padding:9px;font:inherit;font-size:13px;background:#fff}
+.erp-chatter-compose-actions{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.erp-chatter-compose-actions button,.erp-chatter-activity-form button,.erp-chatter-item button{border:0;border-radius:6px;padding:8px 13px;background:#1d4ed8;color:#fff;cursor:pointer}
+.erp-chatter-compose-actions button:disabled,.erp-chatter-activity-form button:disabled{opacity:.55;cursor:wait}
+.erp-chatter-activity-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.erp-chatter-item{padding:12px 2px;border-bottom:1px solid #edf0f4}
+.erp-chatter-item:last-child{border-bottom:0}
+.erp-chatter-item-head{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#667085;margin-bottom:6px}
+.erp-chatter-item-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.5}
+.erp-chatter-kind{font-size:10px;text-transform:uppercase;font-weight:700;letter-spacing:.04em;color:#475467}
+.erp-chatter-kind.note{color:#9a6700}.erp-chatter-kind.system{color:#475467}
+.erp-chatter-empty{padding:18px 4px;color:#667085;font-size:13px}
+.erp-chatter-activity-meta{font-size:12px;color:#667085;margin:6px 0}
+.erp-chatter-activity-actions{margin-top:8px}
+.erp-chatter-status{font-size:12px;color:#667085}
+@media(max-width:600px){.erp-chatter-heading{align-items:flex-start;flex-direction:column}.erp-chatter-activity-fields{grid-template-columns:1fr}}

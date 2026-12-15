@@ -7,6 +7,15 @@
         <i class="fas fa-exchange-alt">Chain of Custody</i>
         <div class="btn btn-icon action-item" id="displayactiverow"></div>
     </div>
+    <section class="container border rounded p-3 mb-4 bg-light" id="custodyReceiptPrintPanel">
+        <h5 class="mb-2">Department Sample Receipt Printing</h5>
+        <p class="small text-muted mb-2">Search by Batch Ref or Sample ID. Department receipt PDFs become available only after physical receipt has been recorded for that department. Customer details are not shown on the receipts.</p>
+        <div class="d-flex flex-wrap gap-2">
+            <input type="text" id="custodyReceiptSearchQuery" class="form-control form-control-sm" style="max-width:360px" placeholder="Enter Batch Ref or Sample ID">
+            <button type="button" id="custodySearchReceiptsBtn" class="btn btn-outline-primary btn-sm">Find Receipts</button>
+        </div>
+        <div id="custodyReceiptSearchResults" class="mt-3" aria-live="polite"></div>
+    </section>
    <!-- Sample Data Table -->
     <div class="container">
         <input type="text" id="searchQuery" placeholder="Search...">
@@ -83,6 +92,66 @@
 <script>
     
     $(document).ready(function() {
+        // Department receipt printing is owned by Chain of Custody. Search results
+        // expose a PDF only when at least one sample in that department was received.
+        function escapeCustodyReceiptText(value) {
+            return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+                return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+            });
+        }
+
+        $(document).off('click', '#custodySearchReceiptsBtn').on('click', '#custodySearchReceiptsBtn', function () {
+            const query = ($('#custodyReceiptSearchQuery').val() || '').trim();
+            const output = document.getElementById('custodyReceiptSearchResults');
+            if (!query) {
+                if (output) output.innerHTML = '<div class="alert alert-warning py-2">Enter a Batch Ref or Sample ID.</div>';
+                return;
+            }
+            if (output) output.innerHTML = '<span class="text-muted">Searching physically received samples...</span>';
+            fetch('ajax/searchSampleReceipts.php?q=' + encodeURIComponent(query), { credentials: 'same-origin' })
+                .then(function (response) {
+                    if (!response.ok) throw new Error('Receipt search request failed.');
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (!output) return;
+                    if (!data.success) {
+                        output.innerHTML = '<div class="alert alert-danger py-2">' + escapeCustodyReceiptText(data.message || 'Search failed.') + '</div>';
+                        return;
+                    }
+                    if (!data.registrations || !data.registrations.length) {
+                        output.innerHTML = '<div class="alert alert-info py-2">No matching registrations found.</div>';
+                        return;
+                    }
+                    output.innerHTML = data.registrations.map(function (item) {
+                        const chemicalCount = Number(item.chemical_received_count || 0);
+                        const microCount = Number(item.microbiological_received_count || 0);
+                        const chemicalUrl = 'ajax/printAnonymousSampleReceipt.php?header_id=' + encodeURIComponent(item.header_id) + '&department=chemical';
+                        const microUrl = 'ajax/printAnonymousSampleReceipt.php?header_id=' + encodeURIComponent(item.header_id) + '&department=microbiological';
+                        const chemicalAction = chemicalCount > 0
+                            ? '<a class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener" href="' + chemicalUrl + '">Chemical PDF (' + chemicalCount + ' received)</a>'
+                            : '<span class="small text-muted">Chemical: awaiting physical receipt</span>';
+                        const microAction = microCount > 0
+                            ? '<a class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener" href="' + microUrl + '">Microbiological PDF (' + microCount + ' received)</a>'
+                            : '<span class="small text-muted">Microbiological: awaiting physical receipt</span>';
+                        return '<div class="border rounded bg-white p-2 mb-2">' +
+                            '<div class="mb-2"><strong>Batch Ref:</strong> ' + escapeCustodyReceiptText(item.document_no) +
+                            ' <span class="text-muted">| ' + escapeCustodyReceiptText(item.date || '') +
+                            ' | Registered samples: ' + Number(item.sample_count || 0) + '</span></div>' +
+                            '<div class="d-flex flex-wrap align-items-center gap-2">' + chemicalAction + microAction + '</div></div>';
+                    }).join('');
+                })
+                .catch(function (error) {
+                    console.error('Custody receipt search failed:', error);
+                    if (output) output.innerHTML = '<div class="alert alert-danger py-2">Could not search receipts. Please try again.</div>';
+                });
+        });
+        $(document).off('keydown', '#custodyReceiptSearchQuery').on('keydown', '#custodyReceiptSearchQuery', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                $('#custodySearchReceiptsBtn').trigger('click');
+            }
+        });
 // Tooltip for 🔍 icon
 $("#data-table tbody").on("mouseenter", ".img-preview-icon", function(e) {
     let $cell = $(this).closest("td");

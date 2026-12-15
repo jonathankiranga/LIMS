@@ -247,24 +247,9 @@
         
         
 
-       fetch('ajax/save_coc_handler.php', {
-           method: 'POST',
-           body: formData
-       })
-       .then(response => response.json()) // Expecting JSON response from the server
-       .then(data => {
-           if (data.success) {
-              toastr.success("Chain of custody saved successfully!");
-               // Optionally, clear the form or perform other actions
-               document.getElementById('chainOfCustodyForm').reset();
-           } else {
-               toastr.error('Error: ' + data.message);
-           }
-       })
-       .catch(error => {
-           console.error('Error:', error);
-           toastr.error('An error occurred while saving the data.');
-       });
+        // receiveSample.php records this departmental receipt in sample_custody.
+        // Avoid submitting a second, incomplete custody record for the same handover.
+
         
         
     }

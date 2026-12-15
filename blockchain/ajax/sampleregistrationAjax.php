@@ -1,6 +1,7 @@
 <?php
 require_once '../db_connection.php';
 require_once '../functions/functions.php';
+require_once '../functions/crm_event_outbox.php';
 require_once '../functions/tasks.php';
 require_once 'getrefferencesfunction.inc';
 
@@ -388,6 +389,49 @@ try {
         }
         $TestID = $conn->insert_id;
 
+        // Start the chain-of-custody history as part of sample registration.
+        // This insert shares the registration transaction and rolls back with the sample.
+        $initialCustodyHandler = trim((string)$sampledBy) !== '' ? trim((string)$sampledBy) : $username;
+        $initialCustodyAction = 'Sample Registered - Initial Custody Record';
+        $initialCustodyLocation = 'Sample Registration';
+        $initialCustodyNotes = 'Document No: ' . $documentNo
+            . '; Customer: ' . $customerName
+            . '; Registered by: ' . $username
+            . '; Sampling date: ' . (string)$samplingDateFormatted;
+        $custodyStmt = $conn->prepare(
+            "INSERT INTO sample_custody (SampleID, HandlerName, Action, Location, Notes, DateTime) "
+            . "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
+        );
+        if (!$custodyStmt) {
+            throw new Exception("Prepare initial chain-of-custody record failed: " . $conn->error);
+        }
+        $custodyStmt->bind_param(
+            "sssss",
+            $SampleID_for_tests,
+            $initialCustodyHandler,
+            $initialCustodyAction,
+            $initialCustodyLocation,
+            $initialCustodyNotes
+        );
+        if (!$custodyStmt->execute()) {
+            $custodyError = $custodyStmt->error;
+            $custodyStmt->close();
+            throw new Exception("Create initial chain-of-custody record failed: " . $custodyError);
+        }
+        $custodyStmt->close();
+
+        // Queue a durable CRM notification in the same SmartLIMS transaction.
+        lims_queue_crm_event(
+            $conn,
+            'sample_registered',
+            $SampleID_for_tests,
+            $customerId,
+            $customerName,
+            $documentNo,
+            'Sample ' . $SampleID_for_tests . ' was registered in SmartLIMS.',
+            array('header_id' => (int)$HeaderID, 'registered_by' => $username, 'sampling_date' => $samplingDateFormatted)
+        );
+
         // Insert parameters once per row (do not multiply per sample instance)
         if (isset($testData[$id]) && is_array($testData[$id])) {
             // Use the sample identifier created for the sample_tests row (imageno) as the SampleID
@@ -594,11 +638,7 @@ try {
         'email_status' => $emailLogStatus,
         'email_note' => $emailLogError,
         'header_id' => (int)$HeaderID,
-        'document_no' => (string)$documentNo,
-        'receipts' => [
-            'chemical' => 'ajax/printAnonymousSampleReceipt.php?header_id=' . (int)$HeaderID . '&department=chemical',
-            'microbiological' => 'ajax/printAnonymousSampleReceipt.php?header_id=' . (int)$HeaderID . '&department=microbiological'
-        ]
+        'document_no' => (string)$documentNo
     ];
 
     $responsePayload['erp_sync'] = $erpSyncResult;

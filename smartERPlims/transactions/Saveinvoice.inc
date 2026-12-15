@@ -1,4 +1,5 @@
 <?php
+include_once('includes/CRMChatterIntegration.inc');
 
 $_SESSION['DocumentNo']=$_POST['documentno'] ;
 
@@ -90,13 +91,9 @@ $bank2 = trim($_POST['Bank_Code2'] ?? '');
 if ($bank2 !== '' && $bank2 === $bank1) {
     $bank2 = '';
 }
-<<<<<<< HEAD
-$sql[] = "UPDATE `salesheader`` SET locationcode='" . $db->real_escape_string($bank1) . "', externaldocumentno='" . $db->real_escape_string($bank2) . "' WHERE documenttype='10' AND documentno='" . $db->real_escape_string($INVOICENO) . "'";
-=======
-$sql[] = "UPDATE `salesheader`` SET locationcode='" . $db->real_escape_string($bank1) . "', "
+$sql[] = "UPDATE salesheader SET locationcode='" . $db->real_escape_string($bank1) . "', "
         . "externaldocumentno='" . $db->real_escape_string($bank2) . "' "
         . "WHERE documenttype='10' AND documentno='" . $db->real_escape_string($INVOICENO) . "'";
->>>>>>> 9dd73ced43e182e896c61acca6bcfbbaa1de362b
    
 /* Lines come from the verified frozen payload, never from session state or a
        fresh read of the order. Every value written below comes from that
@@ -215,6 +212,23 @@ $sql[] = "UPDATE `salesheader`` SET locationcode='" . $db->real_escape_string($b
      }else{
         DB_query("Update `salesheader` set released=2 where documentno='".$_SESSION['DocumentNo']."'",$db);
         DB_Txn_Commit($db);
+
+        $invoiceCodeEsc = DB_escape_string($INVOICENO);
+        $invoiceHeaderResult = DB_query("SELECT entryno, customercode FROM salesheader WHERE documenttype=10 AND documentno='" . $invoiceCodeEsc . "' LIMIT 1", $db);
+        $invoiceHeaderRow = DB_fetch_array($invoiceHeaderResult);
+        if ($invoiceHeaderRow) {
+            ERPCRMChatterPublishEvent(
+                $db,
+                'accounting:invoice:' . $invoiceHeaderRow['entryno'] . ':posted',
+                'invoice_posted',
+                $invoiceHeaderRow['customercode'],
+                'sales_invoice',
+                (string)$invoiceHeaderRow['entryno'],
+                $INVOICENO,
+                'Sales invoice ' . $INVOICENO . ' was posted to the General Ledger.',
+                array('entryno' => (string)$invoiceHeaderRow['entryno'], 'document_type' => 10, 'posted_by' => ($_SESSION['UserID'] ?? ''))
+            );
+        }
 
         $etimsResult = etimsSubmitInvoice(10, $INVOICENO);
          

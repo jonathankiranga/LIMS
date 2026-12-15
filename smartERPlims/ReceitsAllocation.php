@@ -3,6 +3,7 @@ include('includes/session.inc');
 $Title = _('Customer Receipts Allocation');
 include('includes/header.inc');  
 include('includes/chartbalancing.inc'); // To get the currency name from the currency code.
+include_once('includes/CRMChatterIntegration.inc');
 
     $FR = new financialperiods();
     
@@ -127,7 +128,8 @@ function db_autoallocatedebtors($accountno){
                     WHERE ra.journalno = cs.JournalNo
                       AND ra.itemcode = '" . $accountno . "'
                 ),0)) AS AMOUNT2,
-                cs.JournalNo
+                cs.JournalNo,
+                cs.Documentno
             FROM `customerstatement` cs
             WHERE cs.Accountno = '" . $accountno . "'
               AND (cs.Grossamount + IFNULL((
@@ -144,21 +146,49 @@ function db_autoallocatedebtors($accountno){
             $journalNoInv  = DB_escape_string($invoiceRow['JournalNo']);
 
             if(($amountReceipt + $amountInvoice) <= 0){
-                DB_query("INSERT INTO `receiptsallocation`
+                $allocationInsert = DB_query("INSERT INTO `receiptsallocation`
                     (itemcode, date, invoiceno, journalno, doctype, receiptno, amount, receiptjournal)
                     SELECT Accountno, '" . $receiptDate . "', Documentno, JournalNo, Documenttype,
                            '" . $receiptNo . "', (Grossamount * -1), '" . $journalReceipt . "'
                     FROM `customerstatement`
                     WHERE JournalNo = '" . $journalNoInv . "'", $db);
 
+                if ($allocationInsert !== false) {
+                    ERPCRMChatterPublishEvent(
+                        $db,
+                        'accounting:payment_allocation:' . $journalReceipt . ':' . $journalNoInv . ':' . bin2hex(random_bytes(4)),
+                        'customer_payment_allocated',
+                        $accountno,
+                        'receipt_allocation',
+                        $journalReceipt,
+                        $receiptNo,
+                        'Receipt ' . $receiptNo . ' was allocated to invoice ' . $invoiceRow['Documentno'] . '.',
+                        array('receipt_no' => $receiptNo, 'invoice_no' => $invoiceRow['Documentno'], 'allocated_amount' => $amountInvoice, 'allocation_date' => $receiptDate)
+                    );
+                }
+
                 $amountReceipt = $amountReceipt + $amountInvoice;
             } else {
-                DB_query("INSERT INTO `receiptsallocation`
+                $allocationInsert = DB_query("INSERT INTO `receiptsallocation`
                     (itemcode, date, invoiceno, journalno, doctype, receiptno, amount, receiptjournal)
                     SELECT Accountno, '" . $receiptDate . "', Documentno, JournalNo, Documenttype,
                            '" . $receiptNo . "', " . $amountReceipt . ", '" . $journalReceipt . "'
                     FROM `customerstatement`
                     WHERE JournalNo = '" . $journalNoInv . "'", $db);
+
+                if ($allocationInsert !== false) {
+                    ERPCRMChatterPublishEvent(
+                        $db,
+                        'accounting:payment_allocation:' . $journalReceipt . ':' . $journalNoInv,
+                        'customer_payment_allocated',
+                        $accountno,
+                        'receipt_allocation',
+                        $journalReceipt,
+                        $receiptNo,
+                        'Receipt ' . $receiptNo . ' was partially allocated to invoice ' . $invoiceRow['Documentno'] . '.',
+                        array('receipt_no' => $receiptNo, 'invoice_no' => $invoiceRow['Documentno'], 'allocated_amount' => abs($amountReceipt), 'allocation_date' => $receiptDate)
+                    );
+                }
 
                 $amountReceipt = 0;
             }

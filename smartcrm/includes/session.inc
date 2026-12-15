@@ -28,7 +28,7 @@ if ($crmScriptBase === '.' || $crmScriptBase === '/') {
     $crmScriptBase = '';
 }
 $crmScriptFile = basename($crmScriptName);
-$crmPublicScripts = array('Logout.php');
+$crmPublicScripts = array('Logout.php', 'CRMChatterWebhook.php');
 $crmIsCronRequest = strpos($crmScriptName, '/cron/') !== false;
 $crmIsPublicRequest = in_array($crmScriptFile, $crmPublicScripts, true) || $crmIsCronRequest;
 

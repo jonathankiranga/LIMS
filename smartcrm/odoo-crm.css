@@ -1,0 +1,59 @@
+/* SmartCRM Odoo-inspired interface theme. Presentation only; no workflow/API changes. */
+:root{--crm-purple:#714b67;--crm-purple-dark:#5b3b53;--crm-bg:#f5f5f5;--crm-panel:#fff;--crm-border:#dedede;--crm-text:#3b3b3b;--crm-muted:#777;--crm-link:#017e84;--crm-shadow:0 1px 3px rgba(0,0,0,.08)}
+html,body{background:var(--crm-bg);color:var(--crm-text);font-family:"Inter","Segoe UI",Arial,sans-serif;font-size:14px}
+.crm-container,.cust-wrap,.qr-wrap{max-width:none!important;margin:0!important;padding:22px 26px!important}
+.crm-header,.cust-head,.qr-head{padding:0 0 16px!important;border-bottom:1px solid var(--crm-border);margin:0 0 18px!important;align-items:center}
+.crm-header h2,.cust-head h2,.qr-head h2{font-size:22px!important;font-weight:500!important;color:#242424!important;letter-spacing:-.25px}
+.crm-header h2:after{content:"";display:block;width:34px;margin-top:8px;border-bottom:3px solid var(--crm-purple)}
+.crm-header>div,.crm-header .crm-filters{gap:8px}
+.crm-panel,.qr-panel,.cust-scroll,.crm-container>.pipeline-board,.crm-container>.leads-table{background:var(--crm-panel);border:1px solid var(--crm-border);border-radius:3px;box-shadow:var(--crm-shadow)}
+.qr-panel{padding:18px!important}
+.qr-panel h3{font-size:16px;font-weight:500;color:#333}
+button,.crm-btn,.qr-btn,.cust-save,.btn-primary,.btn-success,.btn-secondary,.btn-danger{font-family:inherit;font-size:13px;font-weight:500;border-radius:3px!important;padding:7px 13px!important;box-shadow:none!important;transition:background .15s,border-color .15s}
+.btn-primary,.qr-btn,.cust-save{background:var(--crm-purple)!important;color:#fff!important;border:1px solid var(--crm-purple)!important}
+.btn-primary:hover,.qr-btn:hover,.cust-save:hover{background:var(--crm-purple-dark)!important}
+.btn-success{background:#fff!important;color:var(--crm-purple)!important;border:1px solid var(--crm-purple)!important}
+.btn-success:hover{background:#f4eef2!important}
+.btn-secondary{background:#fff!important;color:#555!important;border:1px solid #c9c9c9!important}
+.btn-danger{background:#dc3545!important;color:#fff!important}
+input,select,textarea,.crm-filters select,.crm-filters input,.qr-field input,.qr-field select,.qr-field textarea{font:inherit!important;color:#3b3b3b;border:1px solid #cfcfcf!important;border-radius:3px!important;background:#fff;padding:7px 9px!important;box-shadow:none!important}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--crm-purple)!important;box-shadow:0 0 0 1px var(--crm-purple)!important}
+.crm-filters,.comm-filters,.quick-actions{gap:8px!important}
+.crm-filters label,.qr-field label,.form-group label{font-size:12px;color:#555;font-weight:600}
+table{border-collapse:separate!important;border-spacing:0!important;background:#fff}
+.crm-table,.leads-table,.cust-table,.qr-table{width:100%;background:#fff;border:1px solid var(--crm-border);border-radius:3px;box-shadow:var(--crm-shadow)}
+.crm-table th,.leads-table th,.cust-table th,.qr-table th{background:#f7f7f7!important;color:#555!important;font-size:12px!important;font-weight:600!important;text-transform:none;white-space:nowrap;border-bottom:1px solid var(--crm-border)!important}
+.crm-table th,.crm-table td,.leads-table th,.leads-table td,.cust-table th,.cust-table td,.qr-table th,.qr-table td{padding:10px 12px!important;border-bottom:1px solid #e8e8e8!important;vertical-align:middle}
+.crm-table tbody tr:hover,.leads-table tbody tr:hover,.cust-table tbody tr:hover,.qr-table tbody tr:hover{background:#f8f5f7!important}
+.cust-scroll{overflow:auto}
+.cust-table{border:0;box-shadow:none}
+.cust-table a,.qr-table a,.opp-smart-buttons a{color:var(--crm-link);text-decoration:none;font-weight:500}
+.cust-table a:hover,.qr-table a:hover{text-decoration:underline}
+.cust-muted,.qr-muted,.comm-item .meta{color:var(--crm-muted)!important}
+.qr-status,.status-badge,.opp-card .probability{display:inline-block;border-radius:3px!important;padding:3px 8px!important;background:#eee;color:#555;font-size:11px;font-weight:600}
+.qr-status{background:#e8e1e6;color:var(--crm-purple)}
+.qr-table{min-width:1150px}
+.qr-head .qr-btn{white-space:nowrap}
+.qr-scope{font-size:12px;color:#555}
+.crm-modal,.modal-content{border-radius:4px!important;box-shadow:0 8px 32px rgba(0,0,0,.18)!important}
+.modal{background:rgba(0,0,0,.35)!important}
+.modal-content{padding:22px!important}
+.modal-header{border-bottom:1px solid var(--crm-border)!important}
+.form-group input,.form-group select,.form-group textarea{border-radius:3px!important}
+.pipeline-stats{background:#fff!important;border:1px solid var(--crm-border);box-shadow:var(--crm-shadow)!important;border-radius:3px!important}
+.stat-card{border:1px solid #eee;border-radius:3px!important;box-shadow:none!important}
+.stat-card h4{font-size:11px!important;color:#777!important}
+.stat-card .value{font-size:16px!important;color:#333!important}
+.funnel-summary{background:#fff!important;color:#333!important;border:1px solid var(--crm-border);border-radius:3px!important;box-shadow:var(--crm-shadow)!important}
+.funnel-summary .item .label{color:#777!important}
+.funnel-summary .item .num{color:var(--crm-purple)!important}
+.pipeline-column{background:#ececec!important;border:1px solid #ddd;border-radius:3px!important}
+.pipeline-column h3{font-size:13px!important;font-weight:600}
+.pipeline-column .count{background:#ddd!important;border-radius:3px!important}
+.opp-card{border:1px solid #e1e1e1;border-radius:3px!important;box-shadow:0 1px 2px rgba(0,0,0,.05)!important}
+.opp-card:hover{box-shadow:0 2px 5px rgba(0,0,0,.12)!important}
+.opp-card .name{font-size:13px!important;color:#333!important}
+.opp-card .company{font-size:11px!important}
+.opp-card .value{color:#218c74!important}
+.comm-item{border:1px solid var(--crm-border);border-radius:3px!important;box-shadow:none!important}
+@media(max-width:800px){.crm-container,.cust-wrap,.qr-wrap{padding:14px!important}.crm-header,.cust-head,.qr-head{align-items:flex-start!important}.crm-filters{width:100%;flex-wrap:wrap}.crm-filters>*{max-width:100%}.funnel-summary{gap:14px;overflow-x:auto}.funnel-summary .item{min-width:110px}}
