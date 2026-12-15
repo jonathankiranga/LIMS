@@ -2575,9 +2575,15 @@ if ($action === 'listErpQuotesForRequest') {
         exit;
     }
     $scope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
-    $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status, qr.erp_quote_entryno, d.itemcode
+    $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status, qr.erp_quote_entryno,
+                          l.debtor_pkey AS lead_debtor_pkey,
+                          n.debtor_pkey AS contact_debtor_pkey,
+                          d.itemcode
                    FROM crm_quotation_requests qr
-                   LEFT JOIN debtors d ON d.pkey=qr.debtor_pkey
+                   INNER JOIN crm_opportunities o ON o.id=qr.opportunity_id
+                   LEFT JOIN crm_leads l ON l.id=o.lead_id
+                   LEFT JOIN newcontacts n ON n.pkey=o.contact_id
+                   LEFT JOIN debtors d ON d.pkey=COALESCE(qr.debtor_pkey, l.debtor_pkey, n.debtor_pkey)
                    WHERE qr.id=".$id.($scope !== '' ? ' AND '.$scope : '').' LIMIT 1';
     $requestResult = DB_query($requestSQL, $db, '', '', false, false);
     if ($requestResult === false || DB_num_rows($requestResult) === 0) {
@@ -2586,7 +2592,16 @@ if ($action === 'listErpQuotesForRequest') {
         exit;
     }
     $request = DB_fetch_array($requestResult);
-    if ($request['status'] === 'cancelled') {
+    $storedDebtorPkey = trim((string)($request['debtor_pkey'] ?? ''));
+    $leadDebtorPkey = trim((string)($request['lead_debtor_pkey'] ?? ''));
+    $contactDebtorPkey = trim((string)($request['contact_debtor_pkey'] ?? ''));
+    if ($storedDebtorPkey === '' && $leadDebtorPkey !== '' && $contactDebtorPkey !== '' && $leadDebtorPkey !== $contactDebtorPkey) {
+        http_response_code(409);
+        echo json_encode(array('error'=>'The opportunity lead and customer contact now point to different ERP debtor accounts. Resolve the mapping before linking a quotation.'));
+        exit;
+    }
+    $resolvedDebtorPkey = $storedDebtorPkey !== '' ? $storedDebtorPkey : ($leadDebtorPkey !== '' ? $leadDebtorPkey : $contactDebtorPkey);
+        if ($request['status'] === 'cancelled') {
         echo json_encode(array('data'=>array(),'error'=>'Cancelled quotation requests cannot be linked to ERP quotations.'));
         exit;
     }
@@ -2632,9 +2647,15 @@ if ($action === 'linkErpQuotation') {
         exit;
     }
     $scope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
-    $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status, d.itemcode
+    $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status,
+                          l.debtor_pkey AS lead_debtor_pkey,
+                          n.debtor_pkey AS contact_debtor_pkey,
+                          d.itemcode
                    FROM crm_quotation_requests qr
-                   LEFT JOIN debtors d ON d.pkey=qr.debtor_pkey
+                   INNER JOIN crm_opportunities o ON o.id=qr.opportunity_id
+                   LEFT JOIN crm_leads l ON l.id=o.lead_id
+                   LEFT JOIN newcontacts n ON n.pkey=o.contact_id
+                   LEFT JOIN debtors d ON d.pkey=COALESCE(qr.debtor_pkey, l.debtor_pkey, n.debtor_pkey)
                    WHERE qr.id=".$id.($scope !== '' ? ' AND '.$scope : '').' LIMIT 1';
     $requestResult = DB_query($requestSQL, $db, '', '', false, false);
     if ($requestResult === false || DB_num_rows($requestResult) === 0) {
@@ -2643,7 +2664,16 @@ if ($action === 'linkErpQuotation') {
         exit;
     }
     $request = DB_fetch_array($requestResult);
-    if ($request['status'] === 'cancelled') {
+    $storedDebtorPkey = trim((string)($request['debtor_pkey'] ?? ''));
+    $leadDebtorPkey = trim((string)($request['lead_debtor_pkey'] ?? ''));
+    $contactDebtorPkey = trim((string)($request['contact_debtor_pkey'] ?? ''));
+    if ($storedDebtorPkey === '' && $leadDebtorPkey !== '' && $contactDebtorPkey !== '' && $leadDebtorPkey !== $contactDebtorPkey) {
+        http_response_code(409);
+        echo json_encode(array('error'=>'The opportunity lead and customer contact now point to different ERP debtor accounts. Resolve the mapping before linking a quotation.'));
+        exit;
+    }
+    $resolvedDebtorPkey = $storedDebtorPkey !== '' ? $storedDebtorPkey : ($leadDebtorPkey !== '' ? $leadDebtorPkey : $contactDebtorPkey);
+        if ($request['status'] === 'cancelled') {
         http_response_code(409);
         echo json_encode(array('error'=>'Cancelled quotation requests cannot be linked to ERP quotations.'));
         exit;
@@ -2684,7 +2714,8 @@ if ($action === 'linkErpQuotation') {
         exit;
     }
     $update = "UPDATE crm_quotation_requests
-               SET erp_quote_entryno=".$entryno.",
+               SET debtor_pkey=COALESCE(debtor_pkey, ".(int)$resolvedDebtorPkey."),
+                   erp_quote_entryno=".$entryno.",
                    erp_quote_documentno='".DB_escape_string($quote['documentno'])."',
                    erp_customercode='".$safeCode."', status='quoted'
                WHERE id=".$id;
