@@ -625,11 +625,7 @@ try {
         'email_status' => $emailLogStatus,
         'email_note' => $emailLogError,
         'header_id' => (int)$HeaderID,
-        'document_no' => (string)$documentNo,
-        'receipts' => [
-            'chemical' => 'ajax/printAnonymousSampleReceipt.php?header_id=' . (int)$HeaderID . '&department=chemical',
-            'microbiological' => 'ajax/printAnonymousSampleReceipt.php?header_id=' . (int)$HeaderID . '&department=microbiological'
-        ]
+        'document_no' => (string)$documentNo
     ];
 
     $responsePayload['erp_sync'] = $erpSyncResult;
