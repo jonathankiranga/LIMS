@@ -2415,6 +2415,32 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
 /* DAMARIS: quotation request intake and ERP quote linking.
  * CRM stores the request and a pointer to the ERP quotation only.
  */
+/* Return the next CRM quotation-request reference for display only.
+ * GetTempNextNo() reads systypes_1 without incrementing the stored sequence.
+ */
+if ($action === 'previewQuotationRequestNumber') {
+    $typeResult = DB_query("SELECT typename FROM systypes_1 WHERE typeid=27 LIMIT 1", $db, '', '', false, false);
+    if ($typeResult === false || DB_num_rows($typeResult) === 0) {
+        http_response_code(500);
+        echo json_encode(array('error'=>'CRM quotation request numbering is not configured. Apply the transaction type 27 migration.'));
+        exit;
+    }
+    $typeRow = DB_fetch_array($typeResult);
+    if (trim((string)$typeRow['typename']) !== 'CRM Quotation Request') {
+        http_response_code(409);
+        echo json_encode(array('error'=>'Transaction type 27 is assigned to a different transaction. Resolve the systypes_1 configuration before continuing.'));
+        exit;
+    }
+    $previewRef = GetTempNextNo(27);
+    if ($previewRef === null || trim((string)$previewRef) === '') {
+        http_response_code(500);
+        echo json_encode(array('error'=>'Unable to preview the next quotation request reference.'));
+        exit;
+    }
+    echo json_encode(array('data'=>array('request_ref'=>$previewRef)));
+    exit;
+}
+
 if ($action === 'listQuotationRequests') {
     $opportunityId = isset($_GET['opportunity_id']) ? (int)$_GET['opportunity_id'] : 0;
     $conditions = array(crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to'));
@@ -2508,15 +2534,40 @@ if ($action === 'saveQuotationRequest') {
         echo json_encode(array('error'=>'Unable to start the quotation request transaction.'));
         exit;
     }
+
+    // Allocate the permanent document number only when saving. The sequence
+    // update is part of this transaction, so a failed request insert rolls it back.
+    $typeResult = DB_query("SELECT typename FROM systypes_1 WHERE typeid=27 LIMIT 1", $db, '', '', false, false);
+    if ($typeResult === false || DB_num_rows($typeResult) === 0) {
+        $db->rollback();
+        echo json_encode(array('error'=>'CRM quotation request numbering is not configured. Apply the transaction type 27 migration.'));
+        exit;
+    }
+    $typeRow = DB_fetch_array($typeResult);
+    if (trim((string)$typeRow['typename']) !== 'CRM Quotation Request') {
+        $db->rollback();
+        echo json_encode(array('error'=>'Transaction type 27 is assigned to a different transaction. Resolve the systypes_1 configuration before continuing.'));
+        exit;
+    }
+
+    $requestRef = GetNextTransNo(27, $db);
+    if ($requestRef === null || trim((string)$requestRef) === '') {
+        $db->rollback();
+        log_api_error('saveQuotationRequest sequence allocation failed', array('typeid'=>27));
+        echo json_encode(array('error'=>'Unable to allocate the quotation request reference.'));
+        exit;
+    }
+    $safeRequestRef = DB_escape_string($requestRef);
+
     $SQL = "INSERT INTO crm_quotation_requests
             (request_ref, opportunity_id, lead_id, contact_id, debtor_pkey, requested_by, assigned_to, request_date, scope_description, status)
-            VALUES (NULL, ".$opportunityId.",
+            VALUES ('".$safeRequestRef."', ".$opportunityId.",
                     ".((int)$opportunity['lead_id'] > 0 ? (int)$opportunity['lead_id'] : 'NULL').",
                     ".((int)$opportunity['contact_id'] > 0 ? (int)$opportunity['contact_id'] : 'NULL').",
                     ".$debtorSql.", '".$safeUser."', ".$assignedSql.", '".$safeDate."', '".$safeDescription."', 'submitted')";
     if (DB_query($SQL, $db, '', '', false, false) === false) {
         $db->rollback();
-        log_api_error('saveQuotationRequest insert failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db)));
+        log_api_error('saveQuotationRequest insert failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'request_ref'=>$requestRef));
         echo json_encode(array('error'=>'Unable to save quotation request'));
         exit;
     }
@@ -2524,13 +2575,6 @@ if ($action === 'saveQuotationRequest') {
     if ($requestId <= 0) {
         $db->rollback();
         echo json_encode(array('error'=>'Unable to retrieve the new quotation request ID.'));
-        exit;
-    }
-    $requestRef = 'QR-' . date('Y') . '-' . str_pad((string)$requestId, 6, '0', STR_PAD_LEFT);
-    if (DB_query("UPDATE crm_quotation_requests SET request_ref='".DB_escape_string($requestRef)."' WHERE id=".$requestId, $db, '', '', false, false) === false) {
-        $db->rollback();
-        log_api_error('saveQuotationRequest reference update failed', array('request_id'=>$requestId));
-        echo json_encode(array('error'=>'Unable to generate the quotation request reference.'));
         exit;
     }
     if (!$db->commit()) {
