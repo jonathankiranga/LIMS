@@ -240,3 +240,32 @@ A shared presentation layer has been added in `smartcrm/odoo-crm.css` and applie
 The page styling standardises list views, table headers/hover states, form controls, action buttons, status pills, modal surfaces and pipeline cards. Customer Workspace smart buttons now use compact count-bearing links for Opportunities, Activities, Quotation Requests and ERP Quotations, with client-side customer search. Quotation request states use distinct status treatments.
 
 This is an Odoo-inspired visual treatment, not an Odoo code or framework dependency. Existing PHP endpoints, database ownership and business workflow behaviour are unchanged by the theme. Browser-level visual review and responsive testing are still required before calling the UI pass fully verified.
+
+
+## 8. Sales performance KPI and monthly targets
+
+The SmartCRM dashboard includes a sales-performance panel backed by SmartERPLIMS. It uses the existing `salesrepsinfo` register as the representative directory and `salesheader.salespersoncode` as transaction-level sales attribution.
+
+### Monthly target configuration
+
+- Each active SmartERPLIMS sales representative has an independently configurable target for each calendar month.
+- Targets are stored in `crm_sales_kpi_monthly_targets`, keyed by `salespersoncode` and the first day of the target month.
+- A target is not copied forward automatically. Each month is independently configured so management can vary targets by season or business plan.
+- Target changes are auditable through the shared database audit trail and retain created/updated user metadata.
+
+### Actual sales calculation
+
+- Source: `salesheader` joined to `salesline` on document number and document type.
+- Include posted sales invoices only: `documenttype=10` and `released=2`.
+- Use `postingdate` to assign invoices to the month in which they were posted.
+- Sum `salesline.invoiceamount` as the invoice line gross amount.
+- Attribute each invoice using `salesheader.salespersoncode`; do not silently substitute `debtors.salesman` or the logged-in ERP user.
+- Invoices with a blank, inactive or unknown representative remain visible in the unassigned/unattributed amount rather than being credited to another representative.
+
+### Dashboard measures
+
+For the selected month, show total configured target, actual posted sales, variance (actual less target), and achievement percentage (actual / target × 100). The representative table shows each person's target, actual, variance and achievement. A zero target is shown as “Not set” for achievement to avoid division by zero.
+
+### Deployment and validation
+
+Apply `smartcrm/sql/migrations/20261215_create_sales_kpi_monthly_targets.sql` to the shared `mozillaerpv2` database before enabling the KPI. Validate representative codes, posted invoice status and sales-line amount semantics against the live database. The current source review confirms the invoice posting flow writes document type 10, updates `released` to 2 after successful posting, and stores the selected `salespersoncode`; live database and browser testing are still required.
