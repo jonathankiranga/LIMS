@@ -23,11 +23,23 @@ unset($extraCrumb);
 .cust-muted{font-size:12px;color:#687782}
 .cust-status{font-size:12px;margin-left:7px}
 .cust-scroll{overflow-x:auto}
+.cust-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.cust-search{width:min(360px,100%);padding:8px 10px;border:1px solid #cfcfcf;border-radius:3px}
+.cust-smart-buttons{display:flex;gap:5px;flex-wrap:wrap;min-width:290px}
+.cust-smart-buttons a{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid #ddd;border-radius:3px;background:#fff;font-size:12px;white-space:nowrap}
+.cust-smart-buttons a:hover{background:#f4eef2;border-color:#cbb9c5;text-decoration:none}
+.cust-smart-buttons strong{color:#714b67;font-size:13px}
+.cust-category{min-width:145px}
+.cust-owner{font-size:12px;color:#777}
 </style>
 <div class="cust-wrap">
  <div class="cust-head">
   <div><h2 style="margin:0">Customers</h2><div class="cust-muted">Classify customer records without changing their ERP debtor accounts.</div></div>
   <a href="Opportunities.php" style="background:#687782;color:#fff;padding:9px 13px;border-radius:5px;text-decoration:none">Opportunities</a>
+ </div>
+ <div class="cust-toolbar">
+  <input type="search" id="customerSearch" class="cust-search" placeholder="Search customers..." oninput="window.filterCustomers(this.value)">
+  <span class="cust-muted">Customer records · CRM workspace</span>
  </div>
  <div class="cust-scroll">
   <table class="cust-table">
@@ -52,14 +64,20 @@ function loadCustomers(){
    return '<tr><td><strong>'+esc(c.name||'(Unnamed customer)')+'</strong><div class="cust-muted">CRM contact #'+Number(c.id)+'</div></td>'+
     '<td><select id="category_'+Number(c.id)+'"><option value="">Unclassified</option><option value="New Client" '+(selected==='New Client'?'selected':'')+'>New Client</option><option value="Existing Client" '+(selected==='Existing Client'?'selected':'')+'>Existing Client</option></select></td>'+
     '<td>'+esc(c.owner||'Unassigned')+'</td><td>'+
-    '<a href="Opportunities.php?contact_id='+Number(c.id)+'">Opportunities ('+Number(c.opportunity_count||0)+')</a> · '+
-    '<a href="Communications.php?contact_id='+Number(c.id)+'">Activities ('+Number(c.activity_count||0)+')</a> · '+
-    '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'">Quotation Requests ('+Number(c.quotation_request_count||0)+')</a> · '+
-    '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'&linked_only=1">ERP Quotations ('+Number(c.erp_quotation_count||0)+')</a></td>'+
+    '<div class="cust-smart-buttons">'+
+    '<a href="Opportunities.php?contact_id='+Number(c.id)+'"><strong>'+Number(c.opportunity_count||0)+'</strong> Opportunities</a>'+
+    '<a href="Communications.php?contact_id='+Number(c.id)+'"><strong>'+Number(c.activity_count||0)+'</strong> Activities</a>'+
+    '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'"><strong>'+Number(c.quotation_request_count||0)+'</strong> Requests</a>'+
+    '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'&linked_only=1"><strong>'+Number(c.erp_quotation_count||0)+'</strong> ERP Quotes</a>'+
+    '</div></td>'+
     '<td><button class="cust-save" type="button" onclick="window.saveCustomerCategory('+Number(c.id)+')">Save</button><span class="cust-status" id="status_'+Number(c.id)+'"></span></td></tr>';
   }).join('');
- }).catch(function(e){document.getElementById('customerRows').innerHTML='<tr><td colspan="4">'+esc(e.message)+'</td></tr>';});
+ }).catch(function(e){document.getElementById('customerRows').innerHTML='<tr><td colspan="5">'+esc(e.message)+'</td></tr>';});
 }
+window.filterCustomers=function(query){
+ var term=String(query||'').toLowerCase();
+ document.querySelectorAll('#customerRows tr').forEach(function(row){row.style.display=row.textContent.toLowerCase().indexOf(term)!==-1?'':'none';});
+};
 window.saveCustomerCategory=function(id){
  var category=document.getElementById('category_'+id).value;
  var status=document.getElementById('status_'+id);
