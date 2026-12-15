@@ -256,9 +256,10 @@ The SmartCRM dashboard includes a sales-performance panel backed by SmartERPLIMS
 ### Actual sales calculation
 
 - Source: `salesheader` joined to `salesline` on document number and document type.
-- Include posted sales invoices only: `documenttype=10` and `released=2`.
-- Use `postingdate` to assign invoices to the month in which they were posted.
-- Sum `salesline.invoiceamount` as the invoice line gross amount.
+- Include posted sales invoices (`documenttype=10`, `released=2`) and subtract posted sales credit notes (`documenttype=13`, `released=3`).
+- Use `postingdate` to assign each document to the month in which it was posted.
+- Sum `salesline.invoiceamount` as the line gross amount, applying a negative sign to credit notes.
+- Convert each document currency to the company's functional currency using the same `currencies.rate` basis used by SmartERPLIMS General Ledger posting. Targets and dashboard amounts are expressed in that functional currency.
 - Attribute each invoice using `salesheader.salespersoncode`; do not silently substitute `debtors.salesman` or the logged-in ERP user.
 - Invoices with a blank, inactive or unknown representative remain visible in the unassigned/unattributed amount rather than being credited to another representative.
 
@@ -268,4 +269,4 @@ For the selected month, show total configured target, actual posted sales, varia
 
 ### Deployment and validation
 
-Apply `smartcrm/sql/migrations/20261215_create_sales_kpi_monthly_targets.sql` to the shared `mozillaerpv2` database before enabling the KPI. Validate representative codes, posted invoice status and sales-line amount semantics against the live database. The current source review confirms the invoice posting flow writes document type 10, updates `released` to 2 after successful posting, and stores the selected `salespersoncode`; live database and browser testing are still required.
+Apply `smartcrm/sql/migrations/20261215_create_sales_kpi_monthly_targets.sql` to the shared `mozillaerpv2` database before enabling the KPI. Validate representative codes, posted invoice status and sales-line amount semantics against the live database. The current source review confirms the invoice posting flow writes document type 10 and sets `released=2`, while credit notes use document type 13 and `released=3`. Both preserve `salespersoncode`. The General Ledger posting uses the currency rate from `currencies`; the KPI converts to the company functional currency on the same rate basis. Live database and browser testing are still required.
