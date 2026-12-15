@@ -2647,7 +2647,7 @@ if ($action === 'linkErpQuotation') {
         exit;
     }
     $scope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
-    $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status,
+    $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status, qr.erp_quote_entryno,
                           l.debtor_pkey AS lead_debtor_pkey,
                           n.debtor_pkey AS contact_debtor_pkey,
                           d.itemcode
