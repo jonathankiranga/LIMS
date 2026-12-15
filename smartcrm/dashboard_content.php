@@ -62,6 +62,33 @@ body, html { background: var(--kanban-bg); }
 .stat-card:nth-child(2) { background: linear-gradient(135deg, #4facfe, #00f2fe); }
 .stat-card:nth-child(3) { background: linear-gradient(135deg, #a8edea, #fed6e3); color: #333; }
 
+
+/* Monthly sales KPI */
+.sales-kpi-panel { background:#fff; border:1px solid #e7e4ed; border-radius:10px; padding:16px; margin:0 0 18px; box-shadow:0 2px 8px rgba(0,0,0,.04); }
+.sales-kpi-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:14px; }
+.sales-kpi-heading h3 { margin:0; color:#302b3b; font-size:17px; font-weight:700; }
+.sales-kpi-heading p { margin:3px 0 0; color:#777282; font-size:12px; }
+.sales-kpi-controls { display:flex; gap:8px; align-items:end; flex-wrap:wrap; }
+.sales-kpi-controls label { display:block; color:#6f6c7a; font-size:11px; font-weight:600; }
+.sales-kpi-controls input, .sales-kpi-controls button { margin-top:4px; padding:8px 10px; border:1px solid #dedbe6; border-radius:7px; font-size:13px; }
+.sales-kpi-controls button { border:0; background:#315c75; color:#fff; cursor:pointer; }
+.sales-kpi-cards { display:grid; grid-template-columns:repeat(4,minmax(140px,1fr)); gap:10px; margin-bottom:14px; }
+.sales-kpi-card { background:#f7f9fb; border:1px solid #e8edf1; border-radius:8px; padding:12px 14px; min-width:0; }
+.sales-kpi-card .kpi-label { color:#6d7780; font-size:10px; text-transform:uppercase; letter-spacing:.45px; font-weight:700; }
+.sales-kpi-card .kpi-value { color:#263d4b; font-size:21px; font-weight:700; margin-top:4px; overflow-wrap:anywhere; }
+.sales-kpi-card .kpi-note { color:#7d858c; font-size:11px; margin-top:2px; }
+.sales-kpi-table-wrap { overflow-x:auto; }
+.sales-kpi-table { width:100%; border-collapse:collapse; font-size:12px; }
+.sales-kpi-table th { background:#f1f4f6; color:#4e5b64; text-align:left; padding:10px 9px; white-space:nowrap; }
+.sales-kpi-table td { border-bottom:1px solid #edf0f2; padding:9px; vertical-align:middle; }
+.sales-kpi-table input { width:125px; max-width:100%; padding:7px; border:1px solid #d8dfe4; border-radius:6px; }
+.sales-kpi-save { background:#315c75; color:#fff; border:0; border-radius:6px; padding:7px 10px; cursor:pointer; }
+.sales-kpi-save:disabled { opacity:.55; cursor:wait; }
+.sales-kpi-status { min-height:18px; color:#68747c; font-size:11px; margin-top:8px; }
+.sales-kpi-unassigned { color:#8a4b2c; }
+@media(max-width:900px) { .sales-kpi-cards { grid-template-columns:repeat(2,minmax(130px,1fr)); } }
+@media(max-width:520px) { .sales-kpi-cards { grid-template-columns:1fr 1fr; } .sales-kpi-card .kpi-value { font-size:17px; } }
+
 #kanban { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; }
 
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -226,6 +253,35 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
         </div>
     </div>
     
+
+    <section class="sales-kpi-panel" aria-labelledby="salesKpiTitle">
+        <div class="sales-kpi-heading">
+            <div>
+                <h3 id="salesKpiTitle">Sales Performance</h3>
+                <p>Posted SmartERPLIMS invoices compared with each sales representative's monthly target.</p>
+            </div>
+            <div class="sales-kpi-controls">
+                <label>Performance month
+                    <input type="month" id="salesKpiMonth" value="<?php echo date('Y-m'); ?>">
+                </label>
+                <button type="button" onclick="loadSalesKpi()">Refresh KPI</button>
+            </div>
+        </div>
+        <div class="sales-kpi-cards">
+            <div class="sales-kpi-card"><div class="kpi-label">Monthly target</div><div class="kpi-value" id="salesKpiTarget">KSh 0.00</div><div class="kpi-note">Total configured targets</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Actual sales</div><div class="kpi-value" id="salesKpiActual">KSh 0.00</div><div class="kpi-note">Posted invoices in selected month</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Variance</div><div class="kpi-value" id="salesKpiVariance">KSh 0.00</div><div class="kpi-note">Actual less monthly target</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Achievement</div><div class="kpi-value" id="salesKpiAchievement">0%</div><div class="kpi-note">Actual divided by configured target</div></div>
+        </div>
+        <div class="sales-kpi-table-wrap">
+            <table class="sales-kpi-table">
+                <thead><tr><th>Sales Representative</th><th>Monthly Target (KSh)</th><th>Actual Sales (KSh)</th><th>Variance (KSh)</th><th>Achievement</th><th>Save Target</th></tr></thead>
+                <tbody id="salesKpiRows"><tr><td colspan="6">Loading sales performance…</td></tr></tbody>
+            </table>
+        </div>
+        <div class="sales-kpi-status" id="salesKpiStatus" role="status"></div>
+    </section>
+
     <div id="kanban" data-update-url="api.php"></div>
 </div>
 
@@ -287,6 +343,92 @@ var allTasks = SMARTCRM_TASKS.slice();
 var collapsedStages = [];
 var TASK_SCOPE = <?php echo json_encode($CurrentScope); ?>;
 var OPPORTUNITY_SCOPE = <?php echo json_encode($OpportunityScope); ?>;
+
+
+function kpiEscapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function(ch) {
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch];
+    });
+}
+function kpiMoney(value) {
+    return 'KSh ' + Number(value || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+function loadSalesKpi() {
+    var monthInput = document.getElementById('salesKpiMonth');
+    var month = monthInput ? monthInput.value : '';
+    var status = document.getElementById('salesKpiStatus');
+    if (!/^\\d{4}-\\d{2}$/.test(month)) {
+        if (status) status.textContent = 'Select a valid performance month.';
+        return;
+    }
+    if (status) status.textContent = 'Loading sales performance…';
+    fetch('api.php?action=getSalesKpi&month=' + encodeURIComponent(month))
+        .then(function(response) { return response.json(); })
+        .then(function(result) {
+            if (!result.data) throw new Error(result.error || 'Unable to load sales KPI.');
+            var data = result.data;
+            document.getElementById('salesKpiTarget').textContent = kpiMoney(data.total_target);
+            document.getElementById('salesKpiActual').textContent = kpiMoney(data.total_actual);
+            document.getElementById('salesKpiVariance').textContent = kpiMoney(data.total_actual - data.total_target);
+            document.getElementById('salesKpiAchievement').textContent = data.total_target > 0
+                ? (Number(data.total_actual) / Number(data.total_target) * 100).toFixed(1) + '%'
+                : 'Not set';
+            var rows = document.getElementById('salesKpiRows');
+            if (!data.representatives || !data.representatives.length) {
+                rows.innerHTML = '<tr><td colspan="6">No active sales representatives found in SmartERPLIMS.</td></tr>';
+            } else {
+                rows.innerHTML = data.representatives.map(function(rep) {
+                    var target = Number(rep.target_amount || 0);
+                    var actual = Number(rep.actual_sales || 0);
+                    var variance = actual - target;
+                    var achievement = target > 0 ? (actual / target * 100).toFixed(1) + '%' : 'Not set';
+                    return '<tr>' +
+                        '<td>' + kpiEscapeHtml(rep.salesman) + '</td>' +
+                        '<td><input type="number" min="0" step="0.01" class="sales-kpi-target-input" data-code="' + kpiEscapeHtml(rep.code) + '" value="' + target.toFixed(2) + '" aria-label="Monthly target for ' + kpiEscapeHtml(rep.salesman) + '"></td>' +
+                        '<td>' + kpiMoney(actual) + '</td>' +
+                        '<td>' + kpiMoney(variance) + '</td>' +
+                        '<td>' + achievement + '</td>' +
+                        '<td><button type="button" class="sales-kpi-save" onclick="saveSalesKpiTarget(this)">Save</button></td>' +
+                    '</tr>';
+                }).join('');
+            }
+            var unassigned = Number(data.unassigned_actual || 0);
+            if (unassigned > 0) {
+                rows.innerHTML += '<tr class="sales-kpi-unassigned"><td>Unassigned invoices</td><td>—</td><td>' + kpiMoney(unassigned) + '</td><td>Not attributed</td><td>—</td><td>—</td></tr>';
+            }
+            if (status) status.textContent = 'Updated for ' + month + '. ' + Number(data.invoice_count || 0) + ' posted invoice(s) included.';
+        })
+        .catch(function(error) {
+            if (status) status.textContent = error.message || 'Unable to load sales KPI.';
+        });
+}
+function saveSalesKpiTarget(button) {
+    var row = button.closest('tr');
+    var input = row ? row.querySelector('.sales-kpi-target-input') : null;
+    if (!input) return;
+    var amount = input.value;
+    if (amount === '' || !isFinite(Number(amount)) || Number(amount) < 0) {
+        document.getElementById('salesKpiStatus').textContent = 'Enter a valid non-negative monthly target.';
+        return;
+    }
+    button.disabled = true;
+    var payload = new FormData();
+    payload.append('action', 'saveSalesKpiTarget');
+    payload.append('month', document.getElementById('salesKpiMonth').value);
+    payload.append('salespersoncode', input.getAttribute('data-code'));
+    payload.append('target_amount', amount);
+    fetch('api.php', {method:'POST', body:payload})
+        .then(function(response) { return response.json(); })
+        .then(function(result) {
+            if (!result.ok) throw new Error(result.error || 'Unable to save target.');
+            document.getElementById('salesKpiStatus').textContent = 'Monthly target saved.';
+            loadSalesKpi();
+        })
+        .catch(function(error) {
+            document.getElementById('salesKpiStatus').textContent = error.message || 'Unable to save target.';
+        })
+        .then(function() { button.disabled = false; });
+}
 
 function loadTasks() {
     var scopeFilter = TASK_SCOPE;
@@ -533,6 +675,8 @@ function applyScope() {
 }
 
 loadTasks();
+loadSalesKpi();
+document.getElementById('salesKpiMonth').addEventListener('change', loadSalesKpi);
 </script>
 
 <?php include($PathPrefix . 'includes/footer.inc'); ?>
