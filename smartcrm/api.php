@@ -2422,11 +2422,21 @@ if ($action === 'listQuotationRequests') {
         $conditions[] = 'qr.erp_quote_entryno IS NOT NULL';
     }
     $SQL = "SELECT qr.*, o.opportunity_name,
-                   COALESCE(NULLIF(l.company_name,''), NULLIF(n.Company,''), '') AS customer_name
+                   COALESCE(NULLIF(l.company_name,''), NULLIF(n.Company,''), '') AS customer_name,
+                   COALESCE(NULLIF(ru.realname,''), qr.requested_by) AS requested_by_name,
+                   COALESCE(NULLIF(au.realname,''), NULLIF(qr.assigned_to,''), 'Unassigned') AS assigned_to_name,
+                   sh.documentno AS live_erp_quote_documentno,
+                   sh.docdate AS live_erp_quote_date,
+                   sh.customername AS live_erp_customer_name,
+                   sh.currencycode AS live_erp_currency,
+                   sh.status AS live_erp_quote_status
             FROM crm_quotation_requests qr
             INNER JOIN crm_opportunities o ON o.id=qr.opportunity_id
             LEFT JOIN crm_leads l ON l.id=qr.lead_id
-            LEFT JOIN newcontacts n ON n.pkey=qr.contact_id"
+            LEFT JOIN newcontacts n ON n.pkey=qr.contact_id
+            LEFT JOIN www_users ru ON BINARY ru.userid = BINARY qr.requested_by
+            LEFT JOIN www_users au ON BINARY au.userid = BINARY qr.assigned_to
+            LEFT JOIN salesheader sh ON sh.entryno=qr.erp_quote_entryno AND sh.documenttype=54"
             . crm_scope_where($conditions) . "
             ORDER BY qr.created_at DESC, qr.id DESC LIMIT 250";
     $Result = DB_query($SQL, $db, '', '', false, false);
