@@ -845,12 +845,13 @@ if ($action === 'listContacts') {
     $opportunityScopeSql = $opportunityScope !== '' ? ' AND ' . $opportunityScope : '';
     $activityScope = crm_scope_owner_clause('c.created_by');
     $activityScopeSql = $activityScope !== '' ? ' AND ' . $activityScope : '';
-    $quotationScope = crm_scope_owner_clause('qr.requested_by');
+    $quotationScope = crm_scope_owner_clause("COALESCE(NULLIF(qr.assigned_to,''), qr.requested_by)");
     $quotationScopeSql = $quotationScope !== '' ? ' AND ' . $quotationScope : '';
     $SQL = "SELECT n.pkey, n.Company, n.owner, n.client_category,
                    (SELECT COUNT(*) FROM crm_opportunities o WHERE o.contact_id=n.pkey AND o.is_archived=0" . $opportunityScopeSql . ") AS opportunity_count,
                    (SELECT COUNT(*) FROM crm_communications c WHERE c.contact_id=n.pkey" . $activityScopeSql . ") AS activity_count,
-                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.contact_id=n.pkey" . $quotationScopeSql . ") AS quotation_request_count
+                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.contact_id=n.pkey" . $quotationScopeSql . ") AS quotation_request_count,
+                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.contact_id=n.pkey AND qr.erp_quote_entryno IS NOT NULL" . $quotationScopeSql . ") AS erp_quotation_count
             FROM newcontacts n"
         . crm_scope_where(array(crm_scope_owner_clause('n.owner')))
         . " ORDER BY n.Company ASC LIMIT 500";
@@ -870,6 +871,7 @@ if ($action === 'listContacts') {
             'opportunity_count' => (int)$row['opportunity_count'],
             'activity_count' => (int)$row['activity_count'],
             'quotation_request_count' => (int)$row['quotation_request_count'],
+            'erp_quotation_count' => (int)$row['erp_quotation_count'],
         );
     }
     echo json_encode(array('data' => $contacts));
@@ -1979,7 +1981,7 @@ if ($action === 'getOpportunity') {
     }
     $activityScope = crm_scope_owner_clause('c.created_by');
     $activityScopeSql = $activityScope !== '' ? ' AND ' . $activityScope : '';
-    $quotationScope = crm_scope_owner_clause('qr.requested_by');
+    $quotationScope = crm_scope_owner_clause("COALESCE(NULLIF(qr.assigned_to,''), qr.requested_by)");
     $quotationScopeSql = $quotationScope !== '' ? ' AND ' . $quotationScope : '';
     $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability,
                    (SELECT COUNT(*) FROM crm_communications c
@@ -2409,7 +2411,7 @@ if ($action === 'communicationsReport' || $action === 'exportCommunicationsExcel
  */
 if ($action === 'listQuotationRequests') {
     $opportunityId = isset($_GET['opportunity_id']) ? (int)$_GET['opportunity_id'] : 0;
-    $conditions = array(crm_scope_owner_clause('qr.requested_by'));
+    $conditions = array(crm_scope_owner_clause("COALESCE(NULLIF(qr.assigned_to,''), qr.requested_by)"));
     if ($opportunityId > 0) {
         $conditions[] = 'qr.opportunity_id=' . $opportunityId;
     }
@@ -2542,7 +2544,7 @@ if ($action === 'updateQuotationRequestStatus') {
         echo json_encode(array('error'=>'Invalid quotation request status.'));
         exit;
     }
-    $scope = crm_scope_owner_clause('requested_by');
+    $scope = crm_scope_owner_clause("COALESCE(NULLIF(assigned_to,''), requested_by)");
     $requestSQL = "SELECT id, erp_quote_entryno FROM crm_quotation_requests WHERE id=".$id
         . ($scope !== '' ? ' AND '.$scope : '') . ' LIMIT 1';
     $requestResult = DB_query($requestSQL, $db, '', '', false, false);
@@ -2572,7 +2574,7 @@ if ($action === 'listErpQuotesForRequest') {
         echo json_encode(array('error'=>'Missing quotation request ID.'));
         exit;
     }
-    $scope = crm_scope_owner_clause('qr.requested_by');
+    $scope = crm_scope_owner_clause("COALESCE(NULLIF(qr.assigned_to,''), qr.requested_by)");
     $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status, qr.erp_quote_entryno, d.itemcode
                    FROM crm_quotation_requests qr
                    LEFT JOIN debtors d ON d.pkey=qr.debtor_pkey
@@ -2629,7 +2631,7 @@ if ($action === 'linkErpQuotation') {
         echo json_encode(array('error'=>'Select a quotation request and ERP quotation.'));
         exit;
     }
-    $scope = crm_scope_owner_clause('qr.requested_by');
+    $scope = crm_scope_owner_clause("COALESCE(NULLIF(qr.assigned_to,''), qr.requested_by)");
     $requestSQL = "SELECT qr.id, qr.debtor_pkey, qr.status, d.itemcode
                    FROM crm_quotation_requests qr
                    LEFT JOIN debtors d ON d.pkey=qr.debtor_pkey
