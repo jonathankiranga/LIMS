@@ -357,7 +357,7 @@ function loadSalesKpi() {
     var monthInput = document.getElementById('salesKpiMonth');
     var month = monthInput ? monthInput.value : '';
     var status = document.getElementById('salesKpiStatus');
-    if (!/^\\d{4}-\\d{2}$/.test(month)) {
+    if (!/^\d{4}-\d{2}$/.test(month)) {
         if (status) status.textContent = 'Select a valid performance month.';
         return;
     }
