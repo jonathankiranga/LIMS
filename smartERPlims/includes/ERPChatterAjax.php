@@ -1,6 +1,7 @@
 <?php
 $PageSecurity = 0;
-include('includes/session.inc');
+$PathPrefix = '../';
+include('session.inc');
 
 header('Content-Type: application/json; charset=utf-8');
 
