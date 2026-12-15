@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $postMessage = trim((string)($_POST['message'] ?? ''));
     $postType = isset($_POST['message_type']) && $_POST['message_type'] === 'note' ? 'note' : 'message';
     $postUser = isset($_SESSION['UserID']) ? trim((string)$_SESSION['UserID']) : '';
-    if ($postDebtorPkey <= 0 || $postMessage === '' || strlen($postMessage) > 40000 || $postUser === '') {
+    if ($postDebtorPkey <= 0 || $postMessage === '' || strlen($postMessage) > 10000 || $postUser === '') {
         http_response_code(400);
         die('A customer, message and authenticated CRM user are required. Messages are limited to 10,000 characters.');
     }
