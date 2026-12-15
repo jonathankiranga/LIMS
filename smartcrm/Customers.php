@@ -9,6 +9,7 @@ include($PathPrefix . 'includes/crm_scope.php');
 $Title = _('Customers');
 include($PathPrefix . 'includes/header.inc');
 echo '<script src="javascripts/crm-session.js"></script>';
+echo '<link rel="stylesheet" href="odoo-crm.css">';
 unset($extraCrumb);
 ?>
 <style>
