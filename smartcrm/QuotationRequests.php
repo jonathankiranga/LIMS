@@ -54,6 +54,7 @@ $LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1
     <h3 style="margin-top:0">Submit a quotation request</h3>
     <form id="qrForm">
       <div class="qr-form-grid">
+        <div class="qr-field"><label for="qrRequestRef">Quotation request reference</label><input type="text" id="qrRequestRef" value="Loading next reference..." readonly aria-readonly="true"><div class="qr-muted">Preview only. The permanent number is allocated when you submit.</div></div>
         <div class="qr-field"><label for="qrOpportunity">Opportunity *</label><select id="qrOpportunity" name="opportunity_id" required><option value="">Loading opportunities...</option></select></div>
         <div class="qr-field"><label for="qrDate">Request date *</label><input type="date" id="qrDate" name="request_date" required value="<?php echo htmlspecialchars(date('Y-m-d'), ENT_QUOTES); ?>"></div>
       </div>
@@ -93,6 +94,16 @@ function apiGet(action, params){
 function apiPost(action, params){
   var body=new URLSearchParams(params||{});body.set('action',action);
   return fetch('api.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()}).then(function(r){return r.json();}).then(function(x){if(!x.ok)throw new Error(x.error||'Request failed');return x;});
+}
+function loadRequestReference(){
+ var field=document.getElementById('qrRequestRef');
+ field.value='Loading next reference...';
+ return apiGet('previewQuotationRequestNumber').then(function(res){
+   field.value=(res.data&&res.data.request_ref)?res.data.request_ref:'Unavailable';
+ }).catch(function(e){
+   field.value='Unavailable';
+   document.getElementById('qrFormMessage').textContent=e.message;
+ });
 }
 function loadOpportunities(){
  return apiGet('listOpportunities').then(function(res){
@@ -158,10 +169,12 @@ document.getElementById('qrForm').addEventListener('submit',function(e){
  var fd=new FormData(this);
  apiPost('saveQuotationRequest',{opportunity_id:fd.get('opportunity_id'),request_date:fd.get('request_date'),scope_description:fd.get('scope_description')}).then(function(res){
    msg.style.color='#16794b';msg.textContent='Request '+res.request_ref+' submitted.';
-   document.getElementById('qrScope').value='';loadRequests();
+   document.getElementById('qrScope').value='';
+   loadRequestReference();
+   loadRequests();
  }).catch(function(err){msg.style.color='#b42318';msg.textContent=err.message;});
 });
-loadOpportunities();loadRequests();
+loadRequestReference();loadOpportunities();loadRequests();
 })();
 </script>
 <?php include($PathPrefix . 'includes/footer.inc'); ?>
