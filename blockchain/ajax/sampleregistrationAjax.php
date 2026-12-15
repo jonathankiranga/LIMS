@@ -388,6 +388,37 @@ try {
         }
         $TestID = $conn->insert_id;
 
+        // Start the chain-of-custody history as part of sample registration.
+        // This insert shares the registration transaction and rolls back with the sample.
+        $initialCustodyHandler = trim((string)$sampledBy) !== '' ? trim((string)$sampledBy) : $username;
+        $initialCustodyAction = 'Sample Registered - Initial Custody Record';
+        $initialCustodyLocation = 'Sample Registration';
+        $initialCustodyNotes = 'Document No: ' . $documentNo
+            . '; Customer: ' . $customerName
+            . '; Registered by: ' . $username
+            . '; Sampling date: ' . (string)$samplingDateFormatted;
+        $custodyStmt = $conn->prepare(
+            "INSERT INTO sample_custody (SampleID, HandlerName, Action, Location, Notes, DateTime) "
+            . "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
+        );
+        if (!$custodyStmt) {
+            throw new Exception("Prepare initial chain-of-custody record failed: " . $conn->error);
+        }
+        $custodyStmt->bind_param(
+            "sssss",
+            $SampleID_for_tests,
+            $initialCustodyHandler,
+            $initialCustodyAction,
+            $initialCustodyLocation,
+            $initialCustodyNotes
+        );
+        if (!$custodyStmt->execute()) {
+            $custodyError = $custodyStmt->error;
+            $custodyStmt->close();
+            throw new Exception("Create initial chain-of-custody record failed: " . $custodyError);
+        }
+        $custodyStmt->close();
+
         // Insert parameters once per row (do not multiply per sample instance)
         if (isset($testData[$id]) && is_array($testData[$id])) {
             // Use the sample identifier created for the sample_tests row (imageno) as the SampleID
