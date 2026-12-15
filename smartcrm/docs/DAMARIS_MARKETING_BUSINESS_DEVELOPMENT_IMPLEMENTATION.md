@@ -1,0 +1,210 @@
+# SmartCRM Marketing and Business Development — Implementation Reference
+
+## Purpose
+
+This document records the proposed design for implementing the Marketing and Business Development requirements raised by Damaris.
+
+The design borrows workflow concepts from Odoo CRM: lead and opportunity management, quotation links, scheduled activities, customer history and cross-application visibility. It is an architectural reference, not a proposal to reproduce Odoo or introduce a second ERP.
+
+The governing requirement is that the three existing applications work together as one business environment. **Do not create parallel records, duplicate transactions or competing workflows.**
+
+## 1. Application responsibilities
+
+### SmartCRM — customer relationship and marketing workspace
+
+SmartCRM is the primary workspace for the Marketing and Business Development team. It is responsible for leads, clients, contacts and opportunities; client categorisation and opportunity classification; quotation-request intake and tracking; links to quotations maintained in Accounting ERP; customer communications and scheduled follow-ups; notifications; marketer-facing sample progress and TAT; and payment follow-up activities with visibility of relevant outstanding balances.
+
+CRM must not independently calculate or maintain authoritative quotations, invoices, receipts, allocations, laboratory results or sample workflow records.
+
+### SmartERPLIMS — Accounting ERP
+
+Accounting ERP remains authoritative for customer accounts and financial identifiers, preparing and issuing quotations, sales orders and invoices, recording payments and allocating receipts, customer balances and ageing, and financial records and LPO references.
+
+CRM should display relevant accounting information and link to the source accounting records. Financial transactions must be created and maintained in Accounting ERP, not duplicated in CRM.
+
+### SmartLIMS — laboratory operations
+
+SmartLIMS remains authoritative for sample registration and receipt, laboratory processing and workflow status, laboratory TAT and progress, and recording, reviewing and approving laboratory results.
+
+CRM consumes relevant sample events and status information for marketer visibility and notifications. It must not become a second laboratory workflow application.
+
+## 2. Odoo CRM concepts to adapt
+
+| Odoo concept | SmartCRM adaptation |
+|---|---|
+| Leads and opportunities | Existing CRM leads and opportunities |
+| Quotations smart button | Linked Accounting ERP quotations on the CRM opportunity |
+| Activities and activity plans | Calls, emails, meetings, reminders and scheduled follow-ups |
+| Customer tags | Client categories and opportunity classifications |
+| Chatter / record history | Existing CRM communications and activity history |
+| Cross-application links | Links to authoritative ERP and SmartLIMS records |
+| Follow-up management | Marketer activities driven by customer, quotation, sample and payment events |
+
+Adapt the concepts to the existing PHP application and database. Do not introduce Odoo itself as a dependency.
+
+## 3. Proposed customer journey
+
+1. A lead or client is recorded in SmartCRM.
+2. A business opportunity is created and assigned to a responsible marketer.
+3. If pricing is required, the marketer submits a quotation request in CRM.
+4. The quotation is prepared and issued in Accounting ERP.
+5. CRM links the resulting ERP quotation to the originating request and opportunity.
+6. When the client submits samples, SmartLIMS records the sample registration and subsequent physical receipt.
+7. Relevant SmartLIMS events update the CRM-facing sample view and trigger notifications to the responsible marketer.
+8. CRM displays sample progress, the agreed TAT and expected completion information.
+9. Accounting ERP maintains invoices, receipts, allocations and balances.
+10. The marketer records payment-related communications and next follow-up activities in CRM, using financial information supplied by Accounting ERP.
+
+This provides one connected customer journey without making CRM the owner of every transaction.
+
+## 4. Functional design
+
+### 4.1 Quotation requests
+
+Create a CRM quotation-request record with a unique request reference, client and contact, related opportunity, requesting marketer, request date, description or scope, status and relevant timestamps, and a link/reference to the resulting ERP quotation.
+
+The quotation request and the quotation are separate records with separate responsibilities. The CRM request tracks the work requested; Accounting ERP owns the actual quotation, its lines, prices, taxes, terms and issued document.
+
+Do not build a second quotation calculator or duplicate quotation document in CRM.
+
+### 4.2 Quotation links
+
+Show quotations related to the client and opportunity in CRM. Display appropriate summary information from Accounting ERP and provide a link to the actual ERP record.
+
+The ERP quotation remains the authoritative record. Avoid independently maintained copies of quotation amounts or statuses.
+
+### 4.3 Client categorisation
+
+Support the requested client categories:
+
+- New Client
+- Existing Client
+- Business Expansion
+
+Important modelling rule: **Business Expansion should normally classify an opportunity, not permanently replace the client's category.** An existing client can pursue a new business expansion opportunity while remaining an existing client.
+
+Colour coding is a CRM presentation concern. Use a consistent mapping derived from the category; do not use colour as the only representation of category.
+
+### 4.4 Communications and follow-up activities
+
+Use the existing CRM communications/activity model wherever possible. Support calls, emails, meetings, notes, next-action descriptions and follow-up dates.
+
+Follow-up activities should be associated with the relevant client and, where applicable, the opportunity, quotation request, sample or invoice. Preserve the responsible marketer and the activity history.
+
+Odoo-style activity plans may be considered for repeatable sequences of follow-up tasks, but do not add a separate activity engine if the existing CRM structures can support the requirement.
+
+### 4.5 Sample submission notifications
+
+Integrate with SmartLIMS events. Distinguish at least:
+
+- Sample registered / submitted.
+- Sample physically received by the laboratory.
+
+These are not necessarily the same event. Notifications should identify the client, sample reference, event and responsible marketer. Prevent duplicate notifications when the same event is delivered more than once.
+
+CRM should show the authoritative SmartLIMS sample reference and current status rather than creating a second sample record.
+
+### 4.6 TAT monitoring
+
+Display the agreed TAT and current laboratory progress in CRM using information from the authoritative source.
+
+Before implementation, agree on the exact TAT start and stop events. A possible default is:
+
+- Start: physical sample receipt by the laboratory.
+- Stop: final approved report issued.
+
+This is a proposed rule, not an assumption to hard-code. Contractual or laboratory-specific TAT rules may differ. Clarify treatment of partial submissions, additional tests, client holds, rejected samples and amended reports.
+
+The CRM view should make expected completion and overdue status understandable to marketers without exposing controls that alter laboratory workflow.
+
+### 4.7 Payment follow-ups
+
+Accounting ERP supplies the authoritative invoice, receipt, allocation, outstanding balance and ageing information.
+
+CRM supports the marketer's follow-up work, such as date and method of contact, person contacted, client response or payment commitment, promised payment date, LPO request or follow-up, and next action and follow-up date.
+
+Marketers should not post receipts, change allocations or edit authoritative financial balances through CRM.
+
+## 5. Integration and identity principles
+
+- Use stable application identifiers to link records; do not rely on matching company names alone.
+- Establish and document the canonical customer/account mapping between CRM, Accounting ERP and SmartLIMS.
+- Retain each application's native record ID and store explicit cross-system references where required.
+- Where the existing ERP customer account code is the established shared identifier, use it as the customer mapping key only after verifying the actual schema and data.
+- Treat integration messages/events as potentially repeatable. Design idempotent processing to avoid duplicate links, notifications or status history.
+- Preserve source timestamps and distinguish event time from the time CRM received the event.
+- Define behaviour for missing mappings, inactive clients, failed integrations and records updated after initial synchronisation.
+- Prefer existing integration mechanisms and configuration over introducing a second integration path.
+
+The existing smartERPlims/includes/SampleSalesSyncConfig.php indicates that sample-to-sales integration configuration exists. Inspect its actual implementation and deployment configuration before deciding how CRM should consume sample or accounting information. Do not assume that the existing integration already provides every event or field required here.
+
+## 6. Access and permissions
+
+CRM should provide the team with a consolidated view, subject to role-based permissions.
+
+- Marketers should see and manage their permitted client, opportunity, quotation-request and follow-up records.
+- Team leaders should have the appropriate team-wide visibility.
+- Accounting transaction creation, receipt posting and allocation remain restricted to authorised finance users.
+- Laboratory workflow changes, result review and result approval remain restricted to authorised laboratory users.
+
+Visibility in CRM does not imply permission to modify the source record in another application. Links and integrations must respect the permissions of the target application.
+
+## 7. Suggested implementation sequence
+
+1. **Audit existing CRM structures:** inspect client/lead identity, opportunity relationships, ownership, communications and automation before changing schema or UI.
+2. **Client and opportunity classification:** implement category/classification behaviour and consistent colour presentation without breaking existing records.
+3. **Quotation requests:** add request tracking and link requests/opportunities to actual ERP quotations.
+4. **Sample event integration:** identify available SmartLIMS registration and receipt events; implement reliable CRM notifications and linked sample visibility.
+5. **TAT view:** agree start/stop rules and expose progress, expected completion and overdue state.
+6. **Payment follow-ups:** expose relevant ERP financial information and add marketer activity tracking without permitting financial posting in CRM.
+7. **Consolidated customer view:** bring the relevant records and actions together in the CRM client/opportunity workspace.
+8. **Verification:** test permissions, cross-system identity mapping, duplicate event handling, failed synchronisation, record links and end-to-end customer journeys.
+
+## 8. Non-negotiable design rules
+
+1. One authoritative owner for each record type.
+2. No duplicate quotation, invoice, receipt, sample or laboratory-result records in CRM.
+3. CRM is the central marketing workspace, not a replacement for Accounting ERP or SmartLIMS.
+4. Integrations must use stable identifiers, not names as the sole matching mechanism.
+5. Marketer visibility must not grant unauthorised write access to finance or laboratory operations.
+6. Preserve existing functionality and extend the current modules where practical.
+7. Confirm business rules such as TAT calculation and category semantics before hard-coding them.
+
+## 9. Existing code areas to inspect
+
+The following paths were identified as relevant starting points during the initial repository review. Re-verify current contents and dependencies before implementation.
+
+### SmartCRM
+
+- smartcrm/Leads.php
+- smartcrm/lead_details.php
+- smartcrm/SectorSetup.php
+- smartcrm/includes/crm_scope.php
+- smartcrm/sql/crm_schema.sql
+
+Relevant existing concepts include crm_leads, crm_opportunities, crm_opportunity_items and crm_communications.
+
+### SmartERPLIMS
+
+- smartERPlims/SalesQuotation.php
+- smartERPlims/SalesInvoice.php
+- smartERPlims/ReceitsAllocation.php
+- smartERPlims/PrintCustAgeing.php
+- smartERPlims/LaboratoryOder.php
+- smartERPlims/includes/SampleSalesSyncConfig.php
+
+### SmartLIMS
+
+- blockchain/sampleregistration.php
+- blockchain/Sample_Received.php
+- blockchain/ajax/receiveSample.php
+- blockchain/ajax/SampleRegistrationList.php
+- blockchain/ajax/SamplesRecievedList.php
+
+These are audit starting points, not confirmation that all required integration logic already exists.
+
+## 10. Reference outcome
+
+The target is a coordinated business environment in which a marketer can follow a client from lead and opportunity, through quotation and sample submission, to laboratory completion and payment follow-up—all from CRM—while the Accounting ERP and SmartLIMS remain authoritative for their own operations.
+
+**Borrow Odoo's workflow discipline; preserve the existing three-application architecture and its sources of truth.**
