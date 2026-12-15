@@ -55,7 +55,7 @@ $debtorPkey = isset($_GET['debtor_pkey']) ? (int)$_GET['debtor_pkey'] : 0;
 $messages = array();
 $where = $debtorPkey > 0 ? ' WHERE debtor_pkey = ' . $debtorPkey : '';
 $sql = "SELECT id, debtor_pkey, source_system, event_type, source_document_no,
-               message, created_by, event_at, created_at
+               message, metadata_json, created_by, event_at, created_at
         FROM crm_chatter_messages" . $where . "
         ORDER BY COALESCE(event_at, created_at) DESC, id DESC LIMIT 300";
 $result = DB_query($sql, $db);
@@ -158,10 +158,16 @@ if ($debtorPkey > 0) {
     <span>By <?php echo htmlspecialchars((string)$message['created_by'], ENT_QUOTES, 'UTF-8'); ?></span>
    </div>
    <div class="crm-chatter-message"><?php echo htmlspecialchars($message['message'], ENT_QUOTES, 'UTF-8'); ?></div>
-   <?php if (!empty($message['source_document_no']) || !empty($message['debtor_pkey'])) { ?>
+   <?php
+    $messageMetadata = json_decode((string)($message['metadata_json'] ?? ''), true);
+    if (!is_array($messageMetadata)) $messageMetadata = array();
+   ?>
+   <?php if (!empty($message['source_document_no']) || !empty($message['debtor_pkey']) || !empty($messageMetadata['customer_code'])) { ?>
     <div class="crm-chatter-ref">
      <?php if (!empty($message['source_document_no'])) echo 'Source reference: ' . htmlspecialchars($message['source_document_no'], ENT_QUOTES, 'UTF-8') . ' · '; ?>
      <?php if (!empty($message['debtor_pkey'])) echo 'ERP customer key: ' . (int)$message['debtor_pkey']; ?>
+     <?php if (empty($message['debtor_pkey'])) echo 'Customer mapping pending'; ?>
+     <?php if (!empty($messageMetadata['customer_code'])) echo ' · ERP customer code: ' . htmlspecialchars((string)$messageMetadata['customer_code'], ENT_QUOTES, 'UTF-8'); ?>
     </div>
    <?php } ?>
   </div>
