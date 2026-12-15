@@ -1949,9 +1949,13 @@ if ($action === 'getOpportunity') {
         echo json_encode(array('error' => 'Missing opportunity id'));
         exit;
     }
-    $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability 
-            FROM crm_opportunities o 
-            LEFT JOIN crm_pipeline_stages s ON o.pipeline_stage_id = s.id "
+    $activityScope = crm_scope_owner_clause('c.created_by');
+    $activityScopeSql = $activityScope !== '' ? ' AND ' . $activityScope : '';
+    $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability,
+                   (SELECT COUNT(*) FROM crm_communications c
+                    WHERE c.opportunity_id=o.id" . $activityScopeSql . ") AS activity_count
+            FROM crm_opportunities o
+            LEFT JOIN crm_pipeline_stages s ON s.id=o.pipeline_stage_id "
         . crm_scope_where(array('o.id=' . $id, 'o.is_archived=0', crm_scope_owner_clause('o.created_by')))
         . ' LIMIT 1';
     $Result = DB_query($SQL, $db, '', '', false, false);
@@ -1961,9 +1965,12 @@ if ($action === 'getOpportunity') {
         exit;
     }
     $row = DB_fetch_array($Result);
+    $row['activity_count'] = (int)$row['activity_count'];
     echo json_encode(array('data' => $row));
     exit;
 }
+
+
 
 if ($action === 'saveOpportunity') {
     $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;

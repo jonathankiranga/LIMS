@@ -122,6 +122,7 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
 .opp-card:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
 .opp-card .name { font-size: 12px; line-height: 1.35; font-weight: 600; color: #2c3e50; margin-bottom: 4px; overflow-wrap: anywhere; }
 .opp-card .company { font-size: 10px; line-height: 1.3; color: #6c757d; overflow-wrap: anywhere; }
+.opp-smart-buttons a { display:inline-flex; align-items:center; gap:8px; border-radius:6px; padding:8px 12px; font-weight:600; }
 .opp-card .value { font-size: 13px; line-height: 1.3; font-weight: bold; color: #27ae60; margin-top: 5px; overflow-wrap: anywhere; }
 .opp-card .date { font-size: 10px; color: #adb5bd; text-align: right; overflow-wrap: anywhere; }
 .opp-card .probability { font-size: 10px; padding: 2px 5px; border-radius: 4px; background: #e9ecef; flex: 0 0 auto; }
@@ -201,6 +202,11 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
         <div class="modal-header">
             <h3 id="oppModalTitle">New Opportunity</h3>
             <button class="close-modal" onclick="closeOppModal()">&times;</button>
+        </div>
+        <div id="oppSmartButtons" class="opp-smart-buttons" style="display:none; gap:10px; flex-wrap:wrap; padding:12px 0 4px;">
+            <a id="oppActivitiesSmartButton" class="btn-secondary" href="#" style="text-decoration:none;">
+                Activities <span id="oppActivityCount">0</span>
+            </a>
         </div>
         <form id="oppForm">
             <input type="hidden" id="oppId" name="id" value="0">
@@ -493,6 +499,7 @@ function loadFormData() {
 }
 
 function openOppModal(id = 0) {
+    document.getElementById('oppSmartButtons').style.display = 'none';
     document.getElementById('oppModal').classList.add('show');
     document.getElementById('oppModalTitle').textContent = id ? 'Edit Opportunity' : 'New Opportunity';
     document.getElementById('oppForm').reset();
@@ -510,6 +517,11 @@ function editOpp(id) {
         if (res.data) {
             const opp = res.data;
             openOppModal(opp.id);
+            var smartButtons = document.getElementById('oppSmartButtons');
+            var activitiesButton = document.getElementById('oppActivitiesSmartButton');
+            document.getElementById('oppActivityCount').textContent = Number(opp.activity_count || 0).toLocaleString();
+            activitiesButton.href = 'Communications.php?opportunity_id=' + encodeURIComponent(opp.id);
+            smartButtons.style.display = 'flex';
             Object.keys(opp).forEach(k => {
                 const el = document.getElementById(k);
                 if (el) el.value = opp[k] || '';
