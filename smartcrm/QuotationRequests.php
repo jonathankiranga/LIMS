@@ -10,6 +10,7 @@ include($PathPrefix . 'includes/header.inc');
 echo '<script src="javascripts/crm-session.js"></script>';
 unset($extraCrumb);
 $OpportunityId = isset($_GET['opportunity_id']) ? (int)$_GET['opportunity_id'] : 0;
+$LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1';
 ?>
 <style>
 .qr-wrap{max-width:1450px;margin:0 auto;padding:20px}
@@ -52,7 +53,7 @@ $OpportunityId = isset($_GET['opportunity_id']) ? (int)$_GET['opportunity_id'] :
     </form>
   </div>
   <div class="qr-panel">
-    <h3 style="margin-top:0">Request register</h3>
+    <h3 style="margin-top:0"><?php echo $LinkedOnly ? 'Linked ERP Quotations' : 'Request register'; ?></h3>
     <div class="qr-table-wrap"><table class="qr-table">
       <thead><tr><th>Request Ref</th><th>Date</th><th>Customer / Opportunity</th><th>Scope</th><th>Status</th><th>ERP Quotation</th><th>Actions</th></tr></thead>
       <tbody id="qrRows"><tr><td colspan="7">Loading quotation requests...</td></tr></tbody>
@@ -90,11 +91,13 @@ function loadOpportunities(){
  }).catch(function(e){document.getElementById('qrFormMessage').textContent=e.message;});
 }
 function loadRequests(){
- return apiGet('listQuotationRequests',opportunityId?{opportunity_id:String(opportunityId)}:{}).then(function(res){
+ var params=opportunityId?{opportunity_id:String(opportunityId)}:{};
+  if(<?php echo $LinkedOnly ? 'true' : 'false'; ?>) params.linked_only='1';
+  return apiGet('listQuotationRequests',params).then(function(res){
    var rows=document.getElementById('qrRows'),data=res.data||[];
    if(!data.length){rows.innerHTML='<tr><td colspan="7">No quotation requests found.</td></tr>';return;}
    rows.innerHTML=data.map(function(r){
-     var quote=r.erp_quote_documentno?esc(r.erp_quote_documentno):'<span class="qr-muted">Not linked</span>';
+     var quote=r.erp_quote_documentno?'<a href="ERPQuotationView.php?entryno='+Number(r.erp_quote_entryno)+'">'+esc(r.erp_quote_documentno)+'</a>':'<span class="qr-muted">Not linked</span>';
      var actions='';
      if(r.erp_quote_entryno){actions='<span class="qr-muted">ERP quotation linked</span>';}
      else if(r.status!=='cancelled'){actions='<button type="button" class="qr-btn" onclick="window.openQuotePicker('+Number(r.id)+')">Link ERP quotation</button> <button type="button" class="qr-btn secondary" onclick="window.changeRequestStatus('+Number(r.id)+',\'in_progress\')">Mark in progress</button>';}

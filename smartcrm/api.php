@@ -1956,7 +1956,8 @@ if ($action === 'getOpportunity') {
     $SQL = "SELECT o.*, s.stage_name, s.probability as stage_probability,
                    (SELECT COUNT(*) FROM crm_communications c
                     WHERE c.opportunity_id=o.id" . $activityScopeSql . ") AS activity_count,
-                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.opportunity_id=o.id" . $quotationScopeSql . ") AS quotation_request_count
+                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.opportunity_id=o.id" . $quotationScopeSql . ") AS quotation_request_count,
+                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.opportunity_id=o.id AND qr.erp_quote_entryno IS NOT NULL" . $quotationScopeSql . ") AS erp_quotation_count
             FROM crm_opportunities o
             LEFT JOIN crm_pipeline_stages s ON s.id=o.pipeline_stage_id "
         . crm_scope_where(array('o.id=' . $id, 'o.is_archived=0', crm_scope_owner_clause('o.created_by')))
@@ -1970,6 +1971,7 @@ if ($action === 'getOpportunity') {
     $row = DB_fetch_array($Result);
     $row['activity_count'] = (int)$row['activity_count'];
     $row['quotation_request_count'] = (int)$row['quotation_request_count'];
+    $row['erp_quotation_count'] = (int)$row['erp_quotation_count'];
     echo json_encode(array('data' => $row));
     exit;
 }
@@ -2377,6 +2379,10 @@ if ($action === 'listQuotationRequests') {
     $conditions = array(crm_scope_owner_clause('qr.requested_by'));
     if ($opportunityId > 0) {
         $conditions[] = 'qr.opportunity_id=' . $opportunityId;
+    }
+    $linkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1';
+    if ($linkedOnly) {
+        $conditions[] = 'qr.erp_quote_entryno IS NOT NULL';
     }
     $SQL = "SELECT qr.*, o.opportunity_name,
                    COALESCE(NULLIF(l.company_name,''), NULLIF(n.Company,''), '') AS customer_name
