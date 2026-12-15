@@ -34,3 +34,40 @@ function lims_queue_crm_event($conn, $eventType, $sampleId, $customerCode, $cust
     $stmt->close();
     return $ok;
 }
+
+/** Resolve the registered sample's ERP customer code and queue a lifecycle event. */
+function lims_queue_crm_sample_stage($conn, $eventType, $sampleId, $message, $metadata = array()) {
+    $stmt = $conn->prepare(
+        'SELECT h.CustomerID, h.CustomerName, h.DocumentNo
+         FROM sample_tests st
+         INNER JOIN sample_header h ON h.HeaderID = st.HeaderID
+         WHERE st.SampleID = ? LIMIT 1'
+    );
+    if (!$stmt) {
+        error_log('[CRM event outbox] Sample context lookup prepare failed: ' . $conn->error);
+        return false;
+    }
+    $stmt->bind_param('s', $sampleId);
+    if (!$stmt->execute()) {
+        error_log('[CRM event outbox] Sample context lookup failed: ' . $stmt->error);
+        $stmt->close();
+        return false;
+    }
+    $stmt->bind_result($customerCode, $customerName, $documentNo);
+    $found = $stmt->fetch();
+    $stmt->close();
+    if (!$found) {
+        error_log('[CRM event outbox] Sample context not found for ' . $sampleId);
+        return false;
+    }
+    return lims_queue_crm_event(
+        $conn,
+        $eventType,
+        $sampleId,
+        $customerCode,
+        $customerName,
+        $documentNo,
+        $message,
+        $metadata
+    );
+}
