@@ -5,6 +5,7 @@ $inIframe = true;
 $extraCrumb = 'Quotation Requests';
 include($PathPrefix . 'includes/session.inc');
 include($PathPrefix . 'includes/SQL_CommonFunctions.inc');
+include($PathPrefix . 'includes/crm_scope.php');
 $Title = _('Quotation Requests');
 include($PathPrefix . 'includes/header.inc');
 echo '<script src="javascripts/crm-session.js"></script>';
@@ -33,12 +34,20 @@ $LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1
 .qr-error{color:#b42318;margin-top:10px}
 .qr-muted{color:#687782;font-size:12px}
 #qrQuotePicker{display:none;margin-top:12px;padding:12px;border:1px solid #dce3e8;border-radius:6px}
-@media(max-width:700px){.qr-wrap{padding:10px}.qr-panel{padding:12px}}
+ .qr-scope{display:flex;align-items:center;gap:7px;font-size:12px;color:#687782}.qr-scope select{padding:8px;border:1px solid #ccd3da;border-radius:5px;background:#fff}
+@media(max-width:700px){.qr-wrap{padding:10px}.qr-panel{padding:12px}.qr-scope{width:100%}}
 </style>
 <div class="qr-wrap">
   <div class="qr-head">
     <div><h2>Quotation Requests</h2><div class="qr-muted">Track requests here; prepare and issue the actual quotation in SmartERPLIMS.</div></div>
-    <a class="qr-btn secondary" href="Opportunities.php" style="text-decoration:none">Back to Opportunities</a>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <label class="qr-scope" for="qrScope">Visibility
+        <select id="qrScope" onchange="setCrmScope(this.value)">
+          <?php echo crm_scope_options('My Requests', 'All Requests', 'Unassigned Requests'); ?>
+        </select>
+      </label>
+      <a class="qr-btn secondary" href="Opportunities.php" style="text-decoration:none">Back to Opportunities</a>
+    </div>
   </div>
   <div class="qr-panel" style="display:<?php echo $LinkedOnly ? 'none' : 'block'; ?>">
     <h3 style="margin-top:0">Submit a quotation request</h3>
@@ -70,6 +79,7 @@ $LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1
   </div>
 </div>
 <script>
+<?php echo crm_scope_js(); ?>
 (function(){
 'use strict';
 var opportunityId = <?php echo (int)$OpportunityId; ?>;
