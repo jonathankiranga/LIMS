@@ -1072,7 +1072,7 @@ switch ($action) {
         $db->begin_transaction();
         ajaxDB_query("UPDATE `salesheader` SET released = 1 WHERE documenttype=54 AND documentno='$docnoEsc'");
         ajaxDB_query("UPDATE `salesline` SET completed = 1 WHERE documenttype=54 AND documentno='$docnoEsc'");
-        $confirmedHeader = ajaxDB_query("SELECT entryno FROM `salesheader` WHERE documenttype=54 AND documentno='$docnoEsc' LIMIT 1");
+        $confirmedHeader = ajaxDB_query("SELECT entryno, customercode FROM `salesheader` WHERE documenttype=54 AND documentno='$docnoEsc' LIMIT 1");
         $confirmedRow = DB_fetch_row($confirmedHeader);
         if ($confirmedRow !== null) {
             $confirmedEntryNo = (int)$confirmedRow[0];
@@ -1092,6 +1092,19 @@ switch ($action) {
             }
         }
         $db->commit();
+        if ($confirmedRow !== null) {
+            ERPCRMChatterPublishEvent(
+                $db,
+                'accounting:quotation:' . $confirmedEntryNo . ':confirmed',
+                'quotation_confirmed',
+                (string)$confirmedRow[1],
+                'sales_quotation',
+                (string)$confirmedEntryNo,
+                $docno,
+                'Sales quotation ' . $docno . ' was confirmed in SmartERPLIMS.',
+                array('entryno' => $confirmedEntryNo, 'document_type' => 54, 'confirmed_by' => $confirmedUser)
+            );
+        }
         $_SESSION['CompleteDocument'] = $docno;
         echo json_encode(['status' => 'ok', 'message' => 'Quote confirmed: ' . $docno]);
         break;
