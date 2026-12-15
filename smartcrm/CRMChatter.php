@@ -63,12 +63,18 @@ while ($row = DB_fetch_array($result)) $messages[] = $row;
 
 $customerName = '';
 $accountSummaries = array();
+$accountMappingWarning = '';
 if ($debtorPkey > 0) {
     $customerResult = DB_query("SELECT customer, itemcode FROM debtors WHERE pkey = " . $debtorPkey . " LIMIT 1", $db);
     if ($customerRow = DB_fetch_array($customerResult)) {
         $customerName = $customerRow['customer'];
         $accountCode = DB_escape_string((string)$customerRow['itemcode']);
         if ($accountCode !== '') {
+            $mappingCheck = DB_query("SELECT COUNT(*) AS total FROM debtors WHERE itemcode = '" . $accountCode . "'", $db);
+            $mappingRow = DB_fetch_array($mappingCheck);
+            if ((int)($mappingRow['total'] ?? 0) !== 1) {
+                $accountMappingWarning = 'Accounting balance snapshot is hidden because this ERP customer code is not unique. The customer timeline remains available by canonical debtor key.';
+            } else {
             $summarySql = "SELECT
                 cs.Currency,
                 COALESCE(SUM(cs.Grossamount),0) AS net_balance,
@@ -92,6 +98,7 @@ if ($debtorPkey > 0) {
                 GROUP BY cs.Currency ORDER BY cs.Currency";
             $summaryResult = DB_query($summarySql, $db);
             while ($summaryRow = DB_fetch_array($summaryResult)) $accountSummaries[] = $summaryRow;
+            }
         }
     }
 }
@@ -132,6 +139,9 @@ if ($debtorPkey > 0) {
    <textarea name="message" required maxlength="10000" rows="3" style="width:100%;padding:9px;border:1px solid #ccd3da;border-radius:5px;box-sizing:border-box" placeholder="Record a customer update, discussion or internal note..."></textarea>
    <div style="text-align:right;margin-top:8px"><button class="btn btn-primary" type="submit">Post message</button></div>
   </form>
+ <?php } ?>
+ <?php if ($accountMappingWarning !== '') { ?>
+  <div class="crm-chatter-card" style="color:#8a5a00"><?php echo htmlspecialchars($accountMappingWarning, ENT_QUOTES, 'UTF-8'); ?></div>
  <?php } ?>
  <?php if ($accountSummaries) { ?>
   <div class="crm-chatter-card">
