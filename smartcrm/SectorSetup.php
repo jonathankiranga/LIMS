@@ -7,6 +7,7 @@ include($PathPrefix . 'includes/SQL_CommonFunctions.inc');
 $Title = _('Sector Setup');
 include($PathPrefix . 'includes/header.inc');
 echo '<script src="javascripts/crm-session.js"></script>';
+echo '<link rel="stylesheet" href="odoo-crm.css">';
 ?>
 <style>
 .crm-page{max-width:1100px;margin:24px auto;padding:0 18px;font-family:Arial,sans-serif;color:#263445}
