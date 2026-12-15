@@ -2,7 +2,7 @@
 -- A CRM request is not a quotation and contains no copied price/line totals.
 CREATE TABLE IF NOT EXISTS crm_quotation_requests (
     id INT NOT NULL AUTO_INCREMENT,
-    request_ref VARCHAR(30) NOT NULL,
+    request_ref VARCHAR(30) NULL,
     opportunity_id INT NOT NULL,
     lead_id INT NULL,
     contact_id INT NULL,
