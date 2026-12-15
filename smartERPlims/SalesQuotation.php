@@ -497,6 +497,7 @@ if (isset($_POST['submit']) && $_POST['submit'] === 'Save Quote') {
                             <div class="sq-inline">
                                 <input type="text" name="loadQuoteNo" id="loadQuoteNo" size="10" placeholder="<?php echo _('Search quote no / customer'); ?>" class="form-control form-control-sm" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" onkeyup="handleLoadQuoteInput(event)" />
                                 <button type="button" id="loadQuoteBtn" class="btn btn-info btn-sm"><?php echo _('Load'); ?></button>
+                                <a href="#" id="openQuoteChatterBtn" class="btn btn-outline-info btn-sm" style="display:none;"><?php echo _('Chatter'); ?></a>
                             </div>
                             <div id="loadQuoteMsg"></div>
                         </div>
