@@ -53,7 +53,8 @@ function loadCustomers(){
     '<td>'+esc(c.owner||'Unassigned')+'</td><td>'+
     '<a href="Opportunities.php?contact_id='+Number(c.id)+'">Opportunities ('+Number(c.opportunity_count||0)+')</a> · '+
     '<a href="Communications.php?contact_id='+Number(c.id)+'">Activities ('+Number(c.activity_count||0)+')</a> · '+
-    '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'">Quotation Requests ('+Number(c.quotation_request_count||0)+')</a></td>'+
+    '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'">Quotation Requests ('+Number(c.quotation_request_count||0)+')</a> · '+
+    '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'&linked_only=1">ERP Quotations ('+Number(c.erp_quotation_count||0)+')</a></td>'+
     '<td><button class="cust-save" type="button" onclick="window.saveCustomerCategory('+Number(c.id)+')">Save</button><span class="cust-status" id="status_'+Number(c.id)+'"></span></td></tr>';
   }).join('');
  }).catch(function(e){document.getElementById('customerRows').innerHTML='<tr><td colspan="4">'+esc(e.message)+'</td></tr>';});
