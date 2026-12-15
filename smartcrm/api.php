@@ -1484,11 +1484,6 @@ if ($action === 'saveLead') {
             $data[$f] = DB_escape_string($val);
         }
     }
-    if (isset($_POST['opportunity_type']) && !in_array(trim((string)$_POST['opportunity_type']), array('New Business', 'Business Expansion'), true)) {
-        http_response_code(400);
-        echo json_encode(array('error' => 'Invalid opportunity classification'));
-        exit;
-    }
     $user = $_SESSION['UserID'] ?? '';
     $now = date('Y-m-d H:i:s');
     
@@ -2016,6 +2011,11 @@ if ($action === 'saveOpportunity') {
             }
             $data[$f] = DB_escape_string($val);
         }
+    }
+    if (isset($_POST['opportunity_type']) && !in_array(trim((string)$_POST['opportunity_type']), array('New Business', 'Business Expansion'), true)) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Invalid opportunity classification'));
+        exit;
     }
     $user = $_SESSION['UserID'] ?? '';
     $now = date('Y-m-d H:i:s');
