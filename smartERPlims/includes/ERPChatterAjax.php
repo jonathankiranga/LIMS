@@ -1,6 +1,6 @@
 <?php
 $PageSecurity = 0;
-include('session.inc');
+include('includes/session.inc');
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -49,6 +49,15 @@ if (!$found) erp_chatter_reply('error', 'The quotation could not be found.');
 
 $action = isset($_POST['action']) ? trim((string)$_POST['action']) : '';
 $safeUser = $db->real_escape_string($userId);
+
+function erp_chatter_log_event($db, $entryNo, $message, $userId) {
+    $stmt = $db->prepare("INSERT INTO erp_chatter_messages (document_type, document_entryno, message_type, message, created_by) VALUES (54, ?, 'system', ?, ?)");
+    if (!$stmt) return false;
+    $stmt->bind_param('iss', $entryNo, $message, $userId);
+    $ok = $stmt->execute();
+    $stmt->close();
+    return $ok;
+}
 
 if ($action === 'list') {
     $messages = array();
@@ -102,24 +111,44 @@ if ($action === 'create_activity') {
         $dueAt = $date->format('Y-m-d H:i:s');
     }
     $assignedValue = ($assignedTo === '') ? null : $assignedTo;
+    $db->begin_transaction();
     $stmt = $db->prepare('INSERT INTO erp_chatter_activities (document_type, document_entryno, subject, description, assigned_to, due_at, created_by) VALUES (54, ?, ?, ?, ?, ?, ?)');
-    if (!$stmt) erp_chatter_reply('error', 'Unable to prepare the activity.');
+    if (!$stmt) {
+        $db->rollback();
+        erp_chatter_reply('error', 'Unable to prepare the activity.');
+    }
     $stmt->bind_param('isssss', $entryNo, $subject, $description, $assignedValue, $dueAt, $userId);
     $ok = $stmt->execute();
     $stmt->close();
-    erp_chatter_reply($ok ? 'success' : 'error', $ok ? 'Activity created.' : 'Activity could not be created.');
+    $eventSaved = $ok ? erp_chatter_log_event($db, $entryNo, 'Activity created: ' . $subject, $userId) : false;
+    if (!$ok || !$eventSaved) {
+        $db->rollback();
+        erp_chatter_reply('error', 'Activity could not be created.');
+    }
+    $db->commit();
+    erp_chatter_reply('success', 'Activity created.');
 }
 
 if ($action === 'complete_activity') {
     $activityId = isset($_POST['activity_id']) ? (int)$_POST['activity_id'] : 0;
     if ($activityId <= 0) erp_chatter_reply('error', 'Invalid activity reference.');
+    $db->begin_transaction();
     $stmt = $db->prepare('UPDATE erp_chatter_activities SET status = "done", completed_by = ?, completed_at = NOW() WHERE id = ? AND document_type = 54 AND document_entryno = ? AND status = "open"');
-    if (!$stmt) erp_chatter_reply('error', 'Unable to update the activity.');
+    if (!$stmt) {
+        $db->rollback();
+        erp_chatter_reply('error', 'Unable to update the activity.');
+    }
     $stmt->bind_param('sii', $userId, $activityId, $entryNo);
     $ok = $stmt->execute();
     $changed = $stmt->affected_rows;
     $stmt->close();
-    erp_chatter_reply(($ok && $changed > 0) ? 'success' : 'error', ($ok && $changed > 0) ? 'Activity marked as done.' : 'Activity was already completed or could not be found.');
+    $eventSaved = ($ok && $changed > 0) ? erp_chatter_log_event($db, $entryNo, 'Activity completed (ID ' . $activityId . ').', $userId) : false;
+    if (!$ok || $changed <= 0 || !$eventSaved) {
+        $db->rollback();
+        erp_chatter_reply('error', 'Activity was already completed or could not be found.');
+    }
+    $db->commit();
+    erp_chatter_reply('success', 'Activity marked as done.');
 }
 
 erp_chatter_reply('error', 'Unknown Chatter action.');
