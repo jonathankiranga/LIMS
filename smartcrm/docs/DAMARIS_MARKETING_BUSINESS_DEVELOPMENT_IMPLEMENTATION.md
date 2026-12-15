@@ -232,3 +232,11 @@ Integration rules:
 6. The CRM quotation view is read-only; changes to the actual quotation remain in SmartERPLIMS.
 
 **Deployment dependency:** apply `smartcrm/sql/migrations/20261215_create_quotation_requests.sql` to the shared CRM/ERP database before using the request workflow. The code commits do not execute the database migration. PHP lint, live database integration and browser workflow verification remain outstanding; these are verification tasks after the development sequence is complete.
+
+## 12. SmartCRM Odoo-inspired UI pass
+
+A shared presentation layer has been added in `smartcrm/odoo-crm.css` and applied to the CRM workspace pages. The application shell now uses a compact purple top bar, a light left navigation rail, a breadcrumb strip and a light-grey content workspace. The navigation includes a direct Quotation Requests entry.
+
+The page styling standardises list views, table headers/hover states, form controls, action buttons, status pills, modal surfaces and pipeline cards. Customer Workspace smart buttons now use compact count-bearing links for Opportunities, Activities, Quotation Requests and ERP Quotations, with client-side customer search. Quotation request states use distinct status treatments.
+
+This is an Odoo-inspired visual treatment, not an Odoo code or framework dependency. Existing PHP endpoints, database ownership and business workflow behaviour are unchanged by the theme. Browser-level visual review and responsive testing are still required before calling the UI pass fully verified.
