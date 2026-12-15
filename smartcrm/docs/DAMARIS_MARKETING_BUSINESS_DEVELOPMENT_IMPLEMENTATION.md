@@ -208,3 +208,27 @@ These are audit starting points, not confirmation that all required integration 
 The target is a coordinated business environment in which a marketer can follow a client from lead and opportunity, through quotation and sample submission, to laboratory completion and payment follow-up—all from CRM—while the Accounting ERP and SmartLIMS remain authoritative for their own operations.
 
 **Borrow Odoo's workflow discipline; preserve the existing three-application architecture and its sources of truth.**
+
+## 11. Step 3 — Quotation request and ERP quotation workflow implementation
+
+The Step 3 application code has been developed on the `DAMARIS` branch.
+
+Implemented components:
+
+- `smartcrm/QuotationRequests.php`: quotation request submission, request register, request status actions, marketer visibility scope, ERP quotation selection and linking.
+- `smartcrm/api.php`: request creation and listing, ownership/assignee access, ERP quotation lookup by the mapped debtor account, one-to-one linking and live ERP quotation summary fields.
+- `smartcrm/ERPQuotationView.php`: read-only display of the original ERP quotation header and lines.
+- `smartcrm/Customers.php` and `smartcrm/Opportunities.php`: customer/opportunity smart-button access to requests and linked ERP quotations.
+- `smartcrm/includes/crm_scope.php`: shared request visibility rule. The requester and assigned responsible marketer can access a request; Unassigned is based on the assignee field; All provides team-wide visibility.
+- `smartcrm/sql/migrations/20261215_create_quotation_requests.sql`: CRM request table, debtor/opportunity relationships and a unique ERP quotation link constraint.
+
+Integration rules:
+
+1. The CRM request stores the business requirement, not quotation lines, prices, taxes or totals.
+2. ERP quotation lookup is restricted to document type `54` and the uniquely mapped ERP debtor account code.
+3. An ERP quotation can be linked to only one CRM request. The database unique key is the final duplicate-link safeguard.
+4. A request created before its CRM lead/contact receives an ERP debtor mapping can resolve that mapping later when the marketer links the quotation. Conflicting lead/contact debtor mappings are rejected.
+5. Linking sets the request status to `quoted`. CRM reads the document number, date, customer, currency and status from the live ERP sales header.
+6. The CRM quotation view is read-only; changes to the actual quotation remain in SmartERPLIMS.
+
+**Deployment dependency:** apply `smartcrm/sql/migrations/20261215_create_quotation_requests.sql` to the shared CRM/ERP database before using the request workflow. The code commits do not execute the database migration. PHP lint, live database integration and browser workflow verification remain outstanding; these are verification tasks after the development sequence is complete.
