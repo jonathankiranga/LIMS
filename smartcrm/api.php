@@ -847,7 +847,7 @@ if ($action === 'listContacts') {
     $activityScopeSql = $activityScope !== '' ? ' AND ' . $activityScope : '';
     $quotationScope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
     $quotationScopeSql = $quotationScope !== '' ? ' AND ' . $quotationScope : '';
-    $SQL = "SELECT n.pkey, n.Company, n.owner, n.client_category,
+    $SQL = "SELECT n.pkey, n.debtor_pkey, n.Company, n.owner, n.client_category,
                    (SELECT COUNT(*) FROM crm_opportunities o WHERE o.contact_id=n.pkey AND o.is_archived=0" . $opportunityScopeSql . ") AS opportunity_count,
                    (SELECT COUNT(*) FROM crm_communications c WHERE c.contact_id=n.pkey" . $activityScopeSql . ") AS activity_count,
                    (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.contact_id=n.pkey" . $quotationScopeSql . ") AS quotation_request_count,
@@ -865,6 +865,7 @@ if ($action === 'listContacts') {
     while ($row = DB_fetch_array($Result)) {
         $contacts[] = array(
             'id' => (int)$row['pkey'],
+            'debtor_pkey' => isset($row['debtor_pkey']) ? (int)$row['debtor_pkey'] : null,
             'name' => $row['Company'],
             'owner' => $row['owner'],
             'client_category' => $row['client_category'],
