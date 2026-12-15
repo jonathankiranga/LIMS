@@ -207,6 +207,9 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
             <a id="oppActivitiesSmartButton" class="btn-secondary" href="#" style="text-decoration:none;">
                 Activities <span id="oppActivityCount">0</span>
             </a>
+            <a id="oppQuotationRequestsSmartButton" class="btn-secondary" href="#" style="text-decoration:none;">
+                Quotation Requests <span id="oppQuotationRequestCount">0</span>
+            </a>
         </div>
         <form id="oppForm">
             <input type="hidden" id="oppId" name="id" value="0">
@@ -521,6 +524,8 @@ function editOpp(id) {
             var activitiesButton = document.getElementById('oppActivitiesSmartButton');
             document.getElementById('oppActivityCount').textContent = Number(opp.activity_count || 0).toLocaleString();
             activitiesButton.href = 'Communications.php?opportunity_id=' + encodeURIComponent(opp.id);
+            document.getElementById('oppQuotationRequestCount').textContent = Number(opp.quotation_request_count || 0).toLocaleString();
+            document.getElementById('oppQuotationRequestsSmartButton').href = 'QuotationRequests.php?opportunity_id=' + encodeURIComponent(opp.id);
             smartButtons.style.display = 'flex';
             Object.keys(opp).forEach(k => {
                 const el = document.getElementById(k);
