@@ -10,6 +10,7 @@ include($PathPrefix . 'includes/crm_scope.php');
 
 $Title = _('Dashboard');
 include($PathPrefix . 'includes/header.inc');
+echo '<link rel="stylesheet" href="odoo-crm.css">';
 
 // Handle expired API sessions consistently across SmartCRM pages.
 echo '<script src="javascripts/crm-session.js"></script>';
