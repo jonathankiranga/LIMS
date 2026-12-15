@@ -1039,7 +1039,7 @@ switch ($action) {
 
         ERPCRMChatterPublishEvent(
             $db,
-            'accounting:quotation:' . $quoteEntryNo . ':' . ($isEdit ? 'revised' : 'created'),
+            'accounting:quotation:' . $quoteEntryNo . ':' . ($isEdit ? 'revised:' . date('YmdHis') . ':' . bin2hex(random_bytes(4)) : 'created'),
             $isEdit ? 'quotation_revised' : 'quotation_created',
             $customerid,
             'sales_quotation',
