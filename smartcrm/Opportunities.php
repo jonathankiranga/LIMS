@@ -220,6 +220,14 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
                 <label>Opportunity Name *</label>
                 <input type="text" id="opportunity_name" name="opportunity_name" required>
             </div>
+            <div class="form-group">
+                <label for="opportunity_type">Opportunity Classification</label>
+                <select id="opportunity_type" name="opportunity_type">
+                    <option value="New Business">New Business</option>
+                    <option value="Business Expansion">Business Expansion</option>
+                </select>
+                <small>Business Expansion classifies this opportunity only; it does not change the customer's category.</small>
+            </div>
             <div class="form-row">
                 <div class="form-group">
                     <label>Lead</label>

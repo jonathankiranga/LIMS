@@ -841,7 +841,7 @@ if ($action === 'searchDebtors') {
 
 if ($action === 'listContacts') {
     $contacts = array();
-    $SQL = "SELECT pkey, Company, owner FROM newcontacts"
+    $SQL = "SELECT pkey, Company, owner, client_category FROM newcontacts"
         . crm_scope_where(array(crm_scope_owner_clause('owner')))
         . " ORDER BY Company ASC LIMIT 500";
     $Result = DB_query($SQL, $db, '', '', false, false);
@@ -856,6 +856,7 @@ if ($action === 'listContacts') {
             'id' => (int)$row['pkey'],
             'name' => $row['Company'],
             'owner' => $row['owner'],
+            'client_category' => $row['client_category'],
         );
     }
     echo json_encode(array('data' => $contacts));
@@ -982,6 +983,15 @@ if ($action === 'saveContact') {
     if (isset($_POST['company'])) {
         $updates[] = "Company='" . DB_escape_string($company) . "'";
     }
+    if (isset($_POST['client_category'])) {
+        $category = trim((string)$_POST['client_category']);
+        if (!in_array($category, array('New Client', 'Existing Client'), true)) {
+            http_response_code(400);
+            echo json_encode(array('error' => 'Invalid client category'));
+            exit;
+        }
+        $updates[] = "client_category='" . DB_escape_string($category) . "'";
+    }
     foreach (array('lead_source', 'contact_status') as $optional) {
         if (isset($_POST[$optional])) {
             $updates[] = $optional . "='" . DB_escape_string(trim($_POST[$optional])) . "'";
@@ -1011,7 +1021,7 @@ if ($action === 'saveContact') {
         $columns[] = 'owner';
         $values[] = "'" . DB_escape_string($owner) . "'";
     }
-    foreach (array('sector_id', 'lead_source', 'contact_status') as $optional) {
+    foreach (array('sector_id', 'lead_source', 'contact_status', 'client_category') as $optional) {
         if (isset($_POST[$optional])) {
             $columns[] = $optional;
             $values[] = "'" . DB_escape_string(trim($_POST[$optional])) . "'";
@@ -1474,6 +1484,11 @@ if ($action === 'saveLead') {
             $data[$f] = DB_escape_string($val);
         }
     }
+    if (isset($_POST['opportunity_type']) && !in_array(trim((string)$_POST['opportunity_type']), array('New Business', 'Business Expansion'), true)) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Invalid opportunity classification'));
+        exit;
+    }
     $user = $_SESSION['UserID'] ?? '';
     $now = date('Y-m-d H:i:s');
     
@@ -1892,6 +1907,10 @@ if ($action === 'listOpportunities') {
     if ($stageId !== '') {
         $whereParts[] = "pipeline_stage_id=" . (int)$stageId;
     }
+    $contactFilter = isset($_GET['contact_id']) ? (int)$_GET['contact_id'] : (isset($_POST['contact_id']) ? (int)$_POST['contact_id'] : 0);
+    if ($contactFilter > 0) {
+        $whereParts[] = 'o.contact_id=' . $contactFilter;
+    }
     if ($assignedTo !== '') {
         $whereParts[] = "o.assigned_to='" . DB_escape_string($assignedTo) . "'";
     }
@@ -1918,6 +1937,7 @@ if ($action === 'listOpportunities') {
         $opps[] = array(
             'id' => (int)$row['id'],
             'opportunity_name' => $row['opportunity_name'],
+            'opportunity_type' => $row['opportunity_type'],
             'lead_id' => $row['lead_id'],
             'contact_id' => $row['contact_id'],
             'pipeline_stage_id' => $row['pipeline_stage_id'],
@@ -1981,7 +2001,7 @@ if ($action === 'getOpportunity') {
 if ($action === 'saveOpportunity') {
     $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
     $fields = array(
-        'opportunity_name', 'lead_id', 'contact_id', 'pipeline_stage_id', 'assigned_to',
+        'opportunity_name', 'lead_id', 'contact_id', 'opportunity_type', 'pipeline_stage_id', 'assigned_to',
         'expected_value', 'probability', 'expected_close_date', 'actual_close_date',
         'closed_value', 'won_reason', 'lost_reason', 'competitor', 'description', 'next_step'
     );
@@ -2379,6 +2399,10 @@ if ($action === 'listQuotationRequests') {
     $conditions = array(crm_scope_owner_clause('qr.requested_by'));
     if ($opportunityId > 0) {
         $conditions[] = 'qr.opportunity_id=' . $opportunityId;
+    }
+    $contactId = isset($_GET['contact_id']) ? (int)$_GET['contact_id'] : 0;
+    if ($contactId > 0) {
+        $conditions[] = 'qr.contact_id=' . $contactId;
     }
     $linkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1';
     if ($linkedOnly) {
