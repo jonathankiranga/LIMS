@@ -5,6 +5,7 @@
  * HMAC-SHA256(timestamp + "\n" + raw JSON body, shared secret).
  */
 $PageSecurity = 0;
+$AllowAnyone = true; // This endpoint is authenticated by its HMAC signature, not a browser FormID.
 $PathPrefix = './';
 include($PathPrefix . 'includes/session.inc');
 
