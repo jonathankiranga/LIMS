@@ -55,8 +55,8 @@ $LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1
   <div class="qr-panel">
     <h3 style="margin-top:0"><?php echo $LinkedOnly ? 'Linked ERP Quotations' : 'Request register'; ?></h3>
     <div class="qr-table-wrap"><table class="qr-table">
-      <thead><tr><th>Request Ref</th><th>Date</th><th>Customer / Opportunity</th><th>Scope</th><th>Status</th><th>ERP Quotation</th><th>Actions</th></tr></thead>
-      <tbody id="qrRows"><tr><td colspan="7">Loading quotation requests...</td></tr></tbody>
+      <thead><tr><th>Request Ref</th><th>Date</th><th>Customer / Opportunity</th><th>Requested By / Responsible Marketer</th><th>Scope</th><th>Status</th><th>ERP Quotation</th><th>Actions</th></tr></thead>
+      <tbody id="qrRows"><tr><td colspan="8">Loading quotation requests...</td></tr></tbody>
     </table></div>
   </div>
   <div id="qrQuotePicker">
@@ -97,15 +97,28 @@ function loadRequests(){
   if(<?php echo $LinkedOnly ? 'true' : 'false'; ?>) params.linked_only='1';
   return apiGet('listQuotationRequests',params).then(function(res){
    var rows=document.getElementById('qrRows'),data=res.data||[];
-   if(!data.length){rows.innerHTML='<tr><td colspan="7">No quotation requests found.</td></tr>';return;}
+   if(!data.length){rows.innerHTML='<tr><td colspan="8">No quotation requests found.</td></tr>';return;}
    rows.innerHTML=data.map(function(r){
-     var quote=r.erp_quote_documentno?'<a href="ERPQuotationView.php?entryno='+Number(r.erp_quote_entryno)+'">'+esc(r.erp_quote_documentno)+'</a>':'<span class="qr-muted">Not linked</span>';
+     var quote='<span class="qr-muted">Not linked</span>';
+     if(r.erp_quote_entryno){
+       var quoteNo=r.live_erp_quote_documentno||r.erp_quote_documentno||('Entry '+r.erp_quote_entryno);
+       var quoteMeta=[];
+       if(r.live_erp_quote_date) quoteMeta.push(r.live_erp_quote_date);
+       if(r.live_erp_currency) quoteMeta.push(r.live_erp_currency);
+       if(r.live_erp_quote_status!==null && r.live_erp_quote_status!==undefined) quoteMeta.push('ERP status '+r.live_erp_quote_status);
+       quote='<a href="ERPQuotationView.php?entryno='+Number(r.erp_quote_entryno)+'">'+esc(quoteNo)+'</a>'+(quoteMeta.length?'<div class="qr-muted">'+esc(quoteMeta.join(' · '))+'</div>':'');
+     }
      var actions='';
-     if(r.erp_quote_entryno){actions='<span class="qr-muted">ERP quotation linked</span>';}
-     else if(r.status!=='cancelled'){actions='<button type="button" class="qr-btn" onclick="window.openQuotePicker('+Number(r.id)+')">Link ERP quotation</button> <button type="button" class="qr-btn secondary" onclick="window.changeRequestStatus('+Number(r.id)+',\'in_progress\')">Mark in progress</button>';}
-     return '<tr><td><strong>'+esc(r.request_ref)+'</strong></td><td>'+esc(r.request_date)+'</td><td>'+esc(r.customer_name)+'<div class="qr-muted">'+esc(r.opportunity_name)+'</div></td><td>'+esc(r.scope_description)+'</td><td><span class="qr-status">'+esc(r.status)+'</span></td><td>'+quote+'</td><td>'+actions+'</td></tr>';
-   }).join('');
- }).catch(function(e){document.getElementById('qrRows').innerHTML='<tr><td colspan="7" class="qr-error">'+esc(e.message)+'</td></tr>';});
+     if(r.erp_quote_entryno){actions='<span class="qr-muted">Linked to ERP</span>';}
+     else if(r.status!=='cancelled'){
+       actions='<button type="button" class="qr-btn" onclick="window.openQuotePicker('+Number(r.id)+')">Link ERP quotation</button>';
+       if(r.status==='submitted') actions+=' <button type="button" class="qr-btn secondary" onclick="window.changeRequestStatus('+Number(r.id)+',\'in_progress\')">Mark in progress</button>';
+       actions+=' <button type="button" class="qr-btn secondary" onclick="window.changeRequestStatus('+Number(r.id)+',\'cancelled\')">Cancel</button>';
+     } else { actions='<span class="qr-muted">Cancelled</span>'; }
+     var responsible=esc(r.requested_by_name||r.requested_by||'');
+     var assigned=esc(r.assigned_to_name||'Unassigned');
+     return '<tr><td><strong>'+esc(r.request_ref)+'</strong></td><td>'+esc(r.request_date)+'</td><td>'+esc(r.customer_name)+'<div class="qr-muted">'+esc(r.opportunity_name)+'</div></td><td>'+responsible+'<div class="qr-muted">Responsible: '+assigned+'</div></td><td>'+esc(r.scope_description)+'</td><td><span class="qr-status">'+esc(r.status)+'</span></td><td>'+quote+'</td><td>'+actions+'</td></tr>';
+   }).join(''); }).catch(function(e){document.getElementById('qrRows').innerHTML='<tr><td colspan="8" class="qr-error">'+esc(e.message)+'</td></tr>';});
 }
 window.openQuotePicker=function(id){
  currentLinkRequestId=id;
@@ -113,7 +126,7 @@ window.openQuotePicker=function(id){
  box.style.display='block';msg.textContent='';select.innerHTML='<option value="">Loading quotations...</option>';
  apiGet('listErpQuotesForRequest',{id:String(id)}).then(function(res){
    select.innerHTML='<option value="">Select quotation...</option>';
-   (res.data||[]).forEach(function(q){var o=document.createElement('option');o.value=q.entryno;o.textContent=q.documentno+' — '+(q.docdate||'')+' — '+(q.customername||'')+' — '+(q.currencycode||'');select.appendChild(o);});
+   (res.data||[]).forEach(function(q){var o=document.createElement('option');o.value=q.entryno;o.textContent=q.documentno+' — '+(q.docdate||'')+' — '+(q.customername||'')+' — '+(q.currencycode||'')+' — ERP status '+(q.status===null?'':q.status);select.appendChild(o);});
    if(!(res.data||[]).length) msg.textContent='No unlinked ERP quotations were found for this customer.';
  }).catch(function(e){select.innerHTML='<option value="">Unavailable</option>';msg.textContent=e.message;});
 };
