@@ -19,9 +19,36 @@ $result = DB_query($sql, $db);
 while ($row = DB_fetch_array($result)) $messages[] = $row;
 
 $customerName = '';
+$accountSummary = null;
 if ($debtorPkey > 0) {
-    $customerResult = DB_query("SELECT customer FROM debtors WHERE pkey = " . $debtorPkey . " LIMIT 1", $db);
-    if ($customerRow = DB_fetch_array($customerResult)) $customerName = $customerRow['customer'];
+    $customerResult = DB_query("SELECT customer, itemcode FROM debtors WHERE pkey = " . $debtorPkey . " LIMIT 1", $db);
+    if ($customerRow = DB_fetch_array($customerResult)) {
+        $customerName = $customerRow['customer'];
+        $accountCode = DB_escape_string((string)$customerRow['itemcode']);
+        if ($accountCode !== '') {
+            $summarySql = "SELECT
+                COALESCE(SUM(cs.Grossamount),0) AS net_balance,
+                COALESCE(SUM(CASE WHEN cs.Documenttype = 10 THEN
+                    GREATEST(cs.Grossamount + IFNULL((
+                        SELECT SUM(ra.amount) FROM receiptsallocation ra
+                        WHERE ra.itemcode = cs.Accountno
+                          AND ra.invoiceno = cs.Documentno
+                          AND ra.journalno = cs.JournalNo
+                    ),0),0) ELSE 0 END),0) AS open_invoices,
+                COALESCE(SUM(CASE WHEN cs.Documenttype = 10 AND sh.duedate < CURDATE() THEN
+                    GREATEST(cs.Grossamount + IFNULL((
+                        SELECT SUM(ra.amount) FROM receiptsallocation ra
+                        WHERE ra.itemcode = cs.Accountno
+                          AND ra.invoiceno = cs.Documentno
+                          AND ra.journalno = cs.JournalNo
+                    ),0),0) ELSE 0 END),0) AS overdue
+                FROM customerstatement cs
+                LEFT JOIN salesheader sh ON sh.documentno = cs.Documentno AND sh.documenttype = cs.Documenttype
+                WHERE cs.Accountno = '" . $accountCode . "'";
+            $summaryResult = DB_query($summarySql, $db);
+            $accountSummary = DB_fetch_array($summaryResult);
+        }
+    }
 }
 ?>
 <link rel="stylesheet" href="odoo-crm.css">
@@ -45,6 +72,16 @@ if ($debtorPkey > 0) {
    <a class="btn btn-default" href="Customers.php">Back to Customers</a>
   <?php } ?>
  </div>
+ <?php if ($accountSummary) { ?>
+  <div class="crm-chatter-card">
+   <div class="crm-chatter-meta"><span class="crm-chatter-source">ACCOUNTING SNAPSHOT</span><span>Live values from SmartERPLIMS</span></div>
+   <div style="display:flex;gap:28px;flex-wrap:wrap">
+    <div><div class="crm-chatter-meta">Net account balance</div><strong><?php echo number_format((float)$accountSummary['net_balance'], 2); ?></strong></div>
+    <div><div class="crm-chatter-meta">Open invoices</div><strong><?php echo number_format((float)$accountSummary['open_invoices'], 2); ?></strong></div>
+    <div><div class="crm-chatter-meta">Overdue invoices</div><strong><?php echo number_format((float)$accountSummary['overdue'], 2); ?></strong></div>
+   </div>
+  </div>
+ <?php } ?>
  <?php if (!$messages) { ?>
   <div class="crm-chatter-empty">No Chatter entries have been recorded for this customer yet.</div>
  <?php } ?>
