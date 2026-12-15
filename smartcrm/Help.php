@@ -23,13 +23,13 @@ unset($extraCrumb);
 </style>
 <div class="crm-help">
  <h2>SmartCRM Help</h2>
- <p class="intro">User guidance for Marketing and Business Development. Use this page to understand the CRM workspaces and the hand-off to SmartERPLIMS and SmartLIMS.</p>
+ <p class="intro">User guidance for Marketing and Business Development. Use this page to understand the CRM workspaces and the hand-off to Accounting System and Laboratory Management System.</p>
  <div class="help-grid">
   <section class="help-card"><h3>Dashboard</h3><p>Review CRM activity and sales performance. Select a month, enter each sales representative's monthly target and save it. Actual sales come from posted ERP invoices less posted credit notes, attributed using the salesperson on the ERP document.</p><p><a href="dashboard_content.php">Open Dashboard</a></p></section>
   <section class="help-card"><h3>Leads</h3><p>Capture prospective customers, contacts, sector, source, status, owner and next follow-up. Convert a qualified lead into an opportunity when active sales work begins.</p><p><a href="Leads.php">Open Leads</a></p></section>
   <section class="help-card"><h3>Customers</h3><p>Review CRM customer records and their related opportunities, activities, quotation requests and ERP quotation links. Customer classification does not change the ERP debtor account.</p><p><a href="Customers.php">Open Customers</a></p></section>
   <section class="help-card"><h3>Pipeline</h3><p>Manage active opportunities, stage, expected value, probability, close date, assigned marketer, description and next step. Archive completed or inactive pursuits to retain history outside the active pipeline.</p><p><a href="Opportunities.php">Open Pipeline</a></p></section>
-  <section class="help-card"><h3>Quotation Requests</h3><p>Submit the client's requirements against an opportunity, track the request and link the formal quotation prepared in SmartERPLIMS. CRM does not calculate or create the quotation.</p><p><a href="QuotationRequests.php">Open Quotation Requests</a></p></section>
+  <section class="help-card"><h3>Quotation Requests</h3><p>Submit the client's requirements against an opportunity, track the request and link the formal quotation prepared in Accounting System. CRM does not calculate or create the quotation.</p><p><a href="QuotationRequests.php">Open Quotation Requests</a></p></section>
   <section class="help-card"><h3>Communications</h3><p>Log emails, calls, meetings and notes. Record outcomes, next actions and follow-up dates so the customer history remains traceable.</p><p><a href="Communications.php">Open Communications</a></p></section>
   <section class="help-card"><h3>Reports</h3><p>Filter the communications report by visibility scope and date range, then export the result to Excel.</p><p><a href="Reports.php">Open Reports</a></p></section>
   <section class="help-card"><h3>Automation</h3><p>Configure triggers, optional conditions and actions, such as lead-status notifications or overdue-follow-up tasks. Verify the outcome after enabling a rule.</p><p><a href="Automation.php">Open Automation</a></p></section>
@@ -39,14 +39,14 @@ unset($extraCrumb);
 
  <section class="help-card" style="margin-top:16px">
   <h3>Quotation request: end-to-end process</h3>
-  <div class="flow"><span>1. Marketer submits request in SmartCRM</span><span>→</span><span>2. Finance prepares quotation in SmartERPLIMS</span><span>→</span><span>3. Marketer links ERP quotation in SmartCRM</span><span>→</span><span>4. Team views linked quotation</span></div>
+  <div class="flow"><span>1. Marketer submits request in SmartCRM</span><span>→</span><span>2. Finance prepares quotation in Accounting System</span><span>→</span><span>3. Marketer links ERP quotation in SmartCRM</span><span>→</span><span>4. Team views linked quotation</span></div>
   <ol>
    <li>Ensure the correct customer/opportunity is selected and its lead/contact is mapped to the correct ERP debtor account.</li>
    <li>In Quotation Requests, select the opportunity, request date and describe the scope in sufficient detail. Submit the request.</li>
    <li>The request receives a reference such as <code>QR-2026-000001</code>. Its requester is the logged-in user; its responsible marketer is inherited from the opportunity assignment.</li>
-   <li>Finance prepares the actual quotation in SmartERPLIMS. The request itself does not contain prices, taxes or quotation lines.</li>
+   <li>Finance prepares the actual quotation in Accounting System. The request itself does not contain prices, taxes or quotation lines.</li>
    <li>Back in the request register, choose Link ERP quotation. Select the existing quotation for the mapped debtor account and confirm Link quotation.</li>
-   <li>The request becomes Quoted. Open the ERP document link to view the original quotation and its lines in read-only mode. Amendments must be made in SmartERPLIMS.</li>
+   <li>The request becomes Quoted. Open the ERP document link to view the original quotation and its lines in read-only mode. Amendments must be made in Accounting System.</li>
   </ol>
   <div class="note"><strong>Important:</strong> a quotation request is not a quotation. CRM links an existing ERP quotation (document type 54). The same ERP quotation cannot be linked to multiple CRM requests. Cancelled requests cannot be linked.</div>
   <h3>Request statuses</h3>
@@ -62,8 +62,8 @@ unset($extraCrumb);
   <h3>System boundaries</h3>
   <table><thead><tr><th>Work</th><th>Where it is done</th></tr></thead><tbody>
    <tr><td>Lead, opportunity, quotation request and customer follow-up</td><td>SmartCRM</td></tr>
-   <tr><td>Formal quotation, pricing, taxes, invoices, receipts and debtor balances</td><td>SmartERPLIMS</td></tr>
-   <tr><td>Sample registration, physical receipt, laboratory processing and results</td><td>SmartLIMS (Blockchain)</td></tr>
+   <tr><td>Formal quotation, pricing, taxes, invoices, receipts and debtor balances</td><td>Accounting System</td></tr>
+   <tr><td>Sample registration, physical receipt, laboratory processing and results</td><td>Laboratory Management System</td></tr>
   </tbody></table>
   <p>For the full step-by-step instructions, troubleshooting table and operating rules, read the <a href="https://github.com/jonathankiranga/LIMS/blob/DAMARIS/smartcrm/docs/USER_GUIDE.md" target="_blank" rel="noopener">complete SmartCRM User Guide</a>.</p>
  </section>
