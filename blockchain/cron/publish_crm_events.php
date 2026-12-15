@@ -3,9 +3,9 @@
  * Run from cron/Task Scheduler, e.g. every minute.
  * Requires CRM_WEBHOOK_URL and CRM_INTEGRATION_SECRET environment variables.
  */
-$config = include dirname(__DIR__) . '/include/config.php';
-$webhookUrl = isset($config['CRM_WEBHOOK_URL']) ? trim($config['CRM_WEBHOOK_URL']) : '';
-$secret = isset($config['CRM_INTEGRATION_SECRET']) ? (string)$config['CRM_INTEGRATION_SECRET'] : '';
+$config = include dirname(__DIR__) . '/include/crm_integration_config.php';
+$webhookUrl = isset($config['webhook_url']) ? trim($config['webhook_url']) : '';
+$secret = isset($config['shared_secret']) ? (string)$config['shared_secret'] : '';
 if ($webhookUrl === '' || strlen($secret) < 32) {
     error_log('[CRM event publisher] CRM webhook URL/secret is not configured.');
     exit(1);
