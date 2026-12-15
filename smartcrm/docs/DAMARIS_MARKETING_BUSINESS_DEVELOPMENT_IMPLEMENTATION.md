@@ -61,7 +61,7 @@ This provides one connected customer journey without making CRM the owner of eve
 
 ### 4.1 Quotation requests
 
-Create a CRM quotation-request record with a unique request reference, client and contact, related opportunity, requesting marketer, request date, description or scope, status and relevant timestamps, and a link/reference to the resulting ERP quotation.
+Create a CRM quotation-request record with a unique request reference, client and contact inherited from the related opportunity, requesting marketer, responsible marketer, request date, description or scope, status and timestamps. The request register shows the requester and responsible marketer and exposes the linked ERP quotation's live document number, date, currency and status from the ERP record.
 
 The quotation request and the quotation are separate records with separate responsibilities. The CRM request tracks the work requested; Accounting ERP owns the actual quotation, its lines, prices, taxes, terms and issued document.
 
@@ -69,7 +69,7 @@ Do not build a second quotation calculator or duplicate quotation document in CR
 
 ### 4.2 Quotation links
 
-Show quotations related to the client and opportunity in CRM. Display appropriate summary information from Accounting ERP and provide a link to the actual ERP record.
+Show quotations related to the client and opportunity in CRM. Display live summary information from Accounting ERP (document number, date, customer, currency and ERP status) and provide a read-only CRM link to the actual ERP quotation record. The link resolves only when the quotation is linked to a CRM request visible to the current user.
 
 The ERP quotation remains the authoritative record. Avoid independently maintained copies of quotation amounts or statuses.
 
@@ -153,7 +153,7 @@ Visibility in CRM does not imply permission to modify the source record in anoth
 
 1. **Audit existing CRM structures:** inspect client/lead identity, opportunity relationships, ownership, communications and automation before changing schema or UI.
 2. **Client and opportunity classification:** implement category/classification behaviour and consistent colour presentation without breaking existing records.
-3. **Quotation requests:** add request tracking and link requests/opportunities to actual ERP quotations.
+3. **Quotation requests:** implement request tracking, requester/responsible-marketer visibility, request status handling, debtor-safe ERP quotation lookup, one-to-one quotation linking and a read-only view of the authoritative ERP quotation.
 4. **Sample event integration:** identify available SmartLIMS registration and receipt events; implement reliable CRM notifications and linked sample visibility.
 5. **TAT view:** agree start/stop rules and expose progress, expected completion and overdue state.
 6. **Payment follow-ups:** expose relevant ERP financial information and add marketer activity tracking without permitting financial posting in CRM.
