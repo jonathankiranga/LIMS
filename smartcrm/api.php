@@ -841,9 +841,19 @@ if ($action === 'searchDebtors') {
 
 if ($action === 'listContacts') {
     $contacts = array();
-    $SQL = "SELECT pkey, Company, owner, client_category FROM newcontacts"
-        . crm_scope_where(array(crm_scope_owner_clause('owner')))
-        . " ORDER BY Company ASC LIMIT 500";
+    $opportunityScope = crm_scope_owner_clause('o.created_by');
+    $opportunityScopeSql = $opportunityScope !== '' ? ' AND ' . $opportunityScope : '';
+    $activityScope = crm_scope_owner_clause('c.created_by');
+    $activityScopeSql = $activityScope !== '' ? ' AND ' . $activityScope : '';
+    $quotationScope = crm_scope_owner_clause('qr.requested_by');
+    $quotationScopeSql = $quotationScope !== '' ? ' AND ' . $quotationScope : '';
+    $SQL = "SELECT n.pkey, n.Company, n.owner, n.client_category,
+                   (SELECT COUNT(*) FROM crm_opportunities o WHERE o.contact_id=n.pkey AND o.is_archived=0" . $opportunityScopeSql . ") AS opportunity_count,
+                   (SELECT COUNT(*) FROM crm_communications c WHERE c.contact_id=n.pkey" . $activityScopeSql . ") AS activity_count,
+                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.contact_id=n.pkey" . $quotationScopeSql . ") AS quotation_request_count
+            FROM newcontacts n"
+        . crm_scope_where(array(crm_scope_owner_clause('n.owner')))
+        . " ORDER BY n.Company ASC LIMIT 500";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         log_api_error('listContacts query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db), 'sql' => $SQL));
@@ -857,6 +867,9 @@ if ($action === 'listContacts') {
             'name' => $row['Company'],
             'owner' => $row['owner'],
             'client_category' => $row['client_category'],
+            'opportunity_count' => (int)$row['opportunity_count'],
+            'activity_count' => (int)$row['activity_count'],
+            'quotation_request_count' => (int)$row['quotation_request_count'],
         );
     }
     echo json_encode(array('data' => $contacts));

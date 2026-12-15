@@ -30,8 +30,8 @@ unset($extraCrumb);
  </div>
  <div class="cust-scroll">
   <table class="cust-table">
-   <thead><tr><th>Customer / Company</th><th>Customer Category</th><th>CRM Owner</th><th>Action</th></tr></thead>
-   <tbody id="customerRows"><tr><td colspan="4">Loading customers...</td></tr></tbody>
+   <thead><tr><th>Customer / Company</th><th>Customer Category</th><th>CRM Owner</th><th>Customer Smart Buttons</th><th>Action</th></tr></thead>
+   <tbody id="customerRows"><tr><td colspan="5">Loading customers...</td></tr></tbody>
   </table>
  </div>
  <div id="customerMessage" role="status" style="margin-top:12px"></div>
@@ -45,12 +45,16 @@ function loadCustomers(){
  fetch('api.php?'+params.toString(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(res){
   if(res.error)throw new Error(res.error);
   var data=res.data||[],tbody=document.getElementById('customerRows');
-  if(!data.length){tbody.innerHTML='<tr><td colspan="4">No customer records found in this CRM scope.</td></tr>';return;}
+  if(!data.length){tbody.innerHTML='<tr><td colspan="5">No customer records found in this CRM scope.</td></tr>';return;}
   tbody.innerHTML=data.map(function(c){
    var selected=c.client_category||'';
    return '<tr><td><strong>'+esc(c.name||'(Unnamed customer)')+'</strong><div class="cust-muted">CRM contact #'+Number(c.id)+'</div></td>'+
     '<td><select id="category_'+Number(c.id)+'"><option value="">Unclassified</option><option value="New Client" '+(selected==='New Client'?'selected':'')+'>New Client</option><option value="Existing Client" '+(selected==='Existing Client'?'selected':'')+'>Existing Client</option></select></td>'+
-    '<td>'+esc(c.owner||'Unassigned')+'</td><td><button class="cust-save" type="button" onclick="window.saveCustomerCategory('+Number(c.id)+')">Save</button><span class="cust-status" id="status_'+Number(c.id)+'"></span></td></tr>';
+    '<td>'+esc(c.owner||'Unassigned')+'</td><td>'+
+    '<a href="Opportunities.php?contact_id='+Number(c.id)+'">Opportunities ('+Number(c.opportunity_count||0)+')</a> · '+
+    '<a href="Communications.php?contact_id='+Number(c.id)+'">Activities ('+Number(c.activity_count||0)+')</a> · '+
+    '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'">Quotation Requests ('+Number(c.quotation_request_count||0)+')</a></td>'+
+    '<td><button class="cust-save" type="button" onclick="window.saveCustomerCategory('+Number(c.id)+')">Save</button><span class="cust-status" id="status_'+Number(c.id)+'"></span></td></tr>';
   }).join('');
  }).catch(function(e){document.getElementById('customerRows').innerHTML='<tr><td colspan="4">'+esc(e.message)+'</td></tr>';});
 }

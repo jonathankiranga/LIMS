@@ -328,9 +328,11 @@ function loadPipeline() {
     const dateRange = getPipelineDateRange(period);
     const dateParams = '&from_date=' + encodeURIComponent(dateRange.from) +
         '&to_date=' + encodeURIComponent(dateRange.to);
+    const customerId = new URLSearchParams(window.location.search).get('contact_id');
+    const customerParams = customerId ? '&contact_id=' + encodeURIComponent(customerId) : '';
     Promise.all([
         fetch('api.php?action=listPipelineStages').then(r => r.json()),
-        fetch('api.php?action=listOpportunities&scope=' + encodeURIComponent(scope) + dateParams).then(r => r.json()),
+        fetch('api.php?action=listOpportunities&scope=' + encodeURIComponent(scope) + dateParams + customerParams).then(r => r.json()),
         fetch('api.php?action=getPipelineStats&scope=' + encodeURIComponent(scope) + dateParams).then(r => r.json())
     ]).then(([stagesRes, oppsRes, statsRes]) => {
         if (oppsRes.error || statsRes.error) {

@@ -92,6 +92,8 @@ function loadOpportunities(){
 }
 function loadRequests(){
  var params=opportunityId?{opportunity_id:String(opportunityId)}:{};
+  var customerId=new URLSearchParams(window.location.search).get('contact_id');
+  if(customerId) params.contact_id=customerId;
   if(<?php echo $LinkedOnly ? 'true' : 'false'; ?>) params.linked_only='1';
   return apiGet('listQuotationRequests',params).then(function(res){
    var rows=document.getElementById('qrRows'),data=res.data||[];
