@@ -12,7 +12,7 @@ $Title = _('Dashboard');
 include($PathPrefix . 'includes/header.inc');
 echo '<link rel="stylesheet" href="odoo-crm.css">';
 
-// Handle expired API sessions consistently across SmartCRM pages.
+// Handle expired API sessions consistently across the CRM pages.
 echo '<script src="javascripts/crm-session.js"></script>';
 
 $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
@@ -258,7 +258,7 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
         <div class="sales-kpi-heading">
             <div>
                 <h3 id="salesKpiTitle">Sales Performance</h3>
-                <p>Posted SmartERPLIMS sales invoices less posted credit notes, converted to the company functional currency and compared with each representative's monthly target.</p>
+                <p>Posted the Accounting System sales invoices less posted credit notes, converted to the company functional currency and compared with each representative's monthly target.</p>
             </div>
             <div class="sales-kpi-controls">
                 <label>Performance month
@@ -376,7 +376,7 @@ function loadSalesKpi() {
                 : 'Not set';
             var rows = document.getElementById('salesKpiRows');
             if (!data.representatives || !data.representatives.length) {
-                rows.innerHTML = '<tr><td colspan="6">No active sales representatives found in SmartERPLIMS.</td></tr>';
+                rows.innerHTML = '<tr><td colspan="6">No active sales representatives found in the Accounting System.</td></tr>';
             } else {
                 rows.innerHTML = data.representatives.map(function(rep) {
                     var target = Number(rep.target_amount || 0);
