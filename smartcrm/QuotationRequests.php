@@ -26,7 +26,7 @@ $LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1
 .qr-btn.secondary{background:#687782}
 .qr-btn:disabled{opacity:.55;cursor:not-allowed}
 .qr-table-wrap{overflow-x:auto}
-.qr-table{width:100%;border-collapse:collapse;min-width:900px}
+.qr-table{width:100%;border-collapse:collapse;min-width:1100px}
 .qr-table th,.qr-table td{padding:10px;border-bottom:1px solid #e7ebef;text-align:left;vertical-align:top}
 .qr-table th{background:#f5f7f9;font-size:12px}
 .qr-status{display:inline-block;padding:3px 8px;border-radius:12px;background:#edf2f7;font-size:12px}
@@ -131,6 +131,7 @@ window.openQuotePicker=function(id){
  }).catch(function(e){select.innerHTML='<option value="">Unavailable</option>';msg.textContent=e.message;});
 };
 window.changeRequestStatus=function(id,status){
+ if(status==='cancelled' && !window.confirm('Cancel this quotation request? This cannot be undone from the request register.')) return;
  apiPost('updateQuotationRequestStatus',{id:String(id),status:status}).then(loadRequests).catch(function(e){alert(e.message);});
 };
 document.getElementById('qrLinkQuote').addEventListener('click',function(){
