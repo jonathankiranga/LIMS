@@ -1056,8 +1056,29 @@ switch ($action) {
             quoteFail('No quote number provided.');
         }
         $docnoEsc = mysqli_real_escape_string($db, $docno);
-        ajaxDB_query("UPDATE `salesheader` SET released = 1 WHERE documentno='$docnoEsc'");
-        ajaxDB_query("UPDATE `salesline` SET completed = 1 WHERE documentno='$docnoEsc'");
+        $db->begin_transaction();
+        ajaxDB_query("UPDATE `salesheader` SET released = 1 WHERE documenttype=54 AND documentno='$docnoEsc'");
+        ajaxDB_query("UPDATE `salesline` SET completed = 1 WHERE documenttype=54 AND documentno='$docnoEsc'");
+        $confirmedHeader = ajaxDB_query("SELECT entryno FROM `salesheader` WHERE documenttype=54 AND documentno='$docnoEsc' LIMIT 1");
+        $confirmedRow = DB_fetch_row($confirmedHeader);
+        if ($confirmedRow !== null) {
+            $confirmedEntryNo = (int)$confirmedRow[0];
+            $confirmedMessage = 'Sales quotation confirmed.';
+            $confirmedUser = (string)($_SESSION['UserID'] ?? '');
+            $historyStmt = $db->prepare("INSERT INTO erp_chatter_messages (document_type, document_entryno, message_type, message, created_by) VALUES (54, ?, 'system', ?, ?)");
+            if (!$historyStmt) {
+                $db->rollback();
+                quoteFail('Unable to record the quotation confirmation in Chatter.');
+            }
+            $historyStmt->bind_param('iss', $confirmedEntryNo, $confirmedMessage, $confirmedUser);
+            $historyOk = $historyStmt->execute();
+            $historyStmt->close();
+            if (!$historyOk) {
+                $db->rollback();
+                quoteFail('Unable to record the quotation confirmation in Chatter.');
+            }
+        }
+        $db->commit();
         $_SESSION['CompleteDocument'] = $docno;
         echo json_encode(['status' => 'ok', 'message' => 'Quote confirmed: ' . $docno]);
         break;
