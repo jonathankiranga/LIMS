@@ -21,7 +21,7 @@ INSERT INTO crm_pipeline_stages (stage_name, stage_order, probability, is_defaul
 ('New Lead', 1, 10, TRUE),
 ('Contacted', 2, 20, FALSE),
 ('Qualified', 3, 40, FALSE),
-('Proposal', 4, 60, FALSE),
+('Quotation', 4, 60, FALSE),
 ('Negotiation', 5, 80, FALSE),
 ('Closed Won', 6, 100, FALSE),
 ('Closed Lost', 7, 0, FALSE)
