@@ -14,6 +14,7 @@ $sampleId = isset($_GET['sample_id']) ? trim((string)$_GET['sample_id']) : '';
 $record = null;
 $history = array();
 $events = array();
+$performance = array('completed_count' => 0, 'within_count' => 0, 'late_count' => 0, 'average_actual_days' => null, 'average_target_days' => null);
 $error = '';
 if ($sampleId === '') {
     $error = 'Sample reference is required.';
@@ -48,7 +49,7 @@ if ($sampleId === '') {
                     m.deadline_at,m.tat_status,m.elapsed_seconds,m.remaining_seconds,m.outcome
              FROM crm_tat_samples t
              LEFT JOIN crm_tat_sample_metrics m ON m.source_system=t.source_system AND m.sample_id=t.sample_id
-             WHERE t.debtor_pkey=? ORDER BY COALESCE(t.received_at,t.registered_at) DESC LIMIT 100");
+             WHERE t.debtor_pkey=? ORDER BY COALESCE(t.received_at,t.registered_at) DESC");
         if ($historyStmt) {
             $debtorPkey = (int)$record['debtor_pkey'];
             $historyStmt->bind_param('i', $debtorPkey);
@@ -57,6 +58,31 @@ if ($sampleId === '') {
                 while ($hr && ($row = $hr->fetch_assoc())) $history[] = $row;
             }
             $historyStmt->close();
+        }
+        $performanceStmt = $db->prepare("SELECT COUNT(*) AS completed_count,
+                    COALESCE(SUM(m.outcome='completed_within_tat'),0) AS within_count,
+                    COALESCE(SUM(m.outcome='completed_late'),0) AS late_count,
+                    AVG(m.elapsed_seconds) AS average_actual_seconds,
+                    AVG(t.tat_days) AS average_target_days
+             FROM crm_tat_samples t
+             INNER JOIN crm_tat_sample_metrics m ON m.source_system=t.source_system AND m.sample_id=t.sample_id
+             WHERE t.debtor_pkey=? AND t.report_issued_at IS NOT NULL AND m.elapsed_seconds IS NOT NULL AND t.tat_days>0");
+        if ($performanceStmt) {
+            $performanceStmt->bind_param('i', $debtorPkey);
+            if ($performanceStmt->execute()) {
+                $performanceResult = $performanceStmt->get_result();
+                $performanceRow = $performanceResult ? $performanceResult->fetch_assoc() : null;
+                if ($performanceRow) {
+                    $performance = array(
+                        'completed_count' => (int)$performanceRow['completed_count'],
+                        'within_count' => (int)$performanceRow['within_count'],
+                        'late_count' => (int)$performanceRow['late_count'],
+                        'average_actual_days' => $performanceRow['average_actual_seconds'] !== null ? ((float)$performanceRow['average_actual_seconds'] / 86400) : null,
+                        'average_target_days' => $performanceRow['average_target_days'] !== null ? (float)$performanceRow['average_target_days'] : null
+                    );
+                }
+            }
+            $performanceStmt->close();
         }
         $eventStmt = $db->prepare("SELECT event_type,message,event_at,created_by,metadata_json
              FROM crm_chatter_messages WHERE source_system='lims' AND source_record_type='sample' AND source_record_id=?
@@ -100,6 +126,15 @@ function tat_sample_duration($seconds) {
    <div class="tat-detail-field"><small>Report issued</small><strong><?php echo htmlspecialchars($record['report_issued_at'] ?: 'Not issued', ENT_QUOTES); ?></strong></div>
    <div class="tat-detail-field"><small>Outcome</small><strong><?php echo htmlspecialchars(str_replace('_',' ',$record['outcome'] ?: 'In progress'), ENT_QUOTES); ?></strong></div>
    <div class="tat-detail-field"><small>Sales representative</small><strong><?php echo htmlspecialchars($record['display_owner'] ?: 'Unassigned', ENT_QUOTES); ?></strong></div>
+  </div>
+ </section>
+ <section class="tat-detail-card">
+  <h3 style="font-size:16px">Customer turnaround performance</h3>
+  <div class="tat-detail-grid">
+   <div class="tat-detail-field"><small>Completed samples</small><strong><?php echo $performance['completed_count']; ?></strong></div>
+   <div class="tat-detail-field"><small>Completed within TAT</small><strong><?php echo $performance['within_count']; ?></strong></div>
+   <div class="tat-detail-field"><small>Completed late</small><strong><?php echo $performance['late_count']; ?></strong></div>
+   <div class="tat-detail-field"><small>Average actual / target</small><strong><?php echo $performance['average_actual_days'] === null ? '—' : number_format($performance['average_actual_days'], 2) . ' / ' . number_format((float)$performance['average_target_days'], 2) . ' days'; ?></strong></div>
   </div>
  </section>
  <section class="tat-detail-card"><h3 style="font-size:16px">Customer TAT history</h3><div class="tat-table-wrap"><table class="tat-history"><thead><tr><th>Sample</th><th>Batch</th><th>Quotation</th><th>TAT</th><th>Received</th><th>Deadline</th><th>Issued</th><th>Status</th></tr></thead><tbody>
