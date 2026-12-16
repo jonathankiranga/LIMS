@@ -61,12 +61,15 @@ if ($tableCheck instanceof mysqli_result && $tableCheck->num_rows > 0) {
         $conditions[] = 't.report_issued_at IS NOT NULL';
     } elseif ($statusFilter === 'missing_target') {
         $conditions[] = '(t.tat_days IS NULL OR t.tat_days<=0)';
+    } elseif (in_array($statusFilter, array('within_tat','approaching_deadline','overdue','paused','completed_within_tat','completed_late'), true)) {
+        $conditions[] = "m.tat_status='" . $db->real_escape_string($statusFilter) . "'";
     }
     $where = count($conditions) ? ' WHERE ' . implode(' AND ', $conditions) : '';
-    $sql = "SELECT t.*,
+    $sql = "SELECT t.*, m.deadline_at, m.tat_status, m.elapsed_seconds, m.remaining_seconds, m.outcome, m.day_count_mode,
                    COALESCE((SELECT n.Company FROM newcontacts n WHERE n.debtor_pkey=t.debtor_pkey ORDER BY n.pkey ASC LIMIT 1), t.customer_name) AS display_customer,
                    (SELECT n.owner FROM newcontacts n WHERE n.debtor_pkey=t.debtor_pkey ORDER BY n.pkey ASC LIMIT 1) AS display_owner
-            FROM crm_tat_samples t" . $where . "
+            FROM crm_tat_samples t
+            LEFT JOIN crm_tat_sample_metrics m ON m.source_system=t.source_system AND m.sample_id=t.sample_id" . $where . "
             ORDER BY COALESCE(t.received_at,t.registered_at) DESC, t.id DESC
             LIMIT 500";
     $result = $db->query($sql);
@@ -83,11 +86,19 @@ $registeredCount = 0;
 $receivedCount = 0;
 $missingTargetCount = 0;
 $issuedCount = 0;
+$approachingCount = 0;
+$overdueCount = 0;
+$withinCount = 0;
+$pausedCount = 0;
 foreach ($records as $record) {
     if (empty($record['received_at'])) $registeredCount++;
     else $receivedCount++;
     if (empty($record['tat_days']) || (int)$record['tat_days'] <= 0) $missingTargetCount++;
     if (!empty($record['report_issued_at'])) $issuedCount++;
+    if (($record['tat_status'] ?? '') === 'approaching_deadline') $approachingCount++;
+    if (($record['tat_status'] ?? '') === 'overdue') $overdueCount++;
+    if (($record['tat_status'] ?? '') === 'within_tat') $withinCount++;
+    if (($record['tat_status'] ?? '') === 'paused') $pausedCount++;
 }
 unset($extraCrumb);
 ?>
@@ -134,14 +145,18 @@ unset($extraCrumb);
  <?php if (!$projectionReady) { ?>
   <div class="tat-notice"><strong>CRM TAT data migration is pending.</strong> Apply <code>smartcrm/sql/migrations/20261216_create_crm_tat_samples.sql</code> to the CRM database. The laboratory migration must also be applied before new sample events can be projected.</div>
  <?php } else { ?>
-  <div class="tat-notice"><strong>Deadline calculation is not enabled yet.</strong> The quotation supplies TAT in days. Calendar-day versus working-day rules, holidays and approved pause rules must be fixed before the CRM labels a sample approaching deadline or overdue. This screen displays recorded commitments and timestamps only.</div>
+  <div class="tat-notice"><strong>Deadline and status values are calculated by the Laboratory Management System.</strong> CRM displays the latest signed projection. The initial laboratory policy uses calendar days; working-day mode requires the laboratory holiday calendar to be maintained.</div>
  <?php } ?>
  <?php if ($queryError !== '') { ?><div class="tat-error">Unable to load TAT records: <?php echo htmlspecialchars($queryError, ENT_QUOTES); ?></div><?php } ?>
  <section class="tat-cards" aria-label="TAT summary">
   <div class="tat-card"><div class="label">Registered, not received</div><div class="value"><?php echo $projectionReady ? $registeredCount : '—'; ?></div><div class="hint">Clock has not started</div></div>
   <div class="tat-card"><div class="label">Physically received</div><div class="value"><?php echo $projectionReady ? $receivedCount : '—'; ?></div><div class="hint">Receipt timestamp recorded</div></div>
   <div class="tat-card"><div class="label">Missing quoted target</div><div class="value"><?php echo $projectionReady ? $missingTargetCount : '—'; ?></div><div class="hint">TAT not specified on quotation</div></div>
-  <div class="tat-card"><div class="label">Report issued</div><div class="value"><?php echo $projectionReady ? $issuedCount : '—'; ?></div><div class="hint">Awaiting report-issue event integration</div></div>
+  <div class="tat-card"><div class="label">Approaching deadline</div><div class="value"><?php echo $projectionReady ? $approachingCount : '—'; ?></div><div class="hint">Within warning threshold</div></div>
+  <div class="tat-card"><div class="label">Overdue</div><div class="value"><?php echo $projectionReady ? $overdueCount : '—'; ?></div><div class="hint">Deadline passed</div></div>
+  <div class="tat-card"><div class="label">Within TAT</div><div class="value"><?php echo $projectionReady ? $withinCount : '—'; ?></div><div class="hint">Active and on time</div></div>
+  <div class="tat-card"><div class="label">Paused</div><div class="value"><?php echo $projectionReady ? $pausedCount : '—'; ?></div><div class="hint">Authorised hold active</div></div>
+  <div class="tat-card"><div class="label">Report issued</div><div class="value"><?php echo $projectionReady ? $issuedCount : '—'; ?></div><div class="hint">Final report issuance recorded</div></div>
  </section>
  <section class="tat-panel">
   <h3>Monitoring filters</h3>
@@ -165,18 +180,18 @@ unset($extraCrumb);
   <h3>Sample TAT register (latest 500 records)</h3>
   <div class="tat-table-wrap">
    <table class="tat-table">
-    <thead><tr><th>Customer</th><th>CRM Owner</th><th>Sample reference</th><th>Sample batch</th><th>Quotation</th><th>Standard ID</th><th>Quoted TAT</th><th>Registered</th><th>Physically received</th><th>Report issued</th><th>Record status</th></tr></thead>
+    <thead><tr><th>Customer</th><th>CRM Owner</th><th>Sample reference</th><th>Sample batch</th><th>Quotation</th><th>Standard ID</th><th>Quoted TAT</th><th>Registered</th><th>Physically received</th><th>Deadline</th><th>Elapsed</th><th>Remaining / overdue</th><th>Report issued</th><th>Record status</th><th>Details</th></tr></thead>
     <tbody>
     <?php if (!$projectionReady) { ?>
-     <tr><td colspan="11" class="tat-empty"><strong>CRM TAT projection is not installed</strong>Apply the CRM migration and enable the laboratory event feed.</td></tr>
+     <tr><td colspan="15" class="tat-empty"><strong>CRM TAT projection is not installed</strong>Apply the CRM migration and enable the laboratory event feed.</td></tr>
     <?php } elseif (!$records) { ?>
      <tr><td colspan="11" class="tat-empty"><strong>No TAT sample records found</strong>New records appear after laboratory registration and physical receipt events reach the CRM.</td></tr>
     <?php } else { foreach ($records as $record) {
-      $recordStatus = 'Awaiting physical receipt';
-      $chipClass = '';
-      if (!empty($record['report_issued_at'])) { $recordStatus = 'Report issued'; $chipClass = 'issued'; }
-      elseif (!empty($record['received_at'])) { $recordStatus = 'Received / in progress'; $chipClass = 'received'; }
-      if (empty($record['tat_days']) || (int)$record['tat_days'] <= 0) { $recordStatus .= ' · Missing target'; $chipClass = 'missing'; }
+      $recordStatus = !empty($record['tat_status']) ? str_replace('_', ' ', $record['tat_status']) : 'Awaiting physical receipt';
+      $chipClass = in_array(($record['tat_status'] ?? ''), array('overdue','completed_late'), true) ? 'missing' : (in_array(($record['tat_status'] ?? ''), array('completed_within_tat'), true) ? 'issued' : 'received');
+      if (empty($record['tat_days']) || (int)$record['tat_days'] <= 0) { $recordStatus = 'Missing target'; $chipClass = 'missing'; }
+      $elapsedLabel = $record['elapsed_seconds'] !== null ? floor((int)$record['elapsed_seconds']/86400) . 'd ' . floor(((int)$record['elapsed_seconds']%86400)/3600) . 'h' : '—';
+      $remainingLabel = $record['remaining_seconds'] !== null ? ( ((int)$record['remaining_seconds'] < 0) ? 'Overdue ' : '' ) . floor(abs((int)$record['remaining_seconds'])/86400) . 'd ' . floor((abs((int)$record['remaining_seconds'])%86400)/3600) . 'h' : '—';
     ?>
      <tr>
       <td><strong><?php echo htmlspecialchars($record['display_customer'] ?: $record['customer_name'], ENT_QUOTES); ?></strong><div class="tat-footer"><?php echo htmlspecialchars($record['customer_code'], ENT_QUOTES); ?></div></td>
@@ -188,14 +203,18 @@ unset($extraCrumb);
       <td><?php echo !empty($record['tat_days']) ? (int)$record['tat_days'] . ' days' : 'Not specified'; ?></td>
       <td><?php echo htmlspecialchars($record['registered_at'], ENT_QUOTES); ?></td>
       <td><?php echo htmlspecialchars($record['received_at'] ?: 'Not received', ENT_QUOTES); ?></td>
+      <td><?php echo htmlspecialchars($record['deadline_at'] ?: 'Not calculated', ENT_QUOTES); ?></td>
+      <td><?php echo htmlspecialchars($elapsedLabel, ENT_QUOTES); ?></td>
+      <td><?php echo htmlspecialchars($remainingLabel, ENT_QUOTES); ?></td>
       <td><?php echo htmlspecialchars($record['report_issued_at'] ?: 'Not recorded', ENT_QUOTES); ?></td>
       <td><span class="tat-chip <?php echo $chipClass; ?>"><?php echo htmlspecialchars($recordStatus, ENT_QUOTES); ?></span></td>
+      <td><a href="TATSample.php?sample_id=<?php echo rawurlencode($record['sample_id']); ?>">Open history</a></td>
      </tr>
     <?php } } ?>
     </tbody>
    </table>
   </div>
-  <div class="tat-footer">TAT clock starts at physical receipt. Final report issuance is the stop event. Elapsed/deadline calculations are deliberately withheld until the contractual day-count and final report-issuance rules are confirmed.</div>
+  <div class="tat-footer">TAT calculations and status are sourced from the laboratory. Use Open history to inspect the sample lifecycle and the customer's related TAT records.</div>
  </section>
 </div>
 <?php include($PathPrefix . 'includes/footer.inc'); ?>
