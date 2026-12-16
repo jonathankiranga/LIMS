@@ -167,7 +167,7 @@ $SQL = "SELECT status, COUNT(*) as cnt FROM crm_leads"
 $Result = DB_query($SQL, $db);
 while ($row = DB_fetch_array($Result)) {
     $cnt = (int)$row['cnt'];
-    // total must include every status, including proposal/negotiation/lost,
+    // total must include every status, including quotation/negotiation/lost,
     // otherwise the card undercounts.
     $totalLeads += $cnt;
     $statusKey = strtolower(trim((string)$row['status']));
