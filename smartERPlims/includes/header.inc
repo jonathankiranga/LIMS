@@ -110,7 +110,7 @@ body.erp-global-help-open { overflow:hidden; }
             <span id="erp-global-help-heading">Accounting System Help &amp; User Guide</span>
             <button type="button" id="erp-global-help-close" aria-label="Close Help">&times;</button>
         </div>
-        <iframe id="erp-global-help-frame" title="Accounting System Help and User Guide" data-src="<?php $erpHelpScriptPath = str_replace('\\\\', '/', $_SERVER['SCRIPT_NAME'] ?? ''); $erpHelpMarker = '/smartERPlims/'; $erpHelpMarkerPos = stripos($erpHelpScriptPath, $erpHelpMarker); $erpHelpBasePath = ($erpHelpMarkerPos !== false) ? substr($erpHelpScriptPath, 0, $erpHelpMarkerPos + strlen('/smartERPlims')) : rtrim($RootPath, '/'); echo htmlspecialchars($erpHelpBasePath . '/Help.php?popup=1', ENT_QUOTES, 'UTF-8'); ?>"></iframe>
+        <iframe id="erp-global-help-frame" title="Accounting System Help and User Guide" data-src="<?php $erpHelpScriptPath = str_replace(chr(92), '/', $_SERVER['SCRIPT_NAME'] ?? ''); $erpHelpMarker = '/smartERPlims/'; $erpHelpMarkerPos = stripos($erpHelpScriptPath, $erpHelpMarker); $erpHelpBasePath = ($erpHelpMarkerPos !== false) ? substr($erpHelpScriptPath, 0, $erpHelpMarkerPos + strlen('/smartERPlims')) : rtrim($RootPath, '/'); echo htmlspecialchars($erpHelpBasePath . '/Help.php?popup=1', ENT_QUOTES, 'UTF-8'); ?>"></iframe>
     </div>
 </div>
 <script>
