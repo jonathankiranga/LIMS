@@ -192,6 +192,12 @@ if ($source === 'lims' && in_array($eventType, array('tat_status_updated', 'tat_
     );
     if (!$metricStmt) crm_webhook_reply(500, false, 'Unable to prepare CRM TAT metrics projection.');
     $metricStmt->bind_param('ssssiisss', $source, $sampleId, $deadlineAt, $tatStatus, $elapsedSeconds, $remainingSeconds, $outcome, $dayCountMode, $calculatedAt);
+    if (!$metricStmt->execute()) {
+        $metricError = $metricStmt->error;
+        $metricStmt->close();
+        error_log('[CRM TAT metrics webhook] ' . $metricError);
+        crm_webhook_reply(500, false, 'CRM could not update the calculated TAT metrics.');
+    }
     $metricStmt->close();
 }
 $createdBy = 'integration:' . $source;
