@@ -94,8 +94,11 @@ if ($quoteNo !== '' && $erpApiUrl !== '' && function_exists('curl_init')) {
             curl_close($quoteCurl);
 
             $quoteData = is_string($quoteResponse) ? json_decode($quoteResponse, true) : null;
+            $quoteCustomerCode = is_array($quoteData) ? trim((string)($quoteData['quote']['customercode'] ?? '')) : '';
             if ($quoteResponse !== false && $quoteCurlError === '' && $quoteHttpCode >= 200 && $quoteHttpCode < 300 &&
-                is_array($quoteData) && !empty($quoteData['success']) && !empty($quoteData['lines']) && is_array($quoteData['lines'])) {
+                is_array($quoteData) && !empty($quoteData['success']) &&
+                $quoteCustomerCode !== '' && strcasecmp($quoteCustomerCode, trim((string)$customerId)) === 0 &&
+                !empty($quoteData['lines']) && is_array($quoteData['lines'])) {
                 foreach ($quoteData['lines'] as $quoteLine) {
                     $standardId = (int)($quoteLine['standard_id'] ?? 0);
                     $lineTatDays = (int)($quoteLine['tat'] ?? 0);
