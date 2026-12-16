@@ -578,6 +578,7 @@ function reindexSampleRows() {
         addHidden('sample_method', sampleMethodInput.value, 'sample_method');
         addHidden('condition_of_sample', conditionSelect.value, 'condition');
         addHidden('StandardID', (master[0] && master[0].StandardID) || '');
+        addHidden('tat_days', paramsContainer.dataset.tatDays || '');
         addHidden('labref', labRef || '');
 
         master.forEach(function(p) {
@@ -682,6 +683,7 @@ function reindexSampleRows() {
       add('date_exp', '');
       add('externalSample', '');
       add('StandardID', (master[0] && master[0].StandardID) || '');
+      add('tat_days', paramsContainer.dataset.tatDays || '');
 
       // include all master parameters as parameters[] by default
       master.forEach(function(p) {
@@ -1410,8 +1412,10 @@ function loadQuoteParams(rowNum, stdId, quotedBaseIds) {
     });
 }
 
-async function addQuoteSampleRow(stdId, stdName, qty, units, quotedBaseIds) {
+async function addQuoteSampleRow(stdId, stdName, qty, units, quotedBaseIds, tatDays) {
   addSampleRow();
+  const tatContainer = document.getElementById(`params_container_${document.querySelectorAll('#sampleRows tr.main-row')[document.querySelectorAll('#sampleRows tr.main-row').length - 1].querySelector('input[name="rowindex[]"]').value}`);
+  if (tatContainer) tatContainer.dataset.tatDays = String(parseInt(tatDays, 10) || 0);
   const rows = document.querySelectorAll('#sampleRows tr.main-row');
   const row = rows[rows.length - 1];
   const rowNum = row.querySelector('input[name="rowindex[]"]').value;
@@ -1475,6 +1479,7 @@ async function applySelectedQuote(documentNo) {
      * Therefore we must NOT compare labid with testparameters.ParameterID.
      */
     const quotedByStandard = {};
+    const tatByStandard = {};
     const bundleLines = [];
     const seenStandards = {};
 
@@ -1496,6 +1501,8 @@ async function applySelectedQuote(documentNo) {
       if (bundleMatch) {
         const bundleStdId = parseInt(bundleMatch[1], 10);
 
+        const bundleTatDays = Math.max(0, parseInt(l.tat, 10) || 0);
+        tatByStandard[bundleStdId] = bundleTatDays;
         if (!seenStandards[bundleStdId]) {
           seenStandards[bundleStdId] = true;
           bundleLines.push({
@@ -1503,6 +1510,7 @@ async function applySelectedQuote(documentNo) {
             stdName: l.description || '',
             qty: parseInt(l.Quantity || 1, 10),
             units: l.unitofmeasure || '',
+            tatDays: bundleTatDays,
             quotedBaseIds: []
           });
         }
@@ -1556,7 +1564,8 @@ async function applySelectedQuote(documentNo) {
           bl.stdName,
           bl.qty,
           bl.units,
-          bl.quotedBaseIds
+          bl.quotedBaseIds,
+          bl.tatDays
         )
       )
     );
