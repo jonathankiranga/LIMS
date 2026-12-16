@@ -17,6 +17,20 @@ $offset = ($page - 1) * $records_per_page;
 // Ensure `query` is sanitized and defaults to an empty string
 $searchtext = isset($_GET['query']) ? trim($_GET['query']) : '';
 
+$tatTablesReady = false;
+$tatTableCheck = $conn->query("SHOW TABLES LIKE 'sample_tat_commitments'");
+$runtimeTableCheck = $conn->query("SHOW TABLES LIKE 'sample_tat_runtime'");
+$tatTablesReady = $tatTableCheck instanceof mysqli_result && $tatTableCheck->num_rows > 0
+    && $runtimeTableCheck instanceof mysqli_result && $runtimeTableCheck->num_rows > 0;
+if ($tatTableCheck instanceof mysqli_result) $tatTableCheck->free();
+if ($runtimeTableCheck instanceof mysqli_result) $runtimeTableCheck->free();
+$tatSelect = $tatTablesReady
+    ? ", tat.report_issued_at AS TATReportIssuedAt, runtime.deadline_at AS TATDeadlineAt, runtime.tat_status AS TATStatus, 1 AS TATEnabled"
+    : ", NULL AS TATReportIssuedAt, NULL AS TATDeadlineAt, NULL AS TATStatus, 0 AS TATEnabled";
+$tatJoins = $tatTablesReady
+    ? " LEFT JOIN sample_tat_commitments tat ON tat.SampleID = tr.SampleID LEFT JOIN sample_tat_runtime runtime ON runtime.sample_id = tr.SampleID"
+    : "";
+
 // Prepare the query to fetch samples
 $query = "SELECT
     st.*,
@@ -27,12 +41,10 @@ $query = "SELECT
     tr.StatusID AS ResultStatusID,
     COALESCE(st.coa_email_send_count, 0) AS COAEmailSendCount,
     st.coa_last_emailed_at AS COALastEmailedAt,
-    st.coa_last_email_status AS COALastEmailStatus
+    st.coa_last_email_status AS COALastEmailStatus" . $tatSelect . "
 FROM test_results tr
 JOIN sample_header sh ON tr.HeaderID = sh.HeaderID
-LEFT JOIN sample_tests st ON st.TestID = tr.TestID
-LEFT JOIN sample_tat_commitments tat ON tat.SampleID = tr.SampleID
-LEFT JOIN sample_tat_runtime runtime ON runtime.sample_id = tr.SampleID
+LEFT JOIN sample_tests st ON st.TestID = tr.TestID" . $tatJoins . "
 WHERE tr.StatusID = 4";
 if (mb_strlen($searchtext) > 2) {
     $query .= " AND (tr.SampleID LIKE CONCAT('%', ?, '%') OR sh.DocumentNo LIKE CONCAT('%', ?, '%'))";
@@ -85,6 +97,10 @@ while ($row = $result->fetch_assoc()) {
         }
 
         $row['ResultSampleID'] = $sampleKey;
+        $row['TATReportIssuedAt'] = $row['TATReportIssuedAt'] ?? null;
+        $row['TATDeadlineAt'] = $row['TATDeadlineAt'] ?? null;
+        $row['TATStatus'] = $row['TATStatus'] ?? null;
+        $row['TATEnabled'] = !empty($row['TATEnabled']);
         $row['ApprovedTestCount'] = 0;
         $row['ApprovedTestIDs'] = [];
         $row['ApprovedResultsIDs'] = [];
