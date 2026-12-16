@@ -3157,6 +3157,247 @@ if ($action === 'linkErpQuotation') {
 }
 
 
+
+/* Read-only Accounting customer financial visibility for SmartCRM payment follow-ups. */
+if ($action === 'listCustomerPaymentData') {
+    $debtorPkey = isset($_GET['debtor_pkey']) ? (int)$_GET['debtor_pkey'] : 0;
+    if ($debtorPkey <= 0) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'A valid ERP debtor reference is required.'));
+        exit;
+    }
+    $debtorSQL = "SELECT pkey, itemcode, customer, curr_cod
+                  FROM debtors WHERE pkey=" . $debtorPkey . " LIMIT 1";
+    $debtorResult = DB_query($debtorSQL, $db, '', '', false, false);
+    if ($debtorResult === false || DB_num_rows($debtorResult) === 0) {
+        http_response_code(404);
+        echo json_encode(array('error' => 'ERP customer account not found.'));
+        exit;
+    }
+    $debtor = DB_fetch_array($debtorResult);
+    $accountCode = DB_escape_string(trim((string)$debtor['itemcode']));
+    if ($accountCode === '') {
+        http_response_code(409);
+        echo json_encode(array('error' => 'ERP customer account has no account code.'));
+        exit;
+    }
+
+    $balanceSQL = "SELECT COALESCE(SUM(Grossamount),0) AS account_balance
+                   FROM customerstatement WHERE Accountno='" . $accountCode . "'";
+    $balanceResult = DB_query($balanceSQL, $db, '', '', false, false);
+    if ($balanceResult === false) {
+        log_api_error('customer payment balance query failed', array('debtor_pkey'=>$debtorPkey,'error'=>DB_error_msg($db)));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to read the ERP customer balance.'));
+        exit;
+    }
+    $balanceRow = DB_fetch_array($balanceResult);
+    $accountBalance = (float)$balanceRow['account_balance'];
+
+    $invoiceSQL = "SELECT cs.Date AS invoice_date, cs.Documentno AS invoice_no,
+                          cs.JournalNo AS journal_no, cs.Grossamount AS invoice_total,
+                          sh.duedate AS due_date, sh.currencycode AS currency,
+                          (cs.Grossamount + COALESCE((
+                              SELECT SUM(ra.amount) FROM receiptsallocation ra
+                              WHERE ra.itemcode=cs.Accountno
+                                AND ra.invoiceno=cs.Documentno
+                                AND ra.journalno=cs.JournalNo
+                          ),0)) AS outstanding
+                   FROM customerstatement cs
+                   LEFT JOIN salesheader sh
+                     ON sh.documentno=cs.Documentno
+                    AND sh.customercode=cs.Accountno
+                    AND sh.documenttype=10
+                   WHERE cs.Accountno='" . $accountCode . "'
+                     AND cs.Documenttype=10
+                     AND cs.Grossamount>0
+                   ORDER BY cs.Date DESC, cs.JournalNo DESC";
+    $invoiceResult = DB_query($invoiceSQL, $db, '', '', false, false);
+    if ($invoiceResult === false) {
+        log_api_error('customer payment invoice query failed', array('debtor_pkey'=>$debtorPkey,'error'=>DB_error_msg($db),'sql'=>$invoiceSQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to read ERP sales invoices.'));
+        exit;
+    }
+    $invoices = array();
+    $overdueTotal = 0.0;
+    $openInvoiceTotal = 0.0;
+    while ($row = DB_fetch_array($invoiceResult)) {
+        $outstanding = (float)$row['outstanding'];
+        $dueDate = trim((string)$row['due_date']);
+        $isOpen = $outstanding > 0.005;
+        $isOverdue = $isOpen && $dueDate !== '' && $dueDate !== '0000-00-00' && $dueDate < date('Y-m-d');
+        if ($isOpen) $openInvoiceTotal += $outstanding;
+        if ($isOverdue) $overdueTotal += $outstanding;
+        $invoices[] = array(
+            'invoice_date'=>$row['invoice_date'],
+            'invoice_no'=>$row['invoice_no'],
+            'journal_no'=>$row['journal_no'],
+            'invoice_total'=>(float)$row['invoice_total'],
+            'due_date'=>$dueDate,
+            'currency'=>trim((string)$row['currency']) !== '' ? $row['currency'] : $debtor['curr_cod'],
+            'outstanding'=>$outstanding,
+            'is_overdue'=>$isOverdue
+        );
+    }
+
+    $receiptSQL = "SELECT cs.Date AS receipt_date, cs.Documentno AS receipt_no,
+                          cs.JournalNo AS receipt_journal,
+                          ABS(cs.Grossamount) AS receipt_total,
+                          ABS(COALESCE(SUM(ra.amount),0)) AS allocated_total,
+                          GREATEST(ABS(cs.Grossamount)-ABS(COALESCE(SUM(ra.amount),0)),0) AS unallocated_total
+                   FROM customerstatement cs
+                   LEFT JOIN receiptsallocation ra
+                     ON ra.itemcode=cs.Accountno
+                    AND ra.receiptjournal=cs.JournalNo
+                   WHERE cs.Accountno='" . $accountCode . "'
+                     AND cs.Documenttype=12
+                     AND cs.Grossamount<0
+                   GROUP BY cs.Date, cs.Documentno, cs.JournalNo, cs.Grossamount
+                   ORDER BY cs.Date DESC, cs.JournalNo DESC";
+    $receiptResult = DB_query($receiptSQL, $db, '', '', false, false);
+    if ($receiptResult === false) {
+        log_api_error('customer payment receipt query failed', array('debtor_pkey'=>$debtorPkey,'error'=>DB_error_msg($db),'sql'=>$receiptSQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to read ERP customer receipts.'));
+        exit;
+    }
+    $receipts = array();
+    while ($row = DB_fetch_array($receiptResult)) {
+        $receipts[] = array(
+            'receipt_date'=>$row['receipt_date'],
+            'receipt_no'=>$row['receipt_no'],
+            'receipt_journal'=>$row['receipt_journal'],
+            'receipt_total'=>(float)$row['receipt_total'],
+            'allocated_total'=>(float)$row['allocated_total'],
+            'unallocated_total'=>(float)$row['unallocated_total']
+        );
+    }
+
+    $followupSQL = "SELECT c.id, c.communication_type, c.subject, c.content,
+                           c.direction, c.outcome, c.result, c.next_action,
+                           c.next_followup, c.posting_date, c.created_at, c.created_by,
+                           COALESCE(NULLIF(u.realname,''), c.created_by, 'Unknown') AS logged_by,
+                           JSON_UNQUOTE(JSON_EXTRACT(c.metadata,'$.payment_followup.invoice_no')) AS invoice_no
+                    FROM crm_communications c
+                    LEFT JOIN www_users u ON BINARY u.userid=BINARY c.created_by
+                    WHERE JSON_UNQUOTE(JSON_EXTRACT(c.metadata,'$.payment_followup.debtor_pkey'))='" . $debtorPkey . "'
+                    ORDER BY c.posting_date DESC, c.created_at DESC, c.id DESC
+                    LIMIT 100";
+    $followupResult = DB_query($followupSQL, $db, '', '', false, false);
+    if ($followupResult === false) {
+        log_api_error('customer payment follow-up query failed', array('debtor_pkey'=>$debtorPkey,'error'=>DB_error_msg($db)));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to read marketer payment follow-ups.'));
+        exit;
+    }
+    $followups = array();
+    while ($row = DB_fetch_array($followupResult)) $followups[] = $row;
+
+    echo json_encode(array(
+        'customer'=>array(
+            'debtor_pkey'=>(int)$debtor['pkey'],
+            'account_code'=>$debtor['itemcode'],
+            'customer_name'=>$debtor['customer'],
+            'currency'=>$debtor['curr_cod']
+        ),
+        'summary'=>array(
+            'account_balance'=>$accountBalance,
+            'open_invoice_balance'=>$openInvoiceTotal,
+            'overdue_invoice_balance'=>$overdueTotal
+        ),
+        'invoices'=>$invoices,
+        'receipts'=>$receipts,
+        'followups'=>$followups
+    ));
+    exit;
+}
+
+if ($action === 'savePaymentFollowup') {
+    $debtorPkey = isset($_POST['debtor_pkey']) ? (int)$_POST['debtor_pkey'] : 0;
+    $invoiceNo = trim((string)($_POST['invoice_no'] ?? ''));
+    $invoiceJournal = trim((string)($_POST['invoice_journal'] ?? ''));
+    $communicationType = trim((string)($_POST['communication_type'] ?? 'call'));
+    $subject = trim((string)($_POST['subject'] ?? ''));
+    $contentValue = trim((string)($_POST['content'] ?? ''));
+    $direction = trim((string)($_POST['direction'] ?? 'outbound'));
+    $outcome = trim((string)($_POST['outcome'] ?? ''));
+    $resultValue = trim((string)($_POST['result'] ?? ''));
+    $nextAction = trim((string)($_POST['next_action'] ?? ''));
+    $nextFollowup = trim((string)($_POST['next_followup'] ?? ''));
+    $allowedTypes = array('call','email','meeting','note');
+    if ($debtorPkey <= 0 || $subject === '' || strlen($subject)>255 ||
+        !in_array($communicationType,$allowedTypes,true) ||
+        !in_array($direction,array('inbound','outbound'),true) ||
+        ($nextFollowup !== '' && !crm_valid_report_date($nextFollowup))) {
+        http_response_code(400);
+        echo json_encode(array('error'=>'Provide a valid customer, activity type, subject, direction and follow-up date.'));
+        exit;
+    }
+    $debtorResult = DB_query("SELECT pkey,itemcode FROM debtors WHERE pkey=".$debtorPkey." LIMIT 1",$db,'','',false,false);
+    if ($debtorResult === false || DB_num_rows($debtorResult)===0) {
+        http_response_code(404);
+        echo json_encode(array('error'=>'ERP customer account not found.'));
+        exit;
+    }
+    $debtor = DB_fetch_array($debtorResult);
+    $accountCode = DB_escape_string(trim((string)$debtor['itemcode']));
+    if ($invoiceNo !== '' || $invoiceJournal !== '') {
+        if ($invoiceNo === '' || $invoiceJournal === '') {
+            http_response_code(400);
+            echo json_encode(array('error'=>'Both invoice number and invoice journal reference are required.'));
+            exit;
+        }
+        $invoiceCheck = DB_query(
+            "SELECT JournalNo FROM customerstatement
+             WHERE Accountno='".$accountCode."'
+               AND Documenttype=10
+               AND Documentno='".DB_escape_string($invoiceNo)."'
+               AND JournalNo='".DB_escape_string($invoiceJournal)."'
+             LIMIT 1",$db,'','',false,false
+        );
+        if ($invoiceCheck === false || DB_num_rows($invoiceCheck)===0) {
+            http_response_code(404);
+            echo json_encode(array('error'=>'The selected invoice does not belong to this ERP customer.'));
+            exit;
+        }
+    }
+    $contactResult = DB_query("SELECT MIN(pkey) AS contact_id FROM newcontacts WHERE debtor_pkey=".$debtorPkey,$db,'','',false,false);
+    $contactRow = $contactResult ? DB_fetch_array($contactResult) : array('contact_id'=>null);
+    $contactId = !empty($contactRow['contact_id']) ? (int)$contactRow['contact_id'] : null;
+    $metadata = array('payment_followup'=>array(
+        'debtor_pkey'=>$debtorPkey,
+        'invoice_no'=>$invoiceNo,
+        'invoice_journal'=>$invoiceJournal
+    ));
+    $metadataJson = json_encode($metadata);
+    $user = DB_escape_string(crm_user_id());
+    $safeSubject = DB_escape_string($subject);
+    $safeContent = DB_escape_string($contentValue);
+    $safeOutcome = DB_escape_string($outcome);
+    $safeResult = DB_escape_string($resultValue);
+    $safeNextAction = DB_escape_string($nextAction);
+    $safeType = DB_escape_string($communicationType);
+    $safeDirection = DB_escape_string($direction);
+    $safeMetadata = DB_escape_string($metadataJson);
+    $contactSql = $contactId ? (string)$contactId : 'NULL';
+    $followupSql = $nextFollowup !== '' ? "'" . DB_escape_string($nextFollowup) . "'" : 'NULL';
+    $sql = "INSERT INTO crm_communications
+            (contact_id, communication_type, subject, content, direction, outcome,
+             result, next_action, next_followup, metadata, created_by, posting_date, created_at)
+            VALUES (".$contactSql.",'".$safeType."','".$safeSubject."','".$safeContent."',
+                    '".$safeDirection."','".$safeOutcome."','".$safeResult."','".$safeNextAction."',
+                    ".$followupSql.",'".$safeMetadata."','".$user."',CURDATE(),NOW())";
+    if (DB_query($sql,$db,'','',false,false)===false) {
+        log_api_error('savePaymentFollowup failed',array('debtor_pkey'=>$debtorPkey,'error'=>DB_error_msg($db),'sql'=>$sql));
+        http_response_code(500);
+        echo json_encode(array('error'=>'Unable to save the marketer payment follow-up.'));
+        exit;
+    }
+    echo json_encode(array('ok'=>true,'id'=>(int)crm_last_insert_id($db),'debtor_pkey'=>$debtorPkey));
+    exit;
+}
+
 if ($action === 'listCommunications') {
     $leadId = isset($_GET['lead_id']) ? (int)$_GET['lead_id'] : 0;
     $oppId = isset($_GET['opportunity_id']) ? (int)$_GET['opportunity_id'] : 0;
