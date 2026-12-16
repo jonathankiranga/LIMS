@@ -876,7 +876,7 @@ function getdatesamplecompleteed($sampleID){
         return null;
     }
     $result = $stmt->get_result();
-    $record = $result ? ($record = $result->fetch_assoc()) : [];
+    $record = $result ? ($result->fetch_assoc() ?: []) : [];
     $stmt->close();
     return $record['datetestended'] ?? null;
 }
