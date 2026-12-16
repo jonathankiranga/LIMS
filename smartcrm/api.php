@@ -961,7 +961,7 @@ if ($action === 'listContacts') {
             FROM newcontacts n
             LEFT JOIN debtors d ON d.pkey=n.debtor_pkey"
         . crm_scope_where(array(crm_scope_owner_clause('n.owner')))
-        . " ORDER BY n.Company ASC LIMIT 500";
+        . " ORDER BY COALESCE(NULLIF(d.customer, ''), n.Company) ASC LIMIT 500";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         log_api_error('listContacts query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db), 'sql' => $SQL));
