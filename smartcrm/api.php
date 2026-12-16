@@ -1458,7 +1458,7 @@ if ($action === 'saveTask') {
 // LEAD MANAGEMENT API
 // ============================================
 
-$LeadStatusArray = array('new', 'contacted', 'qualified', 'proposal', 'negotiation', 'converted', 'lost');
+$LeadStatusArray = array('new', 'contacted', 'qualified', 'quotation', 'negotiation', 'converted', 'lost');
 
 if ($action === 'listLeads') {
     $search = $_POST['search'] ?? $_GET['search'] ?? '';
