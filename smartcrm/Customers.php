@@ -61,7 +61,8 @@ unset($extraCrumb);
    <tbody id="customerRows"><tr><td colspan="6">Loading customers...</td></tr></tbody>
   </table>
  </div>
- <div class="cust-pagination"><span id="customerPageInfo" class="cust-muted">Loading customer records...</span><div class="cust-page-controls"><label for="customerPageSize" class="cust-muted">Rows per page</label><select id="customerPageSize" class="cust-page-size" onchange="window.changeCustomerPageSize()"><option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option></select><button type="button" id="customerPrev" class="cust-page-btn" onclick="window.changeCustomerPage(-1)" disabled>Previous</button><button type="button" id="customerNext" class="cust-page-btn" onclick="window.changeCustomerPage(1)" disabled>Next</button></div></div>\n <div id="customerMessage" role="status" style="margin-top:12px"></div>
+ <div class="cust-pagination"><span id="customerPageInfo" class="cust-muted">Loading customer records...</span><div class="cust-page-controls"><label for="customerPageSize" class="cust-muted">Rows per page</label><select id="customerPageSize" class="cust-page-size" onchange="window.changeCustomerPageSize()"><option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option></select><button type="button" id="customerPrev" class="cust-page-btn" onclick="window.changeCustomerPage(-1)" disabled>Previous</button><button type="button" id="customerNext" class="cust-page-btn" onclick="window.changeCustomerPage(1)" disabled>Next</button></div></div>
+ <div id="customerMessage" role="status" style="margin-top:12px"></div>
 </div>
 <script>
 (function(){
