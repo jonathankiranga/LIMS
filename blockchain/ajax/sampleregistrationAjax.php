@@ -438,7 +438,7 @@ try {
         $custodyStmt->close();
 
         // Queue a durable CRM notification in the same SmartLIMS transaction.
-        lims_queue_crm_event(
+        $eventQueued = lims_queue_crm_event(
             $conn,
             'sample_registered',
             $SampleID_for_tests,
@@ -448,6 +448,7 @@ try {
             'Sample ' . $SampleID_for_tests . ' was registered in SmartLIMS.',
             array('header_id' => (int)$HeaderID, 'registered_by' => $username, 'sampling_date' => $samplingDateFormatted, 'quote_no' => $quoteNo, 'standard_id' => (int)$datarows['sampleType'], 'tat_days' => $tatDays)
         );
+        if (!$eventQueued) throw new Exception('Unable to queue sample_registered CRM event for ' . $SampleID_for_tests . '. Registration was rolled back.');
 
         // Insert parameters once per row (do not multiply per sample instance)
         if (isset($testData[$id]) && is_array($testData[$id])) {
