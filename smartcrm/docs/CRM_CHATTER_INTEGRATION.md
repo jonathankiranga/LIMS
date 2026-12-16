@@ -21,9 +21,9 @@ That migration adds `newcontacts.debtor_pkey`. Apply it if it has not already be
 
 ## SmartLIMS outbox migration
 
-Run `blockchain/sql/migrations/20261215_create_crm_event_outbox.sql` against the database configured by `blockchain/include/config.php` (`DB_NAME`).
+Run `blockchain/sql/migrations/20261215_create_crm_event_outbox.sql` and then `blockchain/sql/migrations/20261216_harden_crm_event_outbox.sql` against the database configured by `blockchain/include/config.php` (`DB_NAME`).
 
-The outbox is written in the same database transaction as the relevant SmartLIMS operation. A separate worker retries delivery so an unavailable CRM endpoint does not cause the laboratory operation to be repeated by the user.
+The outbox is written in the same database transaction as the relevant laboratory operation. The hardening migration adds atomic worker leases, retry scheduling and a dead-letter timestamp. A separate worker retries delivery so an unavailable CRM endpoint does not cause the laboratory operation to be repeated by the user.
 
 ## Server configuration
 
@@ -34,7 +34,7 @@ Set the following environment variables in the SmartCRM PHP web runtime and in t
 
 Do not commit the secret to Git. The CRM webhook authenticates requests with an HMAC-SHA256 signature over the timestamp and exact JSON request body and rejects requests older than five minutes.
 
-Run `blockchain/cron/publish_crm_events.php` every minute (or at a suitable shorter interval) using PHP CLI. Failed deliveries are retained in `crm_event_outbox` and retried up to 20 attempts. Successful delivery is idempotent at the CRM end using `source_event_key`.
+Run `blockchain/cron/publish_crm_events.php` every minute using PHP CLI. Each event is claimed atomically for up to two minutes so overlapping workers do not process the same row concurrently. Failed requests are retried with exponential backoff (30 seconds up to one hour) and dead-lettered after 20 attempts; inspect `last_error` and `dead_lettered_at` for recovery. CRM still deduplicates accepted events using `source_event_key`.
 
 ## Events currently published
 
@@ -84,12 +84,12 @@ Do not infer a source status from a screen view or from a document number alone.
 
 1. Apply the CRM Chatter migration.
 2. Apply the existing CRM customer-to-debtor link migration if it has not already been applied.
-3. Apply the SmartLIMS outbox migration to the configured LIMS database.
+3. Apply the original outbox migration and then `blockchain/sql/migrations/20261216_harden_crm_event_outbox.sql` to the configured laboratory database.
 4. Set the shared HMAC secret in the SmartCRM web runtime and SmartLIMS web/CLI runtimes; set the webhook URL in SmartLIMS.
 5. Deploy the updated SmartCRM, SmartERPLIMS and SmartLIMS files from the `DAMARIS` branch.
 6. Schedule the SmartLIMS outbox worker.
 7. Test one customer end-to-end: create/revise/confirm a quotation, create/confirm a sales order, post an invoice, record a customer payment, allocate it, register and physically receive a sample, submit results, approve the sample and email its COA.
 8. Confirm each event appears once in the customer's Chatter, the global feed, and that the financial snapshot agrees with the ERP account statement.
-9. Test an ambiguous customer code and a temporarily unavailable webhook. Neither should attach an event to the wrong debtor; the LIMS outbox should retain failed deliveries for retry.
+9. Test an ambiguous customer code and a temporarily unavailable webhook. Neither should attach an event to the wrong debtor; the outbox should retry with backoff, and events reaching 20 attempts should be visible as dead-lettered.
 
 PHP lint, database migration execution, browser testing and live end-to-end integration testing have not been run by this repository edit.

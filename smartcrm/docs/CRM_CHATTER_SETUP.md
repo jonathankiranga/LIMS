@@ -92,7 +92,7 @@ Apply these migrations before enabling event delivery:
 
 1. **Shared SmartCRM/Accounting System database:** `smartcrm/sql/migrations/20261215_create_crm_chatter.sql`
 2. **SmartCRM customer mapping:** `smartcrm/sql/migrations/20261215_link_crm_customers_to_debtors.sql` (only if not already applied).
-3. **Laboratory Management System database:** `<LABORATORY_APP_ROOT>/sql/migrations/20261215_create_crm_event_outbox.sql`
+3. **Laboratory Management System database:** `<LABORATORY_APP_ROOT>/sql/migrations/20261215_create_crm_event_outbox.sql`, followed by `<LABORATORY_APP_ROOT>/sql/migrations/20261216_harden_crm_event_outbox.sql`
 
 The Laboratory Management System migration must be applied to the database selected by `<LABORATORY_APP_ROOT>/include/config.php` (`DB_NAME`), not automatically to the ERP database.
 
