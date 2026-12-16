@@ -342,7 +342,7 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
 
         $placeholders = implode(',', array_fill(0, count($testIDs), '?'));
         $sql = "UPDATE sample_tests
-                SET datetestended = NOW()
+                SET datetestended = COALESCE(datetestended, NOW())
                 WHERE TestID IN ($placeholders)
                   AND NOT EXISTS (
                       SELECT 1
@@ -361,7 +361,35 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
         call_user_func_array([$stmt, 'bind_param'], $refs);
 
         if (!$stmt->execute()) throw new Exception('Failed to update completion dates: '.$stmt->error);
+        $completedTestCount = $stmt->affected_rows;
         $stmt->close();
+
+        // Record the first time every result for this sample has completed laboratory review.
+        // This is separate from formal final approval and formal report issuance.
+        if ($completedTestCount > 0) {
+            $completedAt = null;
+            $completedRead = $conn->prepare(
+                "SELECT datetestended FROM sample_tests
+                 WHERE SampleID = ? AND datetestended IS NOT NULL
+                 ORDER BY datetestended ASC LIMIT 1"
+            );
+            if (!$completedRead) throw new Exception('Failed to prepare testing completion timestamp lookup: ' . $conn->error);
+            $completedRead->bind_param('s', $sampleID);
+            if (!$completedRead->execute()) throw new Exception('Failed to read testing completion timestamp: ' . $completedRead->error);
+            $completedRead->bind_result($completedAt);
+            $completedRead->fetch();
+            $completedRead->close();
+            if (!$completedAt) throw new Exception('Testing completion timestamp was not persisted.');
+
+            $completionEventQueued = lims_queue_crm_sample_stage(
+                $conn,
+                'testing_completed',
+                $sampleID,
+                'Laboratory testing was completed for sample ' . $sampleID . '.',
+                array('completed_at' => $completedAt, 'completed_by' => $userID, 'completed_test_count' => $completedTestCount)
+            );
+            if (!$completionEventQueued) throw new Exception('Unable to queue testing_completed CRM event. The completion transaction was rolled back.');
+        }
 
         // Persist the editable COA wording only when the sample is approved.
         // The composite key keeps text tied to this exact HeaderID + SampleID.
