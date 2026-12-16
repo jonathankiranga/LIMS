@@ -455,6 +455,10 @@
 	                            >
 	                                <i class="fa-solid fa-rotate-left"></i>
 	                            </button>
+                                <button class="btn btn-sm btn-outline-info sample-tat-details" data-sampleid="${escapeHtml(sample.ResultSampleID)}" title="TAT details">
+                                    <i class="fa-solid fa-clock"></i>
+                                </button>
+                                ${sample.TATReportIssuedAt ? '<span class="status-chip success">Issued</span>' : '<button class="btn btn-sm btn-outline-success issue-report-btn" data-sampleid="'+escapeHtml(sample.ResultSampleID)+'" title="Mark final report issued"><i class="fa-solid fa-file-circle-check"></i></button>'}
 	                        </div>
 	                    </td>
 	                </tr>
@@ -759,6 +763,38 @@
             }
         });
     }
+
+    $("#data-table").on("click", ".sample-tat-details", function () {
+        const sampleID = $(this).data("sampleid");
+        window.open("SampleTATDetails.php?sample_id=" + encodeURIComponent(sampleID), "_blank");
+    });
+
+    $("#data-table").on("click", ".issue-report-btn", function () {
+        const sampleID = $(this).data("sampleid");
+        if (!window.confirm("Confirm that the final approved report for sample " + sampleID + " is formally issued? This stops the TAT clock. Email dispatch alone does not record issuance.")) return;
+        const button = $(this);
+        button.prop("disabled", true);
+        $.ajax({
+            url: "ajax/issue_sample_report.php",
+            method: "POST",
+            dataType: "json",
+            data: { sampleID: sampleID },
+            success: function(response) {
+                if (response.success) {
+                    if (typeof toastr !== "undefined") toastr.success(response.message);
+                    fetchData(tableState.page, tableState.query);
+                } else {
+                    if (typeof toastr !== "undefined") toastr.error(response.message || "Report issuance failed.");
+                    button.prop("disabled", false);
+                }
+            },
+            error: function(xhr) {
+                const message = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : "Unable to record report issuance.";
+                if (typeof toastr !== "undefined") toastr.error(message);
+                button.prop("disabled", false);
+            }
+        });
+    });
 
 	    $("#data-table").on("click", ".reopen-sample-status", function () {
 	        const actionButton = $(this);
