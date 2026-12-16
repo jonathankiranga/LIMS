@@ -46,7 +46,7 @@ unset($extraCrumb);
   <a href="Opportunities.php" style="background:#687782;color:#fff;padding:9px 13px;border-radius:5px;text-decoration:none">Opportunities</a>
  </div>
  <div class="cust-toolbar">
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="customerSearch" class="cust-search" placeholder="Search customers..." oninput="window.filterCustomers()"><select id="customerCategoryFilter" class="cust-category-filter" onchange="window.filterCustomers()"><option value="">All customer categories</option><option value="New Client">New Clients</option><option value="Existing Client">Existing Clients</option><option value="">Unclassified</option></select></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="customerSearch" class="cust-search" placeholder="Search customers..." oninput="window.filterCustomers()"><select id="customerCategoryFilter" class="cust-category-filter" onchange="window.filterCustomers()"><option value="">All customer categories</option><option value="New Client">New Clients</option><option value="Existing Client">Existing Clients</option><option value="__unclassified__">Unclassified</option></select></div>
   <span class="cust-muted">Customer records · CRM workspace</span>
  </div>
  <div class="cust-scroll">
@@ -91,7 +91,8 @@ window.filterCustomers=function(){
  var category=document.getElementById('customerCategoryFilter').value;
  document.querySelectorAll('#customerRows tr').forEach(function(row){
   var textMatch=row.textContent.toLowerCase().indexOf(term)!==-1;
-  var categoryMatch=!category||row.getAttribute('data-category')===category;
+  var rowCategory=row.getAttribute('data-category')||'';
+  var categoryMatch=!category||(category==='__unclassified__'?rowCategory==='':rowCategory===category);
   row.style.display=textMatch&&categoryMatch?'':'none';
  });
 };
