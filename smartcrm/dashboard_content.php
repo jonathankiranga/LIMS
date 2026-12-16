@@ -14,7 +14,6 @@ echo '<link rel="stylesheet" href="odoo-crm.css">';
 
 // Handle expired API sessions consistently across the CRM pages.
 echo '<script src="javascripts/crm-session.js"></script>';
-}
 
 $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
 ?>
