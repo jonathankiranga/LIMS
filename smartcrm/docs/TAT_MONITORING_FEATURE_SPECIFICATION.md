@@ -166,20 +166,43 @@ The feature is ready only when all of the following are demonstrated:
 
 ## 10. Current implementation status
 
-This document records a feature proposal and agreed architectural direction. It is **not evidence that the feature exists in code**.
+The feature is partially implemented. The UI scaffold, quotation-to-sample TAT capture, laboratory receipt clock-start, CRM event projection and CRM monitoring query are in code. The complete TAT workflow is **not yet operational or tested end to end**.
 
-At the time this specification was recorded, the following remained to be developed and verified:
-- Transfer of the quoted `salesline.TAT` (displayed in the quotation UI as TAT days) into a per-sample `sample_tat_commitments` record during laboratory registration. The value is snapshotted against `TestID`, `SampleID`, `HeaderID`, `QuoteNo` and `StandardID`. A missing/zero quotation target is stored as NULL, not invented.
-- Association of the commitment with the exact sample/test at registration.
-- Confirmation and implementation of the authoritative final report issuance event. Successful COA email is currently a dispatch event and is not automatically treated as report issuance.
-- TAT calculation and deadline rules. The source quotation expresses TAT in days, but calendar-day versus working-day handling, holidays and pause rules still require an approved service-calendar policy.
-- Laboratory sample details TAT panel.
-- Laboratory-to-CRM progress publication and reliable event handling. Sample registration events now include quote number, standard and quoted TAT days; physical receipt records the TAT clock-start timestamp. A CRM `crm_tat_samples` projection and webhook upsert are added for registration, physical receipt and a future `report_issued` event.
-- CRM Dashboard TAT Monitoring summary panel, direct menu entry, dedicated monitoring page, and customer-row TAT smart button are scaffolded. The CRM projection table/webhook ingestion is now implemented, but the page is not yet connected to query/display the projected rows. Customer-level live TAT history and sample drill-down remain outstanding.
-- Deadline notifications and escalation.
-- Automated and end-to-end tests.
+### Implemented in code
 
-UI scaffold, laboratory-side TAT data capture/clock-start changes, and CRM structured-event projection are recorded in Git history. The dashboard summary values are placeholders (em dashes), and the dedicated page explicitly states that live integration is pending. No sample counts or sample records are fabricated. Update this section as implementation progresses. Do not mark a component complete until its code has been inspected and the relevant tests have passed.
+- ERP sales quotation lines expose `TAT (days)` and persist the value in `salesline.TAT`.
+- Laboratory sample registration reads the quoted TAT for each standard bundle and submits it with each individual sample.
+- `sample_header.QuoteNo` preserves the selected quotation reference.
+- `sample_tat_commitments` stores a per-sample snapshot keyed to `TestID` and `SampleID`, including quotation, standard, quoted TAT days and physical receipt timestamp.
+- Physical receipt updates `sample_tat_commitments.received_at` in the same laboratory transaction as the receipt and queues the CRM lifecycle event.
+- Registration and physical receipt events are projected by the authenticated CRM webhook into `crm_tat_samples`.
+- The CRM Dashboard displays actual projection counts for registered-not-received, physically received, missing quoted target and report-issued records.
+- The dedicated CRM TAT Monitoring page queries the projection, supports customer/sample, salesperson, date and record-status filters, and respects the existing CRM ownership scope.
+- The customer list has a Laboratory TAT smart button that opens the filtered monitoring page.
+
+### Database migrations required
+
+Run each migration against the correct database before deploying the corresponding code:
+
+1. Laboratory database: `blockchain/sql/migrations/20261216_add_sample_header_quote_no.sql`
+2. Laboratory database: `blockchain/sql/migrations/20261216_create_sample_tat_commitments.sql`
+3. CRM database: `smartcrm/sql/migrations/20261216_create_crm_tat_samples.sql`
+
+The CRM projection migration must be applied before enabling the laboratory event publisher to send the new TAT lifecycle events. The sample-header quotation-reference migration must be applied before using the updated registration handler.
+
+### Still outstanding
+
+- Confirm and implement the authoritative final approved report-issuance event. A successful COA email is a dispatch event and is not automatically treated as report issuance.
+- Add the Laboratory Management System sample-details TAT panel.
+- Approve the contractual day-count policy: calendar days or working days, business hours/cut-offs, holidays, and any pause/resume rules.
+- Calculate expected completion, remaining time, elapsed contractual TAT, overdue duration and final outcome using that approved policy.
+- Complete the CRM customer-level TAT history and sample drill-down.
+- Implement approaching-deadline and overdue notifications/escalation.
+- Add automated tests for migration compatibility, registration mapping, receipt idempotency, webhook retries/out-of-order events, date calculations and the full workflow.
+
+### Verification status
+
+The changes have been committed to the `DAMARIS` branch. Repository source was inspected after the edits, but PHP linting, JavaScript linting, migration execution against live schemas, browser testing and end-to-end integration tests have **not** been run. Do not treat the feature as production-ready until those checks pass.
 
 ## 11. Reference rule for future development
 
