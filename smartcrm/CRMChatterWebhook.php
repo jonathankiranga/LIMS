@@ -186,7 +186,7 @@ if ($source === 'lims' && in_array($eventType, array('tat_status_updated', 'tat_
           outcome=VALUES(outcome), day_count_mode=VALUES(day_count_mode), calculated_at=VALUES(calculated_at)'
     );
     if (!$metricStmt) crm_webhook_reply(500, false, 'Unable to prepare CRM TAT metrics projection.');
-    $metricStmt->bind_param('ssss iisss', $source, $sampleId, $deadlineAt, $tatStatus, $elapsedSeconds, $remainingSeconds, $outcome, $dayCountMode, $calculatedAt);
+    $metricStmt->bind_param('ssssiisss', $source, $sampleId, $deadlineAt, $tatStatus, $elapsedSeconds, $remainingSeconds, $outcome, $dayCountMode, $calculatedAt);
     $metricStmt->close();
 }
 $createdBy = 'integration:' . $source;
