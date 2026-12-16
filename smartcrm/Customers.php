@@ -69,6 +69,7 @@ function loadCustomers(){
     '<a href="Communications.php?contact_id='+Number(c.id)+'"><strong>'+Number(c.activity_count||0)+'</strong> Activities</a>'+
     '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'"><strong>'+Number(c.quotation_request_count||0)+'</strong> Requests</a>'+
     '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'&linked_only=1"><strong>'+Number(c.erp_quotation_count||0)+'</strong> ERP Quotes</a>'+
+    '<a href="TATMonitoring.php?contact_id='+Number(c.id)+'">Laboratory TAT</a>'+
     (Number(c.debtor_pkey||0)>0?'<a href="CRMChatter.php?debtor_pkey='+Number(c.debtor_pkey)+'">Customer Chatter</a>':'')+
     '</div></td>'+
     '<td><button class="cust-save" type="button" onclick="window.saveCustomerCategory('+Number(c.id)+')">Save</button><span class="cust-status" id="status_'+Number(c.id)+'"></span></td></tr>';
