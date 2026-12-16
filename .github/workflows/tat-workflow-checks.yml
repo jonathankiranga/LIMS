@@ -1,0 +1,72 @@
+name: TAT workflow checks
+
+on:
+  push:
+    branches: [DAMARIS]
+    paths:
+      - 'blockchain/**'
+      - 'smartcrm/**'
+      - '.github/workflows/tat-workflow-checks.yml'
+  pull_request:
+    branches: [DAMARIS]
+    paths:
+      - 'blockchain/**'
+      - 'smartcrm/**'
+      - '.github/workflows/tat-workflow-checks.yml'
+
+jobs:
+  tat-php-and-database-tests:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: tat_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Check out DAMARIS
+        uses: actions/checkout@v4
+      - name: Set up PHP 7.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: mysqli
+          coverage: none
+      - name: Lint TAT PHP files
+        run: |
+          set -e
+          php -l blockchain/functions/tat_support.php
+          php -l blockchain/ajax/issue_sample_report.php
+          php -l blockchain/ajax/get_sample_tat.php
+          php -l blockchain/ajax/manage_sample_tat_pause.php
+          php -l blockchain/cron/process_sample_tat.php
+          php -l blockchain/SampleTATDetails.php
+          php -l blockchain/ajax/getlabreportsApprovedAjax.php
+          php -l blockchain/CertificateOfAssesment.php
+          php -l blockchain/Sample_Received.php
+          php -l smartcrm/CRMChatterWebhook.php
+          php -l smartcrm/TATMonitoring.php
+          php -l smartcrm/TATSample.php
+          php -l smartcrm/dashboard_content.php
+      - name: Run TAT calculation unit tests
+        run: php blockchain/tests/tat_calculation_test.php
+      - name: Install laboratory TAT schema in disposable MySQL
+        env:
+          MYSQL_PWD: root
+        run: |
+          mysql --host=127.0.0.1 --user=root tat_test < blockchain/sql/migrations/20261216_create_sample_tat_commitments.sql
+          mysql --host=127.0.0.1 --user=root tat_test < blockchain/sql/migrations/20261216_complete_tat_workflow.sql
+      - name: Run laboratory TAT database smoke test
+        env:
+          TAT_TEST_DB_HOST: 127.0.0.1
+          TAT_TEST_DB_NAME: tat_test
+          TAT_TEST_DB_USER: root
+          TAT_TEST_DB_PASSWORD: root
+        run: php blockchain/tests/tat_database_smoke_test.php
