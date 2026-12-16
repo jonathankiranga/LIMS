@@ -85,6 +85,7 @@ try {
         $metrics = tat_evaluate_sample($conn, $sampleId, $issuedAt);
         if ($metrics) {
             tat_store_runtime($conn, $metrics);
+            tat_publish_metrics($conn, $metrics);
             lims_queue_crm_sample_stage(
                 $conn,
                 'report_issued',
