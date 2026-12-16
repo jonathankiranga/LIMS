@@ -6,12 +6,14 @@ on:
     paths:
       - 'blockchain/**'
       - 'smartcrm/**'
+      - 'smartERPlims/**'
       - '.github/workflows/tat-workflow-checks.yml'
   pull_request:
     branches: [DAMARIS]
     paths:
       - 'blockchain/**'
       - 'smartcrm/**'
+      - 'smartERPlims/**'
       - '.github/workflows/tat-workflow-checks.yml'
 
 jobs:
