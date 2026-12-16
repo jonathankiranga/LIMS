@@ -5,11 +5,37 @@
  */
 function lims_queue_crm_event($conn, $eventType, $sampleId, $customerCode, $customerName, $documentNo, $message, $metadata = array()) {
     $eventId = 'lims:' . bin2hex(random_bytes(16));
+    // Use the originating lifecycle timestamp when supplied; otherwise use
+    // the database clock so event ordering is consistent with persisted rows.
+    $eventAt = '';
+    if (is_array($metadata)) {
+        $timestampKeys = array('registered_at', 'received_at', 'started_at', 'completed_at', 'issued_at', 'calculated_at');
+        foreach ($timestampKeys as $timestampKey) {
+            if (!empty($metadata[$timestampKey])) {
+                $candidate = trim((string)$metadata[$timestampKey]);
+                $parsed = DateTime::createFromFormat('Y-m-d H:i:s', $candidate);
+                if ($parsed && $parsed->format('Y-m-d H:i:s') === $candidate) {
+                    $eventAt = $candidate;
+                    break;
+                }
+            }
+        }
+    }
+    if ($eventAt === '') {
+        $clock = $conn->query('SELECT CURRENT_TIMESTAMP AS event_at');
+        $clockRow = $clock ? $clock->fetch_assoc() : null;
+        $eventAt = $clockRow ? (string)$clockRow['event_at'] : '';
+    }
+    if ($eventAt === '') {
+        error_log('[CRM event outbox] Unable to determine the database event timestamp for sample ' . $sampleId);
+        return false;
+    }
+
     $event = array(
         'event_id' => $eventId,
         'source_system' => 'lims',
         'event_type' => (string)$eventType,
-        'event_at' => date('Y-m-d H:i:s'),
+        'event_at' => $eventAt,
         'customer_code' => (string)$customerCode,
         'customer_name' => (string)$customerName,
         'source_record_type' => 'sample',
