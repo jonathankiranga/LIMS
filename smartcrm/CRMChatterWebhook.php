@@ -163,6 +163,28 @@ if ($source === 'lims' && in_array($eventType, array('sample_registered', 'sampl
     $tatStmt->close();
 }
 
+/* Every LIMS sample event advances the CRM sample's latest-event pointer.
+ * Detailed intermediate events remain in crm_chatter_messages; this pointer
+ * keeps the structured TAT sample projection aligned with the same timeline.
+ */
+if ($source === 'lims' && $sourceRecordType === 'sample' && $sourceRecordId !== '') {
+    $latestEventStmt = $db->prepare(
+        'UPDATE crm_tat_samples
+         SET last_event_type = IF(? >= last_event_at, ?, last_event_type),
+             last_event_at = GREATEST(last_event_at, ?)
+         WHERE source_system = ? AND sample_id = ?'
+    );
+    if (!$latestEventStmt) crm_webhook_reply(500, false, 'Unable to prepare the latest laboratory event projection.');
+    $latestEventStmt->bind_param('sssss', $eventAt, $eventType, $eventAt, $source, $sourceRecordId);
+    if (!$latestEventStmt->execute()) {
+        $latestEventError = $latestEventStmt->error;
+        $latestEventStmt->close();
+        error_log('[CRM TAT latest event webhook] ' . $latestEventError);
+        crm_webhook_reply(500, false, 'CRM could not advance the latest laboratory event pointer.');
+    }
+    $latestEventStmt->close();
+}
+
 /* The laboratory owns deadline calculations. CRM stores the latest calculated
  * values and displays them; it never recalculates contractual TAT.
  */
