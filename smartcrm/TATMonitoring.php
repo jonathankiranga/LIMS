@@ -83,8 +83,6 @@ if ($baseProjectionReady && $metricsProjectionReady) {
     } else {
         $queryError = $db->error;
     }
-} else {
-    if ($tableCheck instanceof mysqli_result) $tableCheck->free();
 }
 $registeredCount = 0;
 $receivedCount = 0;
