@@ -87,13 +87,16 @@ try {
                     $existingIssue->close();
                 }
             }
-            if ($issueInserted) lims_queue_crm_sample_stage(
+            if ($issueInserted) {
+                $eventQueued = lims_queue_crm_sample_stage(
                 $conn,
                 'report_issued',
                 $sampleId,
                 'The final approved report for sample ' . $sampleId . ' was formally issued; no quoted TAT commitment was recorded.',
                 array('issued_at' => $issuedAt, 'issued_by' => $userId, 'tat_tracking' => false, 'report_option' => $option)
-            );
+                );
+                if (!$eventQueued) throw new RuntimeException('Unable to queue report_issued CRM event. Report issuance was rolled back.');
+            }
         } else {
             $issuedAt = $priorIssuedAt;
         }
@@ -133,13 +136,14 @@ try {
         }
         // Report issuance is a laboratory lifecycle event even when the
         // optional TAT metrics projection cannot be calculated.
-        lims_queue_crm_sample_stage(
+        $eventQueued = lims_queue_crm_sample_stage(
             $conn,
             'report_issued',
             $sampleId,
             'The final approved report for sample ' . $sampleId . ' was formally issued.',
             array('issued_at' => $issuedAt, 'issued_by' => $userId, 'report_option' => $option)
         );
+        if (!$eventQueued) throw new RuntimeException('Unable to queue report_issued CRM event. Report issuance was rolled back.');
     } else {
         $issuedAt = $stamp;
     }
