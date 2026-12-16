@@ -207,7 +207,11 @@ if ($row = DB_fetch_array($Result)) {
 $tatProjectionInstalled = false;
 $tatStats = array('registered' => 0, 'received' => 0, 'missing_target' => 0, 'issued' => 0, 'approaching' => 0, 'overdue' => 0, 'within' => 0, 'paused' => 0, 'completed_late' => 0);
 $tatTableResult = $db->query("SHOW TABLES LIKE 'crm_tat_samples'");
-if ($tatTableResult instanceof mysqli_result && $tatTableResult->num_rows > 0) {
+$tatMetricsTableResult = $db->query("SHOW TABLES LIKE 'crm_tat_sample_metrics'");
+$tatTablesReady = $tatTableResult instanceof mysqli_result && $tatTableResult->num_rows > 0 && $tatMetricsTableResult instanceof mysqli_result && $tatMetricsTableResult->num_rows > 0;
+if ($tatTableResult instanceof mysqli_result) $tatTableResult->free();
+if ($tatMetricsTableResult instanceof mysqli_result) $tatMetricsTableResult->free();
+if ($tatTablesReady) {
     $tatProjectionInstalled = true;
     $tatTableResult->free();
     $tatConditions = array();
@@ -256,9 +260,7 @@ if ($tatTableResult instanceof mysqli_result && $tatTableResult->num_rows > 0) {
         $tatProjectionInstalled = false;
         error_log('[CRM TAT dashboard] Projection query failed: ' . $db->error);
     }
-} elseif ($tatTableResult instanceof mysqli_result) {
-    $tatTableResult->free();
-}
+
 
 $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
 ?>
