@@ -95,7 +95,7 @@ The database smoke test creates synthetic records inside a transaction and rolls
 ## 7. End-to-end verification
 
 Verify the complete path in a test environment:
-- Quotation TAT is copied to the correct registered sample.
+- Contractual TAT is read from the ERP quotation's `salesline.TAT`, transferred through the quotation API, and copied to the matching LIMS standard/sample; browser-posted TAT values are not authoritative.
 - Registration does not start the clock.
 - Physical receipt starts the clock using the database timestamp.
 - Calendar and working-day deadlines are correct, including weekends and configured holidays.
