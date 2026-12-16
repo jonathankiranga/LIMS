@@ -289,7 +289,7 @@ When logging an interaction:
 
 Use the communication history to understand what was discussed and what the next commitment is. The record's creator is retained as **Logged By**; communication logs are not reassigned as if they were opportunities. Assignment controls, where shown for an unassigned log, are for assigning responsibility to the log and do not rewrite its creator.
 
-## 11. Reports
+## 10. Reports
 
 Open **Reports** to review the Communications Report.
 
