@@ -132,8 +132,8 @@ if ($source === 'lims' && in_array($eventType, array('sample_registered', 'sampl
           registered_at = COALESCE(registered_at, VALUES(registered_at)),
           received_at = COALESCE(received_at, VALUES(received_at)),
           report_issued_at = COALESCE(report_issued_at, VALUES(report_issued_at)),
-          last_event_at = GREATEST(last_event_at, VALUES(last_event_at)),
-          last_event_type = IF(VALUES(last_event_at) >= last_event_at, VALUES(last_event_type), last_event_type)'
+          last_event_type = IF(VALUES(last_event_at) >= last_event_at, VALUES(last_event_type), last_event_type),
+          last_event_at = GREATEST(last_event_at, VALUES(last_event_at))'
     );
     if (!$tatStmt) crm_webhook_reply(500, false, 'Unable to prepare the CRM TAT projection.');
     $tatStmt->bind_param(
