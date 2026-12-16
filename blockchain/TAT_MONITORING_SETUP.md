@@ -11,6 +11,7 @@ Laboratory database:
 blockchain/sql/migrations/20261216_add_sample_header_quote_no.sql
 blockchain/sql/migrations/20261216_create_sample_tat_commitments.sql
 blockchain/sql/migrations/20261216_complete_tat_workflow.sql
+blockchain/sql/migrations/20261216_add_sample_test_start_timestamp.sql
 ```
 
 CRM database:
@@ -56,7 +57,11 @@ Example Linux cron entries:
 
 The publisher requires `CRM_WEBHOOK_URL` and `CRM_INTEGRATION_SECRET` in its CLI configuration. The CRM web runtime must have the same `CRM_INTEGRATION_SECRET`. Keep the secret outside Git and outside the public web root.
 
-## 4. Report issuance workflow
+## 4. Laboratory testing timestamps and report issuance
+
+The COA records three separate laboratory milestones: physical receipt from `samples_received.received_at`, first actual result-entry action from `sample_tests.dateteststarted`, and completion of all required test-result review from `sample_tests.datetestended`. Registration does not set the testing-start timestamp. The first result-entry action queues `testing_started`; completion queues `testing_completed`. Neither changes the contractual TAT start, which remains physical receipt.
+
+
 
 1. All test result rows for a sample must be finally approved (`StatusID = 4`).
 2. The Approved Samples screen displays **Mark final report issued**.
