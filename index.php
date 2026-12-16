@@ -1,7 +1,7 @@
 <?php
 /**
- * Smart Suite launcher dashboard (ERP + LIMS + Payroll)
- * Place this file in the web root alongside smartERPlims/, blockchain/, webPayroll/.
+ * Application launcher.
+ * Application definitions are maintained in apps.config.php.
  * Clicking an application tile opens that application in a new browser tab.
  */
 
