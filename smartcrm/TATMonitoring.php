@@ -176,6 +176,12 @@ unset($extraCrumb);
     <option value="received"<?php echo $statusFilter === 'received' ? ' selected' : ''; ?>>Received / in progress</option>
     <option value="issued"<?php echo $statusFilter === 'issued' ? ' selected' : ''; ?>>Report issued</option>
     <option value="missing_target"<?php echo $statusFilter === 'missing_target' ? ' selected' : ''; ?>>Missing quoted TAT</option>
+    <option value="within_tat"<?php echo $statusFilter === 'within_tat' ? ' selected' : ''; ?>>Within TAT</option>
+    <option value="approaching_deadline"<?php echo $statusFilter === 'approaching_deadline' ? ' selected' : ''; ?>>Approaching deadline</option>
+    <option value="overdue"<?php echo $statusFilter === 'overdue' ? ' selected' : ''; ?>>Overdue</option>
+    <option value="paused"<?php echo $statusFilter === 'paused' ? ' selected' : ''; ?>>Paused</option>
+    <option value="completed_within_tat"<?php echo $statusFilter === 'completed_within_tat' ? ' selected' : ''; ?>>Completed within TAT</option>
+    <option value="completed_late"<?php echo $statusFilter === 'completed_late' ? ' selected' : ''; ?>>Completed late</option>
    </select></label>
    <div class="tat-filter-actions"><button type="submit">Apply filters</button><a href="TATMonitoring.php<?php echo $contactId > 0 ? '?contact_id=' . $contactId : ''; ?>">Reset</a></div>
   </form>
