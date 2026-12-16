@@ -757,6 +757,7 @@ switch ($action) {
     case 'save':
         $docno = trim($req['documentno'] ?? '');
         $customerid = trim($req['CustomerID'] ?? '');
+        $crmRequestId = isset($req['crm_request_id']) ? (int)$req['crm_request_id'] : 0;
         if ($docno === '') {
             quoteFail('No document number. Reload the quotation page to get one.');
         }
@@ -841,6 +842,25 @@ switch ($action) {
         }
 
         $db->begin_transaction();
+
+        // Lock and validate the CRM request before creating its ERP quotation.
+        $crmRequest = null;
+        if ($crmRequestId > 0) {
+            if ($isEdit) {
+                $db->rollback();
+                quoteFail('A CRM quotation request must create a new sales quotation; it cannot be attached while revising an existing quotation.');
+            }
+            $requestCheck = ajaxDB_query("SELECT qr.id, qr.request_ref, qr.status, qr.erp_quote_entryno, d.itemcode
+                                          FROM crm_quotation_requests qr
+                                          LEFT JOIN debtors d ON d.pkey=qr.debtor_pkey
+                                          WHERE qr.id=" . $crmRequestId . " FOR UPDATE");
+            $crmRequest = $requestCheck ? DB_fetch_array($requestCheck) : null;
+            if (!$crmRequest || $crmRequest['status'] === 'cancelled' || !empty($crmRequest['erp_quote_entryno'])
+                || trim((string)$crmRequest['itemcode']) === '' || trim((string)$crmRequest['itemcode']) !== $customerid) {
+                $db->rollback();
+                quoteFail('This quotation request is unavailable, already processed, or does not belong to the selected debtor.');
+            }
+        }
 
         if ($isEdit) {
             // Preserve salesheader.entryno so Chatter and all transaction references remain stable.
@@ -1035,6 +1055,20 @@ switch ($action) {
             quoteFail('Failed to record quotation history in Chatter.');
         }
 
+        if ($crmRequestId > 0) {
+            $linkSQL = "UPDATE crm_quotation_requests
+                        SET erp_quote_entryno=" . (int)$quoteEntryNo . ",
+                            erp_quote_documentno='" . mysqli_real_escape_string($db, $docno) . "',
+                            erp_customercode='" . $customerEsc . "',
+                            status='quoted'
+                        WHERE id=" . $crmRequestId . " AND erp_quote_entryno IS NULL AND status<>'cancelled'";
+            $linkResult = ajaxDB_query($linkSQL);
+            if ($linkResult === false || $db->affected_rows !== 1) {
+                $db->rollback();
+                quoteFail('The sales quotation was not completed because the quotation request could not be linked. Refresh the request queue and check whether another user processed it.');
+            }
+        }
+
         $db->commit();
 
         ERPCRMChatterPublishEvent(
@@ -1049,6 +1083,20 @@ switch ($action) {
             array('entryno' => $quoteEntryNo, 'document_type' => 54, 'salesperson' => $salesman, 'created_by' => ($_SESSION['UserID'] ?? ''))
         );
 
+        if ($crmRequestId > 0 && $crmRequest !== null) {
+            ERPCRMChatterPublishEvent(
+                $db,
+                'accounting:crm-quotation-request:' . $crmRequestId . ':linked:' . $quoteEntryNo,
+                'quotation_request_linked_to_erp',
+                $customerid,
+                'crm_quotation_request',
+                (string)$crmRequestId,
+                (string)$crmRequest['request_ref'],
+                'CRM quotation request ' . $crmRequest['request_ref'] . ' was processed into sales quotation ' . $docno . '.',
+                array('request_id' => $crmRequestId, 'entryno' => $quoteEntryNo, 'document_type' => 54, 'created_by' => ($_SESSION['UserID'] ?? ''))
+            );
+        }
+
         if ($paymentterms !== '') {
             @file_put_contents(__DIR__ . '/../quotes/' . $docno . '.terms', strip_tags($paymentterms) . "\r\n\r\n");
         }
@@ -1058,7 +1106,8 @@ switch ($action) {
             'documentno' => $docno,
             'entryno' => $quoteEntryNo,
             'released' => true,
-            'message' => 'Sales Quote :' . $docno . ' has been created',
+            'message' => 'Sales Quote :' . $docno . ' has been created' . ($crmRequestId > 0 && $crmRequest !== null ? ' and quotation request ' . $crmRequest['request_ref'] . ' has been completed.' : ''),
+            'crm_request_id' => $crmRequestId,
             'print_url' => 'PDFPrintSalesQuote.php?No=' . rawurlencode($docno)
         ]);
         break;

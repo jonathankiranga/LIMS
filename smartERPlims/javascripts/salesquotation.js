@@ -863,6 +863,7 @@ function saveQuote() {
     date: quoteField('date'),
     CustomerID: cid,
     CustomerName: quoteField('CustomerName'),
+    crm_request_id: quoteField('crm_request_id'),
     paymentterms: quoteField('ParameterName') || quoteField('terms'),
     terms: quoteField('terms'),
     currencycode: quoteField('currencycode'),

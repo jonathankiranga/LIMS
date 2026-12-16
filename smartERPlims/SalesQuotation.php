@@ -3,11 +3,46 @@ include('includes/session.inc');
 include('includes/CurrenciesArray.php'); // To get the currency name from the currency code.
 include('includes/CountriesArray.php');
 include('includes/SQL_CommonFunctions.inc');
+
+$crmRequestId = isset($_GET['crm_request_id']) ? (int)$_GET['crm_request_id'] : 0;
+$crmRequestInfo = null;
+$crmRequestError = '';
+if ($crmRequestId > 0) {
+    $requestSQL = "SELECT qr.id, qr.request_ref, qr.status, qr.scope_description,
+                          qr.erp_quote_entryno, qr.debtor_pkey, d.itemcode, d.customer, d.curr_cod
+                   FROM crm_quotation_requests qr
+                   LEFT JOIN debtors d ON d.pkey=qr.debtor_pkey
+                   WHERE qr.id=" . $crmRequestId . " LIMIT 1";
+    $requestResult = DB_query($requestSQL, $db, '', '', false, false);
+    if ($requestResult === false || DB_num_rows($requestResult) === 0) {
+        $crmRequestError = _('Quotation request not found.');
+        $crmRequestId = 0;
+    } else {
+        $crmRequestInfo = DB_fetch_array($requestResult);
+        if (!empty($crmRequestInfo['erp_quote_entryno']) || $crmRequestInfo['status'] === 'cancelled') {
+            $crmRequestError = _('This quotation request has already been linked or cancelled.');
+            $crmRequestId = 0;
+            $crmRequestInfo = null;
+        } elseif (trim((string)$crmRequestInfo['itemcode']) === '') {
+            $crmRequestError = _('This quotation request cannot be processed until its CRM customer is linked to an Accounting System debtor.');
+            $crmRequestId = 0;
+            $crmRequestInfo = null;
+        } else {
+            $_POST['CustomerID'] = trim((string)$crmRequestInfo['itemcode']);
+            $_POST['CustomerName'] = trim((string)$crmRequestInfo['customer']);
+            $_POST['crm_request_id'] = $crmRequestId;
+            if (trim((string)$crmRequestInfo['curr_cod']) !== '') {
+                $_POST['currencycode'] = trim((string)$crmRequestInfo['curr_cod']);
+            }
+        }
+    }
+}
 include('includes/PostStockCost.inc');
 include('transactions/poscart.inc');
 include('transactions/stockbalance.inc');
 $Title = _('SALES QUOTE');
 include('includes/header.inc');
+<?php if ($crmRequestError !== ''): ?><div class="alert alert-danger"><?php echo htmlspecialchars($crmRequestError, ENT_QUOTES); ?></div><?php endif; ?>
 
 function decodeHtmlEntities($string) {
     return html_entity_decode($string, ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -479,6 +514,14 @@ if (isset($_POST['submit']) && $_POST['submit'] === 'Save Quote') {
             <input type="hidden" id="savedBank2" value="<?php echo htmlspecialchars($savedBank2, ENT_QUOTES); ?>" />
             <input type="hidden" id="selectedRef" name="selectedRef" value="" />
             <input type="hidden" id="selectedImages" name="selectedImages" value="" />
+            <input type="hidden" id="crm_request_id" name="crm_request_id" value="<?php echo (int)$crmRequestId; ?>" />
+            <?php if ($crmRequestInfo !== null): ?>
+            <div class="alert alert-info" style="margin:8px 0 14px;">
+                <strong><?php echo _('Quotation Request'); ?> <?php echo htmlspecialchars((string)$crmRequestInfo['request_ref'], ENT_QUOTES); ?></strong>
+                <div><?php echo nl2br(htmlspecialchars((string)$crmRequestInfo['scope_description'], ENT_QUOTES)); ?></div>
+                <small><?php echo _('Customer and currency were loaded from the linked debtor. Add the quotation lines below and save to complete this request.'); ?></small>
+            </div>
+            <?php endif; ?>
 
             <div id="salesPhotosModal" class="modal">
                 <div class="modal-content">

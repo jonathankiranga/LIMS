@@ -52,6 +52,7 @@ $MenuItems['cRM']['Transactions']['Caption'] = array(_('New Contact'),
 
 $MenuItems['cRM']['Transactions']['URL'] = array('/customerReminders.php?new=yes',
                                                   '/PriceList.php?new=1',
+                                                   '/CRMQuotationRequests.php',
                                                    '/salessamples.php',
                                                    '/SalesQuotation.php',
                                                     '/LaboratoryOder.php?new=1',
@@ -164,6 +165,7 @@ $MenuItems['Approval']['Maintenance']['URL'] = array('/DefaultPriceList.php?new=
 /***********************************************/
  
 $MenuItems['Sales']['Transactions']['Caption'] = array(
+                                                       _('Quotation Requests'),
                                                        _('Sample of Product'),
                                                        _('Sales Quotation'),
                                                        _('Sales Orders'),
