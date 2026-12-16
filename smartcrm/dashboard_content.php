@@ -202,11 +202,10 @@ if ($row = DB_fetch_array($Result)) {
 }
 
 /* Structured TAT counts are read from the CRM projection, never fabricated.
- * Deadline outcome counts remain unavailable until the contractual calendar
- * rule and final report-issuance event are implemented.
+ * Deadline and outcome counts are projected from laboratory calculations.
  */
 $tatProjectionInstalled = false;
-$tatStats = array('registered' => 0, 'received' => 0, 'missing_target' => 0, 'issued' => 0);
+$tatStats = array('registered' => 0, 'received' => 0, 'missing_target' => 0, 'issued' => 0, 'approaching' => 0, 'overdue' => 0, 'within' => 0, 'paused' => 0, 'completed_late' => 0);
 $tatTableResult = $db->query("SHOW TABLES LIKE 'crm_tat_samples'");
 if ($tatTableResult instanceof mysqli_result && $tatTableResult->num_rows > 0) {
     $tatProjectionInstalled = true;
@@ -228,8 +227,14 @@ if ($tatTableResult instanceof mysqli_result && $tatTableResult->num_rows > 0) {
         COALESCE(SUM(received_at IS NULL),0) AS registered_count,
         COALESCE(SUM(received_at IS NOT NULL AND report_issued_at IS NULL),0) AS received_count,
         COALESCE(SUM(tat_days IS NULL OR tat_days<=0),0) AS missing_target_count,
-        COALESCE(SUM(report_issued_at IS NOT NULL),0) AS issued_count
-        FROM crm_tat_samples t" . $tatWhere;
+        COALESCE(SUM(t.report_issued_at IS NOT NULL),0) AS issued_count,
+        COALESCE(SUM(m.tat_status='approaching_deadline'),0) AS approaching_count,
+        COALESCE(SUM(m.tat_status='overdue'),0) AS overdue_count,
+        COALESCE(SUM(m.tat_status='within_tat'),0) AS within_count,
+        COALESCE(SUM(m.tat_status='paused'),0) AS paused_count,
+        COALESCE(SUM(m.tat_status='completed_late'),0) AS completed_late_count
+        FROM crm_tat_samples t
+        LEFT JOIN crm_tat_sample_metrics m ON m.source_system=t.source_system AND m.sample_id=t.sample_id" . $tatWhere;
     $tatResult = $db->query($tatSql);
     if ($tatResult instanceof mysqli_result) {
         $tatRow = $tatResult->fetch_assoc();
@@ -238,7 +243,12 @@ if ($tatTableResult instanceof mysqli_result && $tatTableResult->num_rows > 0) {
                 'registered' => (int)$tatRow['registered_count'],
                 'received' => (int)$tatRow['received_count'],
                 'missing_target' => (int)$tatRow['missing_target_count'],
-                'issued' => (int)$tatRow['issued_count']
+                'issued' => (int)$tatRow['issued_count'],
+                'approaching' => (int)$tatRow['approaching_count'],
+                'overdue' => (int)$tatRow['overdue_count'],
+                'within' => (int)$tatRow['within_count'],
+                'paused' => (int)$tatRow['paused_count'],
+                'completed_late' => (int)$tatRow['completed_late_count']
             );
         }
         $tatResult->free();
@@ -307,17 +317,20 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
         <div class="sales-kpi-heading">
             <div>
                 <h3 id="tatDashboardTitle">Laboratory TAT Monitoring</h3>
-                <p>Sample registration, physical receipt and quoted turnaround commitments. Deadline outcomes will appear after the service-calendar rules are implemented.</p>
+                <p>Laboratory-calculated deadlines, approaching commitments, overdue work and issued-report outcomes.</p>
             </div>
             <a href="TATMonitoring.php" style="display:inline-block;background:#315c75;color:#fff;padding:9px 13px;border-radius:7px;text-decoration:none;font-size:13px">Open TAT Monitoring</a>
         </div>
         <div class="sales-kpi-cards">
             <div class="sales-kpi-card"><div class="kpi-label">Registered, not received</div><div class="kpi-value"><?php echo $tatProjectionInstalled ? $tatStats['registered'] : '—'; ?></div><div class="kpi-note">TAT clock not started</div></div>
-            <div class="sales-kpi-card"><div class="kpi-label">Physically received</div><div class="kpi-value"><?php echo $tatProjectionInstalled ? $tatStats['received'] : '—'; ?></div><div class="kpi-note">Receipt timestamp recorded</div></div>
-            <div class="sales-kpi-card"><div class="kpi-label">Missing quoted target</div><div class="kpi-value"><?php echo $tatProjectionInstalled ? $tatStats['missing_target'] : '—'; ?></div><div class="kpi-note">No positive TAT value on quote</div></div>
-            <div class="sales-kpi-card"><div class="kpi-label">Report issued</div><div class="kpi-value"><?php echo $tatProjectionInstalled ? $tatStats['issued'] : '—'; ?></div><div class="kpi-note">Final issuance event integration pending</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Approaching deadline</div><div class="kpi-value"><?php echo $tatProjectionInstalled ? $tatStats['approaching'] : '—'; ?></div><div class="kpi-note">Warning threshold reached</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Overdue</div><div class="kpi-value"><?php echo $tatProjectionInstalled ? $tatStats['overdue'] : '—'; ?></div><div class="kpi-note">Deadline passed, not issued</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Within TAT</div><div class="kpi-value"><?php echo $tatProjectionInstalled ? $tatStats['within'] : '—'; ?></div><div class="kpi-note">In progress and on time</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Paused</div><div class="kpi-value"><?php echo $tatProjectionInstalled ? $tatStats['paused'] : '—'; ?></div><div class="kpi-note">Authorised hold active</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Report issued</div><div class="kpi-value"><?php echo $tatProjectionInstalled ? $tatStats['issued'] : '—'; ?></div><div class="kpi-note">Final issuance event recorded</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Completed late</div><div class="kpi-value"><?php echo $tatProjectionInstalled ? $tatStats['completed_late'] : '—'; ?></div><div class="kpi-note">Issued after deadline</div></div>
         </div>
-        <div class="sales-kpi-status" role="status"><?php echo $tatProjectionInstalled ? 'Counts are read from the CRM laboratory-event projection.' : 'Apply the CRM TAT projection migration and enable the laboratory event publisher to populate these counts.'; ?> Calendar-day/working-day deadline classification is not yet enabled.</div>
+        <div class="sales-kpi-status" role="status"><?php echo $tatProjectionInstalled ? 'Counts are read from the CRM projection of authoritative laboratory TAT calculations.' : 'Apply both CRM TAT migrations and enable the laboratory event publisher to populate these counts.'; ?> The initial laboratory policy is calendar days; working-day mode uses the configured holiday calendar.</div>
     </section>
 
     <section class="sales-kpi-panel" aria-labelledby="salesKpiTitle">
