@@ -1,0 +1,102 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_name('BlockchainLIMS');
+    session_start();
+}
+require_once '../db_connection.php';
+require_once '../functions/crm_event_outbox.php';
+require_once '../functions/tat_support.php';
+
+header('Content-Type: application/json; charset=utf-8');
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(array('success' => false, 'message' => 'POST required.'));
+    exit;
+}
+$userId = trim((string)($_SESSION['UserID'] ?? ''));
+if ($userId === '') {
+    http_response_code(401);
+    echo json_encode(array('success' => false, 'message' => 'Your session has expired. Please sign in again.'));
+    exit;
+}
+$sampleId = trim((string)($_POST['sampleID'] ?? ''));
+$reportOption = isset($_POST['reportoption']) ? (int)$_POST['reportoption'] : null;
+if ($sampleId === '') {
+    http_response_code(400);
+    echo json_encode(array('success' => false, 'message' => 'Sample ID is required.'));
+    exit;
+}
+
+try {
+    $conn->begin_transaction();
+    $check = $conn->prepare('SELECT COUNT(*) AS total_rows, SUM(StatusID = 4) AS approved_rows FROM test_results WHERE SampleID = ? FOR UPDATE');
+    if (!$check) throw new RuntimeException('Unable to prepare final approval validation: ' . $conn->error);
+    $check->bind_param('s', $sampleId);
+    if (!$check->execute()) throw new RuntimeException('Unable to validate final approval: ' . $check->error);
+    $checkResult = $check->get_result();
+    $counts = $checkResult ? $checkResult->fetch_assoc() : array();
+    $check->close();
+    $total = (int)($counts['total_rows'] ?? 0);
+    $approved = (int)($counts['approved_rows'] ?? 0);
+    if ($total < 1 || $approved !== $total) {
+        throw new RuntimeException('The report cannot be issued until every result for this sample is finally approved.');
+    }
+
+    $stamp = null;
+    $existing = $conn->prepare('SELECT report_issued_at FROM sample_tat_commitments WHERE SampleID = ? LIMIT 1 FOR UPDATE');
+    if (!$existing) throw new RuntimeException('Unable to inspect the sample TAT record: ' . $conn->error);
+    $existing->bind_param('s', $sampleId);
+    if (!$existing->execute()) throw new RuntimeException('Unable to inspect the sample TAT record: ' . $existing->error);
+    $existing->bind_result($stamp);
+    $hasTat = $existing->fetch();
+    $existing->close();
+    if (!$hasTat) {
+        throw new RuntimeException('No TAT commitment record exists for this sample. Apply the TAT migrations and verify sample registration first.');
+    }
+
+    if ($stamp === null || $stamp === '') {
+        $update = $conn->prepare('UPDATE sample_tat_commitments SET report_issued_at = CURRENT_TIMESTAMP, report_issue_source = ?, report_issued_by = ? WHERE SampleID = ? AND report_issued_at IS NULL');
+        if (!$update) throw new RuntimeException('Unable to prepare report issuance: ' . $conn->error);
+        $source = 'manual_final_issue';
+        $update->bind_param('sss', $source, $userId, $sampleId);
+        if (!$update->execute()) throw new RuntimeException('Unable to record report issuance: ' . $update->error);
+        $update->close();
+
+        $issuedAt = null;
+        $read = $conn->prepare('SELECT report_issued_at FROM sample_tat_commitments WHERE SampleID = ? LIMIT 1');
+        $read->bind_param('s', $sampleId);
+        $read->execute();
+        $read->bind_result($issuedAt);
+        $read->fetch();
+        $read->close();
+
+        $issue = $conn->prepare('INSERT INTO sample_tat_report_issues (sample_id, issued_at, issued_by, report_option) VALUES (?, ?, ?, ?)');
+        if (!$issue) throw new RuntimeException('Unable to prepare report issue audit: ' . $conn->error);
+        $option = ($reportOption >= 1 && $reportOption <= 3) ? $reportOption : null;
+        $issue->bind_param('sssi', $sampleId, $issuedAt, $userId, $option);
+        if (!$issue->execute()) throw new RuntimeException('Unable to write report issue audit: ' . $issue->error);
+        $issue->close();
+
+        $metrics = tat_evaluate_sample($conn, $sampleId, $issuedAt);
+        if ($metrics) {
+            tat_store_runtime($conn, $metrics);
+            lims_queue_crm_sample_stage(
+                $conn,
+                'report_issued',
+                $sampleId,
+                'The final approved report for sample ' . $sampleId . ' was formally issued.',
+                array('issued_at' => $issuedAt, 'issued_by' => $userId, 'report_option' => $option)
+            );
+        }
+    } else {
+        $issuedAt = $stamp;
+    }
+    $conn->commit();
+    echo json_encode(array('success' => true, 'sample_id' => $sampleId, 'issued_at' => $issuedAt, 'message' => 'Final report issuance recorded. The TAT clock is stopped.'));
+} catch (Throwable $e) {
+    $conn->rollback();
+    http_response_code(400);
+    echo json_encode(array('success' => false, 'message' => $e->getMessage()));
+}
+$conn->close();
+?>
