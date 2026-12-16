@@ -9,9 +9,15 @@ $crmRequestInfo = null;
 $crmRequestError = '';
 if ($crmRequestId > 0) {
     $requestSQL = "SELECT qr.id, qr.request_ref, qr.status, qr.scope_description,
-                          qr.erp_quote_entryno, qr.debtor_pkey, d.itemcode, d.customer, d.curr_cod
+                          qr.erp_quote_entryno, qr.debtor_pkey, d.itemcode, d.customer, d.curr_cod,
+                          cm.message AS chatter_message, o.opportunity_name
                    FROM crm_quotation_requests qr
                    LEFT JOIN debtors d ON d.pkey=qr.debtor_pkey
+                   LEFT JOIN crm_opportunities o ON o.id=qr.opportunity_id
+                   LEFT JOIN crm_chatter_messages cm
+                     ON cm.source_record_type='crm_quotation_request'
+                    AND cm.source_record_id=CAST(qr.id AS CHAR)
+                    AND cm.event_type='quotation_request_created'
                    WHERE qr.id=" . $crmRequestId . " LIMIT 1";
     $requestResult = DB_query($requestSQL, $db, '', '', false, false);
     if ($requestResult === false || DB_num_rows($requestResult) === 0) {
@@ -520,8 +526,9 @@ if (isset($_POST['submit']) && $_POST['submit'] === 'Save Quote') {
             <?php if ($crmRequestInfo !== null): ?>
             <div class="alert alert-info" style="margin:8px 0 14px;">
                 <strong><?php echo _('Quotation Request'); ?> <?php echo htmlspecialchars((string)$crmRequestInfo['request_ref'], ENT_QUOTES); ?></strong>
-                <div><?php echo nl2br(htmlspecialchars((string)$crmRequestInfo['scope_description'], ENT_QUOTES)); ?></div>
-                <small><?php echo _('Customer and currency were loaded from the linked debtor. Add the quotation lines below and save to complete this request.'); ?></small>
+                <div style="margin-top:6px;font-weight:600;"><?php echo htmlspecialchars((string)$crmRequestInfo['opportunity_name'], ENT_QUOTES); ?></div>
+                <div style="margin-top:8px;white-space:pre-wrap;"><?php echo htmlspecialchars((string)($crmRequestInfo['chatter_message'] ?: $crmRequestInfo['scope_description']), ENT_QUOTES); ?></div>
+                <small><?php echo _('Original CRM Chatter message. Customer and currency were loaded from the linked debtor. Add quotation lines and save to complete this request.'); ?></small>
             </div>
             <?php endif; ?>
 

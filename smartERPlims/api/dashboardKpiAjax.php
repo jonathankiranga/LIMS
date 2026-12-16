@@ -43,6 +43,30 @@ function getModuleKpis($mod) {
             $kpis[] = array('label'=>'Pending Quotations','value'=>scalar("SELECT COUNT(*) FROM salesheader WHERE documenttype=54 AND (released=0 OR released IS NULL)"),'icon'=>'fa-file-contract','color'=>'purple');
             $r = DB_query("SELECT documentno, customername, docdate FROM salesheader WHERE documenttype=1 AND (released=0 OR released IS NULL) ORDER BY docdate DESC LIMIT 5", $db);
             while ($row = DB_fetch_array($r)) $recent[] = $row;
+
+            // Surface pending CRM quotation requests from the canonical customer Chatter.
+            $quotationRequests = array();
+            $requestSQL = "SELECT qr.id, qr.request_ref, qr.request_date, qr.scope_description,
+                                  qr.status, o.opportunity_name, d.customer AS customer_name,
+                                  cm.id AS chatter_id, cm.message AS chatter_message,
+                                  COALESCE(NULLIF(ru.realname,''), qr.requested_by) AS requested_by_name
+                           FROM crm_quotation_requests qr
+                           INNER JOIN crm_chatter_messages cm
+                             ON cm.source_record_type='crm_quotation_request'
+                            AND cm.source_record_id=CAST(qr.id AS CHAR)
+                            AND cm.event_type='quotation_request_created'
+                           LEFT JOIN crm_opportunities o ON o.id=qr.opportunity_id
+                           LEFT JOIN debtors d ON d.pkey=qr.debtor_pkey
+                           LEFT JOIN www_users ru ON BINARY ru.userid=BINARY qr.requested_by
+                           WHERE qr.erp_quote_entryno IS NULL AND qr.status<>'cancelled'
+                           ORDER BY cm.id DESC LIMIT 30";
+            $requestResult = DB_query($requestSQL, $db, '', '', false, false);
+            if ($requestResult !== false) {
+                while ($requestRow = DB_fetch_array($requestResult)) {
+                    $requestRow['id'] = (int)$requestRow['id'];
+                    $quotationRequests[] = $requestRow;
+                }
+            }
             break;
 
         case 'AccountsReceivable':
@@ -116,7 +140,9 @@ function getModuleKpis($mod) {
             break;
     }
 
-    return array('kpis'=>$kpis, 'recent'=>$recent, 'queue'=>$queue);
+    $result = array('kpis'=>$kpis, 'recent'=>$recent, 'queue'=>$queue);
+    if ($mod === 'Sales') $result['quotation_requests'] = isset($quotationRequests) ? $quotationRequests : array();
+    return $result;
 }
 
 if ($modReq === 'all') {

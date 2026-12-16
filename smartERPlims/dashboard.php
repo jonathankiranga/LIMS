@@ -71,6 +71,17 @@ body { font-family: "Segoe UI", Tahoma, Arial, sans-serif; background: #f0f2f5; 
 .mod-card .mod-kpi { display: flex; justify-content: space-between; padding: 5px 0; font-size: 12px; border-bottom: 1px solid #f1f5f9; }
 .mod-card .mod-kpi:last-child { border-bottom: 0; }
 .mod-card .mod-kpi span:last-child { font-weight: 700; }
+.crm-quote-chatter{margin-top:14px;background:#fff;border:1px solid #dbe3ec;border-radius:10px;overflow:hidden}
+.crm-quote-chatter-head{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-weight:700}
+.crm-quote-chatter-count{font-size:11px;border-radius:20px;padding:3px 9px;background:#fff0d9;color:#895a10}
+.crm-quote-chatter-list{padding:4px 14px}
+.crm-quote-chatter-item{display:block;padding:12px 2px;border-bottom:1px solid #edf1f5;color:inherit;text-decoration:none}
+.crm-quote-chatter-item:last-child{border-bottom:0}
+.crm-quote-chatter-item:hover{background:#f8fbff}
+.crm-quote-chatter-meta{display:flex;gap:8px;flex-wrap:wrap;color:#64748b;font-size:11px;margin-bottom:5px}
+.crm-quote-chatter-title{font-weight:700;color:#1e293b;font-size:13px}
+.crm-quote-chatter-message{font-size:12px;color:#475569;white-space:pre-wrap;margin-top:5px;line-height:1.5}
+.crm-quote-chatter-action{font-size:11px;color:#1d4ed8;font-weight:700;margin-top:7px}
 </style>
 </head>
 <body>
@@ -135,6 +146,12 @@ function kpiIconColor(color) {
   return map[color] || '#64748b';
 }
 
+function escapeDashboardText(value) {
+  return String(value === undefined || value === null ? '' : value).replace(/[&<>"']/g, function(ch) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch];
+  });
+}
+
 function renderCards(data) {
   if (!data || !data.kpis || !data.kpis.length) return '<div class="empty" style="text-align:center;padding:40px;color:#94a3b8;font-size:14px;">No data available for this module.</div>';
   var h = '<div class="kpi-grid">';
@@ -146,6 +163,23 @@ function renderCards(data) {
     h += '</div>';
   });
   h += '</div>';
+
+  if (currentModule === 'Sales' && data.quotation_requests) {
+    var requests = data.quotation_requests;
+    h += '<section class="crm-quote-chatter"><div class="crm-quote-chatter-head"><span><i class="fas fa-comments"></i> CRM Quotation Requests — Chatter</span><span class="crm-quote-chatter-count">'+requests.length+' awaiting quotation</span></div><div class="crm-quote-chatter-list">';
+    if (!requests.length) {
+      h += '<div class="empty">No outstanding CRM quotation requests.</div>';
+    } else {
+      requests.forEach(function(q) {
+        h += '<a class="crm-quote-chatter-item" href="SalesQuotation.php?crm_request_id='+encodeURIComponent(q.id)+'">';
+        h += '<div class="crm-quote-chatter-meta"><span>'+escapeDashboardText(q.request_ref)+'</span><span>'+escapeDashboardText(q.request_date)+'</span><span>'+escapeDashboardText(q.requested_by_name)+'</span></div>';
+        h += '<div class="crm-quote-chatter-title">'+escapeDashboardText(q.customer_name || 'Customer not linked to debtor')+' — '+escapeDashboardText(q.opportunity_name || '')+'</div>';
+        h += '<div class="crm-quote-chatter-message">'+escapeDashboardText(q.chatter_message || q.scope_description || '')+'</div>';
+        h += '<div class="crm-quote-chatter-action">Open in Sales Quotation <i class="fas fa-arrow-right"></i></div></a>';
+      });
+    }
+    h += '</div></section>';
+  }
 
   var hasRecent = data.recent && data.recent.length;
   var hasQueue = data.queue && data.queue.length;

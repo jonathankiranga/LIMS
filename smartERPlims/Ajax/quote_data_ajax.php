@@ -850,10 +850,15 @@ switch ($action) {
                 $db->rollback();
                 quoteFail('A CRM quotation request must create a new sales quotation; it cannot be attached while revising an existing quotation.');
             }
-            $requestCheck = ajaxDB_query("SELECT qr.id, qr.request_ref, qr.status, qr.erp_quote_entryno, d.itemcode
-                                          FROM crm_quotation_requests qr
-                                          LEFT JOIN debtors d ON d.pkey=qr.debtor_pkey
-                                          WHERE qr.id=" . $crmRequestId . " FOR UPDATE");
+            $requestCheck = ajaxDB_query("SELECT qr.id, qr.request_ref, qr.status, qr.erp_quote_entryno, d.itemcode,
+                                                         cm.message AS chatter_message
+                                                  FROM crm_quotation_requests qr
+                                                  LEFT JOIN debtors d ON d.pkey=qr.debtor_pkey
+                                                  LEFT JOIN crm_chatter_messages cm
+                                                    ON cm.source_record_type='crm_quotation_request'
+                                                   AND cm.source_record_id=CAST(qr.id AS CHAR)
+                                                   AND cm.event_type='quotation_request_created'
+                                                  WHERE qr.id=" . $crmRequestId . " FOR UPDATE");
             $crmRequest = $requestCheck ? DB_fetch_array($requestCheck) : null;
             if (!$crmRequest || $crmRequest['status'] === 'cancelled' || !empty($crmRequest['erp_quote_entryno'])
                 || trim((string)$crmRequest['itemcode']) === '' || trim((string)$crmRequest['itemcode']) !== $customerid) {
@@ -1053,6 +1058,23 @@ switch ($action) {
         if (!$historySaved) {
             $db->rollback();
             quoteFail('Failed to record quotation history in Chatter.');
+        }
+
+        if ($crmRequestId > 0 && $crmRequest !== null && trim((string)$crmRequest['chatter_message']) !== '') {
+            $handoverMessage = "Original CRM Chatter message:\\n" . trim((string)$crmRequest['chatter_message']);
+            $handoverUser = 'integration:crm';
+            $handoverStmt = $db->prepare("INSERT INTO erp_chatter_messages (document_type, document_entryno, message_type, message, created_by) VALUES (54, ?, 'system', ?, ?)");
+            if (!$handoverStmt) {
+                $db->rollback();
+                quoteFail('Failed to copy the original CRM Chatter message into quotation Chatter.');
+            }
+            $handoverStmt->bind_param('iss', $quoteEntryNo, $handoverMessage, $handoverUser);
+            $handoverSaved = $handoverStmt->execute();
+            $handoverStmt->close();
+            if (!$handoverSaved) {
+                $db->rollback();
+                quoteFail('Failed to copy the original CRM Chatter message into quotation Chatter.');
+            }
         }
 
         if ($crmRequestId > 0) {

@@ -164,7 +164,6 @@ $MenuItems['Approval']['Maintenance']['URL'] = array('/DefaultPriceList.php?new=
 /***********************************************/
  
 $MenuItems['Sales']['Transactions']['Caption'] = array(
-                                                       _('Quotation Requests'),
                                                        _('Sample of Product'),
                                                        _('Sales Quotation'),
                                                        _('Sales Orders'),
@@ -177,7 +176,6 @@ $MenuItems['Sales']['Transactions']['Caption'] = array(
                                                        );
 //Salescreditnote
 $MenuItems['Sales']['Transactions']['URL'] = array(
-                                                   '/CRMQuotationRequests.php',
                                                    '/salessamples.php',
                                                    '/SalesQuotation.php',
                                                    '/LaboratoryOder.php?new=1',
