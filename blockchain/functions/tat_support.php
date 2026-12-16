@@ -104,6 +104,16 @@ function tat_evaluate_sample(mysqli $conn, $sampleId, $now = null)
     $receivedAt = $commitment['received_at'];
     $tatDays = (int)$commitment['tat_days'];
     $issuedAt = $commitment['report_issued_at'];
+    $activePause = 0;
+    $pauseCheck = $conn->prepare("SELECT COUNT(*) FROM sample_tat_pauses WHERE sample_id = ? AND resumed_at IS NULL");
+    if ($pauseCheck) {
+        $pauseCheck->bind_param('s', $sampleId);
+        if ($pauseCheck->execute()) {
+            $pauseCheck->bind_result($activePause);
+            $pauseCheck->fetch();
+        }
+        $pauseCheck->close();
+    }
     $deadline = null;
     $elapsed = null;
     $remaining = null;
@@ -123,6 +133,8 @@ function tat_evaluate_sample(mysqli $conn, $sampleId, $now = null)
             $issuedObject = new DateTimeImmutable($issuedAt, new DateTimeZone($policy['timezone_name']));
             $outcome = ($deadlineObject && $issuedObject->getTimestamp() <= $deadlineObject->getTimestamp()) ? 'completed_within_tat' : 'completed_late';
             $status = $outcome;
+        } elseif ((int)$activePause > 0) {
+            $status = 'paused';
         } elseif ($remaining < 0) {
             $status = 'overdue';
         } elseif ($remaining <= ((int)$policy['warning_hours'] * 3600)) {
@@ -144,6 +156,7 @@ function tat_evaluate_sample(mysqli $conn, $sampleId, $now = null)
         'elapsed_seconds' => $elapsed,
         'remaining_seconds' => $remaining,
         'outcome' => $outcome,
+        'is_paused' => ((int)$activePause > 0),
         'day_count_mode' => $policy['day_count_mode'],
         'warning_hours' => (int)$policy['warning_hours'],
         'calculated_at' => $now
