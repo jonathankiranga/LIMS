@@ -89,7 +89,8 @@
               </div>
             </div>
             <!-- Submit button -->
-            <div class="text-end">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-info btn-sm" onclick="window.open('SampleTATDetails.php?sample_id='+encodeURIComponent(document.getElementById('sampleId').value),'_blank');"><i class="fa fa-clock"></i> TAT Details</button>
                 <button type="button" onclick="receivesampletolab();" class="btn btn-primary btn-sm"><i class="fa fa-save"></i>Receive</button>
             </div>
           </form>
