@@ -238,7 +238,7 @@ public function Header() {
 
     if (!$this->picturePage) {
     // Build both sample metadata groups first, then size both frames to the visible rows.
-    $testreceived = getdatesamplereceived($sampleID);
+    $testreceived = getdatesamplestarted($sampleID);
     $testended = getdatesamplecompleteed($sampleID);
     $realsampleid = getdatesampleid($sampleID);
 
@@ -252,7 +252,7 @@ public function Header() {
         ['Sample Name: ', $record['sample_name'] ?? '']
     ];
     $sampleRowsRight = [
-        ['Date Received: ', formatDate($record['Date'] ?? null, 'dd-mm-yy')],
+        ['Date Received: ', formatDate(getdatesamplereceived($sampleID), 'dd-mm-yy')],
         ['Date Test Started: ', formatDate($testreceived, 'dd-mm-yy')],
         ['Date Test Completed: ', formatDate($testended, 'dd-mm-yy')],
         ['Report Issued Date: ', formatDate(getReportIssuedDate($sampleID), 'dd-mm-yy')],
@@ -828,10 +828,26 @@ function findLABCODEFile($PathPrefix) {
 
 function getReportIssuedDate($sampleID){
     global $conn;
-    $stmt = $conn->prepare("SELECT MAX(updated_at) AS approval_date FROM test_results WHERE SampleID = ? AND StatusID = 4 AND approvedby IS NOT NULL AND approvedby <> 0");
-    if (!$stmt) {
+    $stmt = $conn->prepare("SELECT COALESCE(
+        (SELECT report_issued_at FROM sample_tat_commitments WHERE SampleID = ? LIMIT 1),
+        (SELECT issued_at FROM sample_tat_report_issues WHERE sample_id = ? ORDER BY issued_at ASC LIMIT 1)
+    ) AS issued_at");
+    if (!$stmt) return null;
+    $stmt->bind_param("ss", $sampleID, $sampleID);
+    if (!$stmt->execute()) {
+        $stmt->close();
         return null;
     }
+    $result = $stmt->get_result();
+    $record = $result ? ($result->fetch_assoc() ?: []) : [];
+    $stmt->close();
+    return $record['issued_at'] ?? null;
+}
+
+function getdatesamplereceived($sampleID){
+    global $conn;
+    $stmt = $conn->prepare("SELECT received_at FROM samples_received WHERE sample_id = ? ORDER BY received_at ASC LIMIT 1");
+    if (!$stmt) return null;
     $stmt->bind_param("s", $sampleID);
     if (!$stmt->execute()) {
         $stmt->close();
@@ -840,36 +856,38 @@ function getReportIssuedDate($sampleID){
     $result = $stmt->get_result();
     $record = $result ? ($result->fetch_assoc() ?: []) : [];
     $stmt->close();
-    return $record['approval_date'] ?? null;
+    return $record['received_at'] ?? null;
 }
 
-function getdatesamplereceived($sampleID){
+function getdatesamplestarted($sampleID){
     global $conn;
-    $stmt = $conn->prepare("SELECT  MIN(created_at) as last_created, 
-            MAX(updated_at) as last_updated  FROM test_results WHERE SampleID = ?");
-    
-    
-    $stmt->bind_param("s",$sampleID);
-    $stmt->execute();
+    $stmt = $conn->prepare("SELECT dateteststarted FROM sample_tests WHERE SampleID = ? LIMIT 1");
+    if (!$stmt) return null;
+    $stmt->bind_param("s", $sampleID);
+    if (!$stmt->execute()) {
+        $stmt->close();
+        return null;
+    }
     $result = $stmt->get_result();
-    $record = $result->fetch_assoc();
-    return $record['last_created'];
+    $record = $result ? ($result->fetch_assoc() ?: []) : [];
+    $stmt->close();
+    return $record['dateteststarted'] ?? null;
 }
-
 
 function getdatesamplecompleteed($sampleID){
     global $conn;
-    $stmt = $conn->prepare("SELECT  MIN(created_at) as last_created, 
-            MAX(updated_at) as last_updated  FROM test_results WHERE SampleID = ?");
-    
-    
-    $stmt->bind_param("s",$sampleID);
-    $stmt->execute();
+    $stmt = $conn->prepare("SELECT datetestended FROM sample_tests WHERE SampleID = ? LIMIT 1");
+    if (!$stmt) return null;
+    $stmt->bind_param("s", $sampleID);
+    if (!$stmt->execute()) {
+        $stmt->close();
+        return null;
+    }
     $result = $stmt->get_result();
-    $record = $result->fetch_assoc();
-    return $record['last_updated'];
+    $record = $result ? ($record = $result->fetch_assoc()) : [];
+    $stmt->close();
+    return $record['datetestended'] ?? null;
 }
-
 
 function getdatesampleid($sampleID){
     global $conn;
