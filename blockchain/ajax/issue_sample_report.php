@@ -77,6 +77,16 @@ try {
             if (!$issue->execute()) throw new RuntimeException('Unable to write report issue audit: ' . $issue->error);
             $issueInserted = ($issue->affected_rows === 1);
             $issue->close();
+            if (!$issueInserted) {
+                $existingIssue = $conn->prepare('SELECT issued_at FROM sample_tat_report_issues WHERE sample_id=? LIMIT 1');
+                if ($existingIssue) {
+                    $existingIssue->bind_param('s', $sampleId);
+                    $existingIssue->execute();
+                    $existingIssue->bind_result($storedIssuedAt);
+                    if ($existingIssue->fetch()) $issuedAt = $storedIssuedAt;
+                    $existingIssue->close();
+                }
+            }
             if ($issueInserted) lims_queue_crm_sample_stage(
                 $conn,
                 'report_issued',
