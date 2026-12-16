@@ -18,7 +18,7 @@ echo '<link rel="stylesheet" href="odoo-crm.css">';
 
 unset($extraCrumb);
 
-$LeadStatusArray = array('new', 'contacted', 'qualified', 'proposal', 'negotiation', 'converted', 'lost');
+$LeadStatusArray = array('new', 'contacted', 'qualified', 'quotation', 'negotiation', 'converted', 'lost');
 $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn', 'Trade Show', 'Cold Call', 'Email Campaign', 'Walk-in', 'Other');
 ?>
 <link rel="stylesheet" href="kanban.css">
@@ -41,7 +41,7 @@ $LeadSourceArray = array('Website', 'Referral', 'Google', 'Facebook', 'LinkedIn'
 .status-new { background: #e9ecef; color: #6c757d; }
 .status-contacted { background: #e7f1ff; color: #0d6efd; }
 .status-qualified { background: #e8e0ff; color: #6610f2; }
-.status-proposal { background: #f0e8ff; color: #6f42c1; }
+.status-quotation { background: #f0e8ff; color: #6f42c1; }
 .status-negotiation { background: #ffe8f0; color: #d63384; }
 .status-converted { background: #d4edda; color: #198754; }
 .status-lost { background: #f8d7da; color: #dc3545; }
