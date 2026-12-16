@@ -70,6 +70,52 @@ $samplingMethod = $_POST['SamplingMethod'];
 $samplingDate   = $_POST['samplingdate'];
 $orderNo        = $_POST['Orderno'];
 $quoteNo        = trim((string) ($_POST['quoteno'] ?? ''));
+
+// Resolve contractual TAT from the authoritative ERP quotation, never from
+// browser-posted tat_days values. A failed lookup leaves the commitment NULL
+// and is logged; it does not prevent laboratory sample registration.
+$config = include '../include/config.php';
+$erpApiUrl = trim((string)($config['ERP_API_URL'] ?? ''));
+$quotedTatByStandard = array();
+if ($quoteNo !== '' && $erpApiUrl !== '' && function_exists('curl_init')) {
+    $quotePayload = json_encode(array('action' => 'get_quote', 'documentno' => $quoteNo));
+    if ($quotePayload !== false) {
+        $quoteCurl = curl_init($erpApiUrl);
+        if ($quoteCurl !== false) {
+            curl_setopt($quoteCurl, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($quoteCurl, CURLOPT_POST, true);
+            curl_setopt($quoteCurl, CURLOPT_HTTPHEADER, array('Content-Type: application/json', 'Accept: application/json'));
+            curl_setopt($quoteCurl, CURLOPT_POSTFIELDS, $quotePayload);
+            curl_setopt($quoteCurl, CURLOPT_CONNECTTIMEOUT, 8);
+            curl_setopt($quoteCurl, CURLOPT_TIMEOUT, 20);
+            $quoteResponse = curl_exec($quoteCurl);
+            $quoteHttpCode = (int)curl_getinfo($quoteCurl, CURLINFO_HTTP_CODE);
+            $quoteCurlError = curl_error($quoteCurl);
+            curl_close($quoteCurl);
+
+            $quoteData = is_string($quoteResponse) ? json_decode($quoteResponse, true) : null;
+            if ($quoteResponse !== false && $quoteCurlError === '' && $quoteHttpCode >= 200 && $quoteHttpCode < 300 &&
+                is_array($quoteData) && !empty($quoteData['success']) && !empty($quoteData['lines']) && is_array($quoteData['lines'])) {
+                foreach ($quoteData['lines'] as $quoteLine) {
+                    $standardId = (int)($quoteLine['standard_id'] ?? 0);
+                    $lineTatDays = (int)($quoteLine['tat'] ?? 0);
+                    if ($standardId > 0 && $lineTatDays > 0) {
+                        $quotedTatByStandard[$standardId] = max(
+                            $quotedTatByStandard[$standardId] ?? 0,
+                            $lineTatDays
+                        );
+                    }
+                }
+            } else {
+                error_log('[SampleRegistrationERP] Could not retrieve authoritative quotation TAT. Quote=' . $quoteNo
+                    . '; HTTP=' . $quoteHttpCode . '; cURL=' . $quoteCurlError
+                    . '; response=' . substr((string)$quoteResponse, 0, 1000));
+            }
+        } else {
+            error_log('[SampleRegistrationERP] Could not initialize quotation TAT lookup for quote ' . $quoteNo);
+        }
+    }
+}
 $rowsposted     = (int) ($_POST['tablecount'] ?? 0);
 $shouldSendSampleReceivedEmail = isset($_POST['send_sample_received_email']) && (string)$_POST['send_sample_received_email'] === '1';
 
@@ -188,7 +234,7 @@ for ($i = 0; $i < $rowsposted; $i++) {
                 'expDate' => $hdrExp,
                 'externalSample' => $hdrExt,
                 'sampleFileKey' => $headerUploadedFile,
-                'tat_days' => isset($hdr['tat_days']) && (int)$hdr['tat_days'] > 0 ? (int)$hdr['tat_days'] : null,
+                'tat_days' => isset($quotedTatByStandard[(int)$sampletype]) ? (int)$quotedTatByStandard[(int)$sampletype] : null,
                 'User_name' => $username,
                 'sample_name' => $hdr['sample_name'] ?? $sampleName,
                 'sample_method' => $hdr['sample_method'] ?? $sampleMethod,
@@ -244,7 +290,7 @@ for ($i = 0; $i < $rowsposted; $i++) {
             'expDate' => $expDate,
             'externalSample' => $externalSample,
             'sampleFileKey' => $uploadedFile,
-            'tat_days' => null,
+            'tat_days' => isset($quotedTatByStandard[(int)$sampletype]) ? (int)$quotedTatByStandard[(int)$sampletype] : null,
             'User_name' => $username,
             'sample_name' => $sampleName,
             'sample_method' => $sampleMethod,
@@ -539,7 +585,6 @@ try {
     $conn->autocommit(true);
 
     // --- ERP API sync (step-by-step diagnostic logging) ---
-    $config = include '../include/config.php';
     $erpApiUrl = $config['ERP_API_URL'] ?? null;
     $erpTraceId = 'LIMS-ERP-' . date('Ymd-His') . '-' . substr(uniqid('', true), -6);
     $erpLog = function ($stage, $details = []) use ($erpTraceId) {
