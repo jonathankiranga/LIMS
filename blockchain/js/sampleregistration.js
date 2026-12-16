@@ -1496,12 +1496,19 @@ async function applySelectedQuote(documentNo) {
         }
       }
 
+      // A sample is complete only when all quoted tests for its standard are complete.
+      // Preserve the longest quoted line TAT as the sample-level commitment.
+      const lineTatDays = Math.max(0, parseInt(l.tat, 10) || 0);
+      if (stdId && lineTatDays > (tatByStandard[stdId] || 0)) {
+        tatByStandard[stdId] = lineTatDays;
+      }
+
       // Standard bundle line, e.g. TS0076.
       const bundleMatch = /^TS(\d{1,6})$/i.exec(code);
       if (bundleMatch) {
         const bundleStdId = parseInt(bundleMatch[1], 10);
 
-        const bundleTatDays = Math.max(0, parseInt(l.tat, 10) || 0);
+        const bundleTatDays = Math.max(lineTatDays, tatByStandard[bundleStdId] || 0);
         tatByStandard[bundleStdId] = bundleTatDays;
         if (!seenStandards[bundleStdId]) {
           seenStandards[bundleStdId] = true;
@@ -1536,6 +1543,7 @@ async function applySelectedQuote(documentNo) {
     // Attach the exact quoted BaseIDs to each standard row.
     bundleLines.forEach(bl => {
       bl.quotedBaseIds = quotedByStandard[bl.stdId] || [];
+      bl.tatDays = tatByStandard[bl.stdId] || bl.tatDays || 0;
     });
 
     document.getElementById('sampleRows')
