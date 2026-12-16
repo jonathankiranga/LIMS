@@ -512,14 +512,17 @@ $userID = $_POST['user_id'] ?? '';
 $conn->begin_transaction();
 
 try {
-    $stmt = $conn->prepare("UPDATE sample_tests
-                            JOIN test_results ON sample_tests.TestID = test_results.TestID
-                            SET sample_tests.datetestended = NOW()
-                            WHERE test_results.resultsID = ?");
-    if (!$stmt) throw new Exception('Failed to prepare date update.');
-    $stmt->bind_param('i',$resultsID);
-    if (!$stmt->execute()) throw new Exception('Failed to update test completion date.');
-    $stmt->close();
+    $sampleLookup = $conn->prepare("SELECT st.TestID, tr.SampleID
+        FROM sample_tests st
+        INNER JOIN test_results tr ON tr.TestID = st.TestID
+        WHERE tr.resultsID = ? LIMIT 1 FOR UPDATE");
+    if (!$sampleLookup) throw new Exception('Failed to prepare sample lookup.');
+    $sampleLookup->bind_param('i', $resultsID);
+    if (!$sampleLookup->execute()) throw new Exception('Failed to resolve the result sample: ' . $sampleLookup->error);
+    $sampleLookup->bind_result($testID, $sampleID);
+    $sampleFound = $sampleLookup->fetch();
+    $sampleLookup->close();
+    if (!$sampleFound || trim((string)$sampleID) === '') throw new Exception('The selected result is not linked to a sample.');
 
     $statusID = $statusMapping[$approvalStatus];
     $level = ($approvalStatus === 3) ? 'alteredby' : ($approvalMapping[$flag] ?? 'approvedby');
@@ -539,6 +542,44 @@ try {
         $stmt->bind_param('si',$resultValue,$resultsID);
         if (!$stmt->execute()) throw new Exception('Failed to execute correction.');
         $stmt->close();
+    }
+
+    // Mark testing complete only when every result for this TestID has
+    // reached a completed review state. Preserve the first completion time.
+    $completion = $conn->prepare("UPDATE sample_tests
+        SET datetestended = COALESCE(datetestended, CURRENT_TIMESTAMP)
+        WHERE TestID = ?
+          AND datetestended IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM test_results remaining
+              WHERE remaining.TestID = sample_tests.TestID
+                AND remaining.StatusID NOT IN (3, 4)
+          )");
+    if (!$completion) throw new Exception('Failed to prepare testing completion update: ' . $conn->error);
+    $completion->bind_param('i', $testID);
+    if (!$completion->execute()) throw new Exception('Failed to update testing completion timestamp: ' . $completion->error);
+    $completionInserted = ($completion->affected_rows > 0);
+    $completion->close();
+
+    if ($completionInserted) {
+        $completedAt = null;
+        $completionRead = $conn->prepare("SELECT datetestended FROM sample_tests WHERE TestID = ? LIMIT 1");
+        if (!$completionRead) throw new Exception('Failed to prepare testing completion lookup: ' . $conn->error);
+        $completionRead->bind_param('i', $testID);
+        if (!$completionRead->execute()) throw new Exception('Failed to read testing completion timestamp: ' . $completionRead->error);
+        $completionRead->bind_result($completedAt);
+        $completionRead->fetch();
+        $completionRead->close();
+        if (!$completedAt) throw new Exception('Testing completion timestamp was not persisted.');
+
+        $eventQueued = lims_queue_crm_sample_stage(
+            $conn,
+            'testing_completed',
+            $sampleID,
+            'Laboratory testing was completed for sample ' . $sampleID . '.',
+            array('completed_at' => $completedAt, 'completed_by' => $userID, 'completion_source' => 'single_result_review')
+        );
+        if (!$eventQueued) throw new Exception('Unable to queue testing_completed CRM event. The review transaction was rolled back.');
     }
 
     $conn->commit();
