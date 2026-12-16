@@ -1061,7 +1061,7 @@ switch ($action) {
         }
 
         if ($crmRequestId > 0 && $crmRequest !== null && trim((string)$crmRequest['chatter_message']) !== '') {
-            $handoverMessage = "Original CRM Chatter message:\\n" . trim((string)$crmRequest['chatter_message']);
+            $handoverMessage = "Original CRM Chatter message:\n" . trim((string)$crmRequest['chatter_message']);
             $handoverUser = 'integration:crm';
             $handoverStmt = $db->prepare("INSERT INTO erp_chatter_messages (document_type, document_entryno, message_type, message, created_by) VALUES (54, ?, 'system', ?, ?)");
             if (!$handoverStmt) {
