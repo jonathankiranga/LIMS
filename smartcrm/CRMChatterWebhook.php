@@ -91,6 +91,77 @@ $customerName = trim((string)($event['customer_name'] ?? ''));
 if ($customerName !== '') $metadataValues['customer_name'] = $customerName;
 $metadata = $metadataValues ? json_encode($metadataValues) : null;
 if ($metadata === false) $metadata = null;
+
+/* Keep a structured CRM projection of laboratory TAT events.
+ * The laboratory remains authoritative; this table is a read-only CRM mirror.
+ */
+if ($source === 'lims' && in_array($eventType, array('sample_registered', 'sample_physically_received', 'report_issued'), true)) {
+    $sampleId = $sourceRecordId;
+    if ($sampleId === '') {
+        crm_webhook_reply(400, false, 'TAT lifecycle event requires a sample reference.');
+    }
+    $headerId = isset($metadataValues['header_id']) ? (int)$metadataValues['header_id'] : 0;
+    $standardId = isset($metadataValues['standard_id']) ? (int)$metadataValues['standard_id'] : 0;
+    $tatDays = isset($metadataValues['tat_days']) && (int)$metadataValues['tat_days'] > 0
+        ? (int)$metadataValues['tat_days'] : null;
+    $quoteNo = trim((string)($metadataValues['quote_no'] ?? ''));
+    $registeredAt = $eventType === 'sample_registered' ? $eventAt : null;
+    $receivedAt = null;
+    $reportIssuedAt = null;
+    if ($eventType === 'sample_physically_received') {
+        $receivedAt = trim((string)($metadataValues['received_at'] ?? $eventAt));
+    } elseif ($eventType === 'report_issued') {
+        $reportIssuedAt = $eventAt;
+    }
+
+    $tatStmt = $db->prepare(
+        'INSERT INTO crm_tat_samples
+         (source_system, sample_id, header_id, debtor_pkey, customer_code, customer_name,
+          sample_document_no, quote_no, standard_id, tat_days, registered_at, received_at,
+          report_issued_at, last_event_at, last_event_type)
+         VALUES (?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+          header_id = COALESCE(VALUES(header_id), header_id),
+          debtor_pkey = COALESCE(VALUES(debtor_pkey), debtor_pkey),
+          customer_code = IF(VALUES(customer_code) <> \'\', VALUES(customer_code), customer_code),
+          customer_name = IF(VALUES(customer_name) <> \'\', VALUES(customer_name), customer_name),
+          sample_document_no = IF(VALUES(sample_document_no) <> \'\', VALUES(sample_document_no), sample_document_no),
+          quote_no = IF(VALUES(quote_no) <> \'\', VALUES(quote_no), quote_no),
+          standard_id = COALESCE(VALUES(standard_id), standard_id),
+          tat_days = COALESCE(VALUES(tat_days), tat_days),
+          registered_at = COALESCE(registered_at, VALUES(registered_at)),
+          received_at = COALESCE(received_at, VALUES(received_at)),
+          report_issued_at = COALESCE(report_issued_at, VALUES(report_issued_at)),
+          last_event_at = GREATEST(last_event_at, VALUES(last_event_at)),
+          last_event_type = IF(VALUES(last_event_at) >= last_event_at, VALUES(last_event_type), last_event_type)'
+    );
+    if (!$tatStmt) crm_webhook_reply(500, false, 'Unable to prepare the CRM TAT projection.');
+    $tatStmt->bind_param(
+        'ssiiisssiisssss',
+        $source,
+        $sampleId,
+        $headerId,
+        $entityId,
+        $customerCode,
+        $customerName,
+        $sourceDocumentNo,
+        $quoteNo,
+        $standardId,
+        $tatDays,
+        $registeredAt,
+        $receivedAt,
+        $reportIssuedAt,
+        $eventAt,
+        $eventType
+    );
+    if (!$tatStmt->execute()) {
+        $tatError = $tatStmt->error;
+        $tatStmt->close();
+        error_log('[CRM TAT webhook] ' . $tatError);
+        crm_webhook_reply(500, false, 'CRM could not update the TAT sample projection.');
+    }
+    $tatStmt->close();
+}
 $createdBy = 'integration:' . $source;
 $stmt = $db->prepare(
     'INSERT INTO crm_chatter_messages
