@@ -168,30 +168,6 @@ function tat_store_runtime(mysqli $conn, array $metrics)
     $remaining = $metrics['remaining_seconds'];
     $outcome = $metrics['outcome'];
     $calculated = $metrics['calculated_at'];
-    $stmt->bind_param('sssii ss', $sampleId, $deadline, $status, $elapsed, $remaining, $outcome, $calculated);
-    // mysqli bind_param type strings cannot contain spaces.
-    $stmt->close();
-    $stmt = $conn->prepare(
-        "INSERT INTO sample_tat_runtime
-         (sample_id, deadline_at, tat_status, elapsed_seconds, remaining_seconds, outcome, calculated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE deadline_at=VALUES(deadline_at), tat_status=VALUES(tat_status),
-          elapsed_seconds=VALUES(elapsed_seconds), remaining_seconds=VALUES(remaining_seconds),
-          outcome=VALUES(outcome), calculated_at=VALUES(calculated_at)"
-    );
-    if (!$stmt) throw new RuntimeException('Unable to prepare TAT runtime update: ' . $conn->error);
-    $stmt->bind_param('sss iiss', $sampleId, $deadline, $status, $elapsed, $remaining, $outcome, $calculated);
-    $stmt->close();
-    // Bind using the valid compact type string.
-    $stmt = $conn->prepare(
-        "INSERT INTO sample_tat_runtime
-         (sample_id, deadline_at, tat_status, elapsed_seconds, remaining_seconds, outcome, calculated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE deadline_at=VALUES(deadline_at), tat_status=VALUES(tat_status),
-          elapsed_seconds=VALUES(elapsed_seconds), remaining_seconds=VALUES(remaining_seconds),
-          outcome=VALUES(outcome), calculated_at=VALUES(calculated_at)"
-    );
-    if (!$stmt) throw new RuntimeException('Unable to prepare TAT runtime update: ' . $conn->error);
     $stmt->bind_param('sssiiss', $sampleId, $deadline, $status, $elapsed, $remaining, $outcome, $calculated);
     if (!$stmt->execute()) throw new RuntimeException('Unable to store TAT runtime: ' . $stmt->error);
     $stmt->close();
