@@ -84,7 +84,7 @@ The current lead screen uses these statuses:
 - **New:** enquiry recorded and not yet contacted.
 - **Contacted:** initial contact has been made.
 - **Qualified:** the enquiry has been assessed as a genuine potential opportunity.
-- **Proposal:** a proposal or quotation stage has been reached.
+- **Quotation:** a quotation is being prepared or has been requested.
 - **Negotiation:** commercial discussions are underway.
 - **Converted:** the lead has been converted into an opportunity.
 - **Lost:** the lead will not proceed.
@@ -137,7 +137,7 @@ Do not create a second debtor account merely to make a CRM quotation request wor
 
 An opportunity represents an active potential sale. Open **Pipeline** to view opportunities arranged by sales stage.
 
-The sales pipeline stage at position 4 is **Quotation** (60% probability), followed by Negotiation. This is an opportunity pipeline stage; the separate Lead status list is unchanged.
+The sales pipeline stage at position 4 is **Quotation** (60% probability), followed by Negotiation. This is an opportunity pipeline stage; the Lead status list also uses **Quotation**.
 
 ### Create or edit an opportunity
 
