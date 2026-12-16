@@ -163,13 +163,14 @@ try {
     $stmt->close();
     log_transaction_metadata($conn, $blockId, $custodyId, 'sample_custody');
 
-    lims_queue_crm_sample_stage(
+    $eventQueued = lims_queue_crm_sample_stage(
         $conn,
         'sample_physically_received',
         $sampleId,
         'Sample ' . $sampleId . ' was physically received by the laboratory.',
         array('received_by' => $username, 'department' => $assignedDepartment, 'storage_location' => $storageLocation, 'condition' => $condition, 'received_at' => $tatReceivedAt)
     );
+    if (!$eventQueued) throw new Exception('Unable to queue sample_physically_received CRM event. Receipt was rolled back.');
 
     logAction($conn, 'INSERT', $sampleId, $current_hash, $user_id, 'SUCCESS');
 
