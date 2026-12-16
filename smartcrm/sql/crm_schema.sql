@@ -112,7 +112,7 @@ INSERT INTO crm_lead_statuses (status_name, status_order, is_converted, color) V
 ('new', 1, FALSE, '#6c757d'),
 ('contacted', 2, FALSE, '#0d6efd'),
 ('qualified', 3, FALSE, '#6610f2'),
-('proposal', 4, FALSE, '#6f42c1'),
+('quotation', 4, FALSE, '#6f42c1'),
 ('negotiation', 5, FALSE, '#d63384'),
 ('converted', 6, TRUE, '#198754'),
 ('lost', 7, TRUE, '#dc3545')
