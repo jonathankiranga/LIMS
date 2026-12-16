@@ -282,7 +282,7 @@ function crm_handle_lead_import($action)
             }
             if (isset($columnMap['status'])) {
                 $statusValue = isset($row[$columnMap['status']]) ? trim((string)$row[$columnMap['status']]) : '';
-                if ($statusValue !== '' && !in_array($statusValue, array('new','contacted','qualified','proposal','negotiation','converted','lost'), true)) $rowErrors[] = 'Invalid lead status';
+                if ($statusValue !== '' && !in_array($statusValue, array('new','contacted','qualified','quotation','negotiation','converted','lost'), true)) $rowErrors[] = 'Invalid lead status';
             }
             if (isset($columnMap['lead_score'])) {
                 $scoreValue = isset($row[$columnMap['lead_score']]) ? trim((string)$row[$columnMap['lead_score']]) : '';
@@ -314,7 +314,7 @@ function crm_handle_lead_import($action)
         // Revalidate the entire workbook server-side. The confirmation endpoint
         // never partially imports a workbook that contains validation errors.
         $preflightErrors = array();
-        $validStatuses = array('new','contacted','qualified','proposal','negotiation','converted','lost');
+        $validStatuses = array('new','contacted','qualified','quotation','negotiation','converted','lost');
         foreach ($state['rows'] as $rowIndex => $row) {
             $company = isset($row[$columnMap['company_name']]) ? trim((string)$row[$columnMap['company_name']]) : '';
             if ($company === '') $preflightErrors[] = 'Row ' . ($rowIndex + 2) . ': Company Name is required';
@@ -354,7 +354,7 @@ function crm_handle_lead_import($action)
         $allowedFields = array('company_name','contact_name','email','phone','website','address','location','source','source_details','status','lead_score','notes','city','country','pin_vat','next_followup');
         $imported = 0;
         $failed = array();
-        $statuses = array('new','contacted','qualified','proposal','negotiation','converted','lost');
+        $statuses = array('new','contacted','qualified','quotation','negotiation','converted','lost');
         foreach ($state['rows'] as $rowIndex => $row) {
             $data = array();
             foreach ($columnMap as $field => $index) {
