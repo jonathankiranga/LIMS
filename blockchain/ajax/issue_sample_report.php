@@ -130,14 +130,16 @@ try {
         if ($metrics) {
             tat_store_runtime($conn, $metrics);
             tat_publish_metrics($conn, $metrics);
-            lims_queue_crm_sample_stage(
-                $conn,
-                'report_issued',
-                $sampleId,
-                'The final approved report for sample ' . $sampleId . ' was formally issued.',
-                array('issued_at' => $issuedAt, 'issued_by' => $userId, 'report_option' => $option)
-            );
         }
+        // Report issuance is a laboratory lifecycle event even when the
+        // optional TAT metrics projection cannot be calculated.
+        lims_queue_crm_sample_stage(
+            $conn,
+            'report_issued',
+            $sampleId,
+            'The final approved report for sample ' . $sampleId . ' was formally issued.',
+            array('issued_at' => $issuedAt, 'issued_by' => $userId, 'report_option' => $option)
+        );
     } else {
         $issuedAt = $stamp;
     }
