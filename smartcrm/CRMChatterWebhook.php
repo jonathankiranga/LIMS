@@ -181,9 +181,14 @@ if ($source === 'lims' && in_array($eventType, array('tat_status_updated', 'tat_
         'INSERT INTO crm_tat_sample_metrics
          (source_system, sample_id, deadline_at, tat_status, elapsed_seconds, remaining_seconds, outcome, day_count_mode, calculated_at)
          VALUES (?, ?, NULLIF(?, \'\'), ?, ?, ?, NULLIF(?, \'\'), NULLIF(?, \'\'), ?)
-         ON DUPLICATE KEY UPDATE deadline_at=VALUES(deadline_at), tat_status=VALUES(tat_status),
-          elapsed_seconds=VALUES(elapsed_seconds), remaining_seconds=VALUES(remaining_seconds),
-          outcome=VALUES(outcome), day_count_mode=VALUES(day_count_mode), calculated_at=VALUES(calculated_at)'
+         ON DUPLICATE KEY UPDATE
+          deadline_at=IF(VALUES(calculated_at)>=calculated_at, VALUES(deadline_at), deadline_at),
+          tat_status=IF(VALUES(calculated_at)>=calculated_at, VALUES(tat_status), tat_status),
+          elapsed_seconds=IF(VALUES(calculated_at)>=calculated_at, VALUES(elapsed_seconds), elapsed_seconds),
+          remaining_seconds=IF(VALUES(calculated_at)>=calculated_at, VALUES(remaining_seconds), remaining_seconds),
+          outcome=IF(VALUES(calculated_at)>=calculated_at, VALUES(outcome), outcome),
+          day_count_mode=IF(VALUES(calculated_at)>=calculated_at, VALUES(day_count_mode), day_count_mode),
+          calculated_at=GREATEST(calculated_at, VALUES(calculated_at))'
     );
     if (!$metricStmt) crm_webhook_reply(500, false, 'Unable to prepare CRM TAT metrics projection.');
     $metricStmt->bind_param('ssssiisss', $source, $sampleId, $deadlineAt, $tatStatus, $elapsedSeconds, $remainingSeconds, $outcome, $dayCountMode, $calculatedAt);
