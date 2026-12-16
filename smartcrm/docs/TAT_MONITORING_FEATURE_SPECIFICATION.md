@@ -174,12 +174,12 @@ At the time this specification was recorded, the following remained to be develo
 - Confirmation and implementation of the authoritative final report issuance event. Successful COA email is currently a dispatch event and is not automatically treated as report issuance.
 - TAT calculation and deadline rules. The source quotation expresses TAT in days, but calendar-day versus working-day handling, holidays and pause rules still require an approved service-calendar policy.
 - Laboratory sample details TAT panel.
-- Laboratory-to-CRM progress publication and reliable event handling. Sample registration events now include quote number, standard and quoted TAT days; physical receipt records the TAT clock-start timestamp and includes it in the event metadata.
-- CRM Dashboard TAT Monitoring summary panel, direct menu entry, dedicated monitoring page, and customer-row TAT smart button are scaffolded. They intentionally show no live values. The customer-level live TAT history and sample drill-down remain to be implemented.
+- Laboratory-to-CRM progress publication and reliable event handling. Sample registration events now include quote number, standard and quoted TAT days; physical receipt records the TAT clock-start timestamp. A CRM `crm_tat_samples` projection and webhook upsert are added for registration, physical receipt and a future `report_issued` event.
+- CRM Dashboard TAT Monitoring summary panel, direct menu entry, dedicated monitoring page, and customer-row TAT smart button are scaffolded. The CRM projection table/webhook ingestion is now implemented, but the page is not yet connected to query/display the projected rows. Customer-level live TAT history and sample drill-down remain outstanding.
 - Deadline notifications and escalation.
 - Automated and end-to-end tests.
 
-UI scaffold and the first laboratory-side TAT data capture/clock-start changes are recorded in Git history. The dashboard summary values are placeholders (em dashes), and the dedicated page explicitly states that live integration is pending. No sample counts or sample records are fabricated. Update this section as implementation progresses. Do not mark a component complete until its code has been inspected and the relevant tests have passed.
+UI scaffold, laboratory-side TAT data capture/clock-start changes, and CRM structured-event projection are recorded in Git history. The dashboard summary values are placeholders (em dashes), and the dedicated page explicitly states that live integration is pending. No sample counts or sample records are fabricated. Update this section as implementation progresses. Do not mark a component complete until its code has been inspected and the relevant tests have passed.
 
 ## 11. Reference rule for future development
 
