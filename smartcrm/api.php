@@ -878,46 +878,52 @@ if ($action === 'searchDebtors') {
 }
 
 if ($action === 'listContacts') {
-    $contacts = array();
+    $customers = array();
     $opportunityScope = crm_scope_owner_clause('o.created_by');
     $opportunityScopeSql = $opportunityScope !== '' ? ' AND ' . $opportunityScope : '';
     $activityScope = crm_scope_owner_clause('c.created_by');
     $activityScopeSql = $activityScope !== '' ? ' AND ' . $activityScope : '';
     $quotationScope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
     $quotationScopeSql = $quotationScope !== '' ? ' AND ' . $quotationScope : '';
-    $SQL = "SELECT n.pkey, n.debtor_pkey,
-                   COALESCE(NULLIF(d.customer, ''), n.Company) AS Company,
-                   d.itemcode AS debtor_itemcode, n.owner, n.client_category,
-                   (SELECT COUNT(*) FROM crm_opportunities o WHERE o.contact_id=n.pkey AND o.is_archived=0" . $opportunityScopeSql . ") AS opportunity_count,
-                   (SELECT COUNT(*) FROM crm_communications c WHERE c.contact_id=n.pkey" . $activityScopeSql . ") AS activity_count,
-                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.contact_id=n.pkey" . $quotationScopeSql . ") AS quotation_request_count,
-                   (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.contact_id=n.pkey AND qr.erp_quote_entryno IS NOT NULL" . $quotationScopeSql . ") AS erp_quotation_count
-            FROM newcontacts n
-            LEFT JOIN debtors d ON d.pkey=n.debtor_pkey"
-        . crm_scope_where(array(crm_scope_owner_clause('n.owner')))
-        . " ORDER BY COALESCE(NULLIF(d.customer, ''), n.Company) ASC LIMIT 500";
+    $SQL = "SELECT d.pkey AS debtor_pkey, d.itemcode AS debtor_itemcode, d.customer AS Company,
+                   d.phone, d.email, d.city, d.country, d.curr_cod, d.customerposting, d.inactive,
+                   cp.owner, cp.client_category,
+                   (SELECT MIN(n.pkey) FROM newcontacts n WHERE n.debtor_pkey=d.pkey) AS contact_id,
+                   (SELECT COUNT(*) FROM crm_opportunities o INNER JOIN newcontacts n ON n.pkey=o.contact_id
+                     WHERE n.debtor_pkey=d.pkey AND o.is_archived=0" . $opportunityScopeSql . ") AS opportunity_count,
+                   (SELECT COUNT(*) FROM crm_communications c INNER JOIN newcontacts n ON n.pkey=c.contact_id
+                     WHERE n.debtor_pkey=d.pkey" . $activityScopeSql . ") AS activity_count,
+                   (SELECT COUNT(*) FROM crm_quotation_requests qr INNER JOIN newcontacts n ON n.pkey=qr.contact_id
+                     WHERE n.debtor_pkey=d.pkey" . $quotationScopeSql . ") AS quotation_request_count,
+                   (SELECT COUNT(*) FROM crm_quotation_requests qr INNER JOIN newcontacts n ON n.pkey=qr.contact_id
+                     WHERE n.debtor_pkey=d.pkey AND qr.erp_quote_entryno IS NOT NULL" . $quotationScopeSql . ") AS erp_quotation_count
+              FROM debtors d
+              LEFT JOIN crm_customer_profiles cp ON cp.debtor_pkey=d.pkey"
+        . crm_scope_where(array(crm_scope_owner_clause('cp.owner')))
+        . " ORDER BY d.customer ASC, d.itemcode ASC LIMIT 500";
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
-        log_api_error('listContacts query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db), 'sql' => $SQL));
-        http_response_code(200);
-        echo json_encode(array('error' => 'Database error while listing contacts'));
+        log_api_error('listContacts debtor query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db), 'sql' => $SQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to list customers. Apply the CRM customer profile migration first.'));
         exit;
     }
     while ($row = DB_fetch_array($Result)) {
-        $contacts[] = array(
-            'id' => (int)$row['pkey'],
-            'debtor_pkey' => isset($row['debtor_pkey']) && $row['debtor_pkey'] !== null ? (int)$row['debtor_pkey'] : null,
-            'debtor_itemcode' => isset($row['debtor_itemcode']) ? $row['debtor_itemcode'] : null,
-            'name' => $row['Company'],
-            'owner' => $row['owner'],
-            'client_category' => $row['client_category'],
+        $customers[] = array(
+            'id' => (int)$row['debtor_pkey'], 'debtor_pkey' => (int)$row['debtor_pkey'],
+            'contact_id' => $row['contact_id'] !== null ? (int)$row['contact_id'] : null,
+            'debtor_itemcode' => $row['debtor_itemcode'], 'name' => $row['Company'],
+            'phone' => $row['phone'], 'email' => $row['email'], 'city' => $row['city'],
+            'country' => $row['country'], 'currency' => $row['curr_cod'],
+            'posting_group' => $row['customerposting'], 'inactive' => $row['inactive'],
+            'owner' => $row['owner'], 'client_category' => $row['client_category'],
             'opportunity_count' => (int)$row['opportunity_count'],
             'activity_count' => (int)$row['activity_count'],
             'quotation_request_count' => (int)$row['quotation_request_count'],
-            'erp_quotation_count' => (int)$row['erp_quotation_count'],
+            'erp_quotation_count' => (int)$row['erp_quotation_count']
         );
     }
-    echo json_encode(array('data' => $contacts));
+    echo json_encode(array('data' => $customers));
     exit;
 }
 
@@ -1016,6 +1022,36 @@ if ($action === 'getContact') {
 
     $row = DB_fetch_array($Result);
     echo json_encode(array('data' => $row));
+    exit;
+}
+
+if ($action === 'saveCustomerCategory') {
+    $debtorPkey = isset($_POST['debtor_pkey']) ? (int)$_POST['debtor_pkey'] : 0;
+    $category = isset($_POST['client_category']) ? trim((string)$_POST['client_category']) : '';
+    if ($debtorPkey <= 0 || !in_array($category, array('New Client', 'Existing Client'), true)) {
+        http_response_code(400);
+        echo json_encode(array('error' => 'A valid debtor and customer category are required'));
+        exit;
+    }
+    $check = DB_query("SELECT pkey FROM debtors WHERE pkey=" . $debtorPkey . " LIMIT 1", $db, '', '', false, false);
+    if ($check === false || DB_num_rows($check) === 0) {
+        http_response_code(404);
+        echo json_encode(array('error' => 'Accounting customer not found'));
+        exit;
+    }
+    $owner = DB_escape_string(crm_user_id());
+    $safeCategory = DB_escape_string($category);
+    $ownerSql = $owner !== '' ? "'" . $owner . "'" : "NULL";
+    $SQL = "INSERT INTO crm_customer_profiles (debtor_pkey, owner, client_category, created_at, updated_at)
+            VALUES (" . $debtorPkey . ", " . $ownerSql . ", '" . $safeCategory . "', NOW(), NOW())
+            ON DUPLICATE KEY UPDATE client_category=VALUES(client_category), updated_at=NOW()";
+    if (DB_query($SQL, $db, '', '', false, false) === false) {
+        log_api_error('saveCustomerCategory failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db), 'sql' => $SQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to save customer category'));
+        exit;
+    }
+    echo json_encode(array('ok' => true, 'debtor_pkey' => $debtorPkey, 'client_category' => $category));
     exit;
 }
 
@@ -3618,6 +3654,9 @@ if ($action === 'saveSalesKpiTarget') {
 
 if ($action === 'getDashboardStats') {
     $stats = array('totalLeads' => 0, 'new' => 0, 'converted' => 0, 'oppCount' => 0, 'oppValue' => 0.0);
+    $customerCountResult = DB_query("SELECT COUNT(*) AS cnt FROM debtors", $db, '', '', false, false);
+    $customerCountRow = $customerCountResult ? DB_fetch_array($customerCountResult) : false;
+    $stats['totalCustomers'] = $customerCountRow ? (int)$customerCountRow['cnt'] : 0;
 
     $SQL = "SELECT status, COUNT(*) as cnt FROM crm_leads"
         . crm_scope_where(array(crm_scope_owner_clause('assigned_to')))
