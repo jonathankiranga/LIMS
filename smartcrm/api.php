@@ -2756,7 +2756,11 @@ if ($action === 'saveQuotationRequest') {
     $contactId = (int)($opportunity['contact_id'] ?? 0);
     $customerName = trim((string)($opportunity['contact_company'] ?? ''));
     if ($customerName === '') $customerName = trim((string)($opportunity['lead_company'] ?? ''));
-    if ($customerName === '') $customerName = trim((string)($opportunity['opportunity_name'] ?? ''));
+    if ($customerName === '') {
+        http_response_code(400);
+        echo json_encode(array('error'=>'The opportunity must have a CRM customer contact or lead company before a quotation request can be submitted.'));
+        exit;
+    }
     $contactName = trim((string)($opportunity['lead_contact'] ?? ''));
     $email = trim((string)($opportunity['lead_email'] ?? ''));
     $phone = trim((string)($opportunity['lead_phone'] ?? ''));
@@ -2784,15 +2788,21 @@ if ($action === 'saveQuotationRequest') {
         // If this opportunity originated from a lead without a contact, create
         // the minimal contact record and attach the newly-created debtor to it.
         if ($contactId <= 0) {
-            $safeCompany = DB_escape_string($customerName);
-            $safeOwner = DB_escape_string($user);
-            $contactInsert = "INSERT INTO newcontacts (Company, owner, debtor_pkey)
-                              VALUES ('".$safeCompany."', '".$safeOwner."', ".$debtorPkey.")";
-            if (DB_query($contactInsert, $db, '', '', false, false) === false) {
-                throw new Exception('The ERP debtor was created but the CRM contact could not be linked: ' . DB_error_msg($db));
+            $existingContact = DB_query("SELECT pkey FROM newcontacts WHERE debtor_pkey=".$debtorPkey." LIMIT 1", $db, '', '', false, false);
+            $existingContactRow = $existingContact !== false ? DB_fetch_array($existingContact) : false;
+            if ($existingContactRow) {
+                $contactId = (int)$existingContactRow['pkey'];
+            } else {
+                $safeCompany = DB_escape_string($customerName);
+                $safeOwner = DB_escape_string($user);
+                $contactInsert = "INSERT INTO newcontacts (Company, owner, debtor_pkey)
+                                  VALUES ('".$safeCompany."', '".$safeOwner."', ".$debtorPkey.")";
+                if (DB_query($contactInsert, $db, '', '', false, false) === false) {
+                    throw new Exception('The ERP debtor was created but the CRM contact could not be linked: ' . DB_error_msg($db));
+                }
+                $contactId = (int)crm_last_insert_id($db, 0);
             }
-            $contactId = (int)crm_last_insert_id($db, 0);
-            if ($contactId <= 0) throw new Exception('Unable to retrieve the newly-created CRM contact.');
+            if ($contactId <= 0) throw new Exception('Unable to retrieve the CRM contact linked to the ERP debtor.');
             if (DB_query("UPDATE crm_opportunities SET contact_id=".$contactId." WHERE id=".$opportunityId, $db, '', '', false, false) === false) {
                 throw new Exception('Unable to attach the CRM contact to the opportunity.');
             }
