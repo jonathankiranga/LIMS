@@ -59,11 +59,26 @@ body.crm-help-open { overflow:hidden; }
     background: linear-gradient(90deg, #16213e 0%, #1a1a2e 100%);
     padding: 0 25px;
     height: 50px;
+    min-height: 50px;
+    min-width: 0;
     display: flex;
+    flex: 0 0 50px;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #e94560 #16213e;
     box-shadow: 0 2px 10px rgba(0,0,0,0.3);
 }
+
+#smartcrm-nav::-webkit-scrollbar { height: 6px; }
+#smartcrm-nav::-webkit-scrollbar-track { background: #16213e; }
+#smartcrm-nav::-webkit-scrollbar-thumb { background: #e94560; border-radius: 6px; }
+#smartcrm-nav::-webkit-scrollbar-thumb:hover { background: #ff6b6b; }
 
 #smartcrm-nav a {
     color: #a0a0a0;
@@ -73,6 +88,8 @@ body.crm-help-open { overflow:hidden; }
     font-size: 14px;
     font-weight: 500;
     transition: all 0.3s;
+    white-space: nowrap;
+    flex: 0 0 auto;
 }
 
 #smartcrm-nav a:hover { 
