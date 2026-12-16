@@ -115,6 +115,17 @@ try {
     }
     $samplesReceivedId = $conn->insert_id;
     $stmt->close();
+
+    // The physical receipt timestamp is the authoritative TAT clock start.
+    $tatStmt = $conn->prepare("UPDATE sample_tat_commitments SET received_at = CURRENT_TIMESTAMP WHERE SampleID = ? AND received_at IS NULL");
+    if (!$tatStmt) throw new Exception('Prepare TAT clock start failed: ' . $conn->error);
+    $tatStmt->bind_param('s', $sampleId);
+    if (!$tatStmt->execute()) {
+        $tatError = $tatStmt->error;
+        $tatStmt->close();
+        throw new Exception('Record TAT clock start failed: ' . $tatError);
+    }
+    $tatStmt->close();
     log_transaction_metadata($conn, $blockId, $samplesReceivedId, 'samples_received');
 
     // Append the physical departmental handover to the same custody history
@@ -143,7 +154,7 @@ try {
         'sample_physically_received',
         $sampleId,
         'Sample ' . $sampleId . ' was physically received by the laboratory.',
-        array('received_by' => $username, 'department' => $assignedDepartment, 'storage_location' => $storageLocation, 'condition' => $condition)
+        array('received_by' => $username, 'department' => $assignedDepartment, 'storage_location' => $storageLocation, 'condition' => $condition, 'received_at' => date('Y-m-d H:i:s'))
     );
 
     logAction($conn, 'INSERT', $sampleId, $current_hash, $user_id, 'SUCCESS');
