@@ -188,6 +188,7 @@ for ($i = 0; $i < $rowsposted; $i++) {
                 'expDate' => $hdrExp,
                 'externalSample' => $hdrExt,
                 'sampleFileKey' => $headerUploadedFile,
+                'tat_days' => isset($hdr['tat_days']) && (int)$hdr['tat_days'] > 0 ? (int)$hdr['tat_days'] : null,
                 'User_name' => $username,
                 'sample_name' => $hdr['sample_name'] ?? $sampleName,
                 'sample_method' => $hdr['sample_method'] ?? $sampleMethod,
@@ -243,6 +244,7 @@ for ($i = 0; $i < $rowsposted; $i++) {
             'expDate' => $expDate,
             'externalSample' => $externalSample,
             'sampleFileKey' => $uploadedFile,
+            'tat_days' => null,
             'User_name' => $username,
             'sample_name' => $sampleName,
             'sample_method' => $sampleMethod,
@@ -389,6 +391,21 @@ try {
         }
         $TestID = $conn->insert_id;
 
+        // Preserve the quoted TAT commitment against the exact registered sample/test.
+        // A missing or zero quotation TAT remains NULL; it is not silently defaulted.
+        $tatDays = isset($datarows['tat_days']) && (int)$datarows['tat_days'] > 0 ? (int)$datarows['tat_days'] : null;
+        $tatStmt = $conn->prepare(
+            "INSERT INTO sample_tat_commitments (TestID, HeaderID, SampleID, QuoteNo, StandardID, tat_days) VALUES (?, ?, ?, ?, ?, ?)"
+        );
+        if (!$tatStmt) throw new Exception("Prepare sample TAT commitment failed: " . $conn->error);
+        $tatStmt->bind_param('iissii', $TestID, $HeaderID, $SampleID_for_tests, $quoteNo, $datarows['sampleType'], $tatDays);
+        if (!$tatStmt->execute()) {
+            $tatError = $tatStmt->error;
+            $tatStmt->close();
+            throw new Exception("Save sample TAT commitment failed: " . $tatError);
+        }
+        $tatStmt->close();
+
         // Start the chain-of-custody history as part of sample registration.
         // This insert shares the registration transaction and rolls back with the sample.
         $initialCustodyHandler = trim((string)$sampledBy) !== '' ? trim((string)$sampledBy) : $username;
@@ -429,7 +446,7 @@ try {
             $customerName,
             $documentNo,
             'Sample ' . $SampleID_for_tests . ' was registered in SmartLIMS.',
-            array('header_id' => (int)$HeaderID, 'registered_by' => $username, 'sampling_date' => $samplingDateFormatted)
+            array('header_id' => (int)$HeaderID, 'registered_by' => $username, 'sampling_date' => $samplingDateFormatted, 'quote_no' => $quoteNo, 'standard_id' => (int)$datarows['sampleType'], 'tat_days' => $tatDays)
         );
 
         // Insert parameters once per row (do not multiply per sample instance)
