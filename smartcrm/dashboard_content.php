@@ -201,6 +201,10 @@ if ($row = DB_fetch_array($Result)) {
     $oppStats = array('count' => (int)$row['cnt'], 'value' => (float)$row['val']);
 }
 
+$customerCountResult = DB_query("SELECT COUNT(*) AS cnt FROM debtors", $db);
+$customerCountRow = $customerCountResult ? DB_fetch_array($customerCountResult) : false;
+$customerCount = $customerCountRow ? (int)$customerCountRow['cnt'] : 0;
+
 /* Structured TAT counts are read from the CRM projection, never fabricated.
  * Deadline and outcome counts are projected from laboratory calculations.
  */
@@ -305,6 +309,11 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
             <h4>Opportunities</h4>
             <div class="value" id="statOppCount"><?php echo $oppStats['count']; ?></div>
             <div class="sub">Value: <span id="statOppValue"><?php echo $CurrencySymbol . number_format($oppStats['value']); ?></span></div>
+        </div>
+        <div class="stat-card">
+            <h4>Total Customers</h4>
+            <div class="value" id="statTotalCustomers"><?php echo $customerCount; ?></div>
+            <div class="sub">Accounting debtor accounts</div>
         </div>
         <div class="stat-card">
             <h4>My tasks</h4>
@@ -680,6 +689,7 @@ function refreshDashboardStats() {
         set('statLeadsConverted', d.converted);
         set('statOppCount', d.oppCount);
         set('statOppValue', <?php echo json_encode(isset($CurrencySymbol) ? $CurrencySymbol : 'KSh '); ?> + Number(d.oppValue).toLocaleString());
+        set('statTotalCustomers', d.totalCustomers);
     })
     .catch(function() {
         // Stats are supplementary: never let a failure here break the kanban.
