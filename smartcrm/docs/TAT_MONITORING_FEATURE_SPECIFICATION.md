@@ -169,17 +169,17 @@ The feature is ready only when all of the following are demonstrated:
 This document records a feature proposal and agreed architectural direction. It is **not evidence that the feature exists in code**.
 
 At the time this specification was recorded, the following remained to be developed and verified:
-- Transfer of the agreed TAT commitment from the Accounting System to the Laboratory Management System.
-- Association of the commitment with the correct sample/test.
-- Confirmation and implementation of the authoritative final report issuance event.
-- TAT calculation and deadline rules.
+- Transfer of the quoted `salesline.TAT` (displayed in the quotation UI as TAT days) into a per-sample `sample_tat_commitments` record during laboratory registration. The value is snapshotted against `TestID`, `SampleID`, `HeaderID`, `QuoteNo` and `StandardID`. A missing/zero quotation target is stored as NULL, not invented.
+- Association of the commitment with the exact sample/test at registration.
+- Confirmation and implementation of the authoritative final report issuance event. Successful COA email is currently a dispatch event and is not automatically treated as report issuance.
+- TAT calculation and deadline rules. The source quotation expresses TAT in days, but calendar-day versus working-day handling, holidays and pause rules still require an approved service-calendar policy.
 - Laboratory sample details TAT panel.
-- Laboratory-to-CRM progress publication and reliable event handling.
+- Laboratory-to-CRM progress publication and reliable event handling. Sample registration events now include quote number, standard and quoted TAT days; physical receipt records the TAT clock-start timestamp and includes it in the event metadata.
 - CRM Dashboard TAT Monitoring summary panel, direct menu entry, dedicated monitoring page, and customer-row TAT smart button are scaffolded. They intentionally show no live values. The customer-level live TAT history and sample drill-down remain to be implemented.
 - Deadline notifications and escalation.
 - Automated and end-to-end tests.
 
-UI scaffold commit(s) are recorded in Git history. The dashboard summary values are placeholders (em dashes), and the dedicated page explicitly states that live integration is pending. No sample counts or sample records are fabricated. Update this section as implementation progresses. Do not mark a component complete until its code has been inspected and the relevant tests have passed.
+UI scaffold and the first laboratory-side TAT data capture/clock-start changes are recorded in Git history. The dashboard summary values are placeholders (em dashes), and the dedicated page explicitly states that live integration is pending. No sample counts or sample records are fabricated. Update this section as implementation progresses. Do not mark a component complete until its code has been inspected and the relevant tests have passed.
 
 ## 11. Reference rule for future development
 
