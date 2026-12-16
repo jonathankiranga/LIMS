@@ -45,13 +45,13 @@ if ($sampleId === '') {
     } else $error = $db->error;
 
     if ($record) {
+        $debtorPkey = (int)$record['debtor_pkey'];
         $historyStmt = $db->prepare("SELECT t.sample_id,t.sample_document_no,t.quote_no,t.tat_days,t.registered_at,t.received_at,t.report_issued_at,
                     m.deadline_at,m.tat_status,m.elapsed_seconds,m.remaining_seconds,m.outcome
              FROM crm_tat_samples t
              LEFT JOIN crm_tat_sample_metrics m ON m.source_system=t.source_system AND m.sample_id=t.sample_id
              WHERE t.debtor_pkey=? ORDER BY COALESCE(t.received_at,t.registered_at) DESC");
         if ($historyStmt) {
-            $debtorPkey = (int)$record['debtor_pkey'];
             $historyStmt->bind_param('i', $debtorPkey);
             if ($historyStmt->execute()) {
                 $hr = $historyStmt->get_result();
