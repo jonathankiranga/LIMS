@@ -213,7 +213,6 @@ if ($tatTableResult instanceof mysqli_result) $tatTableResult->free();
 if ($tatMetricsTableResult instanceof mysqli_result) $tatMetricsTableResult->free();
 if ($tatTablesReady) {
     $tatProjectionInstalled = true;
-    $tatTableResult->free();
     $tatConditions = array();
     $tatScope = crm_scope();
     if ($tatScope === 'my') {
