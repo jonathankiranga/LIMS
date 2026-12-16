@@ -190,7 +190,7 @@ unset($extraCrumb);
     <option value="new"></option>
     <option value="contacted"></option>
     <option value="qualified"></option>
-    <option value="proposal"></option>
+    <option value="quotation"></option>
     <option value="negotiation"></option>
     <option value="converted"></option>
     <option value="lost"></option>
