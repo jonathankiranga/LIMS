@@ -71,12 +71,13 @@ try {
             $issuedAt = $clockRow ? $clockRow['issued_at'] : null;
             if (!$issuedAt) throw new RuntimeException('Unable to read the database report-issuance timestamp.');
             $option = ($reportOption >= 1 && $reportOption <= 3) ? $reportOption : null;
-            $issue = $conn->prepare('INSERT INTO sample_tat_report_issues (sample_id, issued_at, issued_by, report_option) VALUES (?, ?, ?, ?)');
+            $issue = $conn->prepare('INSERT IGNORE INTO sample_tat_report_issues (sample_id, issued_at, issued_by, report_option) VALUES (?, ?, ?, ?)');
             if (!$issue) throw new RuntimeException('Unable to prepare report issue audit: ' . $conn->error);
             $issue->bind_param('sssi', $sampleId, $issuedAt, $userId, $option);
             if (!$issue->execute()) throw new RuntimeException('Unable to write report issue audit: ' . $issue->error);
+            $issueInserted = ($issue->affected_rows === 1);
             $issue->close();
-            lims_queue_crm_sample_stage(
+            if ($issueInserted) lims_queue_crm_sample_stage(
                 $conn,
                 'report_issued',
                 $sampleId,
