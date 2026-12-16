@@ -32,7 +32,7 @@ The Dashboard is the landing page. The left navigation opens each main workspace
 
 ## 3. Dashboard and sales performance
 
-The dashboard provides a summary of CRM activity and a Sales Performance panel.
+The dashboard provides a summary of CRM activity and a read-only Sales Performance panel. Monthly target maintenance is handled separately in the Sales Targets workspace.
 
 ### Sales Performance KPI
 
@@ -59,7 +59,11 @@ Targets are monthly. Setting a target for one month does not automatically creat
 
 **Important:** the KPI follows the salesperson recorded on each ERP sales document. If a transaction is attributed to the wrong salesperson in Accounting System, correct the source ERP attribution; do not try to correct the KPI by changing a CRM opportunity owner.
 
-## 4. Leads
+## 4. Sales Targets
+
+Open **Sales Targets** from the main navigation to maintain monthly targets for Accounting System sales representatives. Select the target month, enter each representative's monthly target, and select **Save** on that row. Net actual sales, variance and achievement are calculated from posted ERP invoices less posted credit notes. The dashboard displays read-only performance figures; target editing is not available there.
+
+## 6. Leads
 
 A lead is a prospective customer or an unqualified business enquiry.
 
@@ -103,7 +107,7 @@ Use **Convert** on the lead row. The system can also offer conversion after a ne
 
 Use the downloadable template where available. Company Name is required. Review the preview before confirming; do not assume that a successful upload alone has imported the records.
 
-## 5. Customers
+## 6. Customers
 
 The Customers workspace is used to view CRM customer records and maintain CRM classification. It does not create or alter the authoritative ERP debtor account.
 
@@ -130,7 +134,7 @@ If an ERP quotation cannot be found for a request, check that:
 
 Do not create a second debtor account merely to make a CRM quotation request work.
 
-## 6. Opportunities and Pipeline
+## 7. Opportunities and Pipeline
 
 An opportunity represents an active potential sale. Open **Pipeline** to view opportunities arranged by sales stage.
 
@@ -158,7 +162,7 @@ The opportunity record provides access to its activity history and related quota
 
 Use the archive control on the opportunity card when the opportunity should leave the active pipeline but its history must be retained. Archived opportunities can be reviewed from **Archived**. Archiving is not the same as deleting a customer, lead or ERP transaction.
 
-## 7. Quotation Requests — complete end-to-end workflow
+## 8. Quotation Requests — complete end-to-end workflow
 
 This is the formal hand-off between Marketing and Finance. A quotation request is an instruction to prepare a quotation; it is **not** the quotation itself.
 
@@ -266,7 +270,7 @@ The view displays the original ERP quotation header and lines, including item co
 | View linked quotation | SmartCRM (read-only view of ERP data) |
 | Amend or issue the formal quotation | Accounting System |
 
-## 8. Communications and follow-ups
+## 9. Communications and follow-ups
 
 Use **Communications** to record customer interactions and preserve the relationship history.
 
@@ -286,7 +290,7 @@ When logging an interaction:
 
 Use the communication history to understand what was discussed and what the next commitment is. The record's creator is retained as **Logged By**; communication logs are not reassigned as if they were opportunities. Assignment controls, where shown for an unassigned log, are for assigning responsibility to the log and do not rewrite its creator.
 
-## 9. Reports
+## 11. Reports
 
 Open **Reports** to review the Communications Report.
 
@@ -299,7 +303,7 @@ Open **Reports** to review the Communications Report.
 
 The report includes interaction details such as customer/contact, sector, type, direction, subject, outcome, next action, follow-up date and Logged By. Report visibility follows the selected CRM scope.
 
-## 10. Automation
+## 11. Automation
 
 Open **Automation** to configure CRM rules.
 
@@ -311,7 +315,7 @@ A custom rule has a name, trigger, optional conditions, priority and one or more
 
 Automation should be used to support follow-up discipline. Check the trigger, conditions and actions carefully before enabling a rule. Do not assume that a rule has run merely because it has been saved; confirm the resulting task or notification.
 
-## 11. Sector Setup
+## 12. Sector Setup
 
 Open **Setup** to manage the sector classifications used by Leads and lead imports.
 
@@ -321,11 +325,11 @@ Open **Setup** to manage the sector classifications used by Leads and lead impor
 
 Create a sector by entering its description and tag, then selecting Save Sector. Use Edit to change an existing sector. Use Activate/Deactivate to control whether a sector is active for selection. Avoid creating duplicate descriptions or tags.
 
-## 12. Archived opportunities
+## 13. Archived opportunities
 
 Open **Archived** to review opportunities removed from the active pipeline. Archiving retains the opportunity record; it is not a delete operation. Use the active Pipeline for current sales work.
 
-## 13. Access, data quality and safe operating rules
+## 14. Access, data quality and safe operating rules
 
 - Use your own login. Do not share credentials.
 - The CRM scope selector changes which records are displayed; it does not grant access beyond the user's permissions.
@@ -336,7 +340,7 @@ Open **Archived** to review opportunities removed from the active pipeline. Arch
 - Do not use CRM to change sample status, laboratory results or approvals. Those belong to Laboratory Management System.
 - If a page reports that your session has expired, sign in again and retry the action. Confirm whether the record was saved before submitting it a second time.
 
-## 14. Current feature boundaries and deployment notes
+## 15. Current feature boundaries and deployment notes
 
 - The quotation request feature requires the database migration `smartcrm/sql/migrations/20261215_create_quotation_requests.sql` to be applied to the shared CRM/ERP database before use.
 - The sales KPI requires `smartcrm/sql/migrations/20261215_create_sales_kpi_monthly_targets.sql` to be applied before monthly targets can be saved.
