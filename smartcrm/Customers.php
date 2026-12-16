@@ -38,7 +38,11 @@ unset($extraCrumb);
 .crm-category-expansion{background:#f1eaff;color:#6236a4;border-color:#d9c8ff}
 .crm-category-unclassified{background:#f1f3f5;color:#59636e;border-color:#dce1e6}
 .cust-category-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cust-category-filter{padding:8px 10px;border:1px solid #cfcfcf;border-radius:3px;background:#fff}
+.cust-category-filter,.cust-page-size{padding:8px 10px;border:1px solid #cfcfcf;border-radius:3px;background:#fff}
+.cust-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
+.cust-page-controls{display:flex;align-items:center;gap:8px}
+.cust-page-btn{padding:7px 12px;border:1px solid #ccd3da;border-radius:4px;background:#fff;cursor:pointer}
+.cust-page-btn:disabled{opacity:.45;cursor:not-allowed}
 </style>
 <div class="cust-wrap">
  <div class="cust-head">
@@ -48,7 +52,7 @@ unset($extraCrumb);
   </div>
  </div>
  <div class="cust-toolbar">
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="customerSearch" class="cust-search" placeholder="Search customers..." oninput="window.filterCustomers()"><select id="customerCategoryFilter" class="cust-category-filter" onchange="window.filterCustomers()"><option value="">All customer categories</option><option value="New Client">New Clients</option><option value="Existing Client">Existing Clients</option><option value="__unclassified__">Unclassified</option></select></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="customerSearch" class="cust-search" placeholder="Search customers..." oninput="window.searchCustomers()"><select id="customerCategoryFilter" class="cust-category-filter" onchange="window.changeCustomerFilter()"><option value="">All customer categories</option><option value="New Client">New Clients</option><option value="Existing Client">Existing Clients</option><option value="__unclassified__">Unclassified</option></select></div>
   <span class="cust-muted">Customer records · CRM workspace</span>
  </div>
  <div class="cust-scroll">
@@ -57,19 +61,24 @@ unset($extraCrumb);
    <tbody id="customerRows"><tr><td colspan="6">Loading customers...</td></tr></tbody>
   </table>
  </div>
- <div id="customerMessage" role="status" style="margin-top:12px"></div>
+ <div class="cust-pagination"><span id="customerPageInfo" class="cust-muted">Loading customer records...</span><div class="cust-page-controls"><label for="customerPageSize" class="cust-muted">Rows per page</label><select id="customerPageSize" class="cust-page-size" onchange="window.changeCustomerPageSize()"><option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option></select><button type="button" id="customerPrev" class="cust-page-btn" onclick="window.changeCustomerPage(-1)" disabled>Previous</button><button type="button" id="customerNext" class="cust-page-btn" onclick="window.changeCustomerPage(1)" disabled>Next</button></div></div>\n <div id="customerMessage" role="status" style="margin-top:12px"></div>
 </div>
 <script>
 (function(){
 'use strict';
+var currentPage=1, totalPages=1, searchTimer=null;
 function esc(v){return String(v===null||v===undefined?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
 function loadCustomers(){
- var params=new URLSearchParams({action:'listContacts'});
+ var pageSize=document.getElementById('customerPageSize').value;
+ var params=new URLSearchParams({action:'listContacts',page:String(currentPage),per_page:pageSize,search:document.getElementById('customerSearch').value,category:document.getElementById('customerCategoryFilter').value});
+ var tbody=document.getElementById('customerRows');
+ tbody.innerHTML='<tr><td colspan="6">Loading customers...</td></tr>';
  fetch('api.php?'+params.toString(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(res){
   if(res.error)throw new Error(res.error);
-  var data=res.data||[],tbody=document.getElementById('customerRows');
-  if(!data.length){tbody.innerHTML='<tr><td colspan="6">No debtor customer accounts found in this CRM scope.</td></tr>';return;}
-  tbody.innerHTML=data.map(function(c){
+  var data=res.data||[],pg=res.pagination||{};
+  currentPage=Number(pg.page||1);totalPages=Number(pg.total_pages||1);
+  if(!data.length){tbody.innerHTML='<tr><td colspan="6">No debtor customer accounts found for this search and CRM scope.</td></tr>';}
+  else tbody.innerHTML=data.map(function(c){
    var selected=c.client_category||'';
    var categoryClass=selected==='New Client'?'crm-category-new':(selected==='Existing Client'?'crm-category-existing':'crm-category-unclassified');
    var categoryLabel=selected||'Unclassified', contactId=Number(c.contact_id||0), links='';
@@ -78,7 +87,7 @@ function loadCustomers(){
      '<a href="Communications.php?contact_id='+contactId+'"><strong>'+Number(c.activity_count||0)+'</strong> Activities</a>'+
      '<a href="QuotationRequests.php?contact_id='+contactId+'"><strong>'+Number(c.quotation_request_count||0)+'</strong> Requests</a>'+
      '<a href="QuotationRequests.php?contact_id='+contactId+'&linked_only=1"><strong>'+Number(c.erp_quotation_count||0)+'</strong> ERP Quotes</a>';
-   } else { links='<span class="cust-muted">No CRM contact linked</span>'; }
+   } else links='<span class="cust-muted">No CRM contact linked</span>';
    links+='<a href="TATMonitoring.php?debtor_pkey='+Number(c.debtor_pkey)+'">Laboratory TAT</a><a href="CRMChatter.php?debtor_pkey='+Number(c.debtor_pkey)+'">Customer Chatter</a>';
    return '<tr data-category="'+esc(selected)+'"><td><strong>'+esc(c.name||'(Unnamed debtor)')+'</strong><div class="cust-muted">ERP account '+esc(c.debtor_itemcode||'')+' · Debtor #'+Number(c.debtor_pkey)+'</div></td>'+
     '<td>'+esc(c.phone||'')+'<div>'+esc(c.email||'')+'</div><div class="cust-muted">'+esc([c.city,c.country].filter(Boolean).join(', '))+'</div><div class="cust-muted">Currency: '+esc(c.currency||'')+' · Posting group: '+esc(c.posting_group||'')+(String(c.inactive)==='1'?' · Inactive':'')+'</div></td>'+
@@ -86,18 +95,16 @@ function loadCustomers(){
     '<td>'+esc(c.owner||'Unassigned')+'</td><td><div class="cust-smart-buttons">'+links+'</div></td>'+
     '<td><button class="cust-save" type="button" onclick="window.saveCustomerCategory('+Number(c.id)+')">Save</button><span class="cust-status" id="status_'+Number(c.id)+'"></span></td></tr>';
   }).join('');
- }).catch(function(e){document.getElementById('customerRows').innerHTML='<tr><td colspan="5">'+esc(e.message)+'</td></tr>';});
+  var total=Number(pg.total||0),first=total?((currentPage-1)*Number(pg.per_page)+1):0,last=Math.min(currentPage*Number(pg.per_page),total);
+  document.getElementById('customerPageInfo').textContent='Showing '+first+'–'+last+' of '+total+' customers · Page '+currentPage+' of '+totalPages;
+  document.getElementById('customerPrev').disabled=currentPage<=1;
+  document.getElementById('customerNext').disabled=currentPage>=totalPages;
+ }).catch(function(e){tbody.innerHTML='<tr><td colspan="6">'+esc(e.message)+'</td></tr>';document.getElementById('customerPageInfo').textContent='Unable to load customer records';});
 }
-window.filterCustomers=function(){
- var term=String(document.getElementById('customerSearch').value||'').toLowerCase();
- var category=document.getElementById('customerCategoryFilter').value;
- document.querySelectorAll('#customerRows tr').forEach(function(row){
-  var textMatch=row.textContent.toLowerCase().indexOf(term)!==-1;
-  var rowCategory=row.getAttribute('data-category')||'';
-  var categoryMatch=!category||(category==='__unclassified__'?rowCategory==='':rowCategory===category);
-  row.style.display=textMatch&&categoryMatch?'':'none';
- });
-};
+window.searchCustomers=function(){if(searchTimer)clearTimeout(searchTimer);searchTimer=setTimeout(function(){currentPage=1;loadCustomers();},300);};
+window.changeCustomerFilter=function(){currentPage=1;loadCustomers();};
+window.changeCustomerPageSize=function(){currentPage=1;loadCustomers();};
+window.changeCustomerPage=function(delta){var next=currentPage+delta;if(next>=1&&next<=totalPages){currentPage=next;loadCustomers();}};
 window.saveCustomerCategory=function(id){
  var category=document.getElementById('category_'+id).value;
  var status=document.getElementById('status_'+id);
@@ -105,14 +112,8 @@ window.saveCustomerCategory=function(id){
  var body=new URLSearchParams({action:'saveCustomerCategory',debtor_pkey:String(id),client_category:category});
  fetch('api.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()}).then(function(r){return r.json();}).then(function(res){
   if(!res.ok)throw new Error(res.error||'Unable to save category');
-  var row=document.getElementById('category_'+id).closest('tr');
-  var badge=document.getElementById('category_badge_'+id);
-  var label=category||'Unclassified';
-  badge.textContent=label;
-  badge.className='crm-category-badge '+(category==='New Client'?'crm-category-new':(category==='Existing Client'?'crm-category-existing':'crm-category-unclassified'));
-  row.setAttribute('data-category',category);
   status.textContent='Saved';status.style.color='#16794b';
-  window.filterCustomers();
+  loadCustomers();
  }).catch(function(e){status.textContent=e.message;status.style.color='#b42318';});
 };
 loadCustomers();
