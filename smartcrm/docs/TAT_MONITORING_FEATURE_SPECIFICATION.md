@@ -103,6 +103,8 @@ The current sample registration mapping takes the longest quoted line TAT when m
 
 ## 8. Verification and acceptance
 
+Deployment instructions and scheduler configuration are in `blockchain/TAT_MONITORING_SETUP.md`.
+
 The source now contains the implementation for the seven requested work areas:
 
 1. Explicit final approved report issuance event and TAT stop timestamp.
@@ -111,7 +113,7 @@ The source now contains the implementation for the seven requested work areas:
 4. Laboratory sample TAT details panel.
 5. Scheduled approaching-deadline and overdue alert generation.
 6. CRM customer history and sample drill-down.
-7. Test scaffolding and verification plan are documented; execution of automated and end-to-end tests is still outstanding.
+7. Automated calendar/working-day unit tests and an opt-in MySQL-backed pause/resume smoke test are added under `blockchain/tests/`. The cross-system CRM/Laboratory end-to-end suite and its execution remain outstanding.
 
 Before production use, verify:
 - Apply all five migrations to the correct database instances.
