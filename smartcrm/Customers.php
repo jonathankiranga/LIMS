@@ -42,7 +42,7 @@ unset($extraCrumb);
 </style>
 <div class="cust-wrap">
  <div class="cust-head">
-  <div><h2 style="margin:0">Customers</h2><div class="cust-muted">Classify customer records without changing their ERP debtor accounts.</div></div>
+  <div><h2 style="margin:0">Customers</h2><div class="cust-muted">Accounting debtor master with CRM ownership and customer classification.</div></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
    <a href="Opportunities.php" style="background:#687782;color:#fff;padding:9px 13px;border-radius:5px;text-decoration:none">Opportunities</a>
   </div>
@@ -53,8 +53,8 @@ unset($extraCrumb);
  </div>
  <div class="cust-scroll">
   <table class="cust-table">
-   <thead><tr><th>Customer / Company</th><th>Customer Category</th><th>CRM Owner</th><th>Customer Smart Buttons</th><th>Action</th></tr></thead>
-   <tbody id="customerRows"><tr><td colspan="5">Loading customers...</td></tr></tbody>
+   <thead><tr><th>Customer / Company</th><th>Account Details</th><th>Customer Category</th><th>CRM Owner</th><th>Customer Smart Buttons</th><th>Action</th></tr></thead>
+   <tbody id="customerRows"><tr><td colspan="6">Loading customers...</td></tr></tbody>
   </table>
  </div>
  <div id="customerMessage" role="status" style="margin-top:12px"></div>
@@ -68,22 +68,22 @@ function loadCustomers(){
  fetch('api.php?'+params.toString(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(res){
   if(res.error)throw new Error(res.error);
   var data=res.data||[],tbody=document.getElementById('customerRows');
-  if(!data.length){tbody.innerHTML='<tr><td colspan="5">No customer records found in this CRM scope.</td></tr>';return;}
+  if(!data.length){tbody.innerHTML='<tr><td colspan="6">No debtor customer accounts found in this CRM scope.</td></tr>';return;}
   tbody.innerHTML=data.map(function(c){
    var selected=c.client_category||'';
    var categoryClass=selected==='New Client'?'crm-category-new':(selected==='Existing Client'?'crm-category-existing':'crm-category-unclassified');
-   var categoryLabel=selected||'Unclassified';
-   return '<tr data-category="'+esc(selected)+'"><td><strong>'+esc(c.name||'(Unnamed customer)')+'</strong><div class="cust-muted">CRM contact #'+Number(c.id)+(c.debtor_itemcode?' · ERP account '+esc(c.debtor_itemcode):' · CRM-only contact')+'</div></td>'+
-    '<td class="cust-category-cell"><div class="cust-category-control"><span id="category_badge_'+Number(c.id)+'" class="crm-category-badge '+categoryClass+'">'+esc(categoryLabel)+'</span><select id="category_'+Number(c.id)+'" aria-label="Customer category for '+esc(c.name||'customer')+'"><option value="">Unclassified</option><option value="New Client" '+(selected==='New Client'?'selected':'')+'>New Client</option><option value="Existing Client" '+(selected==='Existing Client'?'selected':'')+'>Existing Client</option></select></div></td>'+
-    '<td>'+esc(c.owner||'Unassigned')+'</td><td>'+
-    '<div class="cust-smart-buttons">'+
-    '<a href="Opportunities.php?contact_id='+Number(c.id)+'"><strong>'+Number(c.opportunity_count||0)+'</strong> Opportunities</a>'+
-    '<a href="Communications.php?contact_id='+Number(c.id)+'"><strong>'+Number(c.activity_count||0)+'</strong> Activities</a>'+
-    '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'"><strong>'+Number(c.quotation_request_count||0)+'</strong> Requests</a>'+
-    '<a href="QuotationRequests.php?contact_id='+Number(c.id)+'&linked_only=1"><strong>'+Number(c.erp_quotation_count||0)+'</strong> ERP Quotes</a>'+
-    '<a href="TATMonitoring.php?contact_id='+Number(c.id)+'">Laboratory TAT</a>'+
-    (Number(c.debtor_pkey||0)>0?'<a href="CRMChatter.php?debtor_pkey='+Number(c.debtor_pkey)+'">Customer Chatter</a>':'')+
-    '</div></td>'+
+   var categoryLabel=selected||'Unclassified', contactId=Number(c.contact_id||0), links='';
+   if(contactId>0){
+    links='<a href="Opportunities.php?contact_id='+contactId+'"><strong>'+Number(c.opportunity_count||0)+'</strong> Opportunities</a>'+
+     '<a href="Communications.php?contact_id='+contactId+'"><strong>'+Number(c.activity_count||0)+'</strong> Activities</a>'+
+     '<a href="QuotationRequests.php?contact_id='+contactId+'"><strong>'+Number(c.quotation_request_count||0)+'</strong> Requests</a>'+
+     '<a href="QuotationRequests.php?contact_id='+contactId+'&linked_only=1"><strong>'+Number(c.erp_quotation_count||0)+'</strong> ERP Quotes</a>';
+   } else { links='<span class="cust-muted">No CRM contact linked</span>'; }
+   links+='<a href="TATMonitoring.php?debtor_pkey='+Number(c.debtor_pkey)+'">Laboratory TAT</a><a href="CRMChatter.php?debtor_pkey='+Number(c.debtor_pkey)+'">Customer Chatter</a>';
+   return '<tr data-category="'+esc(selected)+'"><td><strong>'+esc(c.name||'(Unnamed debtor)')+'</strong><div class="cust-muted">ERP account '+esc(c.debtor_itemcode||'')+' · Debtor #'+Number(c.debtor_pkey)+'</div></td>'+
+    '<td>'+esc(c.phone||'')+'<div>'+esc(c.email||'')+'</div><div class="cust-muted">'+esc([c.city,c.country].filter(Boolean).join(', '))+'</div><div class="cust-muted">Currency: '+esc(c.currency||'')+' · Posting group: '+esc(c.posting_group||'')+(String(c.inactive)==='1'?' · Inactive':'')+'</div></td>'+
+    '<td class="cust-category-cell"><div class="cust-category-control"><span id="category_badge_'+Number(c.id)+'" class="crm-category-badge '+categoryClass+'">'+esc(categoryLabel)+'</span><select id="category_'+Number(c.id)+'" aria-label="Customer category"><option value="">Unclassified</option><option value="New Client" '+(selected==='New Client'?'selected':'')+'>New Client</option><option value="Existing Client" '+(selected==='Existing Client'?'selected':'')+'>Existing Client</option></select></div></td>'+
+    '<td>'+esc(c.owner||'Unassigned')+'</td><td><div class="cust-smart-buttons">'+links+'</div></td>'+
     '<td><button class="cust-save" type="button" onclick="window.saveCustomerCategory('+Number(c.id)+')">Save</button><span class="cust-status" id="status_'+Number(c.id)+'"></span></td></tr>';
   }).join('');
  }).catch(function(e){document.getElementById('customerRows').innerHTML='<tr><td colspan="5">'+esc(e.message)+'</td></tr>';});
@@ -102,7 +102,7 @@ window.saveCustomerCategory=function(id){
  var category=document.getElementById('category_'+id).value;
  var status=document.getElementById('status_'+id);
  if(!category){status.textContent='Choose a category';return;}
- var body=new URLSearchParams({action:'saveContact',id:String(id),client_category:category});
+ var body=new URLSearchParams({action:'saveCustomerCategory',debtor_pkey:String(id),client_category:category});
  fetch('api.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()}).then(function(r){return r.json();}).then(function(res){
   if(!res.ok)throw new Error(res.error||'Unable to save category');
   var row=document.getElementById('category_'+id).closest('tr');
