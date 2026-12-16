@@ -47,10 +47,33 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; width: 100vw
     background: linear-gradient(90deg, #16213e 0%, #1a1a2e 100%);
     padding: 0 25px;
     height: 50px;
+    min-height: 50px;
+    min-width: 0;
     display: flex;
+    flex: 0 0 50px;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #e94560 #1a1a2e;
     box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+}
+
+#smartcrm-nav::-webkit-scrollbar {
+    height: 7px;
+}
+
+#smartcrm-nav::-webkit-scrollbar-track {
+    background: #1a1a2e;
+}
+
+#smartcrm-nav::-webkit-scrollbar-thumb {
+    background: #e94560;
+    border-radius: 7px;
 }
 
 #smartcrm-nav a {
@@ -60,6 +83,8 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; width: 100vw
     border-radius: 8px;
     font-size: 14px;
     font-weight: 500;
+    white-space: nowrap;
+    flex: 0 0 auto;
     transition: all 0.3s;
 }
 
