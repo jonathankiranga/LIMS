@@ -44,6 +44,14 @@ jobs:
           set -e
           php -l blockchain/functions/tat_support.php
           php -l blockchain/ajax/issue_sample_report.php
+          php -l blockchain/ajax/submit_test_results.php
+          php -l blockchain/ajax/receiveSample.php
+          php -l blockchain/ajax/sampleregistrationAjax.php
+          php -l blockchain/ajax/approve_test_result_3.php
+          php -l blockchain/getsampleid.php
+          php -l blockchain/functions/certificateofanalysis1.php
+          php -l blockchain/functions/certificateofanalysis2.php
+          php -l blockchain/functions/certificateofanalysis3.php
           php -l blockchain/ajax/get_sample_tat.php
           php -l blockchain/ajax/manage_sample_tat_pause.php
           php -l blockchain/cron/process_sample_tat.php
