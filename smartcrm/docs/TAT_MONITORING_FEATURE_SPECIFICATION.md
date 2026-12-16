@@ -1,210 +1,125 @@
-# Laboratory Turnaround Time (TAT) Monitoring — Feature Specification
+# Laboratory Turnaround Time (TAT) Monitoring
 
-**Status:** Planned feature / design decision only  
-**Implementation status:** Not yet implemented or verified  
-**Development branch:** `DAMARIS`  
-**Scope:** Accounting System, Laboratory Management System, and CRM
+**Implementation status:** Implemented in source on `DAMARIS`; deployment and end-to-end verification remain outstanding.  
+**Scope:** Accounting System, Laboratory Management System, and CRM.
 
-## 1. Purpose
+## 1. Architecture and ownership
 
-Provide operational control of laboratory turnaround time (TAT) and give salespeople and management visibility of customer commitments, sample progress, approaching deadlines, and overdue work.
+- The Accounting System supplies the quoted TAT commitment.
+- The Laboratory Management System owns the authoritative commitment snapshot, receipt timestamp, final report issuance timestamp, day-count policy, holidays, pauses, deadline calculations, and TAT state.
+- The CRM is a read-only projection for customer and sales visibility. It does not independently calculate deadlines.
+- Laboratory lifecycle and metric changes use the existing signed event outbox and CRM webhook. Duplicate and out-of-order events are handled idempotently.
 
-The Laboratory Management System is the authoritative source for laboratory TAT calculations and operational status. The CRM is the customer-facing monitoring and reporting surface; it must not become a second laboratory workflow system or maintain competing laboratory timestamps.
+## 2. Clock start and stop
 
-## 2. System responsibilities
+**Start:** physical receipt recorded by `blockchain/ajax/receiveSample.php`. The database timestamp in `sample_tat_commitments.received_at` is authoritative.
 
-### Accounting System
-- Holds the commercially agreed TAT commitment in the quotation and/or resulting order.
-- Supplies the agreed TAT value and its applicable unit/rule to the Laboratory Management System when the work is handed over.
-- The exact source document and transfer point must be confirmed during implementation.
+**Stop:** a user explicitly records formal final report issuance from the Approved Samples screen. The endpoint `blockchain/ajax/issue_sample_report.php` verifies that every `test_results` row for the sample has `StatusID = 4`, then records the issuance timestamp and issuer in the report-issue audit table.
 
-### Laboratory Management System
-- Associates the received TAT commitment with the relevant sample and, where necessary, the specific requested test or service.
-- Records the authoritative start and stop events.
-- Calculates elapsed TAT, remaining TAT, expected completion, actual completion, and whether the commitment was met.
-- Publishes relevant lifecycle changes to the CRM through the existing integration/outbox mechanism.
+COA preview and COA email dispatch are separate actions. Neither one automatically stops TAT. A successful email delivery is not treated as proof that the report was formally issued.
 
-### CRM
-- Displays consolidated TAT information for sales and customer relationship management.
-- Provides dashboard monitoring, customer-level TAT history, filters, and alerts.
-- Links users to the relevant customer, opportunity, and sample context.
-- Does not independently infer laboratory completion or overwrite authoritative laboratory timestamps.
+The original issue timestamp is retained if the user repeats the action. Report issue history is append-only in `sample_tat_report_issues`.
 
-## 3. TAT clock definition
+## 3. Deadline policy and calculation
 
-**Proposed default start:** physical sample receipt by the laboratory, using the recorded receipt timestamp.
+The Laboratory database migration creates `sample_tat_policy` with an explicit initial policy:
 
-**Proposed default stop:** issuance/release of the final approved report or certificate to the customer.
+- `day_count_mode = calendar_days`
+- `warning_hours = 24`
+- `timezone_name = Africa/Nairobi`
 
-Sample registration alone does not start the clock unless the agreed service definition explicitly says otherwise. Result submission, departmental review, or final approval alone does not stop the clock unless that event is formally defined as report issuance.
+The initial calendar-day policy is a working default, not a substitute for contractual approval. To switch to working days, update the singleton policy row:
 
-The contractual service definition takes precedence. Before implementation, confirm:
-- Whether targets are measured in working hours/days or calendar hours/days.
-- The applicable working calendar, weekends, public holidays, time zone, and cut-off times.
-- Whether the target applies per sample, per test/parameter, per quotation line, or to the complete report.
-- Whether any formally authorised customer hold, missing information, or other pause condition suspends the clock.
-- How amended, corrected, reissued, or partial reports affect the stop event and measured TAT.
+```sql
+UPDATE sample_tat_policy
+SET day_count_mode = 'working_days',
+    updated_by = 'your-user-id'
+WHERE policy_id = 1;
+```
 
-Do not silently pause or reset a TAT clock. Any pause, restart, or revised deadline must be supported by an explicit business rule and an auditable event.
+Working-day calculations exclude Saturdays, Sundays, and dates in `sample_tat_holidays`. Maintain the holiday calendar before enabling working-day mode:
+
+```sql
+INSERT INTO sample_tat_holidays (holiday_date, holiday_name, created_by)
+VALUES ('2027-01-01', 'New Year', 'administrator');
+```
+
+The quoted TAT is stored as a number of days. The deadline uses the receipt time-of-day plus the configured number of calendar or working dates. The current implementation does not apply intraday business-hour windows, daily cut-off times, or partial-day service calendars.
+
+Authorised pauses are recorded in `sample_tat_pauses`. The pause endpoint requires a reason, records the user and timestamp, prevents concurrent active pauses, and records the resume user/time. Paused duration is added back to the deadline and excluded from elapsed active time. An active hold is displayed as `paused`.
+
+Runtime values are stored in `sample_tat_runtime`:
+- `deadline_at`
+- `tat_status`
+- `elapsed_seconds`
+- `remaining_seconds`
+- `outcome`
+- `calculated_at`
+
+The current status values include `awaiting_receipt`, `missing_target`, `within_tat`, `approaching_deadline`, `overdue`, `paused`, `completed_within_tat`, and `completed_late`.
 
 ## 4. User interfaces
 
-### 4.1 CRM Dashboard — Laboratory TAT Monitoring
+### Laboratory Management System
 
-Add a dedicated **Laboratory TAT Monitoring** section and a direct menu entry. Do not bury the feature in Chatter.
+- `SampleTATDetails.php?sample_id=...` displays the quotation reference, quoted target, day-count mode, receipt time, deadline, elapsed time, remaining/overdue duration, issuance timestamp, outcome, and pause history.
+- The sample receipt modal and Approved Samples list link to the TAT details panel.
+- The TAT details panel exposes reasoned pause/resume controls.
+- The Approved Samples list exposes an explicit **Mark final report issued** action after final approval.
 
-The dashboard should provide summary counts for:
-- Samples currently in progress.
-- Samples within TAT.
-- Samples approaching their deadline.
-- Overdue samples.
-- Completed samples, with performance against the agreed target.
+### CRM
 
-Provide an attention table containing, at minimum:
-- Customer.
-- Related opportunity, where available.
-- Sample reference.
-- Test/service description.
-- Date and time physically received.
-- Agreed TAT and unit.
-- Expected completion date/time.
-- Current laboratory stage/status.
-- Elapsed and remaining TAT.
-- Actual completion date/time for completed work.
-- TAT outcome: within target or breached.
+- Dashboard TAT KPIs show registered, approaching-deadline, overdue, within-TAT, paused, issued, and completed-late counts.
+- `TATMonitoring.php` displays sample-level deadline, elapsed, remaining/overdue, report-issued timestamp, status, and status filters.
+- `TATSample.php?sample_id=...` provides sample drill-down, customer TAT history, and the CRM lifecycle/alert event history.
+- Existing customer ownership scope is applied to the monitoring list and sample detail.
 
-Provide filters for salesperson, customer, date range, and TAT status. Users must be able to open the related customer and sample context from a row, subject to existing access controls.
+## 5. Notifications and scheduled processing
 
-### 4.2 CRM Customer Record — Laboratory TAT tab
+Run `blockchain/cron/process_sample_tat.php` every five minutes. It recalculates current runtime metrics from laboratory source records and queues an event when a sample changes TAT status.
 
-Add a **Laboratory TAT** tab/section to the customer record.
+Approaching-deadline and overdue alerts are deduplicated by sample, alert type, and deadline in `sample_tat_notifications`. Alert events are published through the existing laboratory outbox and appear in CRM Chatter and the sample lifecycle history. Repeated cron runs do not create a new alert for the same sample/status/deadline.
 
-Show the customer's sample history, including:
-- Sample reference and test/service.
-- Agreed TAT.
-- Receipt timestamp.
-- Expected completion.
-- Current status.
-- Actual report issuance timestamp.
-- Actual TAT and whether the commitment was met.
-- Overdue work and historical performance.
+The existing publisher `blockchain/cron/publish_crm_events.php` must continue running (normally every minute) to deliver queued events. Configure `CRM_WEBHOOK_URL` and `CRM_INTEGRATION_SECRET` in the laboratory CLI runtime, and the matching `CRM_INTEGRATION_SECRET` in the CRM web runtime.
 
-Provide customer-level historical performance and average actual TAT compared with agreed TAT. Define the averaging method and treatment of open samples before implementation.
+## 6. Database migrations
 
-### 4.3 Laboratory Management System — Sample Details
+Apply migrations to the correct databases, in this order.
 
-Add a TAT panel to the existing sample details screen, showing:
-- Agreed TAT and unit/rule.
-- Source quotation/order reference.
-- Physical receipt timestamp (clock start).
-- Expected completion date/time.
-- Elapsed TAT.
-- Remaining TAT or overdue duration.
-- Current laboratory stage.
-- Final report issuance timestamp (clock stop).
-- Final TAT outcome.
+**Laboratory database:**
+1. `blockchain/sql/migrations/20261216_add_sample_header_quote_no.sql`
+2. `blockchain/sql/migrations/20261216_create_sample_tat_commitments.sql`
+3. `blockchain/sql/migrations/20261216_complete_tat_workflow.sql`
 
-Laboratory users should be able to understand the deadline while processing the sample. Any authorised change to a commitment or deadline must be recorded with who changed it, when, the previous value, the new value, and the reason.
+**CRM database:**
+1. `smartcrm/sql/migrations/20261216_create_crm_tat_samples.sql`
+2. `smartcrm/sql/migrations/20261216_create_crm_tat_sample_metrics.sql`
 
-## 5. Status and warning rules
+Apply the CRM migrations before enabling the laboratory event publisher for TAT events. Apply the laboratory migrations before deploying registration, receipt, pause, report-issuance, and scheduled calculation code.
 
-The interface should distinguish:
-- **Within TAT:** work is in progress and has not reached the warning threshold.
-- **Approaching deadline:** work is in progress and has reached a configurable warning threshold.
-- **Overdue:** the expected deadline has passed and the final report has not been issued.
-- **Completed within TAT:** final report was issued on or before the applicable deadline.
-- **Completed late:** final report was issued after the applicable deadline.
+## 7. Quotation aggregation rule
 
-The warning threshold (for example, a configurable percentage of the allowed TAT remaining) must be agreed and configured rather than hard-coded without approval. Status calculations must use the authoritative TAT rules and timestamps from the Laboratory Management System.
+The current sample registration mapping takes the longest quoted line TAT when multiple quotation lines map to the same standard, because the sample is not complete until all included tests are ready. This is the existing implementation rule and still requires confirmation if the commercial commitment is intended to be measured independently per quotation line or test.
 
-## 6. Integration and data flow
+## 8. Verification and acceptance
 
-1. A customer quotation/order establishes the agreed TAT in the Accounting System.
-2. When the work is handed over for laboratory processing, the agreed TAT and source document reference are transferred to the Laboratory Management System.
-3. The laboratory associates the commitment with the correct sample and, if required, individual tests/services.
-4. Physical receipt starts the clock under the approved rule.
-5. Processing, review, approval, and other relevant progress events update the laboratory record.
-6. Final approved report issuance stops the clock under the approved rule.
-7. The Laboratory Management System publishes receipt, progress, deadline/status, and completion events to the CRM through the existing integration.
-8. The CRM updates its monitoring views from those authoritative events/data; it must handle duplicate delivery and retries idempotently.
+The source now contains the implementation for the seven requested work areas:
 
-The integration must preserve stable identifiers linking the customer, sample, relevant quotation/order, and CRM customer/opportunity where available. Do not rely on customer-name matching.
+1. Explicit final approved report issuance event and TAT stop timestamp.
+2. Deadline, elapsed, remaining, overdue, and completion-outcome calculations.
+3. Calendar-day/working-day policy, holiday exclusions, and auditable pause/resume.
+4. Laboratory sample TAT details panel.
+5. Scheduled approaching-deadline and overdue alert generation.
+6. CRM customer history and sample drill-down.
+7. Test scaffolding and verification plan are documented; execution of automated and end-to-end tests is still outstanding.
 
-## 7. Notifications
+Before production use, verify:
+- Apply all five migrations to the correct database instances.
+- Configure the chosen contractual day-count policy and load the applicable holidays.
+- Confirm that the 24-hour warning threshold and initial calendar-day default match business policy.
+- Run the TAT processor every five minutes and the CRM event publisher every minute.
+- Test receipt start, final issue stop, duplicate issue clicks, rejected/non-final samples, pauses/resumes, weekend/holiday deadlines, overdue transitions, CRM webhook retries, and out-of-order events.
+- Run PHP lint and browser tests against the deployed PHP/MySQL versions.
+- Test the full flow from quotation to sample registration, physical receipt, final approval, report issuance, and CRM projection.
 
-Provide notifications for approaching deadlines and overdue samples. Define recipients and escalation rules with the business before implementation. Candidate recipients include the responsible salesperson and designated laboratory/management roles, but recipient rules must follow actual application roles and permissions.
-
-Avoid sending repeated notifications for every polling cycle or duplicate event. Notifications should be deduplicated and auditable, with the sample reference, customer, deadline, current stage, and a link to the relevant record.
-
-## 8. Acceptance criteria
-
-The feature is ready only when all of the following are demonstrated:
-
-1. An agreed TAT can be traced to its originating quotation/order.
-2. The correct TAT commitment reaches the correct laboratory sample (and test/service where applicable).
-3. Registration does not start the clock when physical receipt is the approved start event.
-4. Physical receipt records the authoritative start timestamp.
-5. Final approved report issuance records the authoritative stop timestamp.
-6. Working-time/calendar rules, holidays, cut-offs, and any approved pause rules are applied consistently.
-7. Expected completion, elapsed time, remaining time, overdue duration, and final outcome are calculated correctly.
-8. The Laboratory Management System sample details screen displays the TAT information.
-9. The CRM Dashboard displays accurate summary counts and an actionable sample list.
-10. The CRM customer record displays the customer's TAT history and performance.
-11. Filters and navigation work and respect existing access controls.
-12. Approaching-deadline and overdue notifications are correctly routed, deduplicated, and auditable.
-13. Duplicate, delayed, retried, and out-of-order integration events do not corrupt TAT status.
-14. Tests cover on-time completion, late completion, open/overdue work, multiple tests with different targets, amended commitments, and any approved pause/resume rules.
-15. The end-to-end flow is tested from quotation/order through physical receipt to final report issuance and CRM display.
-
-## 9. Explicit non-goals
-
-- Do not implement TAT as a separate CRM-only calculation disconnected from laboratory records.
-- Do not use Chatter as the TAT monitoring interface.
-- Do not treat sample registration, result submission, or an intermediate approval as the stop event by default.
-- Do not use illustrative dashboard figures as live or verified application data.
-- Do not introduce arbitrary access gates or new role restrictions; use the application's existing security model unless a specific requirement is approved.
-
-## 10. Current implementation status
-
-The feature is partially implemented. The UI scaffold, quotation-to-sample TAT capture, laboratory receipt clock-start, CRM event projection and CRM monitoring query are in code. The complete TAT workflow is **not yet operational or tested end to end**.
-
-### Implemented in code
-
-- ERP sales quotation lines expose `TAT (days)` and persist the value in `salesline.TAT`.
-- Laboratory sample registration reads the quoted TAT for each standard bundle and submits it with each individual sample. Where multiple quoted lines map to the same standard, the current registration mapping takes the longest line TAT as the sample-level target because the sample's final completion depends on all included tests. This aggregation rule still requires business-owner confirmation if line-specific commitments must be tracked separately.
-- `sample_header.QuoteNo` preserves the selected quotation reference.
-- `sample_tat_commitments` stores a per-sample snapshot keyed to `TestID` and `SampleID`, including quotation, standard, quoted TAT days and physical receipt timestamp.
-- Physical receipt updates `sample_tat_commitments.received_at` in the same laboratory transaction as the receipt and queues the CRM lifecycle event.
-- Registration and physical receipt events are projected by the authenticated CRM webhook into `crm_tat_samples`.
-- The CRM Dashboard displays actual projection counts for registered-not-received, physically received, missing quoted target and report-issued records.
-- The dedicated CRM TAT Monitoring page queries the projection, supports customer/sample, salesperson, date and record-status filters, and respects the existing CRM ownership scope.
-- The customer list has a Laboratory TAT smart button that opens the filtered monitoring page.
-
-### Database migrations required
-
-Run each migration against the correct database before deploying the corresponding code:
-
-1. Laboratory database: `blockchain/sql/migrations/20261216_add_sample_header_quote_no.sql`
-2. Laboratory database: `blockchain/sql/migrations/20261216_create_sample_tat_commitments.sql`
-3. CRM database: `smartcrm/sql/migrations/20261216_create_crm_tat_samples.sql`
-
-The CRM projection migration must be applied before enabling the laboratory event publisher to send the new TAT lifecycle events. The sample-header quotation-reference migration must be applied before using the updated registration handler.
-
-### Still outstanding
-
-- Confirm and implement the authoritative final approved report-issuance event. A successful COA email is a dispatch event and is not automatically treated as report issuance.
-- Confirm whether the maximum quoted line TAT per standard is the correct sample-level commitment when quoted test lines have different TAT values; otherwise extend the model to retain separate test-level commitments.
-- Add the Laboratory Management System sample-details TAT panel.
-- Approve the contractual day-count policy: calendar days or working days, business hours/cut-offs, holidays, and any pause/resume rules.
-- Calculate expected completion, remaining time, elapsed contractual TAT, overdue duration and final outcome using that approved policy.
-- Complete the CRM customer-level TAT history and sample drill-down.
-- Implement approaching-deadline and overdue notifications/escalation.
-- Add automated tests for migration compatibility, registration mapping, receipt idempotency, webhook retries/out-of-order events, date calculations and the full workflow.
-
-### Verification status
-
-The changes have been committed to the `DAMARIS` branch. Repository source was inspected after the edits, but PHP linting, JavaScript linting, migration execution against live schemas, browser testing and end-to-end integration tests have **not** been run. Do not treat the feature as production-ready until those checks pass.
-
-## 11. Reference rule for future development
-
-Whenever TAT work is requested, use this specification as the baseline. Preserve the division of responsibility: the Laboratory Management System owns operational TAT truth; the Accounting System supplies the commercial commitment; the CRM presents customer and sales visibility. Record approved changes to these decisions in this document before allowing implementation to diverge.
+No claim of production verification is made by this specification. The code must not be considered production-ready until the migrations, PHP checks, browser checks, and end-to-end tests pass.
