@@ -29,15 +29,20 @@ if ($sampleId === '') {
 
 try {
     $conn->begin_transaction();
-    $check = $conn->prepare('SELECT COUNT(*) AS total_rows, SUM(StatusID = 4) AS approved_rows FROM test_results WHERE SampleID = ? FOR UPDATE');
+    $check = $conn->prepare('SELECT StatusID FROM test_results WHERE SampleID = ? FOR UPDATE');
     if (!$check) throw new RuntimeException('Unable to prepare final approval validation: ' . $conn->error);
     $check->bind_param('s', $sampleId);
     if (!$check->execute()) throw new RuntimeException('Unable to validate final approval: ' . $check->error);
     $checkResult = $check->get_result();
-    $counts = $checkResult ? $checkResult->fetch_assoc() : array();
+    $total = 0;
+    $approved = 0;
+    if ($checkResult) {
+        while ($resultRow = $checkResult->fetch_assoc()) {
+            $total++;
+            if ((int)$resultRow['StatusID'] === 4) $approved++;
+        }
+    }
     $check->close();
-    $total = (int)($counts['total_rows'] ?? 0);
-    $approved = (int)($counts['approved_rows'] ?? 0);
     if ($total < 1 || $approved !== $total) {
         throw new RuntimeException('The report cannot be issued until every result for this sample is finally approved.');
     }
@@ -55,10 +60,10 @@ try {
     }
 
     if ($stamp === null || $stamp === '') {
-        $update = $conn->prepare('UPDATE sample_tat_commitments SET report_issued_at = CURRENT_TIMESTAMP, report_issue_source = ?, report_issued_by = ? WHERE SampleID = ? AND report_issued_at IS NULL');
+        $update = $conn->prepare('UPDATE sample_tat_commitments SET report_issued_at = CURRENT_TIMESTAMP, report_issue_source = ? WHERE SampleID = ? AND report_issued_at IS NULL');
         if (!$update) throw new RuntimeException('Unable to prepare report issuance: ' . $conn->error);
         $source = 'manual_final_issue';
-        $update->bind_param('sss', $source, $userId, $sampleId);
+        $update->bind_param('ss', $source, $sampleId);
         if (!$update->execute()) throw new RuntimeException('Unable to record report issuance: ' . $update->error);
         $update->close();
 
