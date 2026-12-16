@@ -1,11 +1,11 @@
-# SmartCRM Chatter — Accounting and SmartLIMS Integration
+# SmartCRM Chatter — Accounting and Laboratory Management System Integration
 
 ## Purpose
 
 SmartCRM is the marketer-facing customer timeline. It stores CRM messages and compact, idempotent event summaries from the two authoritative systems:
 
-- SmartERPLIMS owns quotations, sales orders, invoices, receipts, allocations and debtor balances.
-- SmartLIMS owns sample registration, physical receipt, analysis/review workflow, approvals and COA delivery.
+- Accounting System owns quotations, sales orders, invoices, receipts, allocations and debtor balances.
+- Laboratory Management System owns sample registration, physical receipt, analysis/review workflow, approvals and COA delivery.
 
 CRM Chatter does not create or modify those source transactions.
 
@@ -19,7 +19,7 @@ The customer smart button depends on the existing canonical customer-link migrat
 
 That migration adds `newcontacts.debtor_pkey`. Apply it if it has not already been run. CRM customer Chatter links use `debtors.pkey`, not company-name matching.
 
-## SmartLIMS outbox migration
+## Laboratory Management System outbox migration
 
 Run `blockchain/sql/migrations/20261215_create_crm_event_outbox.sql` and then `blockchain/sql/migrations/20261216_harden_crm_event_outbox.sql` against the database configured by `blockchain/include/config.php` (`DB_NAME`).
 
@@ -27,10 +27,10 @@ The outbox is written in the same database transaction as the relevant laborator
 
 ## Server configuration
 
-Set the following environment variables in the SmartCRM PHP web runtime and in the SmartLIMS PHP CLI/Task Scheduler runtime:
+Set the following environment variables in the SmartCRM PHP web runtime and in the Laboratory Management System PHP CLI/Task Scheduler runtime:
 
 - `CRM_INTEGRATION_SECRET`: the same randomly generated secret in both runtimes; minimum 32 characters.
-- `CRM_WEBHOOK_URL`: the absolute HTTPS URL of `smartcrm/CRMChatterWebhook.php`, configured only for SmartLIMS.
+- `CRM_WEBHOOK_URL`: the absolute HTTPS URL of `smartcrm/CRMChatterWebhook.php`, configured only for Laboratory Management System.
 
 Do not commit the secret to Git. The CRM webhook authenticates requests with an HMAC-SHA256 signature over the timestamp and exact JSON request body and rejects requests older than five minutes.
 
@@ -38,7 +38,7 @@ Run `blockchain/cron/publish_crm_events.php` every minute using PHP CLI. Each ev
 
 ## Events currently published
 
-### SmartERPLIMS — direct shared-database publication
+### Accounting System — direct shared-database publication
 
 - Sales quotation created.
 - Sales quotation revised.
@@ -51,7 +51,7 @@ Run `blockchain/cron/publish_crm_events.php` every minute using PHP CLI. Each ev
 
 The Accounting publisher resolves the ERP customer code to exactly one `debtors.pkey`. If the code is missing or ambiguous, it logs the issue and does not attach the event to a possibly incorrect customer.
 
-### SmartLIMS — transactional outbox
+### Laboratory Management System — transactional outbox
 
 - Sample registered.
 - Sample physically received by the laboratory.
@@ -61,7 +61,7 @@ The Accounting publisher resolves the ERP customer code to exactly one `debtors.
 - Previously approved sample reopened for analysis.
 - COA successfully emailed to the customer.
 
-The SmartLIMS publisher uses the sample's `sample_header.CustomerID` as the ERP customer code. CRM resolves it to `debtors.pkey` only when the mapping is unambiguous. Unresolved events are retained in CRM without a customer link and remain visible in the global Chatter feed for reconciliation.
+The Laboratory Management System publisher uses the sample's `sample_header.CustomerID` as the ERP customer code. CRM resolves it to `debtors.pkey` only when the mapping is unambiguous. Unresolved events are retained in CRM without a customer link and remain visible in the global Chatter feed for reconciliation.
 
 ## CRM interface
 
@@ -85,9 +85,9 @@ Do not infer a source status from a screen view or from a document number alone.
 1. Apply the CRM Chatter migration.
 2. Apply the existing CRM customer-to-debtor link migration if it has not already been applied.
 3. Apply the original outbox migration and then `blockchain/sql/migrations/20261216_harden_crm_event_outbox.sql` to the configured laboratory database.
-4. Set the shared HMAC secret in the SmartCRM web runtime and SmartLIMS web/CLI runtimes; set the webhook URL in SmartLIMS.
-5. Deploy the updated SmartCRM, SmartERPLIMS and SmartLIMS files from the `DAMARIS` branch.
-6. Schedule the SmartLIMS outbox worker.
+4. Set the shared HMAC secret in the SmartCRM web runtime and Laboratory Management System web/CLI runtimes; set the webhook URL in Laboratory Management System.
+5. Deploy the updated SmartCRM, Accounting System and Laboratory Management System files from the `DAMARIS` branch.
+6. Schedule the Laboratory Management System outbox worker.
 7. Test one customer end-to-end: create/revise/confirm a quotation, create/confirm a sales order, post an invoice, record a customer payment, allocate it, register and physically receive a sample, submit results, approve the sample and email its COA.
 8. Confirm each event appears once in the customer's Chatter, the global feed, and that the financial snapshot agrees with the ERP account statement.
 9. Test an ambiguous customer code and a temporarily unavailable webhook. Neither should attach an event to the wrong debtor; the outbox should retry with backoff, and events reaching 20 attempts should be visible as dead-lettered.
