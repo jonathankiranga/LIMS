@@ -107,12 +107,14 @@ Use the downloadable template where available. Company Name is required. Review 
 
 The Customers workspace is used to view CRM customer records and maintain CRM classification. It does not create or alter the authoritative ERP debtor account.
 
-Customer categories currently include:
+Customer categories are maintained on the customer record:
 
-- **New Client**
-- **Existing Client**
+- **New Client** — blue category badge.
+- **Existing Client** — green category badge.
 
-Business Expansion is an opportunity classification, not a permanent replacement for the customer's category. An existing customer can have a Business Expansion opportunity while remaining an Existing Client.
+The Customers workspace provides a category filter as well as text search. Category colours are visual indicators; the category text remains visible and is the authoritative value.
+
+**Business Expansion** is an opportunity classification, not a permanent replacement for the customer's category. It is shown with a purple badge on opportunity cards. A new-business opportunity uses a blue badge. An existing customer can therefore remain an Existing Client while pursuing a Business Expansion opportunity.
 
 Customer workspace smart buttons provide contextual access to related Opportunities, Activities, Quotation Requests and ERP Quotations where records exist. Use these links to move between the customer and its related CRM work.
 
