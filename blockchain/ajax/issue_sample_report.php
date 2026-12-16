@@ -66,7 +66,10 @@ try {
         $alreadyIssued = $priorIssue->fetch();
         $priorIssue->close();
         if (!$alreadyIssued) {
-            $issuedAt = date('Y-m-d H:i:s');
+            $clock = $conn->query('SELECT CURRENT_TIMESTAMP AS issued_at');
+            $clockRow = $clock ? $clock->fetch_assoc() : null;
+            $issuedAt = $clockRow ? $clockRow['issued_at'] : null;
+            if (!$issuedAt) throw new RuntimeException('Unable to read the database report-issuance timestamp.');
             $option = ($reportOption >= 1 && $reportOption <= 3) ? $reportOption : null;
             $issue = $conn->prepare('INSERT INTO sample_tat_report_issues (sample_id, issued_at, issued_by, report_option) VALUES (?, ?, ?, ?)');
             if (!$issue) throw new RuntimeException('Unable to prepare report issue audit: ' . $conn->error);
