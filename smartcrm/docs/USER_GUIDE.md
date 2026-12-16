@@ -352,3 +352,12 @@ Open **Archived** to review opportunities removed from the active pipeline. Arch
 - Sample notifications, TAT monitoring and payment follow-up integrations are separate implementation areas; do not assume that every proposed integration is active merely because it is described in the Damaris implementation plan.
 
 For operational issues, provide the CRM page, request reference or opportunity ID, the action attempted and the exact error message to the system administrator.
+
+
+## Customer payment follow-ups
+
+Open **Customers → Payments & Follow-ups** to view the selected ERP debtor account's current net balance, posted sales invoices, invoice due dates, remaining invoice balances, overdue invoices, and customer receipts with allocated and unallocated amounts.
+
+Use **Record Marketer Follow-up** to log a call, email, meeting or note. A follow-up may be linked to an open invoice or recorded at customer level, and may include the outcome, next action and next follow-up date.
+
+These financial details are read from SmartERPLIMS. SmartCRM follow-up records are communications only: they do not post receipts, allocate payments, change invoices or modify customer balances.
