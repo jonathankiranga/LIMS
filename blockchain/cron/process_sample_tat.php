@@ -33,7 +33,6 @@ while($row=$result->fetch_assoc()) {
                 $notice->bind_param('ssss',$sampleId,$notificationType,$metrics['deadline_at'],$eventId);
                 if ($notice->execute() && $notice->affected_rows===1) {
                     $alerts++;
-                    tat_publish_metrics($conn,$metrics);
                 }
                 $notice->close();
             }
