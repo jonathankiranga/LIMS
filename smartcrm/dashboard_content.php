@@ -260,7 +260,7 @@ if ($tatTablesReady) {
         $tatProjectionInstalled = false;
         error_log('[CRM TAT dashboard] Projection query failed: ' . $db->error);
     }
-
+}
 
 $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
 ?>
