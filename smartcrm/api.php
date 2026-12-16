@@ -891,6 +891,16 @@ if ($action === 'importDebtors') {
         exit;
     }
 
+    $beforeSQL = "SELECT COUNT(*) AS total FROM newcontacts WHERE debtor_pkey IS NOT NULL";
+    $beforeResult = DB_query($beforeSQL, $db, '', '', false, false);
+    if ($beforeResult === false) {
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to check existing ERP customer links'));
+        exit;
+    }
+    $beforeRow = DB_fetch_array($beforeResult);
+    $beforeCount = (int)$beforeRow['total'];
+
     $safeOwner = DB_escape_string($owner);
     $SQL = "INSERT INTO newcontacts
                 (debtor_pkey, Company, postcode, city, country, Physical_Address,
@@ -901,8 +911,7 @@ if ($action === 'importDebtors') {
             LEFT JOIN newcontacts n ON n.debtor_pkey=d.pkey
             WHERE n.pkey IS NULL
               AND d.customer IS NOT NULL
-              AND TRIM(d.customer) <> ''
-            ON DUPLICATE KEY UPDATE pkey=pkey";
+              AND TRIM(d.customer) <> ''";
 
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
@@ -916,20 +925,20 @@ if ($action === 'importDebtors') {
         exit;
     }
 
-    $countSQL = "SELECT COUNT(*) AS linked_total
-                 FROM newcontacts n
-                 INNER JOIN debtors d ON d.pkey=n.debtor_pkey";
-    $countResult = DB_query($countSQL, $db, '', '', false, false);
-    $linkedTotal = 0;
-    if ($countResult !== false && ($countRow = DB_fetch_array($countResult))) {
-        $linkedTotal = (int)$countRow['linked_total'];
+    $afterResult = DB_query($beforeSQL, $db, '', '', false, false);
+    if ($afterResult === false) {
+        http_response_code(500);
+        echo json_encode(array('error' => 'ERP customers were imported, but the import count could not be verified'));
+        exit;
     }
+    $afterRow = DB_fetch_array($afterResult);
+    $imported = max(0, (int)$afterRow['total'] - $beforeCount);
     echo json_encode(array(
         'ok' => true,
-        'linked_total' => $linkedTotal,
-        'message' => $linkedTotal > 0
-            ? $linkedTotal . ' ERP customer account(s) are linked to CRM'
-            : 'No linked ERP customer accounts were found'
+        'imported' => $imported,
+        'message' => $imported > 0
+            ? $imported . ' ERP customer account(s) imported and linked to CRM'
+            : 'No unlinked ERP customer accounts were found'
     ));
     exit;
 }
