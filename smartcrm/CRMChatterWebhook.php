@@ -111,7 +111,7 @@ if ($source === 'lims' && in_array($eventType, array('sample_registered', 'sampl
     if ($eventType === 'sample_physically_received') {
         $receivedAt = trim((string)($metadataValues['received_at'] ?? $eventAt));
     } elseif ($eventType === 'report_issued') {
-        $reportIssuedAt = $eventAt;
+        $reportIssuedAt = trim((string)($metadataValues['issued_at'] ?? $eventAt));
     }
 
     $tatStmt = $db->prepare(
@@ -161,6 +161,33 @@ if ($source === 'lims' && in_array($eventType, array('sample_registered', 'sampl
         crm_webhook_reply(500, false, 'CRM could not update the TAT sample projection.');
     }
     $tatStmt->close();
+}
+
+/* The laboratory owns deadline calculations. CRM stores the latest calculated
+ * values and displays them; it never recalculates contractual TAT.
+ */
+if ($source === 'lims' && in_array($eventType, array('tat_status_updated', 'tat_approaching_deadline', 'tat_overdue', 'tat_completed'), true)) {
+    $sampleId = $sourceRecordId;
+    if ($sampleId === '') crm_webhook_reply(400, false, 'TAT metric event requires a sample reference.');
+    $deadlineAt = trim((string)($metadataValues['deadline_at'] ?? ''));
+    $tatStatus = trim((string)($metadataValues['tat_status'] ?? ''));
+    $elapsedSeconds = isset($metadataValues['elapsed_seconds']) ? (int)$metadataValues['elapsed_seconds'] : null;
+    $remainingSeconds = isset($metadataValues['remaining_seconds']) ? (int)$metadataValues['remaining_seconds'] : null;
+    $outcome = trim((string)($metadataValues['outcome'] ?? ''));
+    $dayCountMode = trim((string)($metadataValues['day_count_mode'] ?? ''));
+    $calculatedAt = trim((string)($metadataValues['calculated_at'] ?? $eventAt));
+    if ($tatStatus === '') crm_webhook_reply(400, false, 'TAT metric event is missing its calculated status.');
+    $metricStmt = $db->prepare(
+        'INSERT INTO crm_tat_sample_metrics
+         (source_system, sample_id, deadline_at, tat_status, elapsed_seconds, remaining_seconds, outcome, day_count_mode, calculated_at)
+         VALUES (?, ?, NULLIF(?, \'\'), ?, ?, ?, NULLIF(?, \'\'), NULLIF(?, \'\'), ?)
+         ON DUPLICATE KEY UPDATE deadline_at=VALUES(deadline_at), tat_status=VALUES(tat_status),
+          elapsed_seconds=VALUES(elapsed_seconds), remaining_seconds=VALUES(remaining_seconds),
+          outcome=VALUES(outcome), day_count_mode=VALUES(day_count_mode), calculated_at=VALUES(calculated_at)'
+    );
+    if (!$metricStmt) crm_webhook_reply(500, false, 'Unable to prepare CRM TAT metrics projection.');
+    $metricStmt->bind_param('ssss iisss', $source, $sampleId, $deadlineAt, $tatStatus, $elapsedSeconds, $remainingSeconds, $outcome, $dayCountMode, $calculatedAt);
+    $metricStmt->close();
 }
 $createdBy = 'integration:' . $source;
 $stmt = $db->prepare(
