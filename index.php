@@ -5,40 +5,17 @@
  * Clicking an application tile opens that application in a new browser tab.
  */
 
-$apps = [
-    [
-        'key'     => 'erp',
-        'name'    => 'Smart ERP',
-        'tagline' => 'Finance | Inventory | CRM',
-        'url'     => 'https://finance.erplabworks.co.ke/',
-        'badge'   => 'Core',
-        'meta'    => 'Latest activity, analytics, approvals',
-    ],
-    [
-        'key'     => 'lims',
-        'name'    => 'Smart LIMS',
-        'tagline' => 'Labs | Compliance | QA',
-        'url'     => 'https://limsv3.erplabworks.co.ke/',
-        'badge'   => 'Quality',
-        'meta'    => 'Sample flow, methods, certificates',
-    ],
-    [
-        'key'     => 'payroll',
-        'name'    => 'Smart Payroll',
-        'tagline' => 'People | Pay | Leave',
-        'url'     => 'https://payroll.erplabworks.co.ke/',
-        'badge'   => 'People',
-        'meta'    => 'Payroll runs, HR, statutory filings',
-    ],
-    [
-        'key'     => 'crm',
-        'name'    => 'SmartCRM',
-        'tagline' => 'Kanban | Tasks | Activities',
-        'url'     => 'https://crm.erplabworks.co.ke/',
-        'badge'   => 'Boards',
-        'meta'    => 'Drag-and-drop pipeline for Tasks/Activities',
-    ],
-];
+$apps = require dirname(__FILE__) . '/apps.config.php';
+
+if (!is_array($apps)) {
+    $apps = [];
+}
+
+$apps = array_values(array_filter($apps, function ($app) {
+    return is_array($app)
+        && (!isset($app['enabled']) || $app['enabled'])
+        && isset($app['key'], $app['name'], $app['tagline'], $app['url'], $app['badge'], $app['meta']);
+}));
 ?>
 <!doctype html>
 <html lang="en">
