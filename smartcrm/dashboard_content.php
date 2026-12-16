@@ -344,31 +344,17 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
     </section>
 
     <section class="sales-kpi-panel" aria-labelledby="salesKpiTitle">
-        <div class="sales-kpi-heading">
-            <div>
-                <h3 id="salesKpiTitle">Sales Performance</h3>
-                <p>Posted the Accounting System sales invoices less posted credit notes, converted to the company functional currency and compared with each representative's monthly target.</p>
-            </div>
-            <div class="sales-kpi-controls">
-                <label>Performance month
-                    <input type="month" id="salesKpiMonth" value="<?php echo date('Y-m'); ?>">
-                </label>
-                <button type="button" onclick="loadSalesKpi()">Refresh KPI</button>
-            </div>
-        </div>
-        <div class="sales-kpi-cards">
-            <div class="sales-kpi-card"><div class="kpi-label">Monthly target</div><div class="kpi-value" id="salesKpiTarget">KSh 0.00</div><div class="kpi-note">Total configured targets</div></div>
-            <div class="sales-kpi-card"><div class="kpi-label">Actual sales</div><div class="kpi-value" id="salesKpiActual">KSh 0.00</div><div class="kpi-note">Posted invoices in selected month</div></div>
-            <div class="sales-kpi-card"><div class="kpi-label">Variance</div><div class="kpi-value" id="salesKpiVariance">KSh 0.00</div><div class="kpi-note">Actual less monthly target</div></div>
-            <div class="sales-kpi-card"><div class="kpi-label">Achievement</div><div class="kpi-value" id="salesKpiAchievement">0%</div><div class="kpi-note">Actual divided by configured target</div></div>
-        </div>
-        <div class="sales-kpi-table-wrap">
-            <table class="sales-kpi-table">
-                <thead><tr><th>Sales Representative</th><th>Monthly Target</th><th>Net Actual Sales</th><th>Variance</th><th>Achievement</th><th>Save Target</th></tr></thead>
-                <tbody id="salesKpiRows"><tr><td colspan="6">Loading sales performance…</td></tr></tbody>
-            </table>
-        </div>
-        <div class="sales-kpi-status" id="salesKpiStatus" role="status"></div>
+      <div class="sales-kpi-heading"><div><h3 id="salesKpiTitle">Sales Performance</h3><p>Posted Accounting System invoices less posted credit notes, converted to the company functional currency.</p></div>
+       <div class="sales-kpi-controls"><label>Performance month<input type="month" id="salesKpiMonth" value="<?php echo date("Y-m"); ?>"></label><button type="button" onclick="loadSalesKpi()">Refresh KPI</button><a href="SalesTargets.php" style="display:inline-block;background:#315c75;color:#fff;padding:8px 10px;border-radius:7px;text-decoration:none;font-size:13px">Manage Targets</a></div>
+      </div>
+      <div class="sales-kpi-cards">
+       <div class="sales-kpi-card"><div class="kpi-label">Monthly target</div><div class="kpi-value" id="salesKpiTarget">KSh 0.00</div><div class="kpi-note">Total configured targets</div></div>
+       <div class="sales-kpi-card"><div class="kpi-label">Actual sales</div><div class="kpi-value" id="salesKpiActual">KSh 0.00</div><div class="kpi-note">Posted invoices less credit notes</div></div>
+       <div class="sales-kpi-card"><div class="kpi-label">Variance</div><div class="kpi-value" id="salesKpiVariance">KSh 0.00</div><div class="kpi-note">Actual less monthly target</div></div>
+       <div class="sales-kpi-card"><div class="kpi-label">Achievement</div><div class="kpi-value" id="salesKpiAchievement">Not set</div><div class="kpi-note">Actual divided by configured target</div></div>
+      </div>
+      <div class="sales-kpi-table-wrap"><table class="sales-kpi-table"><thead><tr><th>Sales Representative</th><th>Net Actual Sales</th><th>Monthly Target</th><th>Variance</th><th>Achievement</th></tr></thead><tbody id="salesKpiRows"><tr><td colspan="5">Loading sales performance…</td></tr></tbody></table></div>
+      <div class="sales-kpi-status" id="salesKpiStatus" role="status"></div>
     </section>
 
     <div id="kanban" data-update-url="api.php"></div>
@@ -436,90 +422,26 @@ var OPPORTUNITY_SCOPE = <?php echo json_encode($OpportunityScope); ?>;
 
 
 function kpiEscapeHtml(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function(ch) {
-        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch];
-    });
+ return String(value == null ? "" : value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[ch];});
 }
-function kpiMoney(value) {
-    return CRM_KPI_CURRENCY + ' ' + Number(value || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
-}
+function kpiMoney(value) { return CRM_KPI_CURRENCY + " " + Number(value || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function loadSalesKpi() {
-    var monthInput = document.getElementById('salesKpiMonth');
-    var month = monthInput ? monthInput.value : '';
-    var status = document.getElementById('salesKpiStatus');
-    if (!/^\d{4}-\d{2}$/.test(month)) {
-        if (status) status.textContent = 'Select a valid performance month.';
-        return;
-    }
-    if (status) status.textContent = 'Loading sales performance…';
-    fetch('api.php?action=getSalesKpi&month=' + encodeURIComponent(month))
-        .then(function(response) { return response.json(); })
-        .then(function(result) {
-            if (!result.data) throw new Error(result.error || 'Unable to load sales KPI.');
-            var data = result.data;
-            document.getElementById('salesKpiTarget').textContent = kpiMoney(data.total_target);
-            document.getElementById('salesKpiActual').textContent = kpiMoney(data.total_actual);
-            document.getElementById('salesKpiVariance').textContent = kpiMoney(data.total_actual - data.total_target);
-            document.getElementById('salesKpiAchievement').textContent = data.total_target > 0
-                ? (Number(data.total_actual) / Number(data.total_target) * 100).toFixed(1) + '%'
-                : 'Not set';
-            var rows = document.getElementById('salesKpiRows');
-            if (!data.representatives || !data.representatives.length) {
-                rows.innerHTML = '<tr><td colspan="6">No active sales representatives found in the Accounting System.</td></tr>';
-            } else {
-                rows.innerHTML = data.representatives.map(function(rep) {
-                    var target = Number(rep.target_amount || 0);
-                    var actual = Number(rep.actual_sales || 0);
-                    var variance = actual - target;
-                    var achievement = target > 0 ? (actual / target * 100).toFixed(1) + '%' : 'Not set';
-                    return '<tr>' +
-                        '<td>' + kpiEscapeHtml(rep.salesman) + '</td>' +
-                        '<td><input type="number" min="0" step="0.01" class="sales-kpi-target-input" data-code="' + kpiEscapeHtml(rep.code) + '" value="' + target.toFixed(2) + '" aria-label="Monthly target for ' + kpiEscapeHtml(rep.salesman) + '"></td>' +
-                        '<td>' + kpiMoney(actual) + '</td>' +
-                        '<td>' + kpiMoney(variance) + '</td>' +
-                        '<td>' + achievement + '</td>' +
-                        '<td><button type="button" class="sales-kpi-save" onclick="saveSalesKpiTarget(this)">Save</button></td>' +
-                    '</tr>';
-                }).join('');
-            }
-            var unassigned = Number(data.unassigned_actual || 0);
-            if (unassigned > 0) {
-                rows.innerHTML += '<tr class="sales-kpi-unassigned"><td>Unassigned invoices</td><td>—</td><td>' + kpiMoney(unassigned) + '</td><td>Not attributed</td><td>—</td><td>—</td></tr>';
-            }
-            if (status) status.textContent = 'Updated for ' + month + '. ' + Number(data.invoice_count || 0) + ' posted sales document(s) included. Amounts in ' + (data.currency_code || CRM_KPI_CURRENCY) + '.';
-        })
-        .catch(function(error) {
-            if (status) status.textContent = error.message || 'Unable to load sales KPI.';
-        });
+ var month=document.getElementById("salesKpiMonth").value,status=document.getElementById("salesKpiStatus");
+ if(!/^\d{4}-\d{2}$/.test(month)){status.textContent="Select a valid performance month.";return;}
+ status.textContent="Loading sales performance…";
+ fetch("api.php?action=getSalesKpi&month="+encodeURIComponent(month)).then(function(r){return r.json();}).then(function(result){
+  if(!result.data)throw new Error(result.error||"Unable to load sales KPI.");var data=result.data;
+  document.getElementById("salesKpiTarget").textContent=kpiMoney(data.total_target);
+  document.getElementById("salesKpiActual").textContent=kpiMoney(data.total_actual);
+  document.getElementById("salesKpiVariance").textContent=kpiMoney(data.total_actual-data.total_target);
+  document.getElementById("salesKpiAchievement").textContent=data.total_target>0?(Number(data.total_actual)/Number(data.total_target)*100).toFixed(1)+"%":"Not set";
+  var rows=document.getElementById("salesKpiRows");
+  if(!data.representatives||!data.representatives.length){rows.innerHTML='<tr><td colspan="5">No active sales representatives found in the Accounting System.</td></tr>';}
+  else{rows.innerHTML=data.representatives.map(function(rep){var target=Number(rep.target_amount||0),actual=Number(rep.actual_sales||0),variance=actual-target,achievement=target>0?(actual/target*100).toFixed(1)+"%":"Not set";return "<tr><td>"+kpiEscapeHtml(rep.salesman)+"</td><td>"+kpiMoney(actual)+"</td><td>"+(target>0?kpiMoney(target):"Not set")+"</td><td>"+kpiMoney(variance)+"</td><td>"+achievement+"</td></tr>";}).join("");}
+  var unassigned=Number(data.unassigned_actual||0);if(unassigned!==0)rows.innerHTML+='<tr class="sales-kpi-unassigned"><td>Unassigned invoices</td><td>'+kpiMoney(unassigned)+'</td><td>—</td><td>Not attributed</td><td>—</td></tr>';
+  status.textContent="Updated for "+month+". "+Number(data.invoice_count||0)+" posted sales document(s) included. Amounts in "+(data.currency_code||CRM_KPI_CURRENCY)+".";
+ }).catch(function(error){status.textContent=error.message||"Unable to load sales KPI.";});
 }
-function saveSalesKpiTarget(button) {
-    var row = button.closest('tr');
-    var input = row ? row.querySelector('.sales-kpi-target-input') : null;
-    if (!input) return;
-    var amount = input.value;
-    if (amount === '' || !isFinite(Number(amount)) || Number(amount) < 0) {
-        document.getElementById('salesKpiStatus').textContent = 'Enter a valid non-negative monthly target.';
-        return;
-    }
-    button.disabled = true;
-    var payload = new FormData();
-    payload.append('action', 'saveSalesKpiTarget');
-    payload.append('month', document.getElementById('salesKpiMonth').value);
-    payload.append('salespersoncode', input.getAttribute('data-code'));
-    payload.append('target_amount', amount);
-    fetch('api.php', {method:'POST', body:payload})
-        .then(function(response) { return response.json(); })
-        .then(function(result) {
-            if (!result.ok) throw new Error(result.error || 'Unable to save target.');
-            document.getElementById('salesKpiStatus').textContent = 'Monthly target saved.';
-            loadSalesKpi();
-        })
-        .catch(function(error) {
-            document.getElementById('salesKpiStatus').textContent = error.message || 'Unable to save target.';
-        })
-        .then(function() { button.disabled = false; });
-}
-
 function loadTasks() {
     var scopeFilter = TASK_SCOPE;
     var stageDays = parseInt(document.getElementById('stageDays').value) || 3;
