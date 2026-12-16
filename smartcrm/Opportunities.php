@@ -128,6 +128,10 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
 .opp-card .date { font-size: 10px; color: #adb5bd; text-align: right; overflow-wrap: anywhere; }
 .opp-card .probability { font-size: 10px; padding: 2px 5px; border-radius: 4px; background: #e9ecef; flex: 0 0 auto; }
 .opp-card { position: relative; padding-top: 25px; }
+.opp-classification-wrap{margin:7px 0 4px}
+.opp-classification{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:700;line-height:1.35;border:1px solid transparent}
+.opp-classification-new{background:#e8f1ff;color:#174ea6;border-color:#c7dcff}
+.opp-classification-expansion{background:#f1eaff;color:#6236a4;border-color:#d9c8ff}
 .opp-card .archive-opp { position: absolute; top: 5px; right: 6px; border: 0; background: transparent; color: #9b2c2c; font-size: 15px; line-height: 18px; padding: 1px 4px; cursor: pointer; border-radius: 3px; }
 .opp-card .archive-opp:hover { background: #fde8e8; color: #721c24; }
 @media (max-width: 700px) {
@@ -398,6 +402,7 @@ function renderPipelineBoard() {
                         <button type="button" class="archive-opp" title="Archive opportunity" aria-label="Archive ${opp.opportunity_name}" onclick="event.stopPropagation(); archiveOpportunity(${opp.id}, event);">&times;</button>
                         <div class="name">${opp.opportunity_name}</div>
                         <div class="company">Owner: ${opp.created_by_name || 'Unknown user'}</div>
+                        <div class="opp-classification-wrap"><span class="opp-classification ${opp.opportunity_type === 'Business Expansion' ? 'opp-classification-expansion' : 'opp-classification-new'}">${opp.opportunity_type === 'Business Expansion' ? 'Business Expansion' : 'New Business'}</span></div>
                         <div class="value">${CRM_CURRENCY_SYMBOL}${(opp.expected_value || 0).toLocaleString()}</div>
                         <div style="display:flex; justify-content:space-between; margin-top:5px;">
                             <span class="probability">${opp.probability}%</span>
