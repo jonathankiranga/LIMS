@@ -12,11 +12,17 @@ CREATE TABLE IF NOT EXISTS crm_customer_profiles (
 
 -- Carry forward CRM owner/category values already attached to debtor-linked contacts.
 INSERT INTO crm_customer_profiles (debtor_pkey, owner, client_category, created_at, updated_at)
-SELECT debtor_pkey, MAX(NULLIF(owner, '')), MAX(NULLIF(client_category, '')), NOW(), NOW()
-FROM newcontacts
-WHERE debtor_pkey IS NOT NULL
-GROUP BY debtor_pkey
+SELECT migrated.debtor_pkey, migrated.owner, migrated.client_category, NOW(), NOW()
+FROM (
+    SELECT
+        debtor_pkey,
+        MAX(NULLIF(owner, '')) AS owner,
+        MAX(NULLIF(client_category, '')) AS client_category
+    FROM newcontacts
+    WHERE debtor_pkey IS NOT NULL
+    GROUP BY debtor_pkey
+) AS migrated
 ON DUPLICATE KEY UPDATE
-    owner = COALESCE(crm_customer_profiles.owner, VALUES(owner)),
-    client_category = COALESCE(crm_customer_profiles.client_category, VALUES(client_category)),
+    owner = COALESCE(crm_customer_profiles.owner, migrated.owner),
+    client_category = COALESCE(crm_customer_profiles.client_category, migrated.client_category),
     updated_at = NOW();
