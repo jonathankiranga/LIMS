@@ -254,6 +254,23 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
     </div>
     
 
+    <section class="sales-kpi-panel tat-dashboard-panel" aria-labelledby="tatDashboardTitle">
+        <div class="sales-kpi-heading">
+            <div>
+                <h3 id="tatDashboardTitle">Laboratory TAT Monitoring</h3>
+                <p>Monitor laboratory commitments, approaching deadlines and overdue samples. Live figures will appear when the laboratory event feed is connected.</p>
+            </div>
+            <a href="TATMonitoring.php" style="display:inline-block;background:#315c75;color:#fff;padding:9px 13px;border-radius:7px;text-decoration:none;font-size:13px">Open TAT Monitoring</a>
+        </div>
+        <div class="sales-kpi-cards">
+            <div class="sales-kpi-card"><div class="kpi-label">In progress</div><div class="kpi-value">—</div><div class="kpi-note">Awaiting live laboratory data</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Within TAT</div><div class="kpi-value">—</div><div class="kpi-note">Awaiting live laboratory data</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Approaching deadline</div><div class="kpi-value">—</div><div class="kpi-note">Awaiting live laboratory data</div></div>
+            <div class="sales-kpi-card"><div class="kpi-label">Overdue</div><div class="kpi-value">—</div><div class="kpi-note">Awaiting live laboratory data</div></div>
+        </div>
+        <div class="sales-kpi-status" role="status">TAT integration is not connected yet. No sample counts or performance figures are being fabricated.</div>
+    </section>
+
     <section class="sales-kpi-panel" aria-labelledby="salesKpiTitle">
         <div class="sales-kpi-heading">
             <div>
