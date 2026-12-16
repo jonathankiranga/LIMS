@@ -81,9 +81,6 @@ body, html { background: var(--kanban-bg); }
 .sales-kpi-table { width:100%; border-collapse:collapse; font-size:12px; }
 .sales-kpi-table th { background:#f1f4f6; color:#4e5b64; text-align:left; padding:10px 9px; white-space:nowrap; }
 .sales-kpi-table td { border-bottom:1px solid #edf0f2; padding:9px; vertical-align:middle; }
-.sales-kpi-table input { width:125px; max-width:100%; padding:7px; border:1px solid #d8dfe4; border-radius:6px; }
-.sales-kpi-save { background:#315c75; color:#fff; border:0; border-radius:6px; padding:7px 10px; cursor:pointer; }
-.sales-kpi-save:disabled { opacity:.55; cursor:wait; }
 .sales-kpi-status { min-height:18px; color:#68747c; font-size:11px; margin-top:8px; }
 .sales-kpi-unassigned { color:#8a4b2c; }
 @media(max-width:900px) { .sales-kpi-cards { grid-template-columns:repeat(2,minmax(130px,1fr)); } }
