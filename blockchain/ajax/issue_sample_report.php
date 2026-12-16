@@ -56,7 +56,37 @@ try {
     $hasTat = $existing->fetch();
     $existing->close();
     if (!$hasTat) {
-        throw new RuntimeException('No TAT commitment record exists for this sample. Apply the TAT migrations and verify sample registration first.');
+        // Older samples may predate TAT capture. Do not block formal report
+        // issuance merely because no commercial TAT commitment was recorded.
+        $priorIssue = $conn->prepare('SELECT issued_at FROM sample_tat_report_issues WHERE sample_id = ? ORDER BY issued_at ASC LIMIT 1 FOR UPDATE');
+        if (!$priorIssue) throw new RuntimeException('Unable to inspect report issuance history: ' . $conn->error);
+        $priorIssue->bind_param('s', $sampleId);
+        $priorIssue->execute();
+        $priorIssue->bind_result($priorIssuedAt);
+        $alreadyIssued = $priorIssue->fetch();
+        $priorIssue->close();
+        if (!$alreadyIssued) {
+            $issuedAt = date('Y-m-d H:i:s');
+            $option = ($reportOption >= 1 && $reportOption <= 3) ? $reportOption : null;
+            $issue = $conn->prepare('INSERT INTO sample_tat_report_issues (sample_id, issued_at, issued_by, report_option) VALUES (?, ?, ?, ?)');
+            if (!$issue) throw new RuntimeException('Unable to prepare report issue audit: ' . $conn->error);
+            $issue->bind_param('sssi', $sampleId, $issuedAt, $userId, $option);
+            if (!$issue->execute()) throw new RuntimeException('Unable to write report issue audit: ' . $issue->error);
+            $issue->close();
+            lims_queue_crm_sample_stage(
+                $conn,
+                'report_issued',
+                $sampleId,
+                'The final approved report for sample ' . $sampleId . ' was formally issued; no quoted TAT commitment was recorded.',
+                array('issued_at' => $issuedAt, 'issued_by' => $userId, 'tat_tracking' => false, 'report_option' => $option)
+            );
+        } else {
+            $issuedAt = $priorIssuedAt;
+        }
+        $conn->commit();
+        echo json_encode(array('success' => true, 'sample_id' => $sampleId, 'issued_at' => $issuedAt, 'tat_tracking' => false, 'message' => 'Final report issuance recorded. No TAT commitment exists for this sample.'));
+        $conn->close();
+        exit;
     }
 
     if ($stamp === null || $stamp === '') {
