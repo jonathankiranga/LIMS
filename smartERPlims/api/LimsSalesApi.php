@@ -330,7 +330,7 @@ class LimsSalesApi{
             }
 
             $step = 'prepare_quotation_query';
-            $sql = "SELECT code, category, description, unitofmeasure, Quantity, UnitPrice, PartPerUnit, IFNULL(sampleID, '') AS sampleID
+            $sql = "SELECT code, category, description, unitofmeasure, Quantity, UnitPrice, PartPerUnit, IFNULL(TAT, 0) AS TAT, IFNULL(sampleID, '') AS sampleID
                     FROM salesline WHERE documenttype = 54 AND documentno = ? ORDER BY entryno ASC";
             $stmt = $this->db->prepare($sql);
             if (!$stmt) {
@@ -417,7 +417,8 @@ class LimsSalesApi{
                     'locationcode' => $this->config['locationcode'],
                     'unitofmeasure' => trim((string)($ql['unitofmeasure'] ?? '')) !== '' ? trim((string)$ql['unitofmeasure']) : $this->config['uom'],
                     'sampleID' => trim((string)($ql['sampleID'] ?? '')),
-                    'PartPerUnit' => (float)($ql['PartPerUnit'] ?? 1)
+                    'PartPerUnit' => (float)($ql['PartPerUnit'] ?? 1),
+                    'TAT' => (int)($ql['TAT'] ?? 0)
                 ];
                 $log('sales_line_start', [
                     'line_number' => $lineIndex,
@@ -1378,7 +1379,7 @@ class LimsSalesApi{
             //   stockmaster.labid = 123       -> testparameters.BaseID = 123
             $stage = 'lines_prepare';
             $stmt = $this->db->prepare("SELECT sl.code, sm.itemcode AS stock_itemcode, sm.labid,
-                    sl.description, sl.Quantity, sl.UnitPrice,
+                    sl.description, sl.Quantity, sl.UnitPrice, IFNULL(sl.TAT, 0) AS tat,
                     IFNULL(sl.unitofmeasure, 'PCS') AS unitofmeasure,
                     IFNULL(sl.PartPerUnit, 1) AS PartPerUnit
                 FROM salesline sl
@@ -1453,7 +1454,8 @@ class LimsSalesApi{
                         'Quantity' => (float)($row['Quantity'] ?? 0),
                         'UnitPrice' => (float)($row['UnitPrice'] ?? 0),
                         'unitofmeasure' => trim((string)$row['unitofmeasure']),
-                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1)
+                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1),
+                        'tat' => (int)($row['tat'] ?? 0)
                     ];
                     continue;
                 }
@@ -1470,7 +1472,8 @@ class LimsSalesApi{
                         'Quantity' => (float)($row['Quantity'] ?? 0),
                         'UnitPrice' => (float)($row['UnitPrice'] ?? 0),
                         'unitofmeasure' => trim((string)$row['unitofmeasure']),
-                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1)
+                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1),
+                        'tat' => (int)($row['tat'] ?? 0)
                     ];
                     continue;
                 }
@@ -1508,7 +1511,8 @@ class LimsSalesApi{
                         'Quantity' => (float)($row['Quantity'] ?? 0),
                         'UnitPrice' => (float)($row['UnitPrice'] ?? 0),
                         'unitofmeasure' => trim((string)$row['unitofmeasure']),
-                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1)
+                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1),
+                        'tat' => (int)($row['tat'] ?? 0)
                     ];
                 }
                 $linkResult->free();
@@ -1525,7 +1529,8 @@ class LimsSalesApi{
                         'Quantity' => (float)($row['Quantity'] ?? 0),
                         'UnitPrice' => (float)($row['UnitPrice'] ?? 0),
                         'unitofmeasure' => trim((string)$row['unitofmeasure']),
-                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1)
+                        'PartPerUnit' => (float)($row['PartPerUnit'] ?? 1),
+                        'tat' => (int)($row['tat'] ?? 0)
                     ];
                 }
             }
