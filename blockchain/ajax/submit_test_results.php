@@ -112,13 +112,14 @@ try {
     }
 
     if ($saveAction === 'review') {
-        lims_queue_crm_sample_stage(
+        $eventQueued = lims_queue_crm_sample_stage(
             $conn,
             'results_submitted_for_review',
             $sampleID,
             'Test results for sample ' . $sampleID . ' were submitted for review.',
             array('submitted_by' => $username, 'result_id' => (string)$resultsID)
         );
+        if (!$eventQueued) throw new Exception('Unable to queue results_submitted_for_review CRM event. Submission was rolled back.');
     }
 
     // 3. Metadata and Actions
