@@ -31,6 +31,8 @@ $query = "SELECT
 FROM test_results tr
 JOIN sample_header sh ON tr.HeaderID = sh.HeaderID
 LEFT JOIN sample_tests st ON st.TestID = tr.TestID
+LEFT JOIN sample_tat_commitments tat ON tat.SampleID = tr.SampleID
+LEFT JOIN sample_tat_runtime runtime ON runtime.sample_id = tr.SampleID
 WHERE tr.StatusID = 4";
 if (mb_strlen($searchtext) > 2) {
     $query .= " AND (tr.SampleID LIKE CONCAT('%', ?, '%') OR sh.DocumentNo LIKE CONCAT('%', ?, '%'))";
