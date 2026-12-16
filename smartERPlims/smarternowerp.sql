@@ -1723,6 +1723,7 @@ CREATE TABLE `salesline` (
   `PriceInPricelist` double DEFAULT NULL,
   `Increase` double DEFAULT NULL,
   `PartPerUnit` double DEFAULT NULL,
+  `TAT` int DEFAULT NULL,
   `modified` int DEFAULT NULL,
   `Qunatity_replaced` int DEFAULT NULL,
   `packagescharge` double DEFAULT NULL,
