@@ -458,7 +458,7 @@
                                 <button class="btn btn-sm btn-outline-info sample-tat-details" data-sampleid="${escapeHtml(sample.ResultSampleID)}" title="TAT details">
                                     <i class="fa-solid fa-clock"></i>
                                 </button>
-                                ${sample.TATReportIssuedAt ? '<span class="status-chip success">Issued</span>' : '<button class="btn btn-sm btn-outline-success issue-report-btn" data-sampleid="'+escapeHtml(sample.ResultSampleID)+'" title="Mark final report issued"><i class="fa-solid fa-file-circle-check"></i></button>'}
+                                ${!sample.TATEnabled ? '<span class="status-chip queued">TAT setup pending</span>' : (sample.TATReportIssuedAt ? '<span class="status-chip success">Issued</span>' : '<button class="btn btn-sm btn-outline-success issue-report-btn" data-sampleid="'+escapeHtml(sample.ResultSampleID)+'" title="Mark final report issued"><i class="fa-solid fa-file-circle-check"></i></button>')}
 	                        </div>
 	                    </td>
 	                </tr>
