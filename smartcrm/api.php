@@ -2817,6 +2817,13 @@ if ($action === 'saveQuotationRequest') {
             }
         }
 
+        $debtorCurrencyResult = DB_query("SELECT curr_cod FROM debtors WHERE pkey=".$debtorPkey." LIMIT 1", $db, '', '', false, false);
+        $debtorCurrencyRow = $debtorCurrencyResult !== false ? DB_fetch_array($debtorCurrencyResult) : false;
+        if (!$debtorCurrencyRow || trim((string)$debtorCurrencyRow['curr_cod']) === '') {
+            throw new Exception('The linked Accounting debtor has no configured currency.');
+        }
+        $requestCurrency = DB_escape_string(trim((string)$debtorCurrencyRow['curr_cod']));
+
         $typeResult = DB_query("SELECT typename FROM systypes_1 WHERE typeid=27 LIMIT 1", $db, '', '', false, false);
         if ($typeResult === false || DB_num_rows($typeResult) === 0) {
             throw new Exception('CRM quotation request numbering is not configured. Apply the transaction type 27 migration.');
@@ -2834,7 +2841,7 @@ if ($action === 'saveQuotationRequest') {
                 (request_ref, opportunity_id, lead_id, contact_id, debtor_pkey, curr_cod, requested_by, assigned_to, request_date, scope_description, status)
                 VALUES ('".$safeRequestRef."', ".$opportunityId.",
                         ".((int)$opportunity['lead_id'] > 0 ? (int)$opportunity['lead_id'] : 'NULL').",
-                        ".$contactId.", ".$debtorPkey.", '".$safeCurrency."', '".$safeUser."', ".$assignedSql.",
+                        ".$contactId.", ".$debtorPkey.", '".$requestCurrency."', '".$safeUser."', ".$assignedSql.",
                         '".$safeDate."', '".$safeDescription."', 'submitted')";
         if (DB_query($SQL, $db, '', '', false, false) === false) {
             throw new Exception('Unable to save quotation request: ' . DB_error_msg($db));
