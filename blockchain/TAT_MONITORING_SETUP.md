@@ -6,6 +6,13 @@ This document applies to the `DAMARIS` implementation.
 
 Apply in order.
 
+ERP database:
+```text
+smartERPlims/database/migrations/20261216_add_salesline_tat.sql
+```
+
+Laboratory database:
+```text
 Laboratory database:
 ```text
 blockchain/sql/migrations/20261216_add_sample_header_quote_no.sql
