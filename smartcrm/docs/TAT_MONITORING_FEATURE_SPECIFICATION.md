@@ -175,11 +175,11 @@ At the time this specification was recorded, the following remained to be develo
 - TAT calculation and deadline rules.
 - Laboratory sample details TAT panel.
 - Laboratory-to-CRM progress publication and reliable event handling.
-- CRM Dashboard TAT Monitoring section/menu and customer TAT history.
+- CRM Dashboard TAT Monitoring summary panel, direct menu entry, dedicated monitoring page, and customer-row TAT smart button are scaffolded. They intentionally show no live values. The customer-level live TAT history and sample drill-down remain to be implemented.
 - Deadline notifications and escalation.
 - Automated and end-to-end tests.
 
-Update this section as implementation progresses. Do not mark a component complete until its code has been inspected and the relevant tests have passed.
+UI scaffold commit(s) are recorded in Git history. The dashboard summary values are placeholders (em dashes), and the dedicated page explicitly states that live integration is pending. No sample counts or sample records are fabricated. Update this section as implementation progresses. Do not mark a component complete until its code has been inspected and the relevant tests have passed.
 
 ## 11. Reference rule for future development
 
