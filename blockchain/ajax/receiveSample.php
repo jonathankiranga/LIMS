@@ -126,6 +126,20 @@ try {
         throw new Exception('Record TAT clock start failed: ' . $tatError);
     }
     $tatStmt->close();
+
+    $tatReceivedAt = null;
+    $tatReadStmt = $conn->prepare("SELECT received_at FROM sample_tat_commitments WHERE SampleID = ? LIMIT 1");
+    if (!$tatReadStmt) throw new Exception('Prepare TAT receipt timestamp lookup failed: ' . $conn->error);
+    $tatReadStmt->bind_param('s', $sampleId);
+    if (!$tatReadStmt->execute()) {
+        $tatReadError = $tatReadStmt->error;
+        $tatReadStmt->close();
+        throw new Exception('Read TAT receipt timestamp failed: ' . $tatReadError);
+    }
+    $tatReadStmt->bind_result($tatReceivedAt);
+    $tatReadStmt->fetch();
+    $tatReadStmt->close();
+
     log_transaction_metadata($conn, $blockId, $samplesReceivedId, 'samples_received');
 
     // Append the physical departmental handover to the same custody history
@@ -154,7 +168,7 @@ try {
         'sample_physically_received',
         $sampleId,
         'Sample ' . $sampleId . ' was physically received by the laboratory.',
-        array('received_by' => $username, 'department' => $assignedDepartment, 'storage_location' => $storageLocation, 'condition' => $condition, 'received_at' => date('Y-m-d H:i:s'))
+        array('received_by' => $username, 'department' => $assignedDepartment, 'storage_location' => $storageLocation, 'condition' => $condition, 'received_at' => $tatReceivedAt)
     );
 
     logAction($conn, 'INSERT', $sampleId, $current_hash, $user_id, 'SUCCESS');
