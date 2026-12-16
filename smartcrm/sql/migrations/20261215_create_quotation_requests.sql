@@ -30,4 +30,3 @@ CREATE TABLE IF NOT EXISTS crm_quotation_requests (
     CONSTRAINT fk_crm_qr_contact FOREIGN KEY (contact_id) REFERENCES newcontacts(pkey) ON DELETE SET NULL,
     CONSTRAINT fk_crm_qr_debtor FOREIGN KEY (debtor_pkey) REFERENCES debtors(pkey) ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-\n\n-- Currency selected on the CRM quotation request. Used when an ERP debtor\n-- must be created; an already-linked debtor keeps its existing currency.\nSET @dbname = DATABASE();\nSET @sql = IF(\n    (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS\n     WHERE BINARY TABLE_SCHEMA = BINARY @dbname\n       AND BINARY TABLE_NAME = BINARY 'crm_quotation_requests'\n       AND BINARY COLUMN_NAME = BINARY 'curr_cod') > 0,\n    'SELECT 1',\n    'ALTER TABLE crm_quotation_requests ADD COLUMN curr_cod VARCHAR(10) NULL AFTER debtor_pkey'\n);\nPREPARE stmt FROM @sql;\nEXECUTE stmt;\nDEALLOCATE PREPARE stmt;\n
