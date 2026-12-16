@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS sample_tat_report_issues (
     report_option TINYINT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    KEY idx_sample_tat_report_issue_sample (sample_id, issued_at)
+    UNIQUE KEY uq_sample_tat_report_issue_sample (sample_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS sample_tat_notifications (
