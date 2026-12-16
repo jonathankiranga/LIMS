@@ -56,7 +56,7 @@ $LinkedOnly = isset($_GET['linked_only']) && (string)$_GET['linked_only'] === '1
       <div class="qr-form-grid">
         <div class="qr-field"><label for="qrRequestRef">Quotation request reference</label><input type="text" id="qrRequestRef" value="Loading next reference..." readonly aria-readonly="true"><div class="qr-muted">Preview only. The permanent number is allocated when you submit.</div></div>
         <div class="qr-field"><label for="qrOpportunity">Opportunity *</label><select id="qrOpportunity" name="opportunity_id" required><option value="">Loading opportunities...</option></select></div>
-        <div class="qr-field"><label for="qrDate">Request date *</label><input type="date" id="qrDate" name="request_date" required value="<?php echo htmlspecialchars(date('Y-m-d'), ENT_QUOTES); ?>"></div>
+        <div class="qr-field"><label for="qrCurrency">Customer currency *</label><select id="qrCurrency" name="currency_code" required><option value="">Loading currencies...</option></select><div class="qr-muted">Used only when CRM must create a new Accounting debtor. Existing debtor currency is retained.</div></div>\n        <div class="qr-field"><label for="qrDate">Request date *</label><input type="date" id="qrDate" name="request_date" required value="<?php echo htmlspecialchars(date('Y-m-d'), ENT_QUOTES); ?>"></div>
       </div>
       <div class="qr-field" style="margin-top:14px"><label for="qrScope">Quotation scope / requirements *</label><textarea id="qrScope" name="scope_description" required maxlength="10000" placeholder="Describe the tests, services, quantities, locations, client requirements and any other information Finance needs to prepare the quotation."></textarea></div>
       <div class="qr-actions"><button class="qr-btn" type="submit">Submit Request</button></div>
@@ -105,7 +105,7 @@ function loadRequestReference(){
    document.getElementById('qrFormMessage').textContent=e.message;
  });
 }
-function loadOpportunities(){
+function loadCurrencies(){\n return apiGet('listQuotationCurrencies').then(function(res){var select=document.getElementById('qrCurrency');select.innerHTML='<option value=\"\">Select currency...</option>';(res.data||[]).forEach(function(c){var o=document.createElement('option');o.value=c.code;o.textContent=c.code+' — '+c.name;select.appendChild(o);});}).catch(function(e){document.getElementById('qrFormMessage').textContent=e.message;});\n}\nfunction loadOpportunities(){
  return apiGet('listOpportunities').then(function(res){
    var select=document.getElementById('qrOpportunity');select.innerHTML='<option value="">Select opportunity...</option>';
    (res.data||[]).forEach(function(o){var option=document.createElement('option');option.value=o.id;option.textContent=o.opportunity_name+' (#'+o.id+')';select.appendChild(option);});
@@ -167,14 +167,14 @@ document.getElementById('qrLinkQuote').addEventListener('click',function(){
 document.getElementById('qrForm').addEventListener('submit',function(e){
  e.preventDefault();var msg=document.getElementById('qrFormMessage');msg.textContent='';
  var fd=new FormData(this);
- apiPost('saveQuotationRequest',{opportunity_id:fd.get('opportunity_id'),request_date:fd.get('request_date'),scope_description:fd.get('scope_description')}).then(function(res){
+ apiPost('saveQuotationRequest',{opportunity_id:fd.get('opportunity_id'),currency_code:fd.get('currency_code'),request_date:fd.get('request_date'),scope_description:fd.get('scope_description')}).then(function(res){
    msg.style.color='#16794b';msg.textContent='Request '+res.request_ref+' submitted.';
    document.getElementById('qrScope').value='';
    loadRequestReference();
    loadRequests();
  }).catch(function(err){msg.style.color='#b42318';msg.textContent=err.message;});
 });
-loadRequestReference();loadOpportunities();loadRequests();
+loadRequestReference();loadCurrencies();loadOpportunities();loadRequests();
 })();
 </script>
 <?php include($PathPrefix . 'includes/footer.inc'); ?>
