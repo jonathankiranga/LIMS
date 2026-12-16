@@ -895,7 +895,9 @@ if ($action === 'listContacts') {
     $quotationScope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
     $quotationScopeSql = $quotationScope !== '' ? ' AND ' . $quotationScope : '';
 
-    $customerConditions = array(crm_scope_owner_clause('cp.owner'));
+    // Customers is the Accounting debtor master list. Do not restrict debtor rows
+    // by optional CRM profile ownership; profiles may not exist for every debtor.
+    $customerConditions = array();
     if ($search !== '') {
         $safeSearch = DB_escape_string($search);
         $customerConditions[] = "(d.customer LIKE '%" . $safeSearch . "%'
