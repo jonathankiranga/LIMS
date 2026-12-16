@@ -242,6 +242,9 @@ if ($tatTableResult instanceof mysqli_result && $tatTableResult->num_rows > 0) {
             );
         }
         $tatResult->free();
+    } else {
+        $tatProjectionInstalled = false;
+        error_log('[CRM TAT dashboard] Projection query failed: ' . $db->error);
     }
 } elseif ($tatTableResult instanceof mysqli_result) {
     $tatTableResult->free();
