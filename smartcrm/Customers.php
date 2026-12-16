@@ -44,7 +44,6 @@ unset($extraCrumb);
  <div class="cust-head">
   <div><h2 style="margin:0">Customers</h2><div class="cust-muted">Classify customer records without changing their ERP debtor accounts.</div></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
-   <button type="button" id="importErpCustomers" class="cust-save" onclick="window.importErpCustomers()">Import ERP Customers</button>
    <a href="Opportunities.php" style="background:#687782;color:#fff;padding:9px 13px;border-radius:5px;text-decoration:none">Opportunities</a>
   </div>
  </div>
@@ -89,18 +88,6 @@ function loadCustomers(){
   }).join('');
  }).catch(function(e){document.getElementById('customerRows').innerHTML='<tr><td colspan="5">'+esc(e.message)+'</td></tr>';});
 }
-window.importErpCustomers=function(){
- var button=document.getElementById('importErpCustomers');
- var message=document.getElementById('customerMessage');
- if(!window.confirm('Import all ERP debtor accounts that are not yet linked to a CRM customer? Existing CRM customer classifications and owners will not be changed.'))return;
- button.disabled=true;button.textContent='Importing...';
- var body=new URLSearchParams({action:'importDebtors'});
- fetch('api.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()})
-  .then(function(r){return r.json().then(function(data){if(!r.ok||data.error)throw new Error(data.error||'Unable to import ERP customers');return data;});})
-  .then(function(res){message.textContent=res.message||'ERP customer import completed.';message.style.color='#16794b';loadCustomers();})
-  .catch(function(e){message.textContent=e.message;message.style.color='#b42318';})
-  .then(function(){button.disabled=false;button.textContent='Import ERP Customers';});
-};
 window.filterCustomers=function(){
  var term=String(document.getElementById('customerSearch').value||'').toLowerCase();
  var category=document.getElementById('customerCategoryFilter').value;
