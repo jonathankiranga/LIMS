@@ -52,7 +52,6 @@ $MenuItems['cRM']['Transactions']['Caption'] = array(_('New Contact'),
 
 $MenuItems['cRM']['Transactions']['URL'] = array('/customerReminders.php?new=yes',
                                                   '/PriceList.php?new=1',
-                                                   '/CRMQuotationRequests.php',
                                                    '/salessamples.php',
                                                    '/SalesQuotation.php',
                                                     '/LaboratoryOder.php?new=1',
@@ -178,6 +177,7 @@ $MenuItems['Sales']['Transactions']['Caption'] = array(
                                                        );
 //Salescreditnote
 $MenuItems['Sales']['Transactions']['URL'] = array(
+                                                   '/CRMQuotationRequests.php',
                                                    '/salessamples.php',
                                                    '/SalesQuotation.php',
                                                    '/LaboratoryOder.php?new=1',

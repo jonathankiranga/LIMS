@@ -42,7 +42,9 @@ include('transactions/poscart.inc');
 include('transactions/stockbalance.inc');
 $Title = _('SALES QUOTE');
 include('includes/header.inc');
-<?php if ($crmRequestError !== ''): ?><div class="alert alert-danger"><?php echo htmlspecialchars($crmRequestError, ENT_QUOTES); ?></div><?php endif; ?>
+if ($crmRequestError !== '') {
+    echo '<div class="alert alert-danger">' . htmlspecialchars($crmRequestError, ENT_QUOTES) . '</div>';
+}
 
 function decodeHtmlEntities($string) {
     return html_entity_decode($string, ENT_QUOTES | ENT_HTML5, 'UTF-8');
