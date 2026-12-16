@@ -138,6 +138,7 @@ body.crm-help-open { overflow:hidden; }
         <a href="Communications.php" data-page="communications" target="contentFrame">Communications</a>
         <a href="Reports.php" data-page="reports" target="contentFrame">Reports</a>
         <a href="Opportunities.php" data-page="opportunities" target="contentFrame">Pipeline</a>
+        <a href="SalesTargets.php" data-page="salestargets" target="contentFrame">Sales Targets</a>
         <a href="Automation.php" data-page="automation" target="contentFrame">Automation</a>
         <a href="SectorSetup.php" data-page="sectorsetup" target="contentFrame">Setup</a>
         <a href="ArchivedOpportunities.php" data-page="archivedopportunities" target="contentFrame">Archived</a>
