@@ -171,7 +171,7 @@ The feature is partially implemented. The UI scaffold, quotation-to-sample TAT c
 ### Implemented in code
 
 - ERP sales quotation lines expose `TAT (days)` and persist the value in `salesline.TAT`.
-- Laboratory sample registration reads the quoted TAT for each standard bundle and submits it with each individual sample.
+- Laboratory sample registration reads the quoted TAT for each standard bundle and submits it with each individual sample. Where multiple quoted lines map to the same standard, the current registration mapping takes the longest line TAT as the sample-level target because the sample's final completion depends on all included tests. This aggregation rule still requires business-owner confirmation if line-specific commitments must be tracked separately.
 - `sample_header.QuoteNo` preserves the selected quotation reference.
 - `sample_tat_commitments` stores a per-sample snapshot keyed to `TestID` and `SampleID`, including quotation, standard, quoted TAT days and physical receipt timestamp.
 - Physical receipt updates `sample_tat_commitments.received_at` in the same laboratory transaction as the receipt and queues the CRM lifecycle event.
@@ -193,6 +193,7 @@ The CRM projection migration must be applied before enabling the laboratory even
 ### Still outstanding
 
 - Confirm and implement the authoritative final approved report-issuance event. A successful COA email is a dispatch event and is not automatically treated as report issuance.
+- Confirm whether the maximum quoted line TAT per standard is the correct sample-level commitment when quoted test lines have different TAT values; otherwise extend the model to retain separate test-level commitments.
 - Add the Laboratory Management System sample-details TAT panel.
 - Approve the contractual day-count policy: calendar days or working days, business hours/cut-offs, holidays, and any pause/resume rules.
 - Calculate expected completion, remaining time, elapsed contractual TAT, overdue duration and final outcome using that approved policy.
