@@ -31,6 +31,14 @@ unset($extraCrumb);
 .cust-smart-buttons strong{color:#714b67;font-size:13px}
 .cust-category{min-width:145px}
 .cust-owner{font-size:12px;color:#777}
+.cust-category-cell{min-width:190px}
+.crm-category-badge{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.35;white-space:nowrap;border:1px solid transparent}
+.crm-category-new{background:#e8f1ff;color:#174ea6;border-color:#c7dcff}
+.crm-category-existing{background:#e7f5ec;color:#176b3a;border-color:#bfe4cc}
+.crm-category-expansion{background:#f1eaff;color:#6236a4;border-color:#d9c8ff}
+.crm-category-unclassified{background:#f1f3f5;color:#59636e;border-color:#dce1e6}
+.cust-category-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cust-category-filter{padding:8px 10px;border:1px solid #cfcfcf;border-radius:3px;background:#fff}
 </style>
 <div class="cust-wrap">
  <div class="cust-head">
@@ -38,7 +46,7 @@ unset($extraCrumb);
   <a href="Opportunities.php" style="background:#687782;color:#fff;padding:9px 13px;border-radius:5px;text-decoration:none">Opportunities</a>
  </div>
  <div class="cust-toolbar">
-  <input type="search" id="customerSearch" class="cust-search" placeholder="Search customers..." oninput="window.filterCustomers(this.value)">
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="customerSearch" class="cust-search" placeholder="Search customers..." oninput="window.filterCustomers()"><select id="customerCategoryFilter" class="cust-category-filter" onchange="window.filterCustomers()"><option value="">All customer categories</option><option value="New Client">New Clients</option><option value="Existing Client">Existing Clients</option><option value="">Unclassified</option></select></div>
   <span class="cust-muted">Customer records · CRM workspace</span>
  </div>
  <div class="cust-scroll">
@@ -61,8 +69,10 @@ function loadCustomers(){
   if(!data.length){tbody.innerHTML='<tr><td colspan="5">No customer records found in this CRM scope.</td></tr>';return;}
   tbody.innerHTML=data.map(function(c){
    var selected=c.client_category||'';
-   return '<tr><td><strong>'+esc(c.name||'(Unnamed customer)')+'</strong><div class="cust-muted">CRM contact #'+Number(c.id)+'</div></td>'+
-    '<td><select id="category_'+Number(c.id)+'"><option value="">Unclassified</option><option value="New Client" '+(selected==='New Client'?'selected':'')+'>New Client</option><option value="Existing Client" '+(selected==='Existing Client'?'selected':'')+'>Existing Client</option></select></td>'+
+   var categoryClass=selected==='New Client'?'crm-category-new':(selected==='Existing Client'?'crm-category-existing':'crm-category-unclassified');
+   var categoryLabel=selected||'Unclassified';
+   return '<tr data-category="'+esc(selected)+'"><td><strong>'+esc(c.name||'(Unnamed customer)')+'</strong><div class="cust-muted">CRM contact #'+Number(c.id)+'</div></td>'+
+    '<td class="cust-category-cell"><div class="cust-category-control"><span id="category_badge_'+Number(c.id)+'" class="crm-category-badge '+categoryClass+'">'+esc(categoryLabel)+'</span><select id="category_'+Number(c.id)+'" aria-label="Customer category for '+esc(c.name||'customer')+'"><option value="">Unclassified</option><option value="New Client" '+(selected==='New Client'?'selected':'')+'>New Client</option><option value="Existing Client" '+(selected==='Existing Client'?'selected':'')+'>Existing Client</option></select></div></td>'+
     '<td>'+esc(c.owner||'Unassigned')+'</td><td>'+
     '<div class="cust-smart-buttons">'+
     '<a href="Opportunities.php?contact_id='+Number(c.id)+'"><strong>'+Number(c.opportunity_count||0)+'</strong> Opportunities</a>'+
@@ -76,9 +86,14 @@ function loadCustomers(){
   }).join('');
  }).catch(function(e){document.getElementById('customerRows').innerHTML='<tr><td colspan="5">'+esc(e.message)+'</td></tr>';});
 }
-window.filterCustomers=function(query){
- var term=String(query||'').toLowerCase();
- document.querySelectorAll('#customerRows tr').forEach(function(row){row.style.display=row.textContent.toLowerCase().indexOf(term)!==-1?'':'none';});
+window.filterCustomers=function(){
+ var term=String(document.getElementById('customerSearch').value||'').toLowerCase();
+ var category=document.getElementById('customerCategoryFilter').value;
+ document.querySelectorAll('#customerRows tr').forEach(function(row){
+  var textMatch=row.textContent.toLowerCase().indexOf(term)!==-1;
+  var categoryMatch=!category||row.getAttribute('data-category')===category;
+  row.style.display=textMatch&&categoryMatch?'':'none';
+ });
 };
 window.saveCustomerCategory=function(id){
  var category=document.getElementById('category_'+id).value;
@@ -87,7 +102,14 @@ window.saveCustomerCategory=function(id){
  var body=new URLSearchParams({action:'saveContact',id:String(id),client_category:category});
  fetch('api.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()}).then(function(r){return r.json();}).then(function(res){
   if(!res.ok)throw new Error(res.error||'Unable to save category');
+  var row=document.getElementById('category_'+id).closest('tr');
+  var badge=document.getElementById('category_badge_'+id);
+  var label=category||'Unclassified';
+  badge.textContent=label;
+  badge.className='crm-category-badge '+(category==='New Client'?'crm-category-new':(category==='Existing Client'?'crm-category-existing':'crm-category-unclassified'));
+  row.setAttribute('data-category',category);
   status.textContent='Saved';status.style.color='#16794b';
+  window.filterCustomers();
  }).catch(function(e){status.textContent=e.message;status.style.color='#b42318';});
 };
 loadCustomers();
