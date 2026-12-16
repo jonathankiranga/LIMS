@@ -89,7 +89,7 @@ function loadSalesTargets() {
      var target=Number(rep.target_amount||0),actual=Number(rep.actual_sales||0),variance=actual-target;
      var achievement=target>0?(actual/target*100).toFixed(1)+'%':'Not set';
      return '<tr><td>'+salesTargetEscape(rep.salesman)+'</td>'+
-      '<td><input type="number" min="0" step="0.01" class="sales-target-input" data-code="'+salesTargetEscape(rep.code)+'" value="'+target.toFixed(2)+'" aria-label="Monthly target for '+salesTargetEscape(rep.salesman)+'"></td>'+
+      '<td><input type="number" min="0" step="0.01" class="sales-target-input" data-code="'+salesTargetEscape(rep.code)+'" value="'+(target>0?target.toFixed(2):'')+'" aria-label="Monthly target for '+salesTargetEscape(rep.salesman)+'"></td>'+
       '<td>'+salesTargetMoney(actual)+'</td><td>'+salesTargetMoney(variance)+'</td><td>'+achievement+'</td>'+
       '<td><button type="button" class="sales-target-save" onclick="saveSalesTarget(this)">Save</button></td></tr>';
     }).join('');
