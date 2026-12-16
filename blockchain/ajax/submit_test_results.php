@@ -22,7 +22,7 @@ $resultType    = $data['resultType'] ?? '';
 $resultValue   = $data['resultValue'] ?? '';
 
 // Validation
-if (empty($resultType) || $resultValue === '' || empty($resultsID)) {
+if (empty($resultType) || $resultValue === '' || empty($resultsID) || trim((string)$sampleID) === '') {
     echo json_encode(['success' => false, 'message' => 'Required fields (ID, Type, Value) are missing.']);
     exit;
 }
@@ -67,9 +67,55 @@ $testresults = [
     'username'    => $username
 ];
 
+$saveAction = isset($data['saveAction']) ? $data['saveAction'] : 'review';
+if (!in_array($saveAction, array('continue', 'review'), true)) {
+    echo json_encode(['success' => false, 'message' => 'Invalid save action.']);
+    exit;
+}
+
 $conn->autocommit(FALSE);
 
 try {
+    // Resolve and lock the exact result/sample relationship before recording the first real testing action.
+    $startLookup = $conn->prepare("SELECT st.TestID, st.dateteststarted
+        FROM sample_tests st
+        INNER JOIN test_results tr ON tr.TestID = st.TestID
+        WHERE tr.resultsID = ? AND tr.SampleID = ?
+        LIMIT 1 FOR UPDATE");
+    if (!$startLookup) throw new Exception('Unable to prepare testing start lookup: ' . $conn->error);
+    $startLookup->bind_param('ss', $resultsID, $sampleID);
+    if (!$startLookup->execute()) throw new Exception('Unable to resolve the test result to its sample: ' . $startLookup->error);
+    $startLookup->bind_result($testID, $testStartedAt);
+    $sampleTestFound = $startLookup->fetch();
+    $startLookup->close();
+    if (!$sampleTestFound) throw new Exception('The selected result does not belong to the supplied sample.');
+
+    if ($testStartedAt === null || $testStartedAt === '') {
+        $startUpdate = $conn->prepare("UPDATE sample_tests SET dateteststarted = CURRENT_TIMESTAMP WHERE TestID = ? AND dateteststarted IS NULL");
+        if (!$startUpdate) throw new Exception('Unable to prepare testing start timestamp: ' . $conn->error);
+        $startUpdate->bind_param('i', $testID);
+        if (!$startUpdate->execute()) throw new Exception('Unable to record testing start timestamp: ' . $startUpdate->error);
+        $startUpdate->close();
+
+        $startRead = $conn->prepare("SELECT dateteststarted FROM sample_tests WHERE TestID = ? LIMIT 1");
+        if (!$startRead) throw new Exception('Unable to read testing start timestamp: ' . $conn->error);
+        $startRead->bind_param('i', $testID);
+        if (!$startRead->execute()) throw new Exception('Unable to read testing start timestamp: ' . $startRead->error);
+        $startRead->bind_result($testStartedAt);
+        $startRead->fetch();
+        $startRead->close();
+        if (!$testStartedAt) throw new Exception('Testing start timestamp was not persisted.');
+
+        $eventQueued = lims_queue_crm_sample_stage(
+            $conn,
+            'testing_started',
+            $sampleID,
+            'Laboratory testing started for sample ' . $sampleID . '.',
+            array('started_at' => $testStartedAt, 'started_by' => $username, 'result_id' => (string)$resultsID)
+        );
+        if (!$eventQueued) throw new Exception('Unable to queue testing_started CRM event. The first testing action was rolled back.');
+    }
+
     // 1. Ledger entry logic
     $lastBlockQuery = $conn->query("SELECT current_hash FROM blockchain_ledger ORDER BY block_id DESC LIMIT 1");
     $lastBlock = $lastBlockQuery->fetch_assoc();
@@ -87,10 +133,6 @@ try {
     $stmtLedger->close();
     
     // 2. Store an immutable history row for every result-entry action.
-    $saveAction = isset($data['saveAction']) ? $data['saveAction'] : 'review';
-    if (!in_array($saveAction, array('continue', 'review'), true)) {
-        throw new Exception('Invalid save action.');
-    }
 
     $stmtAudit = $conn->prepare("INSERT INTO test_result_audit_trail
         (resultsID, SampleID, ParameterName, ResultType, ResultValue, ActionType, UserID, UserName, CreatedAt)
