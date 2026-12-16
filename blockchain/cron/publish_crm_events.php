@@ -21,7 +21,7 @@ if (!function_exists('curl_init')) {
 }
 
 $result = $conn->query(
-    'SELECT id, event_id, payload_json
+    'SELECT id, event_id, payload_json, attempts
      FROM crm_event_outbox
      WHERE sent_at IS NULL
        AND dead_lettered_at IS NULL
