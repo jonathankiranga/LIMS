@@ -48,14 +48,13 @@ The KPI reads posted sales transactions from Accounting System. It is not based 
 
 ### Set or change a monthly target
 
-1. Open Dashboard.
-2. Select the performance month.
-3. Find the required sales representative in the Sales Performance table.
-4. Enter the target amount in the Monthly Target field.
-5. Select **Save** on that representative's row.
-6. Confirm the saved status and refreshed KPI values.
+1. Open **Sales Targets** from the CRM navigation.
+2. Select the target month.
+3. Enter the monthly target for the required sales representative.
+4. Select **Save** on that representative's row.
+5. Confirm the saved status and refreshed values.
 
-Targets are monthly. Setting a target for one month does not automatically create targets for other months. Enter amounts in the company's functional currency displayed by the KPI.
+Targets are monthly. Setting a target for one month does not automatically create targets for other months. Enter amounts in the company's functional currency displayed by the KPI. The Dashboard is read-only; it does not provide target entry or saving.
 
 **Important:** the KPI follows the salesperson recorded on each ERP sales document. If a transaction is attributed to the wrong salesperson in Accounting System, correct the source ERP attribution; do not try to correct the KPI by changing a CRM opportunity owner.
 
@@ -63,7 +62,7 @@ Targets are monthly. Setting a target for one month does not automatically creat
 
 Open **Sales Targets** from the main navigation to maintain monthly targets for Accounting System sales representatives. Select the target month, enter each representative's monthly target, and select **Save** on that row. Net actual sales, variance and achievement are calculated from posted ERP invoices less posted credit notes. The dashboard displays read-only performance figures; target editing is not available there.
 
-## 6. Leads
+## 5. Leads
 
 A lead is a prospective customer or an unqualified business enquiry.
 
