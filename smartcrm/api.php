@@ -877,6 +877,56 @@ if ($action === 'searchDebtors') {
     exit;
 }
 
+if ($action === 'importDebtors') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        http_response_code(405);
+        echo json_encode(array('error' => 'POST required'));
+        exit;
+    }
+
+    $owner = trim((string)crm_user_id());
+    if ($owner === '') {
+        http_response_code(400);
+        echo json_encode(array('error' => 'An authenticated CRM user is required to import ERP customers'));
+        exit;
+    }
+
+    $safeOwner = DB_escape_string($owner);
+    $SQL = "INSERT INTO newcontacts
+                (debtor_pkey, Company, postcode, city, country, Physical_Address,
+                 PIN_VAT, phone, email, salesman, Contact_Name, Alt_Contact_Name, owner)
+            SELECT d.pkey, d.customer, d.postcode, d.city, d.country, d.company,
+                   d.middlen, d.phone, d.email, d.salesman, d.fax, d.altcontact, '$safeOwner'
+            FROM debtors d
+            LEFT JOIN newcontacts n ON n.debtor_pkey=d.pkey
+            WHERE n.pkey IS NULL
+              AND d.customer IS NOT NULL
+              AND TRIM(d.customer) <> ''
+            ON DUPLICATE KEY UPDATE debtor_pkey=VALUES(debtor_pkey)";
+
+    $Result = DB_query($SQL, $db, '', '', false, false);
+    if ($Result === false) {
+        log_api_error('importDebtors query failed', array(
+            'errno' => DB_error_no($db),
+            'error' => DB_error_msg($db),
+            'sql' => $SQL
+        ));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to import ERP customer accounts into CRM'));
+        exit;
+    }
+
+    $imported = isset($db->affected_rows) ? (int)$db->affected_rows : 0;
+    echo json_encode(array(
+        'ok' => true,
+        'imported' => $imported,
+        'message' => $imported > 0
+            ? $imported . ' ERP customer account(s) linked to CRM'
+            : 'No unlinked ERP customer accounts were found'
+    ));
+    exit;
+}
+
 if ($action === 'listContacts') {
     $contacts = array();
     $opportunityScope = crm_scope_owner_clause('o.created_by');
@@ -885,12 +935,15 @@ if ($action === 'listContacts') {
     $activityScopeSql = $activityScope !== '' ? ' AND ' . $activityScope : '';
     $quotationScope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
     $quotationScopeSql = $quotationScope !== '' ? ' AND ' . $quotationScope : '';
-    $SQL = "SELECT n.pkey, n.debtor_pkey, n.Company, n.owner, n.client_category,
+    $SQL = "SELECT n.pkey, n.debtor_pkey,
+                   COALESCE(NULLIF(d.customer, ''), n.Company) AS Company,
+                   d.itemcode AS debtor_itemcode, n.owner, n.client_category,
                    (SELECT COUNT(*) FROM crm_opportunities o WHERE o.contact_id=n.pkey AND o.is_archived=0" . $opportunityScopeSql . ") AS opportunity_count,
                    (SELECT COUNT(*) FROM crm_communications c WHERE c.contact_id=n.pkey" . $activityScopeSql . ") AS activity_count,
                    (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.contact_id=n.pkey" . $quotationScopeSql . ") AS quotation_request_count,
                    (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.contact_id=n.pkey AND qr.erp_quote_entryno IS NOT NULL" . $quotationScopeSql . ") AS erp_quotation_count
-            FROM newcontacts n"
+            FROM newcontacts n
+            LEFT JOIN debtors d ON d.pkey=n.debtor_pkey"
         . crm_scope_where(array(crm_scope_owner_clause('n.owner')))
         . " ORDER BY n.Company ASC LIMIT 500";
     $Result = DB_query($SQL, $db, '', '', false, false);
@@ -903,7 +956,8 @@ if ($action === 'listContacts') {
     while ($row = DB_fetch_array($Result)) {
         $contacts[] = array(
             'id' => (int)$row['pkey'],
-            'debtor_pkey' => isset($row['debtor_pkey']) ? (int)$row['debtor_pkey'] : null,
+            'debtor_pkey' => isset($row['debtor_pkey']) && $row['debtor_pkey'] !== null ? (int)$row['debtor_pkey'] : null,
+            'debtor_itemcode' => isset($row['debtor_itemcode']) ? $row['debtor_itemcode'] : null,
             'name' => $row['Company'],
             'owner' => $row['owner'],
             'client_category' => $row['client_category'],
