@@ -21,7 +21,7 @@ if ($conn->connect_error) {
 }
 $conn->set_charset('utf8mb4');
 $conn->query("SET time_zone = '+03:00'");
-$sampleId = 'TAT_TEST_' . bin2hex(random_bytes(8));
+$sampleId = 'TAT' . bin2hex(random_bytes(8));
 $testId = random_int(100000000, 1900000000);
 $headerId = random_int(100000000, 1900000000);
 $quoteNo = 'TAT-TEST';
