@@ -14,6 +14,15 @@ if ($action==='pause' && $reason==='') { http_response_code(400); echo json_enco
 if (strlen($reason)>2000) { http_response_code(400); echo json_encode(array('success'=>false,'message'=>'The reason cannot exceed 2,000 characters.')); exit; }
 try {
     $conn->begin_transaction();
+    $commitmentCheck = $conn->prepare('SELECT received_at, report_issued_at FROM sample_tat_commitments WHERE SampleID=? LIMIT 1 FOR UPDATE');
+    if (!$commitmentCheck) throw new RuntimeException('Unable to inspect the sample TAT commitment.');
+    $commitmentCheck->bind_param('s', $sampleId);
+    if (!$commitmentCheck->execute()) throw new RuntimeException('Unable to inspect the sample TAT commitment.');
+    $commitmentCheck->bind_result($receivedAt, $reportIssuedAt);
+    $hasCommitment = $commitmentCheck->fetch();
+    $commitmentCheck->close();
+    if (!$hasCommitment || !$receivedAt) throw new RuntimeException('TAT can only be paused after physical sample receipt.');
+    if ($reportIssuedAt) throw new RuntimeException('TAT cannot be paused after final report issuance.');
     if ($action==='pause') {
         $check=$conn->prepare('SELECT id FROM sample_tat_pauses WHERE sample_id=? AND resumed_at IS NULL FOR UPDATE');
         $check->bind_param('s',$sampleId); $check->execute(); $active=$check->get_result()->fetch_assoc(); $check->close();
