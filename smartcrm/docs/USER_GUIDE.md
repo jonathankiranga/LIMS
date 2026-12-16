@@ -137,6 +137,8 @@ Do not create a second debtor account merely to make a CRM quotation request wor
 
 An opportunity represents an active potential sale. Open **Pipeline** to view opportunities arranged by sales stage.
 
+The sales pipeline stage at position 4 is **Quotation** (60% probability), followed by Negotiation. This is an opportunity pipeline stage; the separate Lead status list is unchanged.
+
 ### Create or edit an opportunity
 
 1. Open **Pipeline**.
