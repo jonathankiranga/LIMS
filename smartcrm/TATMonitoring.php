@@ -185,7 +185,7 @@ unset($extraCrumb);
     <?php if (!$projectionReady) { ?>
      <tr><td colspan="15" class="tat-empty"><strong>CRM TAT projection is not installed</strong>Apply the CRM migration and enable the laboratory event feed.</td></tr>
     <?php } elseif (!$records) { ?>
-     <tr><td colspan="11" class="tat-empty"><strong>No TAT sample records found</strong>New records appear after laboratory registration and physical receipt events reach the CRM.</td></tr>
+     <tr><td colspan="15" class="tat-empty"><strong>No TAT sample records found</strong>New records appear after laboratory registration and physical receipt events reach the CRM.</td></tr>
     <?php } else { foreach ($records as $record) {
       $recordStatus = !empty($record['tat_status']) ? str_replace('_', ' ', $record['tat_status']) : 'Awaiting physical receipt';
       $chipClass = in_array(($record['tat_status'] ?? ''), array('overdue','completed_late'), true) ? 'missing' : (in_array(($record['tat_status'] ?? ''), array('completed_within_tat'), true) ? 'issued' : 'received');
