@@ -879,12 +879,58 @@ if ($action === 'searchDebtors') {
 
 if ($action === 'listContacts') {
     $customers = array();
+    $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+    $pageSize = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 25;
+    $allowedPageSizes = array(10, 25, 50, 100);
+    if (!in_array($pageSize, $allowedPageSizes, true)) {
+        $pageSize = 25;
+    }
+    $search = isset($_GET['search']) ? trim((string)$_GET['search']) : '';
+    $category = isset($_GET['category']) ? trim((string)$_GET['category']) : '';
+
     $opportunityScope = crm_scope_owner_clause('o.created_by');
     $opportunityScopeSql = $opportunityScope !== '' ? ' AND ' . $opportunityScope : '';
     $activityScope = crm_scope_owner_clause('c.created_by');
     $activityScopeSql = $activityScope !== '' ? ' AND ' . $activityScope : '';
     $quotationScope = crm_scope_owner_or_assignee_clause('qr.requested_by', 'qr.assigned_to');
     $quotationScopeSql = $quotationScope !== '' ? ' AND ' . $quotationScope : '';
+
+    $customerConditions = array(crm_scope_owner_clause('cp.owner'));
+    if ($search !== '') {
+        $safeSearch = DB_escape_string($search);
+        $customerConditions[] = "(d.customer LIKE '%" . $safeSearch . "%'
+            OR d.itemcode LIKE '%" . $safeSearch . "%'
+            OR d.phone LIKE '%" . $safeSearch . "%'
+            OR d.email LIKE '%" . $safeSearch . "%'
+            OR d.city LIKE '%" . $safeSearch . "%'
+            OR d.country LIKE '%" . $safeSearch . "%')";
+    }
+    if ($category === 'New Client' || $category === 'Existing Client') {
+        $customerConditions[] = "cp.client_category='" . DB_escape_string($category) . "'";
+    } elseif ($category === '__unclassified__') {
+        $customerConditions[] = "(cp.client_category IS NULL OR cp.client_category='')";
+    }
+
+    $whereSql = crm_scope_where($customerConditions);
+    $countSQL = "SELECT COUNT(*) AS total
+                   FROM debtors d
+                   LEFT JOIN crm_customer_profiles cp ON cp.debtor_pkey=d.pkey"
+        . $whereSql;
+    $countResult = DB_query($countSQL, $db, '', '', false, false);
+    if ($countResult === false) {
+        log_api_error('listContacts count query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db), 'sql' => $countSQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to count customers.'));
+        exit;
+    }
+    $countRow = DB_fetch_array($countResult);
+    $total = $countRow ? (int)$countRow['total'] : 0;
+    $totalPages = max(1, (int)ceil($total / $pageSize));
+    if ($page > $totalPages) {
+        $page = $totalPages;
+    }
+    $offset = ($page - 1) * $pageSize;
+
     $SQL = "SELECT d.pkey AS debtor_pkey, d.itemcode AS debtor_itemcode, d.customer AS Company,
                    d.phone, d.email, d.city, d.country, d.curr_cod, d.customerposting, d.inactive,
                    cp.owner, cp.client_category,
@@ -899,8 +945,9 @@ if ($action === 'listContacts') {
                      WHERE n.debtor_pkey=d.pkey AND qr.erp_quote_entryno IS NOT NULL" . $quotationScopeSql . ") AS erp_quotation_count
               FROM debtors d
               LEFT JOIN crm_customer_profiles cp ON cp.debtor_pkey=d.pkey"
-        . crm_scope_where(array(crm_scope_owner_clause('cp.owner')))
-        . " ORDER BY d.customer ASC, d.itemcode ASC LIMIT 500";
+        . $whereSql
+        . " ORDER BY d.customer ASC, d.itemcode ASC, d.pkey ASC
+            LIMIT " . (int)$pageSize . " OFFSET " . (int)$offset;
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
         log_api_error('listContacts debtor query failed', array('errno' => DB_error_no($db), 'error' => DB_error_msg($db), 'sql' => $SQL));
@@ -923,7 +970,9 @@ if ($action === 'listContacts') {
             'erp_quotation_count' => (int)$row['erp_quotation_count']
         );
     }
-    echo json_encode(array('data' => $customers));
+    echo json_encode(array('data' => $customers, 'pagination' => array(
+        'page' => $page, 'per_page' => $pageSize, 'total' => $total, 'total_pages' => $totalPages
+    )));
     exit;
 }
 
