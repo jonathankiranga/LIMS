@@ -20,9 +20,13 @@ $records = array();
 $queryError = '';
 $projectionReady = false;
 $tableCheck = $db->query("SHOW TABLES LIKE 'crm_tat_samples'");
-if ($tableCheck instanceof mysqli_result && $tableCheck->num_rows > 0) {
+$metricsCheck = $db->query("SHOW TABLES LIKE 'crm_tat_sample_metrics'");
+$baseProjectionReady = $tableCheck instanceof mysqli_result && $tableCheck->num_rows > 0;
+$metricsProjectionReady = $metricsCheck instanceof mysqli_result && $metricsCheck->num_rows > 0;
+if ($tableCheck instanceof mysqli_result) $tableCheck->free();
+if ($metricsCheck instanceof mysqli_result) $metricsCheck->free();
+if ($baseProjectionReady && $metricsProjectionReady) {
     $projectionReady = true;
-    $tableCheck->free();
     $conditions = array();
     $scope = crm_scope();
     $userId = crm_user_id();
@@ -143,7 +147,7 @@ unset($extraCrumb);
   <a class="tat-link" href="Customers.php">Back to Customers</a>
  </div>
  <?php if (!$projectionReady) { ?>
-  <div class="tat-notice"><strong>CRM TAT data migration is pending.</strong> Apply <code>smartcrm/sql/migrations/20261216_create_crm_tat_samples.sql</code> to the CRM database. The laboratory migration must also be applied before new sample events can be projected.</div>
+  <div class="tat-notice"><strong>CRM TAT data migration is pending.</strong> Apply <code>20261216_create_crm_tat_samples.sql</code> and <code>20261216_create_crm_tat_sample_metrics.sql</code> to the CRM database. The laboratory migration must also be applied before new sample events can be projected.</div>
  <?php } else { ?>
   <div class="tat-notice"><strong>Deadline and status values are calculated by the Laboratory Management System.</strong> CRM displays the latest signed projection. The initial laboratory policy uses calendar days; working-day mode requires the laboratory holiday calendar to be maintained.</div>
  <?php } ?>
