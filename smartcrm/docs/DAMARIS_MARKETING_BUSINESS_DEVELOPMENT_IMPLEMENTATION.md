@@ -275,3 +275,29 @@ Apply `smartcrm/sql/migrations/20261215_create_sales_kpi_monthly_targets.sql` to
 ## 14. SmartCRM user documentation
 
 A user-facing manual is maintained at `smartcrm/docs/USER_GUIDE.md`. It documents the CRM workspaces, operational boundaries between SmartCRM, SmartERPLIMS and SmartLIMS, lead-to-opportunity handling, customer/debtor mapping, the full quotation-request-to-ERP-quotation workflow, monthly sales KPI targets, communications, reports, automation, sector setup, archived opportunities and common quotation-link errors. The in-application `smartcrm/Help.php` page provides an accessible quick guide and links to the full manual. `smartcrm/dashboard.php` exposes Help in the primary CRM navigation. Keep the manual aligned with actual implemented controls and update it whenever workflow or UI behaviour changes.
+
+
+## 14. Step 6 — Customer payment visibility and marketer follow-ups
+
+The first implementation pass is committed on `DAMARIS`.
+
+Implemented:
+- `smartcrm/CustomerPayments.php` provides a customer payment workspace linked from the Customers register.
+- `listCustomerPaymentData` reads the customer's account balance and posted invoice/receipt information directly from Accounting ERP tables.
+- Invoice remaining balance is calculated from `customerstatement.Grossamount` plus the signed allocations in `receiptsallocation`, matching the existing ERP ageing and allocation convention.
+- Invoice overdue status is based on a positive remaining invoice balance and the ERP invoice `salesheader.duedate`.
+- Receipts display posted amount, allocated amount and unallocated amount using the receipt journal reference in `receiptsallocation`.
+- Marketer follow-ups are stored as ordinary `crm_communications` records, with the ERP debtor and optional invoice reference retained in the existing JSON `metadata` field.
+- The CRM API exposes read-only ERP financial data. The follow-up save action writes only a CRM communication; it does not post or allocate financial transactions.
+
+Accounting ownership:
+- `customerstatement` is the source for posted customer account movements and net account balance.
+- `salesheader` supplies invoice header dates, due dates and currency.
+- `receiptsallocation` supplies invoice settlement and receipt allocation values.
+- CRM does not create local invoice, receipt, allocation or balance copies.
+
+Verification still required before production sign-off:
+- PHP lint and browser testing of the new page and API actions.
+- Run against the deployed `mozillaerpv2` schema and representative accounts containing fully paid, partially paid, overdue, unallocated-receipt and credit-note cases.
+- Reconcile displayed account balance, invoice outstanding and receipt allocation values against ERP customer statements and ageing.
+- Confirm that the production MySQL version supports the JSON functions used to retrieve payment follow-up metadata.
