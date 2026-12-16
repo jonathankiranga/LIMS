@@ -2620,20 +2620,119 @@ if ($action === 'listQuotationRequests') {
     exit;
 }
 
+/**
+ * Create the Accounting debtor for a CRM contact when it has no debtor link.
+ * Must be called inside the quotation-request transaction.
+ */
+function crm_create_debtor_for_quotation($db, $customerName, $contactName, $email, $phone, $city, $country, $currency) {
+    $customerName = trim((string)$customerName);
+    $currency = trim((string)$currency);
+    if ($customerName === '' || $currency === '') {
+        throw new Exception('The CRM customer name and selected currency are required to create an ERP debtor.');
+    }
+
+    $currencySql = "SELECT currabrev FROM currencies WHERE currabrev='" . DB_escape_string($currency) . "' LIMIT 1";
+    $currencyResult = DB_query($currencySql, $db, '', '', false, false);
+    if ($currencyResult === false || DB_num_rows($currencyResult) !== 1) {
+        throw new Exception('The selected customer currency is not configured in SmartERPLIMS.');
+    }
+
+    // The Accounting customer-maintenance screen uses the first configured
+    // posting group. Keep that same rule; do not introduce a separate default.
+    $postingResult = DB_query("SELECT code FROM postinggroups LIMIT 1", $db, '', '', false, false);
+    if ($postingResult === false || DB_num_rows($postingResult) < 1) {
+        throw new Exception('No customer posting group is configured in SmartERPLIMS.');
+    }
+    $postingRow = DB_fetch_array($postingResult);
+    $postingGroup = trim((string)$postingRow['code']);
+    if ($postingGroup === '') {
+        throw new Exception('The first Accounting customer posting group has an empty code.');
+    }
+
+    // Preserve the ERP's established Triger_debtors item-code convention.
+    $countResult = DB_query("SELECT COUNT(*) AS total FROM debtors", $db, '', '', false, false);
+    if ($countResult === false) {
+        throw new Exception('Unable to allocate an Accounting customer code.');
+    }
+    $countRow = DB_fetch_array($countResult);
+    $number = (int)$countRow['total'];
+    $prefix = 'Dr' . substr($customerName, 0, 2);
+    $itemCode = '';
+    for ($attempt = 0; $attempt < 100; $attempt++) {
+        $suffix = str_pad((string)($number + $attempt), 4, '0', STR_PAD_LEFT);
+        $candidate = $prefix . $suffix;
+        $check = DB_query("SELECT pkey FROM debtors WHERE itemcode='" . DB_escape_string($candidate) . "' LIMIT 1", $db, '', '', false, false);
+        if ($check !== false && DB_num_rows($check) === 0) {
+            $itemCode = $candidate;
+            break;
+        }
+    }
+    if ($itemCode === '') {
+        throw new Exception('Unable to generate a unique Accounting customer code.');
+    }
+
+    $safe = array(
+        'itemcode' => DB_escape_string($itemCode),
+        'contact' => DB_escape_string((string)$contactName),
+        'customer' => DB_escape_string($customerName),
+        'email' => DB_escape_string((string)$email),
+        'phone' => DB_escape_string((string)$phone),
+        'city' => DB_escape_string((string)$city),
+        'country' => DB_escape_string((string)$country),
+        'currency' => DB_escape_string($currency),
+        'posting' => DB_escape_string($postingGroup)
+    );
+    $insert = "INSERT INTO debtors
+        (itemcode, contact, creditlimit, customer, middlen, phone, fax, company, altcontact, email,
+         city, country, inactive, postcode, curr_cod, customerposting, salesman)
+        VALUES ('{$safe['itemcode']}', '{$safe['contact']}', 30, '{$safe['customer']}', '',
+                '{$safe['phone']}', '', '', '', '{$safe['email']}',
+                '{$safe['city']}', '{$safe['country']}', 0, '', '{$safe['currency']}',
+                '{$safe['posting']}', '')";
+    if (DB_query($insert, $db, '', '', false, false) === false) {
+        throw new Exception('Accounting debtor creation failed: ' . DB_error_msg($db));
+    }
+    $idResult = DB_query("SELECT pkey FROM debtors WHERE itemcode='" . $safe['itemcode'] . "' LIMIT 1", $db, '', '', false, false);
+    $idRow = $idResult !== false ? DB_fetch_array($idResult) : false;
+    if (!$idRow || (int)$idRow['pkey'] <= 0) {
+        throw new Exception('The new Accounting debtor was created but its primary key could not be retrieved.');
+    }
+    return (int)$idRow['pkey'];
+}
+
+if ($action === 'listQuotationCurrencies') {
+    $result = DB_query("SELECT currency, currabrev FROM currencies ORDER BY currency", $db, '', '', false, false);
+    if ($result === false) {
+        http_response_code(500);
+        echo json_encode(array('error'=>'Unable to load Accounting currencies.'));
+        exit;
+    }
+    $rows = array();
+    while ($row = DB_fetch_array($result)) {
+        $rows[] = array('code'=>trim((string)$row['currabrev']), 'name'=>trim((string)$row['currency']));
+    }
+    echo json_encode(array('data'=>$rows));
+    exit;
+}
+
 if ($action === 'saveQuotationRequest') {
     $opportunityId = isset($_POST['opportunity_id']) ? (int)$_POST['opportunity_id'] : 0;
     $requestDate = trim((string)($_POST['request_date'] ?? date('Y-m-d')));
     $description = trim((string)($_POST['scope_description'] ?? ''));
+    $currency = strtoupper(trim((string)($_POST['currency_code'] ?? '')));
     $user = crm_user_id();
     $dateCheck = DateTime::createFromFormat('!Y-m-d', $requestDate);
-    if ($opportunityId <= 0 || $user === '' || !$dateCheck || $dateCheck->format('Y-m-d') !== $requestDate || $description === '' || strlen($description) > 10000) {
+    if ($opportunityId <= 0 || $user === '' || !$dateCheck || $dateCheck->format('Y-m-d') !== $requestDate || $description === '' || strlen($description) > 10000 || $currency === '') {
         http_response_code(400);
-        echo json_encode(array('error'=>'Select an opportunity, enter a valid request date and describe the quotation scope.'));
+        echo json_encode(array('error'=>'Select an opportunity and currency, enter a valid request date and describe the quotation scope.'));
         exit;
     }
-    $opportunitySQL = "SELECT o.id, o.lead_id, o.contact_id, o.assigned_to,
-                              l.debtor_pkey AS lead_debtor_pkey,
-                              n.debtor_pkey AS contact_debtor_pkey
+
+    $opportunitySQL = "SELECT o.id, o.lead_id, o.contact_id, o.assigned_to, o.opportunity_name,
+                              l.debtor_pkey AS lead_debtor_pkey, l.company_name AS lead_company,
+                              l.contact_name AS lead_contact, l.email AS lead_email,
+                              l.phone AS lead_phone, l.city AS lead_city, l.country AS lead_country,
+                              n.debtor_pkey AS contact_debtor_pkey, n.Company AS contact_company
                        FROM crm_opportunities o
                        LEFT JOIN crm_leads l ON l.id=o.lead_id
                        LEFT JOIN newcontacts n ON n.pkey=o.contact_id"
@@ -2650,89 +2749,106 @@ if ($action === 'saveQuotationRequest') {
     $contactDebtor = trim((string)($opportunity['contact_debtor_pkey'] ?? ''));
     if ($leadDebtor !== '' && $contactDebtor !== '' && $leadDebtor !== $contactDebtor) {
         http_response_code(409);
-        echo json_encode(array('error'=>'The opportunity lead and customer contact point to different ERP debtor accounts. Resolve the customer mapping before requesting a quotation.'));
+        echo json_encode(array('error'=>'The opportunity lead and customer contact point to different ERP debtor accounts.'));
         exit;
     }
-    $debtorPkey = $leadDebtor !== '' ? $leadDebtor : ($contactDebtor !== '' ? $contactDebtor : null);
+
+    $contactId = (int)($opportunity['contact_id'] ?? 0);
+    $customerName = trim((string)($opportunity['contact_company'] ?? ''));
+    if ($customerName === '') $customerName = trim((string)($opportunity['lead_company'] ?? ''));
+    if ($customerName === '') $customerName = trim((string)($opportunity['opportunity_name'] ?? ''));
+    $contactName = trim((string)($opportunity['lead_contact'] ?? ''));
+    $email = trim((string)($opportunity['lead_email'] ?? ''));
+    $phone = trim((string)($opportunity['lead_phone'] ?? ''));
+    $city = trim((string)($opportunity['lead_city'] ?? ''));
+    $country = trim((string)($opportunity['lead_country'] ?? ''));
     $safeUser = DB_escape_string($user);
     $safeDescription = DB_escape_string($description);
     $safeDate = DB_escape_string($requestDate);
+    $safeCurrency = DB_escape_string($currency);
     $assignedTo = trim((string)($opportunity['assigned_to'] ?? ''));
     $assignedSql = $assignedTo === '' ? 'NULL' : "'" . DB_escape_string($assignedTo) . "'";
-    $debtorSql = $debtorPkey === null ? 'NULL' : (string)(int)$debtorPkey;
+
     if (!$db->begin_transaction()) {
         echo json_encode(array('error'=>'Unable to start the quotation request transaction.'));
         exit;
     }
 
-    // Allocate the permanent document number only when saving. The sequence
-    // update is part of this transaction, so a failed request insert rolls it back.
-    $typeResult = DB_query("SELECT typename FROM systypes_1 WHERE typeid=27 LIMIT 1", $db, '', '', false, false);
-    if ($typeResult === false || DB_num_rows($typeResult) === 0) {
-        $db->rollback();
-        echo json_encode(array('error'=>'CRM quotation request numbering is not configured. Apply the transaction type 27 migration.'));
-        exit;
-    }
-    $typeRow = DB_fetch_array($typeResult);
-    if (trim((string)$typeRow['typename']) !== 'CRM Quotation Request') {
-        $db->rollback();
-        echo json_encode(array('error'=>'Transaction type 27 is assigned to a different transaction. Resolve the systypes_1 configuration before continuing.'));
-        exit;
-    }
+    try {
+        $debtorPkey = $leadDebtor !== '' ? (int)$leadDebtor : ($contactDebtor !== '' ? (int)$contactDebtor : 0);
+        if ($debtorPkey <= 0) {
+            $debtorPkey = crm_create_debtor_for_quotation($db, $customerName, $contactName, $email, $phone, $city, $country, $currency);
+        }
 
-    $requestRef = GetNextTransNo(27, $db);
-    if ($requestRef === null || trim((string)$requestRef) === '') {
-        $db->rollback();
-        log_api_error('saveQuotationRequest sequence allocation failed', array('typeid'=>27));
-        echo json_encode(array('error'=>'Unable to allocate the quotation request reference.'));
-        exit;
-    }
-    $safeRequestRef = DB_escape_string($requestRef);
+        // The CRM contact is the canonical link used by customer workspaces.
+        // If this opportunity originated from a lead without a contact, create
+        // the minimal contact record and attach the newly-created debtor to it.
+        if ($contactId <= 0) {
+            $safeCompany = DB_escape_string($customerName);
+            $safeOwner = DB_escape_string($user);
+            $contactInsert = "INSERT INTO newcontacts (Company, owner, debtor_pkey)
+                              VALUES ('".$safeCompany."', '".$safeOwner."', ".$debtorPkey.")";
+            if (DB_query($contactInsert, $db, '', '', false, false) === false) {
+                throw new Exception('The ERP debtor was created but the CRM contact could not be linked: ' . DB_error_msg($db));
+            }
+            $contactId = (int)crm_last_insert_id($db, 0);
+            if ($contactId <= 0) throw new Exception('Unable to retrieve the newly-created CRM contact.');
+            if (DB_query("UPDATE crm_opportunities SET contact_id=".$contactId." WHERE id=".$opportunityId, $db, '', '', false, false) === false) {
+                throw new Exception('Unable to attach the CRM contact to the opportunity.');
+            }
+        } elseif ($contactDebtor === '') {
+            if (DB_query("UPDATE newcontacts SET debtor_pkey=".$debtorPkey." WHERE pkey=".$contactId." AND (debtor_pkey IS NULL OR debtor_pkey=0)", $db, '', '', false, false) === false) {
+                throw new Exception('Unable to link the new ERP debtor to the CRM contact: ' . DB_error_msg($db));
+            }
+            $verify = DB_query("SELECT debtor_pkey FROM newcontacts WHERE pkey=".$contactId." LIMIT 1", $db, '', '', false, false);
+            $verifyRow = $verify !== false ? DB_fetch_array($verify) : false;
+            if (!$verifyRow || (int)$verifyRow['debtor_pkey'] !== $debtorPkey) {
+                throw new Exception('The CRM contact is already linked to a different ERP debtor.');
+            }
+        }
 
-    $SQL = "INSERT INTO crm_quotation_requests
-            (request_ref, opportunity_id, lead_id, contact_id, debtor_pkey, requested_by, assigned_to, request_date, scope_description, status)
-            VALUES ('".$safeRequestRef."', ".$opportunityId.",
-                    ".((int)$opportunity['lead_id'] > 0 ? (int)$opportunity['lead_id'] : 'NULL').",
-                    ".((int)$opportunity['contact_id'] > 0 ? (int)$opportunity['contact_id'] : 'NULL').",
-                    ".$debtorSql.", '".$safeUser."', ".$assignedSql.", '".$safeDate."', '".$safeDescription."', 'submitted')";
-    if (DB_query($SQL, $db, '', '', false, false) === false) {
+        $typeResult = DB_query("SELECT typename FROM systypes_1 WHERE typeid=27 LIMIT 1", $db, '', '', false, false);
+        if ($typeResult === false || DB_num_rows($typeResult) === 0) {
+            throw new Exception('CRM quotation request numbering is not configured. Apply the transaction type 27 migration.');
+        }
+        $typeRow = DB_fetch_array($typeResult);
+        if (trim((string)$typeRow['typename']) !== 'CRM Quotation Request') {
+            throw new Exception('Transaction type 27 is assigned to a different transaction.');
+        }
+        $requestRef = GetNextTransNo(27, $db);
+        if ($requestRef === null || trim((string)$requestRef) === '') {
+            throw new Exception('Unable to allocate the quotation request reference.');
+        }
+        $safeRequestRef = DB_escape_string($requestRef);
+        $SQL = "INSERT INTO crm_quotation_requests
+                (request_ref, opportunity_id, lead_id, contact_id, debtor_pkey, curr_cod, requested_by, assigned_to, request_date, scope_description, status)
+                VALUES ('".$safeRequestRef."', ".$opportunityId.",
+                        ".((int)$opportunity['lead_id'] > 0 ? (int)$opportunity['lead_id'] : 'NULL').",
+                        ".$contactId.", ".$debtorPkey.", '".$safeCurrency."', '".$safeUser."', ".$assignedSql.",
+                        '".$safeDate."', '".$safeDescription."', 'submitted')";
+        if (DB_query($SQL, $db, '', '', false, false) === false) {
+            throw new Exception('Unable to save quotation request: ' . DB_error_msg($db));
+        }
+        $requestId = (int)crm_last_insert_id($db, 0);
+        if ($requestId <= 0) throw new Exception('Unable to retrieve the new quotation request ID.');
+
+        $requestMessage = 'CRM quotation request ' . $requestRef . ' was submitted. Scope: ' . $description;
+        if (!crm_chatter_log_event($db, $debtorPkey, $opportunityId,
+            (int)($opportunity['lead_id'] ?? 0), $contactId,
+            'crm:quotation_request:' . $requestId . ':created', 'quotation_request_created',
+            'crm_quotation_request', (string)$requestId, $requestRef, $requestMessage, $user)) {
+            throw new Exception('Unable to record the quotation request in CRM Chatter.');
+        }
+        if (!$db->commit()) throw new Exception('Unable to commit the quotation request.');
+        echo json_encode(array('ok'=>true,'id'=>$requestId,'request_ref'=>$requestRef,'debtor_pkey'=>$debtorPkey));
+        exit;
+    } catch (Exception $e) {
         $db->rollback();
-        log_api_error('saveQuotationRequest insert failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'request_ref'=>$requestRef));
-        echo json_encode(array('error'=>'Unable to save quotation request'));
+        log_api_error('saveQuotationRequest failed', array('error'=>$e->getMessage(),'opportunity_id'=>$opportunityId));
+        http_response_code(400);
+        echo json_encode(array('error'=>$e->getMessage()));
         exit;
     }
-    $requestId = crm_last_insert_id($db, 0);
-    if ($requestId <= 0) {
-        $db->rollback();
-        echo json_encode(array('error'=>'Unable to retrieve the new quotation request ID.'));
-        exit;
-    }
-    $requestMessage = 'CRM quotation request ' . $requestRef . ' was submitted. Scope: ' . $description;
-    if (!crm_chatter_log_event(
-        $db,
-        $debtorPkey,
-        $opportunityId,
-        (int)($opportunity['lead_id'] ?? 0),
-        (int)($opportunity['contact_id'] ?? 0),
-        'crm:quotation_request:' . $requestId . ':created',
-        'quotation_request_created',
-        'crm_quotation_request',
-        (string)$requestId,
-        $requestRef,
-        $requestMessage,
-        $user
-    )) {
-        $db->rollback();
-        echo json_encode(array('error'=>'Unable to record the quotation request in CRM Chatter.'));
-        exit;
-    }
-    if (!$db->commit()) {
-        $db->rollback();
-        echo json_encode(array('error'=>'Unable to commit the quotation request.'));
-        exit;
-    }
-    echo json_encode(array('ok'=>true,'id'=>$requestId,'request_ref'=>$requestRef));
-    exit;
 }
 
 if ($action === 'updateQuotationRequestStatus') {
