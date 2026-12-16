@@ -121,17 +121,18 @@ The Customers workspace provides a category filter as well as text search. Categ
 
 Customer workspace smart buttons provide contextual access to related Opportunities, Activities, Quotation Requests and ERP Quotations where records exist. Use these links to move between the customer and its related CRM work.
 
-### ERP customer mapping
+### ERP debtor creation and linking
 
-A CRM lead or contact must be explicitly linked to the correct ERP debtor account before CRM can safely identify that customer's ERP quotations. The system uses the established debtor mapping, not a company-name guess.
+Submitting a quotation request automatically resolves the ERP debtor for the opportunity's CRM customer:
 
-If an ERP quotation cannot be found for a request, check that:
-- The opportunity is linked to the correct lead/contact.
-- The lead/contact has the correct ERP debtor mapping.
-- The debtor account has a unique ERP customer code.
-- The quotation exists in Accounting System for that debtor.
+1. CRM reuses an existing debtor link on the opportunity's lead or contact.
+2. If no debtor is linked, CRM creates the debtor in SmartERPLIMS using the customer currency selected on the request.
+3. The new debtor uses the first customer posting group returned by Accounting System's `postinggroups` table.
+4. CRM stores the resulting `debtors.pkey` in the CRM contact's `debtor_pkey` field. If the opportunity has no contact record yet, CRM creates and attaches one.
+5. If a debtor was already linked, its existing currency and posting group are retained; the currency selected on the form does not overwrite the debtor's settings.
+6. Finance prepares the formal quotation in SmartERPLIMS against that linked debtor. CRM does not create quotation lines, prices or totals.
 
-Do not create a second debtor account merely to make a CRM quotation request work.
+If an ERP quotation cannot be found for a request, check that the opportunity is associated with the intended CRM customer and that the ERP quotation was saved against the linked debtor. Do not manually create another debtor for a request that already has a valid debtor link.
 
 ## 7. Opportunities and Pipeline
 
