@@ -902,7 +902,7 @@ if ($action === 'importDebtors') {
             WHERE n.pkey IS NULL
               AND d.customer IS NOT NULL
               AND TRIM(d.customer) <> ''
-            ON DUPLICATE KEY UPDATE debtor_pkey=VALUES(debtor_pkey)";
+            ON DUPLICATE KEY UPDATE pkey=pkey";
 
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false) {
@@ -916,13 +916,20 @@ if ($action === 'importDebtors') {
         exit;
     }
 
-    $imported = isset($db->affected_rows) ? (int)$db->affected_rows : 0;
+    $countSQL = "SELECT COUNT(*) AS linked_total
+                 FROM newcontacts n
+                 INNER JOIN debtors d ON d.pkey=n.debtor_pkey";
+    $countResult = DB_query($countSQL, $db, '', '', false, false);
+    $linkedTotal = 0;
+    if ($countResult !== false && ($countRow = DB_fetch_array($countResult))) {
+        $linkedTotal = (int)$countRow['linked_total'];
+    }
     echo json_encode(array(
         'ok' => true,
-        'imported' => $imported,
-        'message' => $imported > 0
-            ? $imported . ' ERP customer account(s) linked to CRM'
-            : 'No unlinked ERP customer accounts were found'
+        'linked_total' => $linkedTotal,
+        'message' => $linkedTotal > 0
+            ? $linkedTotal . ' ERP customer account(s) are linked to CRM'
+            : 'No linked ERP customer accounts were found'
     ));
     exit;
 }
