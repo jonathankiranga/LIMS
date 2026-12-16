@@ -2,6 +2,10 @@
 include((isset($PathPrefix) ? $PathPrefix : './') . 'includes/session_check.inc');
 ?>
 <?php
+if (!isset($Title) || trim((string)$Title) === '') {
+    $Title = 'SmartCRM';
+}
+
 if (!isset($RootPath)){
     $RootPath = dirname(htmlspecialchars($_SERVER['PHP_SELF']));
     if ($RootPath == '/' OR $RootPath == "\\") {
