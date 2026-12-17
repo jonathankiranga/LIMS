@@ -38,7 +38,7 @@ function tat_is_working_date(DateTimeImmutable $date, array $holidays)
     return $weekday >= 1 && $weekday <= 5 && !isset($holidays[$date->format('Y-m-d')]);
 }
 
-function tat_calculate_deadline($receivedAt, $tatDays, array $policy, array $holidays, $pausedSeconds = 0)
+function tat_calculate_deadline($receivedAt, $tatDays, array $policy, array $holidays)
 {
     if (!$receivedAt || (int)$tatDays <= 0) return null;
     $timezoneName = !empty($policy['timezone_name']) ? $policy['timezone_name'] : 'Africa/Nairobi';
@@ -58,31 +58,7 @@ function tat_calculate_deadline($receivedAt, $tatDays, array $policy, array $hol
         $deadline = $deadline->modify('+' . $days . ' days');
     }
 
-    if ((int)$pausedSeconds > 0) {
-        $deadline = $deadline->modify('+' . (int)$pausedSeconds . ' seconds');
-        if ($mode === 'working_days') {
-            while (!tat_is_working_date($deadline, $holidays)) {
-                $deadline = $deadline->modify('+1 day');
-            }
-        }
-    }
     return $deadline;
-}
-
-function tat_get_pause_seconds(mysqli $conn, $sampleId, $now)
-{
-    $seconds = 0;
-    $stmt = $conn->prepare(
-        "SELECT COALESCE(SUM(TIMESTAMPDIFF(SECOND, paused_at, COALESCE(resumed_at, ?))), 0)
-         FROM sample_tat_pauses WHERE sample_id = ?"
-    );
-    if (!$stmt) throw new RuntimeException('Unable to prepare TAT pause lookup: ' . $conn->error);
-    $stmt->bind_param('ss', $now, $sampleId);
-    if (!$stmt->execute()) throw new RuntimeException('Unable to read TAT pauses: ' . $stmt->error);
-    $stmt->bind_result($seconds);
-    $stmt->fetch();
-    $stmt->close();
-    return max(0, (int)$seconds);
 }
 
 function tat_evaluate_sample(mysqli $conn, $sampleId, $now = null)
@@ -104,16 +80,6 @@ function tat_evaluate_sample(mysqli $conn, $sampleId, $now = null)
     $receivedAt = $commitment['received_at'];
     $tatDays = (int)$commitment['tat_days'];
     $issuedAt = $commitment['report_issued_at'];
-    $activePause = 0;
-    $pauseCheck = $conn->prepare("SELECT COUNT(*) FROM sample_tat_pauses WHERE sample_id = ? AND resumed_at IS NULL");
-    if ($pauseCheck) {
-        $pauseCheck->bind_param('s', $sampleId);
-        if ($pauseCheck->execute()) {
-            $pauseCheck->bind_result($activePause);
-            $pauseCheck->fetch();
-        }
-        $pauseCheck->close();
-    }
     $deadline = null;
     $elapsed = null;
     $remaining = null;
@@ -121,21 +87,18 @@ function tat_evaluate_sample(mysqli $conn, $sampleId, $now = null)
     $status = 'awaiting_receipt';
 
     if ($receivedAt && $tatDays > 0) {
-        $pauseSeconds = tat_get_pause_seconds($conn, $sampleId, $now);
-        $deadlineObject = tat_calculate_deadline($receivedAt, $tatDays, $policy, tat_get_holidays($conn), $pauseSeconds);
+        $deadlineObject = tat_calculate_deadline($receivedAt, $tatDays, $policy, tat_get_holidays($conn));
         $deadline = $deadlineObject ? $deadlineObject->format('Y-m-d H:i:s') : null;
         $nowObject = new DateTimeImmutable($now, new DateTimeZone($policy['timezone_name']));
         $startObject = new DateTimeImmutable($receivedAt, new DateTimeZone($policy['timezone_name']));
-        $elapsed = max(0, $nowObject->getTimestamp() - $startObject->getTimestamp() - $pauseSeconds);
+        $elapsed = max(0, $nowObject->getTimestamp() - $startObject->getTimestamp());
         $remaining = $deadlineObject ? $deadlineObject->getTimestamp() - $nowObject->getTimestamp() : null;
 
         if ($issuedAt) {
             $issuedObject = new DateTimeImmutable($issuedAt, new DateTimeZone($policy['timezone_name']));
             $outcome = ($deadlineObject && $issuedObject->getTimestamp() <= $deadlineObject->getTimestamp()) ? 'completed_within_tat' : 'completed_late';
             $status = $outcome;
-        } elseif ((int)$activePause > 0) {
-            $status = 'paused';
-        } elseif ($remaining < 0) {
+        } elseif ($remaining < 0) {        } elseif ($remaining < 0) {
             $status = 'overdue';
         } elseif ($remaining <= ((int)$policy['warning_hours'] * 3600)) {
             $status = 'approaching_deadline';
@@ -156,7 +119,6 @@ function tat_evaluate_sample(mysqli $conn, $sampleId, $now = null)
         'elapsed_seconds' => $elapsed,
         'remaining_seconds' => $remaining,
         'outcome' => $outcome,
-        'is_paused' => ((int)$activePause > 0),
         'day_count_mode' => $policy['day_count_mode'],
         'warning_hours' => (int)$policy['warning_hours'],
         'calculated_at' => $now
