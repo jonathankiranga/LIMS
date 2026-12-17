@@ -65,12 +65,9 @@
                   <input type="text" id="sampleName" name="sampleName" class="form-control form-control-sm" readonly>
                 </div>
                 <div class="mb-2">
-                  <label for="assignedDepartment" class="form-label">Assigned Department/Technician</label>
-                  <select id="assignedDepartment" name="assignedDepartment" class="form-select form-select-sm">
-                    <option value="" disabled selected>Select Department</option>
-                    <option value="chemical">Chemical</option>
-                    <option value="microbiological">microbiological</option>
-                  </select>
+                  <label for="assignedDepartment" class="form-label">Receipt Location</label>
+                  <input type="text" class="form-control form-control-sm" value="Company Reception" readonly>
+                  <input type="hidden" id="assignedDepartment" name="assignedDepartment" value="admin">
                 </div>
                 <div class="mb-2">
                   <label for="condition" class="form-label">Condition Upon Arrival</label>
@@ -106,29 +103,22 @@
     console.log('Modal hidden, resetting form...');
     const form = document.getElementById('receiveSampleForm');
     form.reset(); // Reset form values when modal is hidden
-    document.getElementById('sampleImage').src = ''; // Clear the image src
+    document.getElementById('modalsampleImage').src = ''; // Clear the image src
   });
     // Function to show the modal and populate the form
   function showReceiveForm(sample) {
-    console.log('SampleFileKey:', sample.SampleFileKey);
-    const department = localStorage.getItem('department');
-     validateUser(department,sample.SampleID, function(success) {
-        if (success) {
-                 $('#assignedDepartment').val(department).change();
-                // Fill the form fields with sample data using jQuery
-                 $('#sampleId').val(sample.SampleID);
-                 $('#sampleName').val(sample.StandardName);
-                 $('#modalsampleImage').attr('src', sample.SampleFileKey);
-                 // Show the modal using Bootstrap's Modal plugin with options
-                 const myModal = new bootstrap.Modal($('#receiveSampleModal')[0], {
-                     backdrop: 'static', // Prevent closing on outside click
-                     keyboard: false     // Prevent closing with the Esc key
-                 });
-                 myModal.show();
-        }else{
-             toastr.error('No parameters for '+department+' department');
-        } 
+    // Physical receipt is a company-level event. It must not depend on
+    // the logged-in user's testing department or the existence of test parameters.
+    $('#assignedDepartment').val('admin');
+    $('#sampleId').val(sample.SampleID);
+    $('#sampleName').val(sample.StandardName);
+    $('#modalsampleImage').attr('src', sample.SampleFileKey);
+
+    const myModal = new bootstrap.Modal($('#receiveSampleModal')[0], {
+      backdrop: 'static',
+      keyboard: false
     });
+    myModal.show();
   }
 
   function validateUser(department, SampleID, callback) {
