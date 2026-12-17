@@ -1,16 +1,14 @@
--- SmartCRM monthly pipeline targets are owned by CRM login users.
--- Existing ERP salesperson-code targets are mapped to the first matching user,
--- where a User Maintenance salesperson assignment exists.
+-- SmartCRM monthly sales targets are owned directly by CRM login users.
+-- The userid column must contain www_users.userid values; ERP salesperson
+-- codes are not used for target ownership or translated through www_users.salesman.
 ALTER TABLE crm_sales_kpi_monthly_targets
     CHANGE COLUMN salespersoncode userid VARCHAR(50) NOT NULL;
 
-UPDATE crm_sales_kpi_monthly_targets t
-INNER JOIN (
-    SELECT salesman, MIN(userid) AS userid
-    FROM www_users
-    WHERE salesman IS NOT NULL AND TRIM(salesman) <> ''
-    GROUP BY salesman
-) user_map
-    ON BINARY user_map.salesman = BINARY t.userid
-SET t.userid = user_map.userid
-WHERE BINARY t.userid <> BINARY user_map.userid;
+-- Retain targets that already belong to a CRM login user. Remove legacy rows
+-- whose old salespersoncode value is not a www_users.userid; those targets
+-- must be re-entered against the correct CRM login user.
+DELETE t
+FROM crm_sales_kpi_monthly_targets t
+LEFT JOIN www_users u
+    ON BINARY u.userid = BINARY t.userid
+WHERE u.userid IS NULL;
