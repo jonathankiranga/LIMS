@@ -66,7 +66,7 @@
           </div>
           <div class="mb-3">
             <label for="custodySampleID" class="form-label">System Sample No.</label>
-            <input type="text" class="form-control" id="custodySampleID" name="custodySampleID" readonly
+            <input type="text" class="form-control" id="custodySampleID" name="custodySampleID" readonly>
           </div>
           <div class="mb-3">
             <label for="handlerName" class="form-label">Handler Name</label>
