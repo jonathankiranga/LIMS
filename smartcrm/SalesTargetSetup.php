@@ -39,7 +39,7 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
 </style>
 <div class="sales-targets-page">
  <div class="sales-targets-header">
-  <div><h2>Sales Target Setup</h2><p>Configure monthly pipeline-value targets for SmartCRM users.</p></div>
+  <div><h2>Sales Target Setup</h2><p>Configure monthly targets measured against Won opportunity value for SmartCRM users.</p></div>
   <div class="sales-targets-controls">
    <a href="SalesTargets.php" style="display:inline-block;background:#667085;color:#fff;padding:9px 11px;border-radius:7px;text-decoration:none;font-size:13px">View Performance</a>
    <label>Target month<input type="month" id="salesTargetMonth" value="<?php echo date('Y-m'); ?>"></label>
@@ -57,17 +57,17 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
    </label>
    <button type="submit" id="saveSalesTargetEntry" style="padding:10px 16px;border:0;border-radius:7px;background:#315c75;color:#fff;font-weight:600;cursor:pointer">Save Monthly Target</button>
   </form>
-  <p style="margin:9px 0 0;color:#667085;font-size:12px">Select a SmartCRM user. The target is compared with the value of that user's open opportunities expected to close in the selected month. Saving again for the same user and month updates the existing target.</p>
+  <p style="margin:9px 0 0;color:#667085;font-size:12px">Select a SmartCRM user. The target is compared with the value of that user's Won opportunities whose expected close date falls in the selected month. Saving again for the same user and month updates the existing target.</p>
  </section>
  <div class="sales-targets-cards">
   <div class="sales-target-card"><div class="label">Monthly target</div><div class="value" id="targetTotal">—</div></div>
-  <div class="sales-target-card"><div class="label">Open pipeline value</div><div class="value" id="actualTotal">—</div></div>
+  <div class="sales-target-card"><div class="label">Won opportunity value</div><div class="value" id="actualTotal">—</div></div>
   <div class="sales-target-card"><div class="label">Variance</div><div class="value" id="varianceTotal">—</div></div>
   <div class="sales-target-card"><div class="label">Achievement</div><div class="value" id="achievementTotal">—</div></div>
  </div>
  <div class="sales-target-table-wrap">
   <table class="sales-target-table">
-   <thead><tr><th>SmartCRM User</th><th>Monthly Pipeline Target</th><th>Open Pipeline Value</th><th>Variance</th><th>Achievement</th></tr></thead>
+   <thead><tr><th>SmartCRM User</th><th>Monthly Target</th><th>Won Opportunity Value</th><th>Variance</th><th>Achievement</th></tr></thead>
    <tbody id="salesTargetRows"><tr><td colspan="5">Loading sales targets…</td></tr></tbody>
   </table>
  </div>
@@ -121,7 +121,7 @@ function loadSalesTargets() {
    }
    var unassigned=Number(data.unassigned_pipeline||0);
    if(unassigned!==0)rows.innerHTML+='<tr class="sales-target-unassigned"><td>Unassigned pipeline</td><td>—</td><td>'+salesTargetMoney(unassigned)+'</td><td>Not attributed</td><td>—</td></tr>';
-   status.textContent='Updated for '+month+'. '+Number(data.opportunity_count||0)+' open opportunity/opportunities included. Amounts in '+(data.currency_code||SALES_TARGET_CURRENCY)+'.';
+   status.textContent='Updated for '+month+'. '+Number(data.opportunity_count||0)+' Won opportunity/opportunities included. Amounts in '+(data.currency_code||SALES_TARGET_CURRENCY)+'.';
   }).catch(function(error){status.textContent=error.message||'Unable to load sales targets.';});
 }
 function saveSalesTargetEntry(event) {
