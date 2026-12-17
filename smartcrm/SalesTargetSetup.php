@@ -57,7 +57,7 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
    </label>
    <button type="submit" id="saveSalesTargetEntry" style="padding:10px 16px;border:0;border-radius:7px;background:#315c75;color:#fff;font-weight:600;cursor:pointer">Save Monthly Target</button>
   </form>
-  <p style="margin:9px 0 0;color:#667085;font-size:12px">Only active ERP sales representatives linked to an unblocked system user are selectable. Link a user to the representative in SmartERPLIMS User Maintenance under “Restrict to Sales Person”. Saving again for the same representative and month updates the existing target.</p>
+  <p style="margin:9px 0 0;color:#667085;font-size:12px">Select an unblocked SmartERPLIMS system user. The user must be linked to an active ERP salesperson in User Maintenance under “Restrict to Sales Person”; invoice actuals are matched using that salesperson code. Saving again for the same representative and month updates the existing target.</p>
  </section>
  <div class="sales-targets-cards">
   <div class="sales-target-card"><div class="label">Monthly target</div><div class="value" id="targetTotal">—</div></div>
@@ -103,13 +103,12 @@ function loadSalesTargets() {
     document.getElementById("saveSalesTargetEntry").disabled=true;
     rows.innerHTML='<tr><td colspan="5">No active sales representatives found in the Accounting System.</td></tr>';
    }else{
-    var targetableReps=data.representatives.filter(function(rep){return Number(rep.assigned_user_count||0)>0;});
-    if(!targetableReps.length){
-     repSelect.innerHTML='<option value="">No active users are assigned to an ERP sales representative</option>';
+    if(!data.representatives.length){
+     repSelect.innerHTML='<option value="">No users linked to active ERP sales representatives</option>';
      document.getElementById("saveSalesTargetEntry").disabled=true;
     }else{
-     repSelect.innerHTML='<option value="">Select a sales representative / user</option>'+targetableReps.map(function(rep){
-      return '<option value="'+salesTargetEscape(rep.code)+'">'+salesTargetEscape(rep.salesman)+' — '+salesTargetEscape(rep.assigned_users)+'</option>';
+     repSelect.innerHTML='<option value="">Select a system user</option>'+data.representatives.map(function(rep){
+      return '<option value="'+salesTargetEscape(rep.user_id)+'">'+salesTargetEscape(rep.user_name)+' ('+salesTargetEscape(rep.user_id)+') — '+salesTargetEscape(rep.salesman)+'</option>';
      }).join("");
      document.getElementById("saveSalesTargetEntry").disabled=false;
     }
@@ -132,13 +131,13 @@ function saveSalesTargetEntry(event) {
  var amount=document.getElementById("salesTargetAmount").value;
  var month=document.getElementById("salesTargetMonth").value;
  var status=document.getElementById("salesTargetStatus");
- if(!rep){status.textContent="Select a sales representative.";return;}
+ if(!rep){status.textContent="Select a system user.";return;}
  if(amount===""||!isFinite(Number(amount))||Number(amount)<0){status.textContent="Enter a valid non-negative target amount.";return;}
  var button=document.getElementById("saveSalesTargetEntry");
  button.disabled=true;button.textContent="Saving…";
  var payload=new FormData();
  payload.append("action","saveSalesKpiTarget");payload.append("month",month);
- payload.append("salespersoncode",rep);payload.append("target_amount",amount);
+ payload.append("salesuserid",rep);payload.append("target_amount",amount);
  fetch("api.php",{method:"POST",body:payload})
   .then(function(response){return response.json();})
   .then(function(result){
