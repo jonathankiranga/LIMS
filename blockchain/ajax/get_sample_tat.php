@@ -17,14 +17,7 @@ try {
         WHERE st.SampleID=? LIMIT 1");
     if (!$stmt) throw new RuntimeException('Unable to load sample details.');
     $stmt->bind_param('s',$sampleId); $stmt->execute(); $details=$stmt->get_result()->fetch_assoc(); $stmt->close();
-    $pauses=array();
-    $pauseStmt=$conn->prepare("SELECT paused_at,resumed_at,reason,paused_by,resumed_by FROM sample_tat_pauses WHERE sample_id=? ORDER BY paused_at DESC");
-    if ($pauseStmt) {
-        $pauseStmt->bind_param('s',$sampleId); $pauseStmt->execute(); $pr=$pauseStmt->get_result();
-        while($row=$pr->fetch_assoc()) $pauses[]=$row;
-        $pauseStmt->close();
-    }
-    echo json_encode(array('success'=>true,'sample'=>$details,'tat'=>$metrics,'pauses'=>$pauses));
+    echo json_encode(array('success'=>true,'sample'=>$details,'tat'=>$metrics));
 } catch(Throwable $e) { http_response_code(500); echo json_encode(array('success'=>false,'message'=>$e->getMessage())); }
 $conn->close();
 ?>
