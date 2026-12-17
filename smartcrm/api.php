@@ -3976,11 +3976,16 @@ if ($action === 'getSalesKpi') {
     }
 
     $repSQL = "SELECT r.code, r.salesman,
-                      COALESCE(t.target_amount,0) AS target_amount
+                      COALESCE(t.target_amount,0) AS target_amount,
+                      COUNT(DISTINCT u.userid) AS assigned_user_count,
+                      GROUP_CONCAT(DISTINCT CONCAT(u.realname, ' (', u.userid, ')') ORDER BY u.realname SEPARATOR ', ') AS assigned_users
                FROM salesrepsinfo r
                LEFT JOIN crm_sales_kpi_monthly_targets t
                  ON t.salespersoncode=r.code AND t.target_month='$safeMonthStart'
+               LEFT JOIN www_users u
+                 ON BINARY u.salesman = BINARY r.code AND u.blocked=0
                WHERE r.inactive IS NULL OR r.inactive=0
+               GROUP BY r.code, r.salesman, t.target_amount
                ORDER BY r.salesman";
     $repResult = DB_query($repSQL, $db, '', '', false, false);
     if ($repResult === false) {
@@ -4001,6 +4006,8 @@ if ($action === 'getSalesKpi') {
         $representatives[] = array(
             'code' => $code,
             'salesman' => $rep['salesman'],
+            'assigned_user_count' => (int)$rep['assigned_user_count'],
+            'assigned_users' => $rep['assigned_users'] ? $rep['assigned_users'] : '',
             'target_amount' => $target,
             'actual_sales' => $actual,
             'variance' => $actual - $target,
@@ -4050,7 +4057,13 @@ if ($action === 'saveSalesKpiTarget') {
     $safeCode = DB_escape_string($salespersonCode);
     $safeMonth = DB_escape_string($monthDate->format('Y-m-01'));
     $safeTarget = sprintf('%.2F', (float)$targetRaw);
-    $repCheckSQL = "SELECT code FROM salesrepsinfo WHERE code='$safeCode' LIMIT 1";
+    $repCheckSQL = "SELECT r.code
+                    FROM salesrepsinfo r
+                    INNER JOIN www_users u
+                      ON BINARY u.salesman = BINARY r.code AND u.blocked=0
+                    WHERE r.code='$safeCode'
+                      AND (r.inactive IS NULL OR r.inactive=0)
+                    LIMIT 1";
     $repCheck = DB_query($repCheckSQL, $db, '', '', false, false);
     if ($repCheck === false || DB_num_rows($repCheck) === 0) {
         http_response_code(400);
