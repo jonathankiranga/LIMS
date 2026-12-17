@@ -27,6 +27,7 @@ $baseFrom = "
       AND (
           ? = ''
           OR st.SampleID LIKE ?
+          OR COALESCE(st.ExternalSample, '') LIKE ?
           OR COALESCE(ts.StandardName, '') LIKE ?
           OR COALESCE(st.SKU, '') LIKE ?
           OR COALESCE(st.BatchNo, '') LIKE ?
@@ -40,7 +41,7 @@ if (!$countStmt) {
     echo json_encode(['success' => false, 'message' => 'Unable to prepare the pending sample count.']);
     exit;
 }
-$countStmt->bind_param('sssss', $search, $like, $like, $like, $like);
+$countStmt->bind_param('ssssss', $search, $like, $like, $like, $like, $like);
 if (!$countStmt->execute()) {
     error_log('[SamplesRecievedList] Count execute failed: ' . $countStmt->error);
     $countStmt->close();
@@ -81,7 +82,7 @@ if (!$stmt) {
     exit;
 }
 $offset = ($page - 1) * $limit;
-$stmt->bind_param('sssssii', $search, $like, $like, $like, $like, $limit, $offset);
+$stmt->bind_param('ssssssii', $search, $like, $like, $like, $like, $like, $limit, $offset);
 if (!$stmt->execute()) {
     error_log('[SamplesRecievedList] List execute failed: ' . $stmt->error);
     $stmt->close();
