@@ -116,7 +116,7 @@ function loadSalesTargets() {
     }).join("");
    }
    var unassigned=Number(data.unassigned_actual||0);
-   if(unassigned!==0)rows.innerHTML+='<tr class="sales-target-unassigned"><td>Unassigned invoices</td><td>—</td><td>'+salesTargetMoney(unassigned)+'</td><td>Not attributed</td><td>—</td><td>—</td></tr>';
+   if(unassigned!==0)rows.innerHTML+='<tr class="sales-target-unassigned"><td>Unassigned invoices</td><td>—</td><td>'+salesTargetMoney(unassigned)+'</td><td>Not attributed</td><td>—</td></tr>';
    status.textContent='Updated for '+month+'. '+Number(data.invoice_count||0)+' posted sales document(s) included. Amounts in '+(data.currency_code||SALES_TARGET_CURRENCY)+'.';
   }).catch(function(error){status.textContent=error.message||'Unable to load sales targets.';});
 }
