@@ -4,8 +4,8 @@ require_once __DIR__ . '/../db_connection.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $department = strtolower(trim((string)($_GET['department'] ?? $_POST['department'] ?? '')));
-$department = preg_replace('/\\s+department$/i', '', $department);
-$department = preg_replace('/\\s+/', ' ', $department);
+$department = preg_replace('/\s+department$/i', '', $department);
+$department = preg_replace('/\s+/', ' ', $department);
 $departmentAliases = ['chemistry' => 'chemical', 'microbiology' => 'microbiological'];
 $department = $departmentAliases[$department] ?? $department;
 $allowedDepartments = ['chemical', 'microbiological'];
