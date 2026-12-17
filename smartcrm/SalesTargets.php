@@ -48,13 +48,13 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
  </div>
  <div class="sales-targets-cards">
   <div class="sales-target-card"><div class="label">Monthly target</div><div class="value" id="targetTotal">—</div></div>
-  <div class="sales-target-card"><div class="label">Net actual sales</div><div class="value" id="actualTotal">—</div></div>
+  <div class="sales-target-card"><div class="label">Open pipeline value</div><div class="value" id="actualTotal">—</div></div>
   <div class="sales-target-card"><div class="label">Variance</div><div class="value" id="varianceTotal">—</div></div>
   <div class="sales-target-card"><div class="label">Achievement</div><div class="value" id="achievementTotal">—</div></div>
  </div>
  <div class="sales-target-table-wrap">
   <table class="sales-target-table">
-   <thead><tr><th>Sales Representative</th><th>Monthly Target</th><th>Open Pipeline Value</th><th>Variance</th><th>Achievement</th></tr></thead>
+   <thead><tr><th>SmartCRM User</th><th>Monthly Target</th><th>Open Pipeline Value</th><th>Variance</th><th>Achievement</th></tr></thead>
    <tbody id="salesTargetRows"><tr><td colspan="5">Loading sales performance…</td></tr></tbody>
   </table>
  </div>
@@ -84,7 +84,7 @@ function loadSalesTargets() {
    document.getElementById('varianceTotal').textContent=salesTargetMoney(data.total_actual-data.total_target);
    document.getElementById('achievementTotal').textContent=data.total_target>0?(Number(data.total_actual)/Number(data.total_target)*100).toFixed(1)+'%':'Not set';
    if(!data.representatives||!data.representatives.length){
-    rows.innerHTML='<tr><td colspan="5">No active sales representatives found in the Accounting System.</td></tr>';
+    rows.innerHTML='<tr><td colspan="5">No unblocked SmartCRM users found.</td></tr>';
    }else{
     rows.innerHTML=data.representatives.map(function(rep){
      var target=Number(rep.target_amount||0),actual=Number(rep.actual_sales||0),variance=actual-target;
