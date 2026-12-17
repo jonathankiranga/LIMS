@@ -99,19 +99,8 @@ function loadSalesTargets() {
    document.getElementById('achievementTotal').textContent=data.total_target>0?(Number(data.total_actual)/Number(data.total_target)*100).toFixed(1)+'%':'Not set';
    var repSelect=document.getElementById("salesTargetRep");
    if(!data.representatives||!data.representatives.length){
-    repSelect.innerHTML='<option value="">No active sales representatives found</option>';
-    document.getElementById("saveSalesTargetEntry").disabled=true;
-    rows.innerHTML='<tr><td colspan="5">No active sales representatives found in the Accounting System.</td></tr>';
+    rows.innerHTML='<tr><td colspan="5">No active ERP sales representatives found.</td></tr>';
    }else{
-    if(!data.representatives.length){
-     repSelect.innerHTML='<option value="">No users linked to active ERP sales representatives</option>';
-     document.getElementById("saveSalesTargetEntry").disabled=true;
-    }else{
-     repSelect.innerHTML='<option value="">Select a system user</option>'+data.representatives.map(function(rep){
-      return '<option value="'+salesTargetEscape(rep.user_id)+'">'+salesTargetEscape(rep.user_name)+' ('+salesTargetEscape(rep.user_id)+') — '+salesTargetEscape(rep.salesman)+'</option>';
-     }).join("");
-     document.getElementById("saveSalesTargetEntry").disabled=false;
-    }
     rows.innerHTML=data.representatives.map(function(rep){
      var target=Number(rep.target_amount||0),actual=Number(rep.actual_sales||0),variance=actual-target;
      var achievement=target>0?(actual/target*100).toFixed(1)+"%":"Not set";
@@ -119,6 +108,16 @@ function loadSalesTargets() {
       '<td>'+(target>0?salesTargetMoney(target):"Not set")+'</td>'+
       '<td>'+salesTargetMoney(actual)+'</td><td>'+salesTargetMoney(variance)+'</td><td>'+achievement+'</td></tr>';
     }).join("");
+   }
+   var salesUsers=data.sales_users||[];
+   if(!salesUsers.length){
+    repSelect.innerHTML='<option value="">No users linked to active ERP sales representatives</option>';
+    document.getElementById("saveSalesTargetEntry").disabled=true;
+   }else{
+    repSelect.innerHTML='<option value="">Select a system user</option>'+salesUsers.map(function(user){
+     return '<option value="'+salesTargetEscape(user.user_id)+'">'+salesTargetEscape(user.user_name)+' ('+salesTargetEscape(user.user_id)+') — '+salesTargetEscape(user.salesman)+'</option>';
+    }).join("");
+    document.getElementById("saveSalesTargetEntry").disabled=false;
    }
    var unassigned=Number(data.unassigned_actual||0);
    if(unassigned!==0)rows.innerHTML+='<tr class="sales-target-unassigned"><td>Unassigned invoices</td><td>—</td><td>'+salesTargetMoney(unassigned)+'</td><td>Not attributed</td><td>—</td></tr>';
