@@ -24,8 +24,7 @@ JOIN sample_header SH
 JOIN teststandards ts 
     ON ST.StandardID = ts.StandardID
 LEFT JOIN samples_received SR 
-       ON ST.SampleID = SR.sample_id 
-       AND (SR.assigned_department = ? )
+       ON ST.SampleID = SR.sample_id
 WHERE SR.sample_id IS NULL";
 // Prepare the statement
 $stmt = $conn->prepare($query);
@@ -35,7 +34,8 @@ if (!$stmt) {
 }
 // Bind parameters
 
-$stmt->bind_param("s",$department);
+// Company receipt is independent of the user's department.
+// Any existing company receipt removes the sample from the unreceived queue.
 $stmt->execute();
 if ($stmt->error) {
     echo json_encode(['success' => false, 'message' => 'Statement execution failed: ' . $stmt->error]);
