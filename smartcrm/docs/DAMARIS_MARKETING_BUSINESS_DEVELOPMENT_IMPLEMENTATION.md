@@ -244,8 +244,30 @@ This is an Odoo-inspired visual treatment, not an Odoo code or framework depende
 
 ## 13. Sales performance KPI and monthly targets
 
-The SmartCRM dashboard includes a sales-performance panel backed by SmartERPLIMS. It uses the existing `salesrepsinfo` register as the representative directory and `salesheader.salespersoncode` as transaction-level sales attribution.
+The SmartCRM dashboard includes a monthly pipeline-performance panel backed by CRM opportunities and SmartCRM users.
 
+### Monthly target configuration
+
+- Each unblocked SmartCRM user has an independently configurable target for each calendar month.
+- Targets are stored in `crm_sales_kpi_monthly_targets`, keyed by `userid` and the first day of the target month.
+- Targets are assigned directly to the SmartCRM login user. No ERP salesperson mapping is required.
+- A target is not copied forward automatically. Each month is independently configured so management can vary targets by season or business plan.
+- Target changes are auditable through the shared database audit trail and retain created/updated user metadata.
+
+### Pipeline performance calculation
+
+- Source: `crm_opportunities`, grouped by `assigned_to`.
+- Include non-archived opportunities whose `expected_close_date` falls within the selected calendar month.
+- Sum `expected_value` as the user's pipeline value.
+- Exclude opportunities in stages whose names contain "Won" or "Lost"; those are closed outcomes, not open pipeline.
+- Attribute pipeline directly to `crm_opportunities.assigned_to`, which stores the SmartCRM user ID.
+- Opportunities with a blank assignee or an assignee who is blocked/deleted remain visible as unassigned/unattributed pipeline rather than being credited to another user.
+
+### Dashboard measures
+
+For the selected month, show total configured target, open pipeline value, variance (pipeline value less target), and achievement percentage (pipeline value / target × 100). The representative table shows each user's target, open pipeline value, variance and achievement. A zero target is shown as "Not set".
+
+Apply `smartcrm/sql/migrations/20261217_sales_targets_use_crm_user_pipeline.sql` after the original target-table migration. It renames the target key to `userid` and maps existing ERP salesperson-code targets to a matching SmartERPLIMS user where possible. Live database and browser testing are still required.
 ### Monthly target configuration
 
 - Each active SmartERPLIMS sales representative has an independently configurable target for each calendar month.
