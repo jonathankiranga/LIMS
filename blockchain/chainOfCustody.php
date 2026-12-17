@@ -156,30 +156,7 @@
                 $('#custodySearchReceiptsBtn').trigger('click');
             }
         });
-// Tooltip for 🔍 icon
-$("#data-table tbody").on("mouseenter", ".img-preview-icon", function(e) {
-    let $cell = $(this).closest("td");
-    let fullPath = $cell.find("img.thumb-preview").data("full");
-
-    if (fullPath) {
-        let tooltip = $("<div class='image-tooltip'></div>")
-            .append(`<img src="${fullPath}" alt="Preview">`);
-        $("body").append(tooltip);
-
-        $(this).on("mousemove", function(ev) {
-            tooltip.css({ top: ev.pageY + 15, left: ev.pageX + 15 }).show();
-        });
-
-        $(this).on("mouseleave", function() {
-            tooltip.remove();
-        });
-    }
-});
-
-
-
-        
-                $(document).on("click", ".action-button-chain", function () {
+$(document).on("click", ".action-button-chain", function () {
                         const activeRow = $(".active-row");
                         if (activeRow.length === 0) {
                             toastr.error("Please select a row first!");
@@ -299,24 +276,6 @@ $("#data-table tbody").on("mouseenter", ".img-preview-icon", function(e) {
                    } 
                 });
   
-                    // Tooltip logic
-                    $("#data-table tbody tr").each(function() {
-                        let $row = $(this);
-                        let $img = $row.find("td[data-img] img");
-                        if($img.length) {
-                            let tooltip = $("<div class='image-tooltip'></div>").append($img.clone());
-                            $("body").append(tooltip);
-
-                            $row.on("mousemove", function(e) {
-                                tooltip.css({ top: e.pageY + 15, left: e.pageX + 15 });
-                            }).on("mouseenter", function() {
-                                tooltip.show();
-                            }).on("mouseleave", function() {
-                                tooltip.hide();
-                            });
-                        }
-                    });
-
                     // Rotate arrow
                     $("#data-table tbody tr[data-bs-toggle='collapse']").on('click', function() {
                         let $arrow = $(this).find('.toggle-arrow');
