@@ -35,12 +35,10 @@
             </tbody>
         </table>
         
-        <!-- Pagination Placeholder -->
-    <nav aria-label="Table pagination">
-        <ul class="pagination" id="pagination">
-            <!-- Pagination buttons will be dynamically added here -->
-        </ul>
-    </nav>
+        <nav class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3" aria-label="Sample table pagination">
+            <span id="paginationInfo" class="small text-muted" aria-live="polite">Page 1 of 1</span>
+            <ul class="pagination mb-0" id="pagination"></ul>
+        </nav>
     </div>
 
 
@@ -99,6 +97,7 @@
             const recordsPerPage = 50;
 
             function fetchData(page, query) {
+                currentPage = page;
                 $.ajax({
                     url: 'ajax/SampleRegistrationList.php', // Update with your PHP script path
                     method: 'GET',
@@ -141,17 +140,57 @@
                
             }
 
-            function setupPagination(totalPages, currentPage) {
-                $('#pagination').empty();
-                for (let page = 1; page <= totalPages; page++) {
-                    $('#pagination').append(`<a href="#" class="page-link" data-page="${page}">${page}</a> `);
+            function setupPagination(totalPages, activePage) {
+                const pages = Math.max(1, parseInt(totalPages, 10) || 1);
+                const page = Math.min(Math.max(1, parseInt(activePage, 10) || 1), pages);
+                const $pagination = $('#pagination').empty();
+
+                $('#paginationInfo').text(`Page ${page} of ${pages}`);
+
+                function addPage(label, targetPage, disabled, active, ariaLabel) {
+                    const $item = $('<li>').addClass('page-item');
+                    if (disabled) $item.addClass('disabled');
+                    if (active) $item.addClass('active').attr('aria-current', 'page');
+
+                    const $link = $('<a>', {
+                        href: '#',
+                        class: 'page-link',
+                        text: label,
+                        'aria-label': ariaLabel || label
+                    });
+
+                    if (disabled || active) {
+                        $link.attr('tabindex', '-1');
+                        if (disabled) $link.attr('aria-disabled', 'true');
+                    } else {
+                        $link.attr('data-page', targetPage);
+                    }
+
+                    $item.append($link);
+                    $pagination.append($item);
                 }
-                $('.page-link').on('click', function(e) {
-                    e.preventDefault();
-                    currentPage = $(this).data('page');
-                    fetchData(currentPage, $('#searchQuery').val());
-                });
+
+                addPage('First', 1, page === 1, false, 'First page');
+                addPage('Previous', page - 1, page === 1, false, 'Previous page');
+
+                const startPage = Math.max(1, Math.min(page - 2, pages - 4));
+                const endPage = Math.min(pages, startPage + 4);
+
+                for (let number = startPage; number <= endPage; number++) {
+                    addPage(String(number), number, false, number === page, `Page ${number}`);
+                }
+
+                addPage('Next', page + 1, page === pages, false, 'Next page');
+                addPage('Last', pages, page === pages, false, 'Last page');
             }
+
+            $('#pagination').on('click', 'a.page-link[data-page]', function(e) {
+                e.preventDefault();
+                const requestedPage = parseInt($(this).attr('data-page'), 10);
+                if (Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage !== currentPage) {
+                    fetchData(requestedPage, $('#searchQuery').val());
+                }
+            });
 
             $('#searchButton').on('click', function() {
                 currentPage = 1; // Reset to the first page on new search
