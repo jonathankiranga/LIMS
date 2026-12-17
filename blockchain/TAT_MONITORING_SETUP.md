@@ -79,7 +79,7 @@ The COA records three separate laboratory milestones: physical receipt from `sam
 
 Samples registered before TAT capture may not have a commitment row. The report can still be formally issued and audited, but no TAT outcome can be calculated for that sample.
 
-## ## 6. Automated checks
+## 5. Automated checks
 
 Run the pure calculation tests:
 ```bash
@@ -93,7 +93,7 @@ TAT_TEST_DB_HOST=127.0.0.1 TAT_TEST_DB_NAME=lims_test TAT_TEST_DB_USER=lims_test
 
 The database smoke test creates synthetic records inside a transaction and rolls them back. Do not point it at production.
 
-## 7. End-to-end verification
+## 6. End-to-end verification
 
 Verify the complete path in a test environment:
 - Contractual TAT is read from the ERP quotation's `salesline.TAT`, transferred through the quotation API, and copied to the matching LIMS standard/sample; browser-posted TAT values are not authoritative.
