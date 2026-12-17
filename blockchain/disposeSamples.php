@@ -59,7 +59,7 @@
           </div>
           <div class="mb-3">
             <label for="disposeSampleID" class="form-label">System Sample No.</label>
-            <input type="text" class="form-control" id="disposeSampleID" name="disposeSampleID" readonly
+            <input type="text" class="form-control" id="disposeSampleID" name="disposeSampleID" readonly>
             <input type="hidden" class="form-control" id="headerID" name="headerID" readonly>
          </div>
           <div class="mb-3">
