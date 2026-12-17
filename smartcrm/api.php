@@ -4074,13 +4074,10 @@ if ($action === 'saveSalesKpiTarget') {
     $safeUserId = DB_escape_string($salesUserId);
     $safeMonth = DB_escape_string($monthDate->format('Y-m-01'));
     $safeTarget = sprintf('%.2F', (float)$targetRaw);
-    $userCheckSQL = "SELECT r.code
+    $userCheckSQL = "SELECT TRIM(COALESCE(u.salesman,'')) AS code
                      FROM www_users u
-                     INNER JOIN salesrepsinfo r
-                       ON BINARY r.code = BINARY u.salesman
                      WHERE BINARY u.userid='$safeUserId'
                        AND u.blocked=0
-                       AND (r.inactive IS NULL OR r.inactive=0)
                      LIMIT 1";
     $userCheck = DB_query($userCheckSQL, $db, '', '', false, false);
     if ($userCheck === false || DB_num_rows($userCheck) === 0) {
