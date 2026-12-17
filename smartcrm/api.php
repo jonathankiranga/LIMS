@@ -4067,7 +4067,7 @@ if ($action === 'saveSalesKpiTarget') {
     $repCheck = DB_query($repCheckSQL, $db, '', '', false, false);
     if ($repCheck === false || DB_num_rows($repCheck) === 0) {
         http_response_code(400);
-        echo json_encode(array('error' => 'The selected sales representative does not exist in SmartERPLIMS.'));
+        echo json_encode(array('error' => 'The selected sales representative is not linked to an active SmartERPLIMS user. In User Maintenance, set the user’s “Restrict to Sales Person” field to this representative.'));
         exit;
     }
     $user = DB_escape_string(isset($_SESSION['UserID']) ? (string)$_SESSION['UserID'] : '');
