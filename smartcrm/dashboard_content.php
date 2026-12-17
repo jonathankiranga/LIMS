@@ -342,7 +342,7 @@ $CurrencySymbol = isset($CurrencySymbol) ? $CurrencySymbol : 'KSh ';
 
     <section class="sales-kpi-panel" aria-labelledby="salesKpiTitle">
       <div class="sales-kpi-heading"><div><h3 id="salesKpiTitle">Sales Performance</h3><p>Posted Accounting System invoices less posted credit notes, converted to the company functional currency.</p></div>
-       <div class="sales-kpi-controls"><label>Performance month<input type="month" id="salesKpiMonth" value="<?php echo date("Y-m"); ?>"></label><button type="button" onclick="loadSalesKpi()">Refresh KPI</button><a href="SalesTargets.php" style="display:inline-block;background:#315c75;color:#fff;padding:8px 10px;border-radius:7px;text-decoration:none;font-size:13px">Manage Targets</a></div>
+       <div class="sales-kpi-controls"><label>Performance month<input type="month" id="salesKpiMonth" value="<?php echo date("Y-m"); ?>"></label><button type="button" onclick="loadSalesKpi()">Refresh KPI</button><a href="SalesTargetSetup.php" style="display:inline-block;background:#315c75;color:#fff;padding:8px 10px;border-radius:7px;text-decoration:none;font-size:13px">Configure Targets</a></div>
       </div>
       <div class="sales-kpi-cards">
        <div class="sales-kpi-card"><div class="kpi-label">Monthly target</div><div class="kpi-value" id="salesKpiTarget">KSh 0.00</div><div class="kpi-note">Total configured targets</div></div>
