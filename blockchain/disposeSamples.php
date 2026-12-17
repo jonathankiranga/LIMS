@@ -22,11 +22,12 @@
                     <th>Date of Registration</th>
                     <th>Sampling Date</th>
                     <th>Sample Standard</th>
-                    <th>Image File</th>
-                    <th>Batch No</th>
-                    <th>Date Of Man</th>
-                    <th>Exp Date</th>
-                    <th>External Sample</th>
+                    <th>External Sample Reference</th>
+                    <th>System Sample No.</th>
+                    <th>Batch No.</th>
+                    <th>Manufacture Date</th>
+                    <th>Expiry Date</th>
+                    <th>Action</th>
                 </tr>
             </thead>
             <tbody>
@@ -53,8 +54,12 @@
       <div class="modal-body">
         <form id="disposeSamplesForm">
           <div class="mb-3">
-            <label for="disposeSampleID" class="form-label">Sample ID</label>
-            <input type="text" class="form-control" id="disposeSampleID" name="disposeSampleID" readonly>
+            <label for="disposeExternalSample" class="form-label">External Sample Reference</label>
+            <input type="text" class="form-control" id="disposeExternalSample" readonly>
+          </div>
+          <div class="mb-3">
+            <label for="disposeSampleID" class="form-label">System Sample No.</label>
+            <input type="text" class="form-control" id="disposeSampleID" name="disposeSampleID" readonly
             <input type="hidden" class="form-control" id="headerID" name="headerID" readonly>
          </div>
           <div class="mb-3">
@@ -78,9 +83,11 @@
             }
 
             const sampleID = activeRow.data("sampleid");
+            const externalSample = activeRow.data("externalsample") || '';
             const headerid = activeRow.data("headerid");
 
                document.getElementById('disposeSampleID').value = sampleID;
+               document.getElementById('disposeExternalSample').value = externalSample || 'Not provided';
                 document.getElementById('headerID').value = headerid;
                 new bootstrap.Modal(document.getElementById('disposeSamplesModal')).show();
         });
@@ -116,21 +123,18 @@
                 tableBody.empty();
                     samples.forEach(sample => {
                         if(sample.disposal_timestamp === null || sample.disposal_timestamp === undefined){
-                        tableBody.append(`<tr  data-sampleid="${sample.SampleID}"  
-                                            data-headerid="${sample.HeaderID}">
+                        tableBody.append(`<tr data-sampleid="${sample.SampleID}"
+                                            data-externalsample="${String(sample.ExternalSample || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"
+                                            data-headerid="${sample.HeaderID}" class="sample-data-row">
                             <td>${sample.Date}</td>
                             <td>${sample.SamplingDate}</td>
+                            <td>${sample.StandardName}</td>
+                            <td>${sample.ExternalSample || '—'}</td>
                             <td>${sample.SampleID}</td>
-                            <td><img src="${sample.SampleFileKey}" alt="Sample File" width="50"/></td>
-                            <td>${sample.BatchNo}</td>
+                            <td>${sample.BatchNo || '—'}</td>
                             <td>${sample.ManufactureDate}</td>
                             <td>${sample.ExpDate}</td>
-                            <td>${sample.ExternalSample}</td>
-                                 <td>
-                                    <button class="btn btn-primary btn-sm action-button" 
-                                            data-sampleid="${sample.SampleID}"  
-                                            data-headerid="${sample.HeaderID}">Dispose Samples</button>
-                                </td>
+                            <td><button class="btn btn-primary btn-sm action-button" data-sampleid="${sample.SampleID}" data-headerid="${sample.HeaderID}">Dispose Sample</button></td>
                         </tr>`);
                       }                
                     });
@@ -170,6 +174,7 @@
                 rows.forEach(row => row.classList.remove("active-row"));
                  // Add 'selected' class to the clicked row
                 clickedRow.classList.add("active-row");
+                if (!clickedRow.classList.contains('sample-data-row')) return;
                 const sampleID = clickedRow.getAttribute("data-sampleid");
             // Display the sampleID in the designated element
                 document.getElementById("displayactiverow").innerHTML = sampleID || "No ID Found";
