@@ -16,16 +16,14 @@ $user_id = trim((string)($_POST['user_id'] ?? ''));
 $sampleId = trim((string)($_POST['sampleId'] ?? ''));
 $storageLocation = trim((string)($_POST['storageLocation'] ?? ''));
 $remarks = trim((string)($_POST['remarks'] ?? ''));
-$assignedDepartment = trim((string)($_POST['assignedDepartment'] ?? ''));
+// A physical receipt is recorded at company level, never against a testing department.
+$assignedDepartment = 'admin';
 $condition = trim((string)($_POST['condition'] ?? ''));
 
 $requiredFields = [
     'username' => $username,
     'user_id' => $user_id,
     'sampleId' => $sampleId,
-    'storageLocation' => $storageLocation,
-    'remarks' => $remarks,
-    'assignedDepartment' => $assignedDepartment,
     'condition' => $condition
 ];
 
