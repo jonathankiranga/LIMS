@@ -46,6 +46,19 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
    <button type="button" id="refreshSalesTargets">Refresh</button>
   </div>
  </div>
+ <section class="sales-target-entry" style="background:#fff;border:1px solid #e5e9ed;border-radius:10px;padding:16px 18px;margin-bottom:16px">
+  <h3 style="margin:0 0 12px;color:#263746;font-size:16px">Enter Monthly Sales Target</h3>
+  <form id="salesTargetEntryForm" style="display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:12px;align-items:end">
+   <label style="display:block;font-size:12px;font-weight:600;color:#667085">Sales representative
+    <select id="salesTargetRep" required style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #d8dfe4;border-radius:7px"><option value="">Loading representatives…</option></select>
+   </label>
+   <label style="display:block;font-size:12px;font-weight:600;color:#667085">Target amount (<span id="salesTargetCurrencyLabel"></span>)
+    <input type="number" id="salesTargetAmount" min="0" step="0.01" required placeholder="Enter monthly target" style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #d8dfe4;border-radius:7px">
+   </label>
+   <button type="submit" id="saveSalesTargetEntry" style="padding:10px 16px;border:0;border-radius:7px;background:#315c75;color:#fff;font-weight:600;cursor:pointer">Save Monthly Target</button>
+  </form>
+  <p style="margin:9px 0 0;color:#667085;font-size:12px">Select a representative, enter the target amount, then save. Saving again for the same representative and month updates the existing target.</p>
+ </section>
  <div class="sales-targets-cards">
   <div class="sales-target-card"><div class="label">Monthly target</div><div class="value" id="targetTotal">—</div></div>
   <div class="sales-target-card"><div class="label">Net actual sales</div><div class="value" id="actualTotal">—</div></div>
@@ -54,14 +67,15 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
  </div>
  <div class="sales-target-table-wrap">
   <table class="sales-target-table">
-   <thead><tr><th>Sales Representative</th><th>Monthly Target</th><th>Net Actual Sales</th><th>Variance</th><th>Achievement</th><th>Save Target</th></tr></thead>
-   <tbody id="salesTargetRows"><tr><td colspan="6">Loading sales targets…</td></tr></tbody>
+   <thead><tr><th>Sales Representative</th><th>Configured Monthly Target</th><th>Net Actual Sales</th><th>Variance</th><th>Achievement</th></tr></thead>
+   <tbody id="salesTargetRows"><tr><td colspan="5">Loading sales targets…</td></tr></tbody>
   </table>
  </div>
  <div class="sales-target-status" id="salesTargetStatus" role="status"></div>
 </div>
 <script>
 var SALES_TARGET_CURRENCY = <?php echo json_encode($functionalCurrency); ?>;
+document.getElementById("salesTargetCurrencyLabel").textContent = SALES_TARGET_CURRENCY;
 function salesTargetEscape(value) {
  return String(value == null ? '' : value).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch];});
 }
@@ -83,38 +97,54 @@ function loadSalesTargets() {
    document.getElementById('actualTotal').textContent=salesTargetMoney(data.total_actual);
    document.getElementById('varianceTotal').textContent=salesTargetMoney(data.total_actual-data.total_target);
    document.getElementById('achievementTotal').textContent=data.total_target>0?(Number(data.total_actual)/Number(data.total_target)*100).toFixed(1)+'%':'Not set';
+   var repSelect=document.getElementById("salesTargetRep");
    if(!data.representatives||!data.representatives.length){
-    rows.innerHTML='<tr><td colspan="6">No active sales representatives found in the Accounting System.</td></tr>';
+    repSelect.innerHTML='<option value="">No active sales representatives found</option>';
+    document.getElementById("saveSalesTargetEntry").disabled=true;
+    rows.innerHTML='<tr><td colspan="5">No active sales representatives found in the Accounting System.</td></tr>';
    }else{
+    repSelect.innerHTML='<option value="">Select a sales representative</option>'+data.representatives.map(function(rep){
+     return '<option value="'+salesTargetEscape(rep.code)+'">'+salesTargetEscape(rep.salesman)+'</option>';
+    }).join("");
+    document.getElementById("saveSalesTargetEntry").disabled=false;
     rows.innerHTML=data.representatives.map(function(rep){
      var target=Number(rep.target_amount||0),actual=Number(rep.actual_sales||0),variance=actual-target;
-     var achievement=target>0?(actual/target*100).toFixed(1)+'%':'Not set';
+     var achievement=target>0?(actual/target*100).toFixed(1)+"%":"Not set";
      return '<tr><td>'+salesTargetEscape(rep.salesman)+'</td>'+
-      '<td><input type="number" min="0" step="0.01" class="sales-target-input" data-code="'+salesTargetEscape(rep.code)+'" value="'+(target>0?target.toFixed(2):'')+'" aria-label="Monthly target for '+salesTargetEscape(rep.salesman)+'"></td>'+
-      '<td>'+salesTargetMoney(actual)+'</td><td>'+salesTargetMoney(variance)+'</td><td>'+achievement+'</td>'+
-      '<td><button type="button" class="sales-target-save" onclick="saveSalesTarget(this)">Save</button></td></tr>';
-    }).join('');
+      '<td>'+(target>0?salesTargetMoney(target):"Not set")+'</td>'+
+      '<td>'+salesTargetMoney(actual)+'</td><td>'+salesTargetMoney(variance)+'</td><td>'+achievement+'</td></tr>';
+    }).join("");
    }
    var unassigned=Number(data.unassigned_actual||0);
    if(unassigned!==0)rows.innerHTML+='<tr class="sales-target-unassigned"><td>Unassigned invoices</td><td>—</td><td>'+salesTargetMoney(unassigned)+'</td><td>Not attributed</td><td>—</td><td>—</td></tr>';
    status.textContent='Updated for '+month+'. '+Number(data.invoice_count||0)+' posted sales document(s) included. Amounts in '+(data.currency_code||SALES_TARGET_CURRENCY)+'.';
   }).catch(function(error){status.textContent=error.message||'Unable to load sales targets.';});
 }
-function saveSalesTarget(button) {
- var row=button.closest('tr'),input=row?row.querySelector('.sales-target-input'):null;
- if(!input)return;
- var amount=input.value,month=document.getElementById('salesTargetMonth').value;
- if(amount===''||!isFinite(Number(amount))||Number(amount)<0){document.getElementById('salesTargetStatus').textContent='Enter a valid non-negative monthly target.';return;}
- button.disabled=true;
+function saveSalesTargetEntry(event) {
+ event.preventDefault();
+ var rep=document.getElementById("salesTargetRep").value;
+ var amount=document.getElementById("salesTargetAmount").value;
+ var month=document.getElementById("salesTargetMonth").value;
+ var status=document.getElementById("salesTargetStatus");
+ if(!rep){status.textContent="Select a sales representative.";return;}
+ if(amount===""||!isFinite(Number(amount))||Number(amount)<0){status.textContent="Enter a valid non-negative target amount.";return;}
+ var button=document.getElementById("saveSalesTargetEntry");
+ button.disabled=true;button.textContent="Saving…";
  var payload=new FormData();
- payload.append('action','saveSalesKpiTarget');payload.append('month',month);
- payload.append('salespersoncode',input.getAttribute('data-code'));payload.append('target_amount',amount);
- fetch('api.php',{method:'POST',body:payload})
+ payload.append("action","saveSalesKpiTarget");payload.append("month",month);
+ payload.append("salespersoncode",rep);payload.append("target_amount",amount);
+ fetch("api.php",{method:"POST",body:payload})
   .then(function(response){return response.json();})
-  .then(function(result){if(!result.ok)throw new Error(result.error||'Unable to save target.');document.getElementById('salesTargetStatus').textContent='Monthly target saved.';loadSalesTargets();})
-  .catch(function(error){document.getElementById('salesTargetStatus').textContent=error.message||'Unable to save target.';})
-  .then(function(){button.disabled=false;});
+  .then(function(result){
+   if(!result.ok)throw new Error(result.error||"Unable to save target.");
+   status.textContent="Monthly target saved successfully.";
+   document.getElementById("salesTargetAmount").value="";
+   loadSalesTargets();
+  })
+  .catch(function(error){status.textContent=error.message||"Unable to save target.";})
+  .then(function(){button.disabled=false;button.textContent="Save Monthly Target";});
 }
+document.getElementById('salesTargetEntryForm').addEventListener('submit',saveSalesTargetEntry);
 document.getElementById('refreshSalesTargets').addEventListener('click',loadSalesTargets);
 document.getElementById('salesTargetMonth').addEventListener('change',loadSalesTargets);
 loadSalesTargets();
