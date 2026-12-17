@@ -3976,15 +3976,12 @@ if ($action === 'getSalesKpi') {
     }
 
     $repSQL = "SELECT r.code, r.salesman,
-                      COALESCE(t.target_amount,0) AS target_amount,
-                      u.userid AS user_id, u.realname AS user_name
+                      COALESCE(t.target_amount,0) AS target_amount
                FROM salesrepsinfo r
-               INNER JOIN www_users u
-                 ON BINARY u.salesman = BINARY r.code AND u.blocked=0
                LEFT JOIN crm_sales_kpi_monthly_targets t
                  ON t.salespersoncode=r.code AND t.target_month='$safeMonthStart'
                WHERE r.inactive IS NULL OR r.inactive=0
-               ORDER BY u.realname, r.salesman";
+               ORDER BY r.salesman";
     $repResult = DB_query($repSQL, $db, '', '', false, false);
     if ($repResult === false) {
         log_api_error('getSalesKpi representative query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$repSQL));
@@ -4004,8 +4001,6 @@ if ($action === 'getSalesKpi') {
         $representatives[] = array(
             'code' => $code,
             'salesman' => $rep['salesman'],
-            'user_id' => $rep['user_id'],
-            'user_name' => $rep['user_name'],
             'target_amount' => $target,
             'actual_sales' => $actual,
             'variance' => $actual - $target,
@@ -4020,8 +4015,32 @@ if ($action === 'getSalesKpi') {
     if (!empty($actualByRep)) {
         $totalActual += array_sum($actualByRep);
     }
+    $salesUsers = array();
+    $salesUsersSQL = "SELECT u.userid, u.realname, r.code AS salespersoncode, r.salesman
+                      FROM www_users u
+                      INNER JOIN salesrepsinfo r
+                        ON BINARY r.code = BINARY u.salesman
+                      WHERE u.blocked=0
+                        AND (r.inactive IS NULL OR r.inactive=0)
+                      ORDER BY u.realname, u.userid";
+    $salesUsersResult = DB_query($salesUsersSQL, $db, '', '', false, false);
+    if ($salesUsersResult === false) {
+        log_api_error('getSalesKpi users query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$salesUsersSQL));
+        http_response_code(500);
+        echo json_encode(array('error' => 'Unable to load active sales users.'));
+        exit;
+    }
+    while ($salesUser = DB_fetch_array($salesUsersResult)) {
+        $salesUsers[] = array(
+            'user_id' => $salesUser['userid'],
+            'user_name' => $salesUser['realname'],
+            'salespersoncode' => $salesUser['salespersoncode'],
+            'salesman' => $salesUser['salesman']
+        );
+    }
     echo json_encode(array('data' => array(
         'month' => $month,
+        'sales_users' => $salesUsers,
         'representatives' => $representatives,
         'total_target' => $totalTarget,
         'total_actual' => $totalActual,
