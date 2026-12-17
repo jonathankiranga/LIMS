@@ -1,67 +1,121 @@
 <?php
-require '../db_connection.php'; // Ensure this connects to your MySQLi instance
-$department = isset($_POST['department']) ? trim($_POST['department']) : null;
+require_once __DIR__ . '/../db_connection.php';
 
-header('Content-Type: application/json');
-// Prepare the query to fetch samples
-$query = "SELECT 
-    ts.StandardName, 
-    ST.SampleID, 
-    ST.SampleFileKey, 
-    ST.TestID, 
-    ST.SKU, 
-    ST.BatchNo, 
-    ST.BatchSize, 
-    ST.ManufactureDate, 
-    ST.ExpDate, 
-    ST.ExternalSample, 
-    SH.SamplingDate,
-    SH.Date,
-    ST.HeaderID
-FROM sample_tests ST
-JOIN sample_header SH 
-    ON ST.HeaderID = SH.HeaderID
-JOIN teststandards ts 
-    ON ST.StandardID = ts.StandardID
-LEFT JOIN samples_received SR 
-       ON ST.SampleID = SR.sample_id
-WHERE SR.sample_id IS NULL";
-// Prepare the statement
-$stmt = $conn->prepare($query);
+header('Content-Type: application/json; charset=utf-8');
+
+$department = strtolower(trim((string)($_GET['department'] ?? $_POST['department'] ?? '')));
+$allowedDepartments = ['chemical', 'microbiological'];
+if (!in_array($department, $allowedDepartments, true)) {
+    echo json_encode(['success' => false, 'message' => 'Please select a valid department.']);
+    exit;
+}
+
+$page = max(1, (int)($_GET['page'] ?? $_POST['page'] ?? 1));
+$limit = (int)($_GET['limit'] ?? $_POST['limit'] ?? 20);
+$allowedLimits = [10, 20, 50, 100];
+if (!in_array($limit, $allowedLimits, true)) {
+    $limit = 20;
+}
+$offset = ($page - 1) * $limit;
+$search = trim((string)($_GET['query'] ?? $_POST['query'] ?? ''));
+$like = '%' . $search . '%';
+
+$baseFrom = "
+    FROM sample_tests st
+    INNER JOIN sample_header sh ON sh.HeaderID = st.HeaderID
+    INNER JOIN teststandards ts ON ts.StandardID = st.StandardID
+    LEFT JOIN samples_received sr
+        ON sr.sample_id = st.SampleID
+       AND sr.assigned_department = ?
+    WHERE sr.sample_id IS NULL
+      AND (
+          ? = ''
+          OR st.SampleID LIKE ?
+          OR ts.StandardName LIKE ?
+          OR st.SKU LIKE ?
+          OR st.BatchNo LIKE ?
+      )
+";
+
+$countSql = "SELECT COUNT(DISTINCT st.SampleID) AS total " . $baseFrom;
+$countStmt = $conn->prepare($countSql);
+if (!$countStmt) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Unable to prepare sample count: ' . $conn->error]);
+    exit;
+}
+$countStmt->bind_param('ssssss', $department, $search, $like, $like, $like, $like);
+if (!$countStmt->execute()) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Unable to count pending samples: ' . $countStmt->error]);
+    $countStmt->close();
+    exit;
+}
+$countResult = $countStmt->get_result();
+$totalRecords = (int)($countResult->fetch_assoc()['total'] ?? 0);
+$countStmt->close();
+
+$sql = "
+    SELECT
+        st.SampleID,
+        MAX(ts.StandardName) AS StandardName,
+        MAX(st.SampleFileKey) AS SampleFileKey,
+        MAX(st.TestID) AS TestID,
+        MAX(st.SKU) AS SKU,
+        MAX(st.BatchNo) AS BatchNo,
+        MAX(st.BatchSize) AS BatchSize,
+        MAX(st.ManufactureDate) AS ManufactureDate,
+        MAX(st.ExpDate) AS ExpDate,
+        MAX(st.ExternalSample) AS ExternalSample,
+        MAX(sh.SamplingDate) AS SamplingDate,
+        MAX(sh.Date) AS Date,
+        MAX(st.HeaderID) AS HeaderID
+    " . $baseFrom . "
+    GROUP BY st.SampleID
+    ORDER BY MAX(sh.HeaderID) DESC, st.SampleID DESC
+    LIMIT ? OFFSET ?
+";
+
+$stmt = $conn->prepare($sql);
 if (!$stmt) {
-     echo json_encode(['success' => false, 'message' => 'Statement preparation failed: ' . $conn->error]);
-     exit;
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Unable to prepare sample list: ' . $conn->error]);
+    exit;
 }
-// Bind parameters
-
-// Company receipt is independent of the user's department.
-// Any existing company receipt removes the sample from the unreceived queue.
-$stmt->execute();
-if ($stmt->error) {
-    echo json_encode(['success' => false, 'message' => 'Statement execution failed: ' . $stmt->error]);
-     exit;
+$stmt->bind_param('ssssssii', $department, $search, $like, $like, $like, $like, $limit, $offset);
+if (!$stmt->execute()) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Unable to fetch pending samples: ' . $stmt->error]);
+    $stmt->close();
+    exit;
 }
 
-// Fetch the results
 $result = $stmt->get_result();
 $samples = [];
 while ($row = $result->fetch_assoc()) {
-    $SampleID=trim($row['SampleID']);
-    $SampleFileKey=trim($row['SampleFileKey']);
-    if(file_exists($SampleFileKey)){
-       $fileExtension= pathinfo($SampleFileKey, PATHINFO_EXTENSION); // Extract file extension
-        
-        $row['SampleFileKey']="uploads/$SampleID.$fileExtension";
-    }else{
-        $row['SampleFileKey']='uploads/icons8-no-image-100.png';
+    $sampleFileKey = trim((string)($row['SampleFileKey'] ?? ''));
+    if ($sampleFileKey !== '' && is_file($sampleFileKey)) {
+        $fileName = basename(str_replace('\\', '/', $sampleFileKey));
+        $row['SampleFileKey'] = 'uploads/' . rawurlencode($fileName);
+    } else {
+        $row['SampleFileKey'] = '';
     }
-   $samples[] = $row;
+    $samples[] = $row;
 }
 
 $stmt->close();
 $conn->close();
 
-// Send the response
-echo json_encode(['success' => true, 'samples' => $samples]);
+$totalPages = max(1, (int)ceil($totalRecords / $limit));
+if ($page > $totalPages) {
+    $page = $totalPages;
+}
 
-?>
+echo json_encode([
+    'success' => true,
+    'samples' => $samples,
+    'total_records' => $totalRecords,
+    'total_pages' => $totalPages,
+    'current_page' => $page,
+    'records_per_page' => $limit
+]);
