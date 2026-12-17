@@ -49,7 +49,7 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
  <section class="sales-target-entry" style="background:#fff;border:1px solid #e5e9ed;border-radius:10px;padding:16px 18px;margin-bottom:16px">
   <h3 style="margin:0 0 12px;color:#263746;font-size:16px">Enter Monthly Sales Target</h3>
   <form id="salesTargetEntryForm" style="display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:12px;align-items:end">
-   <label style="display:block;font-size:12px;font-weight:600;color:#667085">Sales representative
+   <label style="display:block;font-size:12px;font-weight:600;color:#667085">SmartCRM user
     <select id="salesTargetRep" required style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #d8dfe4;border-radius:7px"><option value="">Loading representatives…</option></select>
    </label>
    <label style="display:block;font-size:12px;font-weight:600;color:#667085">Target amount (<span id="salesTargetCurrencyLabel"></span>)
@@ -61,13 +61,13 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
  </section>
  <div class="sales-targets-cards">
   <div class="sales-target-card"><div class="label">Monthly target</div><div class="value" id="targetTotal">—</div></div>
-  <div class="sales-target-card"><div class="label">Net actual sales</div><div class="value" id="actualTotal">—</div></div>
+  <div class="sales-target-card"><div class="label">Open pipeline value</div><div class="value" id="actualTotal">—</div></div>
   <div class="sales-target-card"><div class="label">Variance</div><div class="value" id="varianceTotal">—</div></div>
   <div class="sales-target-card"><div class="label">Achievement</div><div class="value" id="achievementTotal">—</div></div>
  </div>
  <div class="sales-target-table-wrap">
   <table class="sales-target-table">
-   <thead><tr><th>Sales Representative</th><th>Monthly Pipeline Target</th><th>Open Pipeline Value</th><th>Variance</th><th>Achievement</th></tr></thead>
+   <thead><tr><th>SmartCRM User</th><th>Monthly Pipeline Target</th><th>Open Pipeline Value</th><th>Variance</th><th>Achievement</th></tr></thead>
    <tbody id="salesTargetRows"><tr><td colspan="5">Loading sales targets…</td></tr></tbody>
   </table>
  </div>
@@ -99,7 +99,7 @@ function loadSalesTargets() {
    document.getElementById('achievementTotal').textContent=data.total_target>0?(Number(data.total_actual)/Number(data.total_target)*100).toFixed(1)+'%':'Not set';
    var repSelect=document.getElementById("salesTargetRep");
    if(!data.representatives||!data.representatives.length){
-    rows.innerHTML='<tr><td colspan="5">No active ERP sales representatives found.</td></tr>';
+    rows.innerHTML='<tr><td colspan="5">No unblocked SmartCRM users found.</td></tr>';
    }else{
     rows.innerHTML=data.representatives.map(function(rep){
      var target=Number(rep.target_amount||0),actual=Number(rep.actual_sales||0),variance=actual-target;
