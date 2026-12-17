@@ -4045,8 +4045,7 @@ if ($action === 'saveSalesKpiTarget') {
     $safeMonth = DB_escape_string($monthDate->format('Y-m-01'));
     $safeTarget = sprintf('%.2F', (float)$targetRaw);
 
-    // A pipeline target belongs to a SmartCRM login user. No ERP salesperson
-    // mapping or salesrepsinfo lookup is required.
+    // A pipeline target belongs directly to a SmartCRM login user.
     $userCheckSQL = "SELECT userid
                      FROM www_users
                      WHERE BINARY userid='$safeUserId'
@@ -4059,11 +4058,11 @@ if ($action === 'saveSalesKpiTarget') {
         exit;
     }
     $userCheckRow = DB_fetch_array($userCheck);
-    $safeCode = DB_escape_string($userCheckRow['userid']);
+    $safeTargetUserId = DB_escape_string($userCheckRow['userid']);
     $user = DB_escape_string(isset($_SESSION['UserID']) ? (string)$_SESSION['UserID'] : '');
     $saveSQL = "INSERT INTO crm_sales_kpi_monthly_targets
                     (userid,target_month,target_amount,created_by,updated_by,created_at,updated_at)
-                VALUES ('$safeCode','$safeMonth',$safeTarget,'$user','$user',NOW(),NOW())
+                VALUES ('$safeTargetUserId','$safeMonth',$safeTarget,'$user','$user',NOW(),NOW())
                 ON DUPLICATE KEY UPDATE
                     target_amount=VALUES(target_amount),
                     updated_by=VALUES(updated_by),
