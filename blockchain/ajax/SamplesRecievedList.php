@@ -97,7 +97,7 @@ $stmt->bind_result(
 $samples = [];
 while ($stmt->fetch()) {
     $imagePath = trim((string)$sampleFileKey);
-    if ($imagePath !== '' && is_file(__DIR__ . '/../' . ltrim($imagePath, '/'))) {
+    if ($imagePath !== '' && (is_file($imagePath) || is_file(__DIR__ . '/../' . ltrim($imagePath, '/')))) {
         $fileName = basename(str_replace('\\\\', '/', $imagePath));
         $imageUrl = 'uploads/' . rawurlencode($fileName);
     } else {
