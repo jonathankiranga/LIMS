@@ -24,19 +24,6 @@ CREATE TABLE IF NOT EXISTS sample_tat_holidays (
     PRIMARY KEY (holiday_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS sample_tat_pauses (
-    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    sample_id VARCHAR(100) NOT NULL,
-    paused_at DATETIME NOT NULL,
-    resumed_at DATETIME NULL,
-    reason VARCHAR(2000) NOT NULL,
-    paused_by VARCHAR(100) NOT NULL,
-    resumed_by VARCHAR(100) NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    KEY idx_sample_tat_pause_sample (sample_id, paused_at, resumed_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE IF NOT EXISTS sample_tat_runtime (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     sample_id VARCHAR(100) NOT NULL,
