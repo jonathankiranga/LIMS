@@ -3962,7 +3962,7 @@ if ($action === 'getSalesKpi') {
                         COALESCE(t.target_amount,0) AS target_amount
                  FROM www_users u
                  LEFT JOIN crm_sales_kpi_monthly_targets t
-                   ON BINARY t.salespersoncode = BINARY u.userid
+                   ON BINARY t.userid = BINARY u.userid
                   AND t.target_month='$safeMonthStart'
                  WHERE u.blocked=0
                  ORDER BY u.realname, u.userid";
@@ -4062,7 +4062,7 @@ if ($action === 'saveSalesKpiTarget') {
     $safeCode = DB_escape_string($userCheckRow['userid']);
     $user = DB_escape_string(isset($_SESSION['UserID']) ? (string)$_SESSION['UserID'] : '');
     $saveSQL = "INSERT INTO crm_sales_kpi_monthly_targets
-                    (salespersoncode,target_month,target_amount,created_by,updated_by,created_at,updated_at)
+                    (userid,target_month,target_amount,created_by,updated_by,created_at,updated_at)
                 VALUES ('$safeCode','$safeMonth',$safeTarget,'$user','$user',NOW(),NOW())
                 ON DUPLICATE KEY UPDATE
                     target_amount=VALUES(target_amount),
