@@ -3943,6 +3943,7 @@ if ($action === 'getSalesKpi') {
         exit;
     }
     $pipelineByUser = array();
+    $pipelineCountByUser = array();
     $unassignedPipeline = 0.0;
     $opportunityCount = 0;
     while ($pipelineRow = DB_fetch_array($pipelineResult)) {
@@ -3953,6 +3954,7 @@ if ($action === 'getSalesKpi') {
             $unassignedPipeline += $value;
         } else {
             $pipelineByUser[$userId] = $value;
+            $pipelineCountByUser[$userId] = (int)$pipelineRow['opportunity_count'];
         }
     }
 
@@ -3992,7 +3994,7 @@ if ($action === 'getSalesKpi') {
             'target_amount' => $target,
             'actual_sales' => $pipeline,
             'pipeline_value' => $pipeline,
-            'opportunity_count' => isset($pipelineByUser[$userId]) ? 0 : 0,
+            'opportunity_count' => isset($pipelineCountByUser[$userId]) ? (int)$pipelineCountByUser[$userId] : 0,
             'variance' => $pipeline - $target,
             'achievement_percent' => $target > 0 ? ($pipeline / $target * 100) : null
         );
