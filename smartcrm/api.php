@@ -4016,12 +4016,13 @@ if ($action === 'getSalesKpi') {
         $totalActual += array_sum($actualByRep);
     }
     $salesUsers = array();
-    $salesUsersSQL = "SELECT u.userid, u.realname, r.code AS salespersoncode, r.salesman
+    $salesUsersSQL = "SELECT u.userid, u.realname,
+                             TRIM(COALESCE(u.salesman,'')) AS salespersoncode,
+                             COALESCE(r.salesman, u.salesman, '') AS salesman
                       FROM www_users u
-                      INNER JOIN salesrepsinfo r
+                      LEFT JOIN salesrepsinfo r
                         ON BINARY r.code = BINARY u.salesman
                       WHERE u.blocked=0
-                        AND (r.inactive IS NULL OR r.inactive=0)
                       ORDER BY u.realname, u.userid";
     $salesUsersResult = DB_query($salesUsersSQL, $db, '', '', false, false);
     if ($salesUsersResult === false) {
@@ -4086,6 +4087,11 @@ if ($action === 'saveSalesKpiTarget') {
         exit;
     }
     $userCheckRow = DB_fetch_array($userCheck);
+    if (trim((string)$userCheckRow['code']) === '') {
+        http_response_code(400);
+        echo json_encode(array('error' => 'Assign this user an ERP salesperson in SmartERPLIMS User Maintenance before setting a revenue target.'));
+        exit;
+    }
     $safeCode = DB_escape_string($userCheckRow['code']);
     $user = DB_escape_string(isset($_SESSION['UserID']) ? (string)$_SESSION['UserID'] : '');
     $saveSQL = "INSERT INTO crm_sales_kpi_monthly_targets
