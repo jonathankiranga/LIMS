@@ -4068,7 +4068,7 @@ if ($action === 'saveSalesKpiTarget') {
     }
     if ($salesUserId === '' || $targetRaw === '' || !is_numeric($targetRaw) || (float)$targetRaw < 0) {
         http_response_code(400);
-        echo json_encode(array('error' => 'Select a sales representative and enter a valid non-negative target.'));
+        echo json_encode(array('error' => 'Select a system user and enter a valid non-negative target.'));
         exit;
     }
     $safeUserId = DB_escape_string($salesUserId);
