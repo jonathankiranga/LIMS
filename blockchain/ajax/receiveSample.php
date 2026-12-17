@@ -19,6 +19,39 @@ $remarks = trim((string)($_POST['remarks'] ?? ''));
 // A physical receipt is recorded at company level, never against a testing department.
 $assignedDepartment = 'admin';
 $condition = trim((string)($_POST['condition'] ?? ''));
+$physicalReceiptDate = trim((string)($_POST['physicalReceiptDate'] ?? ''));
+$physicalReceiptTime = trim((string)($_POST['physicalReceiptTime'] ?? ''));
+
+// The form captures the actual arrival time in Kenya time. This is distinct
+// from the blockchain ledger timestamp, which records when the transaction
+// was entered into the system.
+$receiptDateTime = null;
+try {
+    if (!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $physicalReceiptDate) ||
+        !preg_match('/^(?:[01]\\d|2[0-3]):[0-5]\\d$/', $physicalReceiptTime)) {
+        throw new Exception('Enter a valid physical receipt date and time.');
+    }
+    $receiptTimezone = new DateTimeZone('Africa/Nairobi');
+    $receiptDateTimeObject = DateTimeImmutable::createFromFormat(
+        '!Y-m-d H:i',
+        $physicalReceiptDate . ' ' . $physicalReceiptTime,
+        $receiptTimezone
+    );
+    $dateErrors = DateTimeImmutable::getLastErrors();
+    if (!$receiptDateTimeObject ||
+        ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0)) ||
+        $receiptDateTimeObject->format('Y-m-d H:i') !== $physicalReceiptDate . ' ' . $physicalReceiptTime) {
+        throw new Exception('Enter a valid physical receipt date and time.');
+    }
+    $nowKenya = new DateTimeImmutable('now', $receiptTimezone);
+    if ($receiptDateTimeObject > $nowKenya) {
+        throw new Exception('Physical receipt date and time cannot be in the future.');
+    }
+    $receiptDateTime = $receiptDateTimeObject->format('Y-m-d H:i:s');
+} catch (Exception $e) {
+    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    exit;
+}
 
 $requiredFields = [
     'username' => $username,
@@ -56,6 +89,7 @@ if ($privateKey === false || $privateKey === '') {
 
 $receiveSamples = [
     'sampleId' => $sampleId,
+    'physicalReceiptAt' => $receiptDateTime,
     'storageLocation' => $storageLocation,
     'remarks' => $remarks,
     'assignedDepartment' => $assignedDepartment,
@@ -100,12 +134,12 @@ try {
     $stmt = $conn->prepare(
         "INSERT INTO samples_received
         (sample_id, storage_location, remarks, assigned_department, `condition`, received_at)
-        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
+        VALUES (?, ?, ?, ?, ?, ?)"
     );
     if (!$stmt) {
         throw new Exception('Prepare samples_received insert failed: ' . $conn->error);
     }
-    $stmt->bind_param('sssss', $sampleId, $storageLocation, $remarks, $assignedDepartment, $condition);
+    $stmt->bind_param('ssssss', $sampleId, $storageLocation, $remarks, $assignedDepartment, $condition, $receiptDateTime);
     if (!$stmt->execute()) {
         $error = $stmt->error;
         $stmt->close();
@@ -115,9 +149,9 @@ try {
     $stmt->close();
 
     // The physical receipt timestamp is the authoritative TAT clock start.
-    $tatStmt = $conn->prepare("UPDATE sample_tat_commitments SET received_at = CURRENT_TIMESTAMP WHERE SampleID = ? AND received_at IS NULL");
+    $tatStmt = $conn->prepare("UPDATE sample_tat_commitments SET received_at = ? WHERE SampleID = ? AND received_at IS NULL");
     if (!$tatStmt) throw new Exception('Prepare TAT clock start failed: ' . $conn->error);
-    $tatStmt->bind_param('s', $sampleId);
+    $tatStmt->bind_param('ss', $receiptDateTime, $sampleId);
     if (!$tatStmt->execute()) {
         $tatError = $tatStmt->error;
         $tatStmt->close();
@@ -146,12 +180,12 @@ try {
     $stmt = $conn->prepare(
         "INSERT INTO sample_custody
         (SampleID, HandlerName, Action, Location, Notes, DateTime)
-        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
+        VALUES (?, ?, ?, ?, ?, ?)"
     );
     if (!$stmt) {
         throw new Exception('Prepare sample custody insert failed: ' . $conn->error);
     }
-    $stmt->bind_param('sssss', $sampleId, $username, $custodyAction, $storageLocation, $remarks);
+    $stmt->bind_param('ssssss', $sampleId, $username, $custodyAction, $storageLocation, $remarks, $receiptDateTime);
     if (!$stmt->execute()) {
         $error = $stmt->error;
         $stmt->close();
@@ -166,7 +200,7 @@ try {
         'sample_physically_received',
         $sampleId,
         'Sample ' . $sampleId . ' was physically received by the laboratory.',
-        array('received_by' => $username, 'department' => $assignedDepartment, 'storage_location' => $storageLocation, 'condition' => $condition, 'received_at' => $tatReceivedAt)
+        array('received_by' => $username, 'department' => $assignedDepartment, 'storage_location' => $storageLocation, 'condition' => $condition, 'received_at' => $receiptDateTime)
     );
     if (!$eventQueued) throw new Exception('Unable to queue sample_physically_received CRM event. Receipt was rolled back.');
 
