@@ -39,7 +39,7 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
 </style>
 <div class="sales-targets-page">
  <div class="sales-targets-header">
-  <div><h2>Sales Target Setup</h2><p>Configure monthly revenue targets for Accounting System sales representatives.</p></div>
+  <div><h2>Sales Target Setup</h2><p>Configure monthly pipeline-value targets for SmartCRM users.</p></div>
   <div class="sales-targets-controls">
    <a href="SalesTargets.php" style="display:inline-block;background:#667085;color:#fff;padding:9px 11px;border-radius:7px;text-decoration:none;font-size:13px">View Performance</a>
    <label>Target month<input type="month" id="salesTargetMonth" value="<?php echo date('Y-m'); ?>"></label>
@@ -57,7 +57,7 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
    </label>
    <button type="submit" id="saveSalesTargetEntry" style="padding:10px 16px;border:0;border-radius:7px;background:#315c75;color:#fff;font-weight:600;cursor:pointer">Save Monthly Target</button>
   </form>
-  <p style="margin:9px 0 0;color:#667085;font-size:12px">Select an unblocked SmartERPLIMS system user. To match invoice actuals, assign the user's ERP salesperson code in User Maintenance under “Restrict to Sales Person”. Saving again for the same representative and month updates the existing target.</p>
+  <p style="margin:9px 0 0;color:#667085;font-size:12px">Select a SmartCRM user. The target is compared with the value of that user's open opportunities expected to close in the selected month. Saving again for the same user and month updates the existing target.</p>
  </section>
  <div class="sales-targets-cards">
   <div class="sales-target-card"><div class="label">Monthly target</div><div class="value" id="targetTotal">—</div></div>
@@ -67,7 +67,7 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
  </div>
  <div class="sales-target-table-wrap">
   <table class="sales-target-table">
-   <thead><tr><th>Sales Representative</th><th>Configured Monthly Target</th><th>Net Actual Sales</th><th>Variance</th><th>Achievement</th></tr></thead>
+   <thead><tr><th>Sales Representative</th><th>Monthly Pipeline Target</th><th>Open Pipeline Value</th><th>Variance</th><th>Achievement</th></tr></thead>
    <tbody id="salesTargetRows"><tr><td colspan="5">Loading sales targets…</td></tr></tbody>
   </table>
  </div>
@@ -115,13 +115,13 @@ function loadSalesTargets() {
     document.getElementById("saveSalesTargetEntry").disabled=true;
    }else{
     repSelect.innerHTML='<option value="">Select a system user</option>'+salesUsers.map(function(user){
-     return '<option value="'+salesTargetEscape(user.user_id)+'">'+salesTargetEscape(user.user_name)+' ('+salesTargetEscape(user.user_id)+')'+(user.salesman?' — '+salesTargetEscape(user.salesman):' — ERP salesperson not assigned')+'</option>';
+     return '<option value="'+salesTargetEscape(user.user_id)+'">'+salesTargetEscape(user.user_name)+' ('+salesTargetEscape(user.user_id)+')</option>';
     }).join("");
     document.getElementById("saveSalesTargetEntry").disabled=false;
    }
-   var unassigned=Number(data.unassigned_actual||0);
-   if(unassigned!==0)rows.innerHTML+='<tr class="sales-target-unassigned"><td>Unassigned invoices</td><td>—</td><td>'+salesTargetMoney(unassigned)+'</td><td>Not attributed</td><td>—</td></tr>';
-   status.textContent='Updated for '+month+'. '+Number(data.invoice_count||0)+' posted sales document(s) included. Amounts in '+(data.currency_code||SALES_TARGET_CURRENCY)+'.';
+   var unassigned=Number(data.unassigned_pipeline||0);
+   if(unassigned!==0)rows.innerHTML+='<tr class="sales-target-unassigned"><td>Unassigned pipeline</td><td>—</td><td>'+salesTargetMoney(unassigned)+'</td><td>Not attributed</td><td>—</td></tr>';
+   status.textContent='Updated for '+month+'. '+Number(data.opportunity_count||0)+' open opportunity/opportunities included. Amounts in '+(data.currency_code||SALES_TARGET_CURRENCY)+'.';
   }).catch(function(error){status.textContent=error.message||'Unable to load sales targets.';});
 }
 function saveSalesTargetEntry(event) {
