@@ -79,13 +79,7 @@ The COA records three separate laboratory milestones: physical receipt from `sam
 
 Samples registered before TAT capture may not have a commitment row. The report can still be formally issued and audited, but no TAT outcome can be calculated for that sample.
 
-## 5. Pause and resume
-
-Open the sample's TAT Details panel. Enter a reason before pausing. Resume closes the active pause. The user, reason, pause timestamp, and resume timestamp are retained in `sample_tat_pauses`.
-
-Use pauses only for authorised holds under the laboratory's contractual procedure. Pausing does not delete or overwrite the original receipt timestamp.
-
-## 6. Automated checks
+## ## 6. Automated checks
 
 Run the pure calculation tests:
 ```bash
@@ -106,7 +100,7 @@ Verify the complete path in a test environment:
 - Registration does not start the clock.
 - Physical receipt starts the clock using the database timestamp.
 - Calendar and working-day deadlines are correct, including weekends and configured holidays.
-- Pause/resume extends the deadline and excludes paused duration from elapsed active time.
+- The TAT clock runs continuously from physical receipt; operational delays are recorded separately and never extend the deadline.
 - Warning and overdue transitions generate one CRM event per sample/status/deadline.
 - Final report issuance is rejected until every test row is finally approved.
 - Formal issuance stops the clock; preview and email dispatch do not.
