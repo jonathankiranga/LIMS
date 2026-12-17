@@ -57,7 +57,7 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
    </label>
    <button type="submit" id="saveSalesTargetEntry" style="padding:10px 16px;border:0;border-radius:7px;background:#315c75;color:#fff;font-weight:600;cursor:pointer">Save Monthly Target</button>
   </form>
-  <p style="margin:9px 0 0;color:#667085;font-size:12px">Select an unblocked SmartERPLIMS system user. The user must be linked to an active ERP salesperson in User Maintenance under “Restrict to Sales Person”; invoice actuals are matched using that salesperson code. Saving again for the same representative and month updates the existing target.</p>
+  <p style="margin:9px 0 0;color:#667085;font-size:12px">Select an unblocked SmartERPLIMS system user. To match invoice actuals, assign the user's ERP salesperson code in User Maintenance under “Restrict to Sales Person”. Saving again for the same representative and month updates the existing target.</p>
  </section>
  <div class="sales-targets-cards">
   <div class="sales-target-card"><div class="label">Monthly target</div><div class="value" id="targetTotal">—</div></div>
@@ -111,11 +111,11 @@ function loadSalesTargets() {
    }
    var salesUsers=data.sales_users||[];
    if(!salesUsers.length){
-    repSelect.innerHTML='<option value="">No users linked to active ERP sales representatives</option>';
+    repSelect.innerHTML='<option value="">Select a system user</option>';
     document.getElementById("saveSalesTargetEntry").disabled=true;
    }else{
     repSelect.innerHTML='<option value="">Select a system user</option>'+salesUsers.map(function(user){
-     return '<option value="'+salesTargetEscape(user.user_id)+'">'+salesTargetEscape(user.user_name)+' ('+salesTargetEscape(user.user_id)+') — '+salesTargetEscape(user.salesman)+'</option>';
+     return '<option value="'+salesTargetEscape(user.user_id)+'">'+salesTargetEscape(user.user_name)+' ('+salesTargetEscape(user.user_id)+')'+(user.salesman?' — '+salesTargetEscape(user.salesman):' — ERP salesperson not assigned')+'</option>';
     }).join("");
     document.getElementById("saveSalesTargetEntry").disabled=false;
    }
