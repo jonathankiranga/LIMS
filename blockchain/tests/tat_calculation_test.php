@@ -14,14 +14,14 @@ $calendarPolicy = array('day_count_mode' => 'calendar_days', 'timezone_name' => 
 $workingPolicy = array('day_count_mode' => 'working_days', 'timezone_name' => 'Africa/Nairobi');
 $noHolidays = array();
 
-$deadline = tat_calculate_deadline('2026-12-16 10:00:00', 2, $calendarPolicy, $noHolidays, 0);
+$deadline = tat_calculate_deadline('2026-12-16 10:00:00', 2, $calendarPolicy, $noHolidays);
 tat_test_assert($deadline->format('Y-m-d H:i:s') === '2026-12-18 10:00:00', 'calendar-day deadline adds the quoted number of dates');
 
-$deadline = tat_calculate_deadline('2026-12-18 10:00:00', 1, $workingPolicy, $noHolidays, 0);
+$deadline = tat_calculate_deadline('2026-12-18 10:00:00', 1, $workingPolicy, $noHolidays);
 tat_test_assert($deadline->format('Y-m-d H:i:s') === '2026-12-21 10:00:00', 'working-day deadline skips Saturday and Sunday');
 
 $holiday = array('2026-12-21' => true);
-$deadline = tat_calculate_deadline('2026-12-18 10:00:00', 1, $workingPolicy, $holiday, 0);
+$deadline = tat_calculate_deadline('2026-12-18 10:00:00', 1, $workingPolicy, $holiday);
 tat_test_assert($deadline->format('Y-m-d H:i:s') === '2026-12-22 10:00:00', 'working-day deadline skips configured public holidays');
 
 tat_test_assert(tat_is_working_date(new DateTimeImmutable('2026-12-18'), $noHolidays), 'Friday is a working date');
