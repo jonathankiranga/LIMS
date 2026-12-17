@@ -28,12 +28,12 @@
                     <th>Date of Registration</th>
                     <th>Sampling Date</th>
                     <th>Sample Standard</th>
-                    <th>Image File</th>
-                    <th>Batch No</th>
-                    <th>Date Of Man</th>
-                    <th>Exp Date</th>
-                    <th>External Sample</th>
-                    <th></th>
+                    <th>External Sample Reference</th>
+                    <th>System Sample No.</th>
+                    <th>Batch No.</th>
+                    <th>Manufacture Date</th>
+                    <th>Expiry Date</th>
+                    <th>Action</th>
                 </tr>
             </thead>
             <tbody>
@@ -61,8 +61,12 @@
       <div class="modal-body">
         <form id="chainOfCustodyForm">
           <div class="mb-3">
-            <label for="custodySampleID" class="form-label">Sample ID</label>
-            <input type="text" class="form-control" id="custodySampleID" name="custodySampleID" readonly>
+            <label for="custodyExternalSample" class="form-label">External Sample Reference</label>
+            <input type="text" class="form-control" id="custodyExternalSample" readonly>
+          </div>
+          <div class="mb-3">
+            <label for="custodySampleID" class="form-label">System Sample No.</label>
+            <input type="text" class="form-control" id="custodySampleID" name="custodySampleID" readonly
           </div>
           <div class="mb-3">
             <label for="handlerName" class="form-label">Handler Name</label>
@@ -183,9 +187,11 @@ $("#data-table tbody").on("mouseenter", ".img-preview-icon", function(e) {
                         }
 
                         const sampleID = activeRow.data("sampleid");
+                        const externalSample = activeRow.data("externalsample") || '';
                         const headerid = activeRow.data("headerid");
 
                            document.getElementById('custodySampleID').value = sampleID;
+                           document.getElementById('custodyExternalSample').value = externalSample || 'Not provided';
                           new bootstrap.Modal(document.getElementById('chainOfCustodyModal')).show();
                     });
 
@@ -262,35 +268,22 @@ $("#data-table tbody").on("mouseenter", ".img-preview-icon", function(e) {
                 tableBody.empty();
                 samples.forEach(sample => {
                     if(sample.disposal_timestamp === null || sample.disposal_timestamp === undefined){
-                        let tmpPath = sample.SampleFileKey || 'images/no-image.png';
-                        let imagePath = tmpPath.replace('../', '');
-                        console.log("data: ",imagePath);
                         let mainRow = `
-                            <tr      
-                            data-sampleid="${sample.SampleID}" 
-                            data-headerid="${sample.HeaderID}"
-                            data-bs-toggle="collapse" 
-                            data-bs-target="#details-${sample.SampleID}" class="accordion-toggle">
-                            <span class="toggle-arrow">▶</span>
+                            <tr data-sampleid="${sample.SampleID}"
+                                data-externalsample="${escapeCustodyReceiptText(sample.ExternalSample || '')}"
+                                data-headerid="${sample.HeaderID}" class="sample-data-row">
                                 <td>${formatDate(sample.Date)}</td>
                                 <td>${formatDate(sample.SamplingDate)}</td>
-                                <td>${sample.SampleID},${sample.StandardName}</td>
-                                <td>
-                                    <span class="img-preview-icon" title="Preview Image">🔍</span>
-                                    <img src="${imagePath}"  alt="Sample Image"  class="thumb-preview"  data-full="${imagePath}">    
-                                </td>
-                                <td>${sample.BatchNo}</td>
+                                <td>${escapeCustodyReceiptText(sample.StandardName)}</td>
+                                <td>${escapeCustodyReceiptText(sample.ExternalSample || '—')}</td>
+                                <td>${escapeCustodyReceiptText(sample.SampleID)}</td>
+                                <td>${escapeCustodyReceiptText(sample.BatchNo || '—')}</td>
                                 <td>${formatDate(sample.ManufactureDate)}</td>
                                 <td>${formatDate(sample.ExpDate)}</td>
-                                <td>${sample.ExternalSample}</td>
-                                <td>
-                                    <button class="btn btn-primary btn-sm action-button-chain" 
-                                            data-sampleid="${sample.SampleID}"  
-                                            data-headerid="${sample.HeaderID}">Book Custody</button>
-                                </td>
+                                <td><button class="btn btn-primary btn-sm action-button-chain" data-sampleid="${sample.SampleID}" data-headerid="${sample.HeaderID}">Book Custody</button></td>
                             </tr>
                             <tr class="collapse-row">
-                                <td colspan="10">
+                                <td colspan="9">
                                     <div class="collapse-content">
                                         <button class="btn btn-sm btn-info view-custody" 
                                                 data-sampleid="${sample.SampleID}">
@@ -372,7 +365,8 @@ $("#data-table tbody").on("mouseenter", ".img-preview-icon", function(e) {
                 rows.forEach(row => row.classList.remove("active-row"));
                  // Add 'selected' class to the clicked row
                 clickedRow.classList.add("active-row");
-                const sampleID = clickedRow.getAttribute("data-sampleid");
+                if (!clickedRow.classList.contains('sample-data-row')) return;
+            const sampleID = clickedRow.getAttribute("data-sampleid");
             // Display the sampleID in the designated element
                 document.getElementById("displayactiverow").innerHTML = sampleID || "No ID Found";
            }
@@ -391,6 +385,7 @@ $("#data-table tbody").on("mouseenter", ".img-preview-icon", function(e) {
                 rows.forEach(row => row.classList.remove("active-row"));
                  // Add 'selected' class to the clicked row
                 clickedRow.classList.add("active-row");
+                if (!clickedRow.classList.contains('sample-data-row')) return;
                 const sampleID = clickedRow.getAttribute("data-sampleid");
             // Display the sampleID in the designated element
                 document.getElementById("displayactiverow").innerHTML = sampleID || "No ID Found";
