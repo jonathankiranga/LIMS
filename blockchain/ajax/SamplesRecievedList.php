@@ -3,17 +3,7 @@ require_once __DIR__ . '/../db_connection.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
-$department = strtolower(trim((string)($_GET['department'] ?? $_POST['department'] ?? '')));
-$department = preg_replace('/\s+department$/i', '', $department);
-$department = preg_replace('/\s+/', ' ', $department);
-$departmentAliases = ['chemistry' => 'chemical', 'microbiology' => 'microbiological'];
-$department = $departmentAliases[$department] ?? $department;
-$allowedDepartments = ['chemical', 'microbiological'];
-if (!in_array($department, $allowedDepartments, true)) {
-    echo json_encode(['success' => false, 'message' => 'Please select a valid department.']);
-    exit;
-}
-
+// Physical sample receipt is department-neutral. Department allocation happens later.
 $page = max(1, (int)($_GET['page'] ?? $_POST['page'] ?? 1));
 $limit = (int)($_GET['limit'] ?? $_POST['limit'] ?? 20);
 $allowedLimits = [10, 20, 50, 100];
@@ -30,7 +20,6 @@ $baseFrom = "
     INNER JOIN teststandards ts ON ts.StandardID = st.StandardID
     LEFT JOIN samples_received sr
         ON sr.sample_id = st.SampleID
-       AND sr.assigned_department = ?
     WHERE sr.sample_id IS NULL
       AND (
           ? = ''
@@ -48,7 +37,7 @@ if (!$countStmt) {
     echo json_encode(['success' => false, 'message' => 'Unable to prepare sample count: ' . $conn->error]);
     exit;
 }
-$countStmt->bind_param('ssssss', $department, $search, $like, $like, $like, $like);
+$countStmt->bind_param('sssss', $search, $like, $like, $like, $like);
 if (!$countStmt->execute()) {
     http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'Unable to count pending samples: ' . $countStmt->error]);
@@ -86,7 +75,7 @@ if (!$stmt) {
     echo json_encode(['success' => false, 'message' => 'Unable to prepare sample list: ' . $conn->error]);
     exit;
 }
-$stmt->bind_param('ssssssii', $department, $search, $like, $like, $like, $like, $limit, $offset);
+$stmt->bind_param('sssssii', $search, $like, $like, $like, $like, $limit, $offset);
 if (!$stmt->execute()) {
     http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'Unable to fetch pending samples: ' . $stmt->error]);
