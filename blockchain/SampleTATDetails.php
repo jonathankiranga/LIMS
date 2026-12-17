@@ -16,14 +16,13 @@ if ($sampleId === '') { http_response_code(400); echo 'Sample ID is required.'; 
 <title>Sample TAT Details</title>
 <link rel="stylesheet" href="bootstrap-5.3.3-dist/css/bootstrap.min.css">
 <style>
-body{background:#f4f6f8;color:#263746}.tat-shell{max-width:1100px;margin:28px auto;padding:0 14px}.tat-panel{background:#fff;border:1px solid #e1e7ec;border-radius:10px;padding:18px;margin-bottom:16px}.tat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.tat-field{background:#f7f9fb;border-radius:7px;padding:12px}.tat-label{font-size:11px;color:#687782;text-transform:uppercase;font-weight:700}.tat-value{font-size:16px;font-weight:650;margin-top:4px;overflow-wrap:anywhere}.tat-status{display:inline-block;padding:5px 9px;border-radius:5px;background:#e8eef7;color:#345b8c;font-weight:700}.tat-status.overdue,.tat-status.completed_late{background:#fbe5e5;color:#a12b2b}.tat-status.approaching_deadline{background:#fff0d9;color:#986515}.tat-status.completed_within_tat{background:#dff2e5;color:#216b3a}@media(max-width:700px){.tat-grid{grid-template-columns:1fr 1fr}}@media(max-width:460px){.tat-grid{grid-template-columns:1fr}}
+body{background:#f4f6f8;color:#263746}.tat-shell{max-width:1100px;margin:28px auto;padding:0 14px}.tat-panel{background:#fff;border:1px solid #e1e7ec;border-radius:10px;padding:18px;margin-bottom:16px}.tat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.tat-field{background:#f7f9fb;border-radius:7px;padding:12px}.tat-label{font-size:11px;color:#687782;text-transform:uppercase;font-weight:700}.tat-value{font-size:16px;font-weight:650;margin-top:4px;overflow-wrap:anywhere}.tat-status{display:inline-block;padding:5px 9px;border-radius:5px;background:#e8eef7;color:#345b8c;font-weight:700}.tat-status.overdue,.tat-status.completed_late{background:#fbe5e5;color:#a12b2b}.tat-status.approaching_deadline{background:#fff0d9;color:#986515}.tat-status.completed_within_tat{background:#dff2e5;color:#216b3a}.tat-muted{color:#71808b;font-size:13px}@media(max-width:700px){.tat-grid{grid-template-columns:1fr 1fr}}@media(max-width:460px){.tat-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div class="tat-shell">
  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
   <div><h2 class="h4 mb-1">Sample TAT Details</h2><div class="tat-muted">Authoritative turnaround-time record from the laboratory.</div></div>
-  <button class="btn btn-outline-secondary btn-sm" type="button" onclick="window.close()">Close</button>
  </div>
  <div id="tatError" class="alert alert-danger d-none"></div>
  <section class="tat-panel">
