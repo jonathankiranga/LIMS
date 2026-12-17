@@ -3904,7 +3904,7 @@ if ($action === 'testSMTP') {
 /* Monthly sales KPI: ERP invoices remain the source of actual sales. */
 if ($action === 'getSalesKpi') {
     $month = isset($_GET['month']) ? trim((string)$_GET['month']) : date('Y-m');
-    if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
+    if (!preg_match('/^\\d{4}-\\d{2}$/', $month)) {
         http_response_code(400);
         echo json_encode(array('error' => 'Month must use YYYY-MM format.'));
         exit;
@@ -3920,134 +3920,101 @@ if ($action === 'getSalesKpi') {
     $safeMonthStart = DB_escape_string($monthStart);
     $safeMonthEnd = DB_escape_string($monthEnd);
 
-    $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault'])
-        ? trim((string)$_SESSION['CompanyRecord']['currencydefault']) : 'KES';
-    if ($functionalCurrency === '') {
-        $functionalCurrency = 'KES';
-    }
-    $safeFunctionalCurrency = DB_escape_string($functionalCurrency);
-    $baseCurrencySQL = "SELECT rate FROM currencies WHERE currabrev='$safeFunctionalCurrency' LIMIT 1";
-    $baseCurrencyResult = DB_query($baseCurrencySQL, $db, '', '', false, false);
-    $baseCurrencyRow = $baseCurrencyResult !== false ? DB_fetch_array($baseCurrencyResult) : false;
-    if (!$baseCurrencyRow || (float)$baseCurrencyRow['rate'] <= 0) {
+    // Pipeline performance is attributed directly to the CRM opportunity assignee.
+    // Open opportunities with an expected close date in the selected month form
+    // the monthly pipeline value; won/lost and archived opportunities are excluded.
+    $pipelineSQL = "SELECT o.assigned_to AS userid,
+                           COALESCE(SUM(o.expected_value),0) AS pipeline_value,
+                           COUNT(*) AS opportunity_count
+                    FROM crm_opportunities o
+                    LEFT JOIN crm_pipeline_stages s ON s.id=o.pipeline_stage_id
+                    WHERE o.expected_close_date >= '$safeMonthStart'
+                      AND o.expected_close_date < '$safeMonthEnd'
+                      AND (o.is_archived IS NULL OR o.is_archived=0)
+                      AND (s.stage_name IS NULL
+                           OR (LOWER(s.stage_name) NOT LIKE '%won%'
+                               AND LOWER(s.stage_name) NOT LIKE '%lost%'))
+                    GROUP BY o.assigned_to";
+    $pipelineResult = DB_query($pipelineSQL, $db, '', '', false, false);
+    if ($pipelineResult === false) {
+        log_api_error('getSalesKpi pipeline query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$pipelineSQL));
         http_response_code(500);
-        echo json_encode(array('error' => 'The company functional currency or its exchange rate is not configured in SmartERPLIMS.'));
+        echo json_encode(array('error' => 'Unable to calculate opportunity pipeline for the selected month.'));
         exit;
     }
-
-    $actualByRep = array();
-    $unassignedActual = 0.0;
-    $invoiceCount = 0;
-    $actualSQL = "SELECT h.salespersoncode,
-                         COALESCE(SUM(
-                             CASE WHEN h.documenttype=13 THEN -1 ELSE 1 END
-                             * l.invoiceamount
-                             * (document_currency.rate / NULLIF(base_currency.rate,0))
-                         ),0) AS actual_sales,
-                         COUNT(DISTINCT h.documentno) AS invoice_count
-                  FROM salesheader h
-                  INNER JOIN salesline l
-                    ON l.documentno=h.documentno AND l.documenttype=h.documenttype
-                  INNER JOIN currencies document_currency
-                    ON document_currency.currabrev=h.currencycode
-                  INNER JOIN currencies base_currency
-                    ON base_currency.currabrev='$safeFunctionalCurrency'
-                  WHERE ((h.documenttype=10 AND h.released=2)
-                      OR (h.documenttype=13 AND h.released=3))
-                    AND h.postingdate >= '$safeMonthStart'
-                    AND h.postingdate < '$safeMonthEnd'
-                  GROUP BY h.salespersoncode";
-    $actualResult = DB_query($actualSQL, $db, '', '', false, false);
-    if ($actualResult === false) {
-        log_api_error('getSalesKpi invoice query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$actualSQL));
-        http_response_code(500);
-        echo json_encode(array('error' => 'Unable to read posted sales invoices from SmartERPLIMS.'));
-        exit;
-    }
-    while ($actualRow = DB_fetch_array($actualResult)) {
-        $code = trim((string)$actualRow['salespersoncode']);
-        $amount = (float)$actualRow['actual_sales'];
-        $invoiceCount += (int)$actualRow['invoice_count'];
-        if ($code === '') {
-            $unassignedActual += $amount;
+    $pipelineByUser = array();
+    $unassignedPipeline = 0.0;
+    $opportunityCount = 0;
+    while ($pipelineRow = DB_fetch_array($pipelineResult)) {
+        $userId = trim((string)$pipelineRow['userid']);
+        $value = (float)$pipelineRow['pipeline_value'];
+        $opportunityCount += (int)$pipelineRow['opportunity_count'];
+        if ($userId === '') {
+            $unassignedPipeline += $value;
         } else {
-            $actualByRep[$code] = $amount;
+            $pipelineByUser[$userId] = $value;
         }
     }
 
-    $repSQL = "SELECT r.code, r.salesman,
-                      COALESCE(t.target_amount,0) AS target_amount
-               FROM salesrepsinfo r
-               LEFT JOIN crm_sales_kpi_monthly_targets t
-                 ON t.salespersoncode=r.code AND t.target_month='$safeMonthStart'
-               WHERE r.inactive IS NULL OR r.inactive=0
-               ORDER BY r.salesman";
-    $repResult = DB_query($repSQL, $db, '', '', false, false);
-    if ($repResult === false) {
-        log_api_error('getSalesKpi representative query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$repSQL));
+    $usersSQL = "SELECT u.userid, u.realname,
+                        COALESCE(t.target_amount,0) AS target_amount
+                 FROM www_users u
+                 LEFT JOIN crm_sales_kpi_monthly_targets t
+                   ON BINARY t.salespersoncode = BINARY u.userid
+                  AND t.target_month='$safeMonthStart'
+                 WHERE u.blocked=0
+                 ORDER BY u.realname, u.userid";
+    $usersResult = DB_query($usersSQL, $db, '', '', false, false);
+    if ($usersResult === false) {
+        log_api_error('getSalesKpi users query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$usersSQL));
         http_response_code(500);
-        echo json_encode(array('error' => 'Unable to load sales representatives or monthly targets. Apply the KPI target migration first.'));
+        echo json_encode(array('error' => 'Unable to load SmartCRM users or monthly targets. Apply the KPI target migration first.'));
         exit;
     }
+
+    $salesUsers = array();
     $representatives = array();
     $totalTarget = 0.0;
-    $totalActual = $unassignedActual;
-    while ($rep = DB_fetch_array($repResult)) {
-        $code = trim((string)$rep['code']);
-        $target = (float)$rep['target_amount'];
-        $actual = isset($actualByRep[$code]) ? (float)$actualByRep[$code] : 0.0;
+    $totalPipeline = $unassignedPipeline;
+    while ($userRow = DB_fetch_array($usersResult)) {
+        $userId = trim((string)$userRow['userid']);
+        $target = (float)$userRow['target_amount'];
+        $pipeline = isset($pipelineByUser[$userId]) ? (float)$pipelineByUser[$userId] : 0.0;
         $totalTarget += $target;
-        $totalActual += $actual;
-        $representatives[] = array(
-            'code' => $code,
-            'salesman' => $rep['salesman'],
-            'target_amount' => $target,
-            'actual_sales' => $actual,
-            'variance' => $actual - $target,
-            'achievement_percent' => $target > 0 ? ($actual / $target * 100) : null
-        );
-        unset($actualByRep[$code]);
-    }
-    // Preserve actuals attached to inactive/unknown codes rather than dropping sales.
-    foreach ($actualByRep as $code => $amount) {
-        $unassignedActual += (float)$amount;
-    }
-    if (!empty($actualByRep)) {
-        $totalActual += array_sum($actualByRep);
-    }
-    $salesUsers = array();
-    $salesUsersSQL = "SELECT u.userid, u.realname,
-                             TRIM(COALESCE(u.salesman,'')) AS salespersoncode,
-                             COALESCE(r.salesman, u.salesman, '') AS salesman
-                      FROM www_users u
-                      LEFT JOIN salesrepsinfo r
-                        ON BINARY r.code = BINARY u.salesman
-                      WHERE u.blocked=0
-                      ORDER BY u.realname, u.userid";
-    $salesUsersResult = DB_query($salesUsersSQL, $db, '', '', false, false);
-    if ($salesUsersResult === false) {
-        log_api_error('getSalesKpi users query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$salesUsersSQL));
-        http_response_code(500);
-        echo json_encode(array('error' => 'Unable to load active sales users.'));
-        exit;
-    }
-    while ($salesUser = DB_fetch_array($salesUsersResult)) {
+        $totalPipeline += $pipeline;
         $salesUsers[] = array(
-            'user_id' => $salesUser['userid'],
-            'user_name' => $salesUser['realname'],
-            'salespersoncode' => $salesUser['salespersoncode'],
-            'salesman' => $salesUser['salesman']
+            'user_id' => $userId,
+            'user_name' => $userRow['realname']
         );
+        $representatives[] = array(
+            'code' => $userId,
+            'salesman' => $userRow['realname'],
+            'target_amount' => $target,
+            'actual_sales' => $pipeline,
+            'pipeline_value' => $pipeline,
+            'opportunity_count' => isset($pipelineByUser[$userId]) ? 0 : 0,
+            'variance' => $pipeline - $target,
+            'achievement_percent' => $target > 0 ? ($pipeline / $target * 100) : null
+        );
+        unset($pipelineByUser[$userId]);
+    }
+    // Keep pipeline assigned to deleted/blocked user IDs visible as unattributed.
+    if (!empty($pipelineByUser)) {
+        $unassignedPipeline += array_sum($pipelineByUser);
+        $totalPipeline += array_sum($pipelineByUser);
     }
     echo json_encode(array('data' => array(
         'month' => $month,
         'sales_users' => $salesUsers,
         'representatives' => $representatives,
         'total_target' => $totalTarget,
-        'total_actual' => $totalActual,
-        'unassigned_actual' => $unassignedActual,
-        'invoice_count' => $invoiceCount,
-        'currency_code' => $functionalCurrency
+        'total_actual' => $totalPipeline,
+        'total_pipeline' => $totalPipeline,
+        'unassigned_actual' => $unassignedPipeline,
+        'unassigned_pipeline' => $unassignedPipeline,
+        'invoice_count' => 0,
+        'opportunity_count' => $opportunityCount,
+        'currency_code' => isset($_SESSION['CompanyRecord']['currencydefault']) ? $_SESSION['CompanyRecord']['currencydefault'] : 'KES'
     )));
     exit;
 }
@@ -4056,7 +4023,7 @@ if ($action === 'saveSalesKpiTarget') {
     $month = isset($_POST['month']) ? trim((string)$_POST['month']) : '';
     $salesUserId = isset($_POST['salesuserid']) ? trim((string)$_POST['salesuserid']) : '';
     $targetRaw = isset($_POST['target_amount']) ? trim((string)$_POST['target_amount']) : '';
-    if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
+    if (!preg_match('/^\\d{4}-\\d{2}$/', $month)) {
         http_response_code(400);
         echo json_encode(array('error' => 'Month must use YYYY-MM format.'));
         exit;
@@ -4075,24 +4042,22 @@ if ($action === 'saveSalesKpiTarget') {
     $safeUserId = DB_escape_string($salesUserId);
     $safeMonth = DB_escape_string($monthDate->format('Y-m-01'));
     $safeTarget = sprintf('%.2F', (float)$targetRaw);
-    $userCheckSQL = "SELECT TRIM(COALESCE(u.salesman,'')) AS code
-                     FROM www_users u
-                     WHERE BINARY u.userid='$safeUserId'
-                       AND u.blocked=0
+
+    // A pipeline target belongs to a SmartCRM login user. No ERP salesperson
+    // mapping or salesrepsinfo lookup is required.
+    $userCheckSQL = "SELECT userid
+                     FROM www_users
+                     WHERE BINARY userid='$safeUserId'
+                       AND blocked=0
                      LIMIT 1";
     $userCheck = DB_query($userCheckSQL, $db, '', '', false, false);
     if ($userCheck === false || DB_num_rows($userCheck) === 0) {
         http_response_code(400);
-        echo json_encode(array('error' => 'The selected user must be unblocked and assigned to an active ERP salesperson in SmartERPLIMS User Maintenance.'));
+        echo json_encode(array('error' => 'Select an unblocked SmartCRM system user.'));
         exit;
     }
     $userCheckRow = DB_fetch_array($userCheck);
-    if (trim((string)$userCheckRow['code']) === '') {
-        http_response_code(400);
-        echo json_encode(array('error' => 'Assign this user an ERP salesperson in SmartERPLIMS User Maintenance before setting a revenue target.'));
-        exit;
-    }
-    $safeCode = DB_escape_string($userCheckRow['code']);
+    $safeCode = DB_escape_string($userCheckRow['userid']);
     $user = DB_escape_string(isset($_SESSION['UserID']) ? (string)$_SESSION['UserID'] : '');
     $saveSQL = "INSERT INTO crm_sales_kpi_monthly_targets
                     (salespersoncode,target_month,target_amount,created_by,updated_by,created_at,updated_at)
@@ -4108,7 +4073,7 @@ if ($action === 'saveSalesKpiTarget') {
         echo json_encode(array('error' => 'Unable to save the monthly sales target.'));
         exit;
     }
-    echo json_encode(array('ok' => true, 'month' => $month, 'salesuserid' => $salesUserId, 'salespersoncode' => $safeCode, 'target_amount' => (float)$targetRaw));
+    echo json_encode(array('ok' => true, 'month' => $month, 'salesuserid' => $salesUserId, 'target_amount' => (float)$targetRaw));
     exit;
 }
 
