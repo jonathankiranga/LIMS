@@ -29,7 +29,7 @@
     <div class="col-md-6"><label for="storageLocation" class="form-label">Storage Location</label><input type="text" id="storageLocation" name="storageLocation" class="form-control" required></div>
     <div class="col-md-6"><label for="assignedDepartment" class="form-label">Assigned Department</label><select id="assignedDepartment" name="assignedDepartment" class="form-select" required><option value="" disabled>Select Department</option><option value="chemical">Chemical</option><option value="microbiological">Microbiological</option></select></div>
     <div class="col-md-6"><label for="condition" class="form-label">Condition Upon Arrival</label><select id="condition" name="condition" class="form-select" required><option value="intact">Intact</option><option value="damaged">Damaged</option><option value="other">Other</option></select></div>
-    <div class="col-md-6"><label for="remarks" class="form-label">Remarks</label><textarea id="remarks" name="remarks" class="form-control" rows="2"></textarea></div>
+    <div class="col-md-6"><label for="remarks" class="form-label">Remarks</label><textarea id="remarks" name="remarks" class="form-control" rows="2" required></textarea></div>
     <div class="col-12 d-none" id="sampleImagePreview"><img id="modalsampleImage" alt="Sample image" class="img-fluid rounded border" style="max-height:140px;"></div>
   </div><div class="text-end mt-4"><button type="button" id="receiveSampleSubmit" onclick="receivesampletolab();" class="btn btn-primary"><i class="fa fa-check me-1"></i> Receive Sample</button></div></form></div>
 </div></div></div>
