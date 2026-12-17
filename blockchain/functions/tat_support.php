@@ -98,7 +98,7 @@ function tat_evaluate_sample(mysqli $conn, $sampleId, $now = null)
             $issuedObject = new DateTimeImmutable($issuedAt, new DateTimeZone($policy['timezone_name']));
             $outcome = ($deadlineObject && $issuedObject->getTimestamp() <= $deadlineObject->getTimestamp()) ? 'completed_within_tat' : 'completed_late';
             $status = $outcome;
-        } elseif ($remaining < 0) {        } elseif ($remaining < 0) {
+        } elseif ($remaining < 0) {
             $status = 'overdue';
         } elseif ($remaining <= ((int)$policy['warning_hours'] * 3600)) {
             $status = 'approaching_deadline';
