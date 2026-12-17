@@ -3977,16 +3977,14 @@ if ($action === 'getSalesKpi') {
 
     $repSQL = "SELECT r.code, r.salesman,
                       COALESCE(t.target_amount,0) AS target_amount,
-                      COUNT(DISTINCT u.userid) AS assigned_user_count,
-                      GROUP_CONCAT(DISTINCT CONCAT(u.realname, ' (', u.userid, ')') ORDER BY u.realname SEPARATOR ', ') AS assigned_users
+                      u.userid AS user_id, u.realname AS user_name
                FROM salesrepsinfo r
+               INNER JOIN www_users u
+                 ON BINARY u.salesman = BINARY r.code AND u.blocked=0
                LEFT JOIN crm_sales_kpi_monthly_targets t
                  ON t.salespersoncode=r.code AND t.target_month='$safeMonthStart'
-               LEFT JOIN www_users u
-                 ON BINARY u.salesman = BINARY r.code AND u.blocked=0
                WHERE r.inactive IS NULL OR r.inactive=0
-               GROUP BY r.code, r.salesman, t.target_amount
-               ORDER BY r.salesman";
+               ORDER BY u.realname, r.salesman";
     $repResult = DB_query($repSQL, $db, '', '', false, false);
     if ($repResult === false) {
         log_api_error('getSalesKpi representative query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$repSQL));
@@ -4006,8 +4004,8 @@ if ($action === 'getSalesKpi') {
         $representatives[] = array(
             'code' => $code,
             'salesman' => $rep['salesman'],
-            'assigned_user_count' => (int)$rep['assigned_user_count'],
-            'assigned_users' => $rep['assigned_users'] ? $rep['assigned_users'] : '',
+            'user_id' => $rep['user_id'],
+            'user_name' => $rep['user_name'],
             'target_amount' => $target,
             'actual_sales' => $actual,
             'variance' => $actual - $target,
@@ -4036,7 +4034,7 @@ if ($action === 'getSalesKpi') {
 
 if ($action === 'saveSalesKpiTarget') {
     $month = isset($_POST['month']) ? trim((string)$_POST['month']) : '';
-    $salespersonCode = isset($_POST['salespersoncode']) ? trim((string)$_POST['salespersoncode']) : '';
+    $salesUserId = isset($_POST['salesuserid']) ? trim((string)$_POST['salesuserid']) : '';
     $targetRaw = isset($_POST['target_amount']) ? trim((string)$_POST['target_amount']) : '';
     if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
         http_response_code(400);
@@ -4049,27 +4047,30 @@ if ($action === 'saveSalesKpiTarget') {
         echo json_encode(array('error' => 'Invalid target month.'));
         exit;
     }
-    if ($salespersonCode === '' || $targetRaw === '' || !is_numeric($targetRaw) || (float)$targetRaw < 0) {
+    if ($salesUserId === '' || $targetRaw === '' || !is_numeric($targetRaw) || (float)$targetRaw < 0) {
         http_response_code(400);
         echo json_encode(array('error' => 'Select a sales representative and enter a valid non-negative target.'));
         exit;
     }
-    $safeCode = DB_escape_string($salespersonCode);
+    $safeUserId = DB_escape_string($salesUserId);
     $safeMonth = DB_escape_string($monthDate->format('Y-m-01'));
     $safeTarget = sprintf('%.2F', (float)$targetRaw);
-    $repCheckSQL = "SELECT r.code
-                    FROM salesrepsinfo r
-                    INNER JOIN www_users u
-                      ON BINARY u.salesman = BINARY r.code AND u.blocked=0
-                    WHERE r.code='$safeCode'
-                      AND (r.inactive IS NULL OR r.inactive=0)
-                    LIMIT 1";
-    $repCheck = DB_query($repCheckSQL, $db, '', '', false, false);
-    if ($repCheck === false || DB_num_rows($repCheck) === 0) {
+    $userCheckSQL = "SELECT r.code
+                     FROM www_users u
+                     INNER JOIN salesrepsinfo r
+                       ON BINARY r.code = BINARY u.salesman
+                     WHERE BINARY u.userid='$safeUserId'
+                       AND u.blocked=0
+                       AND (r.inactive IS NULL OR r.inactive=0)
+                     LIMIT 1";
+    $userCheck = DB_query($userCheckSQL, $db, '', '', false, false);
+    if ($userCheck === false || DB_num_rows($userCheck) === 0) {
         http_response_code(400);
-        echo json_encode(array('error' => 'The selected sales representative is not linked to an active SmartERPLIMS user. In User Maintenance, set the user’s “Restrict to Sales Person” field to this representative.'));
+        echo json_encode(array('error' => 'The selected user must be unblocked and assigned to an active ERP salesperson in SmartERPLIMS User Maintenance.'));
         exit;
     }
+    $userCheckRow = DB_fetch_array($userCheck);
+    $safeCode = DB_escape_string($userCheckRow['code']);
     $user = DB_escape_string(isset($_SESSION['UserID']) ? (string)$_SESSION['UserID'] : '');
     $saveSQL = "INSERT INTO crm_sales_kpi_monthly_targets
                     (salespersoncode,target_month,target_amount,created_by,updated_by,created_at,updated_at)
@@ -4085,7 +4086,7 @@ if ($action === 'saveSalesKpiTarget') {
         echo json_encode(array('error' => 'Unable to save the monthly sales target.'));
         exit;
     }
-    echo json_encode(array('ok' => true, 'month' => $month, 'salespersoncode' => $salespersonCode, 'target_amount' => (float)$targetRaw));
+    echo json_encode(array('ok' => true, 'month' => $month, 'salesuserid' => $salesUserId, 'salespersoncode' => $safeCode, 'target_amount' => (float)$targetRaw));
     exit;
 }
 
