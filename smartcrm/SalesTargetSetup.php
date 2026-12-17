@@ -57,7 +57,7 @@ $functionalCurrency = isset($_SESSION['CompanyRecord']['currencydefault']) ? $_S
    </label>
    <button type="submit" id="saveSalesTargetEntry" style="padding:10px 16px;border:0;border-radius:7px;background:#315c75;color:#fff;font-weight:600;cursor:pointer">Save Monthly Target</button>
   </form>
-  <p style="margin:9px 0 0;color:#667085;font-size:12px">Select a representative, enter the target amount, then save. Saving again for the same representative and month updates the existing target.</p>
+  <p style="margin:9px 0 0;color:#667085;font-size:12px">Only active ERP sales representatives linked to an unblocked system user are selectable. Link a user to the representative in SmartERPLIMS User Maintenance under “Restrict to Sales Person”. Saving again for the same representative and month updates the existing target.</p>
  </section>
  <div class="sales-targets-cards">
   <div class="sales-target-card"><div class="label">Monthly target</div><div class="value" id="targetTotal">—</div></div>
@@ -103,10 +103,16 @@ function loadSalesTargets() {
     document.getElementById("saveSalesTargetEntry").disabled=true;
     rows.innerHTML='<tr><td colspan="5">No active sales representatives found in the Accounting System.</td></tr>';
    }else{
-    repSelect.innerHTML='<option value="">Select a sales representative</option>'+data.representatives.map(function(rep){
-     return '<option value="'+salesTargetEscape(rep.code)+'">'+salesTargetEscape(rep.salesman)+'</option>';
-    }).join("");
-    document.getElementById("saveSalesTargetEntry").disabled=false;
+    var targetableReps=data.representatives.filter(function(rep){return Number(rep.assigned_user_count||0)>0;});
+    if(!targetableReps.length){
+     repSelect.innerHTML='<option value="">No active users are assigned to an ERP sales representative</option>';
+     document.getElementById("saveSalesTargetEntry").disabled=true;
+    }else{
+     repSelect.innerHTML='<option value="">Select a sales representative / user</option>'+targetableReps.map(function(rep){
+      return '<option value="'+salesTargetEscape(rep.code)+'">'+salesTargetEscape(rep.salesman)+' — '+salesTargetEscape(rep.assigned_users)+'</option>';
+     }).join("");
+     document.getElementById("saveSalesTargetEntry").disabled=false;
+    }
     rows.innerHTML=data.representatives.map(function(rep){
      var target=Number(rep.target_amount||0),actual=Number(rep.actual_sales||0),variance=actual-target;
      var achievement=target>0?(actual/target*100).toFixed(1)+"%":"Not set";
