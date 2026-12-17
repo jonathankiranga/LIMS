@@ -3,276 +3,54 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sample List</title>
-  
+  <title>Receive Samples</title>
   <style>
-    .required { color: red; }
+    .required{color:#dc3545}.sr-page{padding:1.25rem}.sr-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}.sr-heading h3{margin:0;font-weight:650}.sr-panel{background:#fff;border:1px solid #e5eaf0;border-radius:12px;box-shadow:0 2px 10px rgba(25,45,70,.05)}.sr-panel-header{padding:1rem 1.15rem;border-bottom:1px solid #edf0f4}.sr-panel-body{padding:1rem 1.15rem}.sr-toolbar{display:flex;align-items:end;gap:.75rem;flex-wrap:wrap}.sr-toolbar .search-field{flex:1 1 280px;max-width:520px}#sampleTable thead th{white-space:nowrap;font-size:.82rem;color:#526174;background:#f6f8fb}#sampleTable tbody td{vertical-align:middle}.sr-muted{color:#748196;font-size:.85rem}.sr-pagination{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.85rem 1.15rem;border-top:1px solid #edf0f4}.sr-pagination .btn{min-width:76px}.sr-reprint{border-left:4px solid #3974c6}.sr-result{border:1px solid #e5eaf0;border-radius:8px;padding:.75rem;display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap}.sr-result+.sr-result{margin-top:.5rem}@media(max-width:575px){.sr-page{padding:.5rem}.sr-panel-body,.sr-panel-header{padding:.8rem}}
   </style>
 </head>
 <body>
-
-  <!-- Sample List Table -->
-  <div class="container mt-5">
-    <h3>Sample List</h3>
-    <table class="table table-bordered" id="sampleTable">
-      <thead>
-        <tr>
-          <th>Sample ID</th>
-          <th>Sample Name</th>
-          <th>Sample Image</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        <!-- Sample rows will be populated here dynamically -->
-      </tbody>
-    </table>
-  </div>
-
-  <!-- Modal for receiving the sample -->
- 
-  <div class="modal fade" id="receiveSampleModal" tabindex="-1" aria-labelledby="receiveSampleModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-      <div class="modal-content">
-        <div class="modal-header py-2">
-          <h6 class="modal-title" id="receiveSampleModalLabel"><i class="fa fa-box-open"></i> Receive Sample</h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body p-2">
-          <form id="receiveSampleForm">
-            <div class="row g-2">
-              <!-- First column -->
-              <div class="col-md-4">
-                <div class="mb-2">
-                  <label for="sampleId" class="form-label">Sample ID <span class="required">*</span></label>
-                  <input type="text" id="sampleId" name="sampleId" class="form-control form-control-sm" readonly>
-                </div>
-                
-                <div class="mb-2">
-                  <label for="storageLocation" class="form-label">Storage Location</label>
-                  <input type="text" id="storageLocation" name="storageLocation" class="form-control form-control-sm">
-                </div>
-                  
-                  <div class="mb-2">
-                  <label for="remarks" class="form-label">Remarks</label>
-                  <textarea id="remarks" name="remarks" class="form-control form-control-sm" rows="2"></textarea>
-                </div>
-              </div>
-              <!-- Second column -->
-              <div class="col-md-4">
-                <div class="mb-2">
-                  <label for="sampleName" class="form-label">Sample Name</label>
-                  <input type="text" id="sampleName" name="sampleName" class="form-control form-control-sm" readonly>
-                </div>
-                <div class="mb-2">
-                  <label for="assignedDepartment" class="form-label">Assigned Department/Technician</label>
-                  <select id="assignedDepartment" name="assignedDepartment" class="form-select form-select-sm">
-                    <option value="" disabled selected>Select Department</option>
-                    <option value="chemical">Chemical</option>
-                    <option value="microbiological">microbiological</option>
-                  </select>
-                </div>
-                <div class="mb-2">
-                  <label for="condition" class="form-label">Condition Upon Arrival</label>
-                  <select id="condition" name="condition" class="form-select form-select-sm">
-                    <option value="intact">Intact</option>
-                    <option value="damaged">Damaged</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-              </div>
-              <!-- Third column -->
-              <div class="col-md-4">
-                <div class="mb-2">
-                  <img id="modalsampleImage" name="modalsampleImage"  alt="Sample Image" class="img-fluid rounded border" style="max-height:100px;">
-                </div>
-              </div>
-            </div>
-            <!-- Submit button -->
-            <div class="text-end">
-                <button type="button" onclick="receivesampletolab();" class="btn btn-primary btn-sm"><i class="fa fa-save"></i>Receive</button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
-
-
+<div class="container-fluid sr-page">
+  <div class="sr-heading"><div><h3>Receive Samples</h3><div class="sr-muted">Review samples awaiting departmental receipt.</div></div><span class="badge bg-light text-dark border" id="departmentLabel">Department</span></div>
+  <section class="sr-panel sr-reprint mb-4">
+    <div class="sr-panel-header"><h5 class="mb-1">Reprint Anonymous Sample Receipts</h5><div class="sr-muted">Search by Batch Ref or Sample ID. Customer details are not shown on the receipts.</div></div>
+    <div class="sr-panel-body"><div class="sr-toolbar"><div class="search-field"><label for="receiptSearchQuery" class="form-label small fw-semibold">Batch Ref or Sample ID</label><input type="text" id="receiptSearchQuery" class="form-control" placeholder="Enter Batch Ref or Sample ID"></div><button type="button" id="searchReceiptsBtn" class="btn btn-outline-primary"><i class="fa fa-search"></i> Search receipts</button></div><div id="receiptSearchResults" class="mt-3" aria-live="polite"></div></div>
+  </section>
+  <section class="sr-panel">
+    <div class="sr-panel-header"><div class="sr-toolbar"><div class="search-field"><label for="sampleSearch" class="form-label small fw-semibold">Find pending samples</label><input type="search" id="sampleSearch" class="form-control" placeholder="Search sample ID, sample name, SKU or batch number"></div><div><label for="pageSize" class="form-label small fw-semibold">Rows</label><select id="pageSize" class="form-select"><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select></div><button type="button" id="refreshSamples" class="btn btn-outline-secondary"><i class="fa fa-refresh"></i> Refresh</button></div></div>
+    <div class="table-responsive"><table class="table table-hover mb-0" id="sampleTable"><thead><tr><th style="width:22%">Sample ID</th><th>Sample Name</th><th style="width:180px">Action</th></tr></thead><tbody><tr><td colspan="3" class="text-center text-muted py-4">Loading samples...</td></tr></tbody></table></div>
+    <div class="sr-pagination"><div class="sr-muted" id="samplePageInfo">Loading...</div><div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary btn-sm" id="previousPage" disabled>Previous</button><button type="button" class="btn btn-outline-secondary btn-sm" id="nextPage" disabled>Next</button></div></div>
+  </section>
+</div>
+<div class="modal fade" id="receiveSampleModal" tabindex="-1" aria-labelledby="receiveSampleModalLabel" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="receiveSampleModalLabel"><i class="fa fa-box-open me-2"></i>Receive Sample</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body"><form id="receiveSampleForm"><div class="row g-3">
+    <div class="col-md-6"><label for="sampleId" class="form-label">Sample ID <span class="required">*</span></label><input type="text" id="sampleId" name="sampleId" class="form-control" readonly></div>
+    <div class="col-md-6"><label for="sampleName" class="form-label">Sample Name</label><input type="text" id="sampleName" name="sampleName" class="form-control" readonly></div>
+    <div class="col-md-6"><label for="storageLocation" class="form-label">Storage Location</label><input type="text" id="storageLocation" name="storageLocation" class="form-control" required></div>
+    <div class="col-md-6"><label for="assignedDepartment" class="form-label">Assigned Department</label><select id="assignedDepartment" name="assignedDepartment" class="form-select" required><option value="" disabled>Select Department</option><option value="chemical">Chemical</option><option value="microbiological">Microbiological</option></select></div>
+    <div class="col-md-6"><label for="condition" class="form-label">Condition Upon Arrival</label><select id="condition" name="condition" class="form-select" required><option value="intact">Intact</option><option value="damaged">Damaged</option><option value="other">Other</option></select></div>
+    <div class="col-md-6"><label for="remarks" class="form-label">Remarks</label><textarea id="remarks" name="remarks" class="form-control" rows="2"></textarea></div>
+    <div class="col-12 d-none" id="sampleImagePreview"><img id="modalsampleImage" alt="Sample image" class="img-fluid rounded border" style="max-height:140px;"></div>
+  </div><div class="text-end mt-4"><button type="button" id="receiveSampleSubmit" onclick="receivesampletolab();" class="btn btn-primary"><i class="fa fa-check me-1"></i> Receive Sample</button></div></form></div>
+</div></div></div>
 <script>
-    // Ensure modal state is reset when it is closed, even manually
-  document.getElementById('receiveSampleModal').addEventListener('hidden.bs.modal', function () {
-    console.log('Modal hidden, resetting form...');
-    const form = document.getElementById('receiveSampleForm');
-    form.reset(); // Reset form values when modal is hidden
-    document.getElementById('sampleImage').src = ''; // Clear the image src
-  });
-    // Function to show the modal and populate the form
-  function showReceiveForm(sample) {
-    console.log('SampleFileKey:', sample.SampleFileKey);
-    const department = localStorage.getItem('department');
-     validateUser(department,sample.SampleID, function(success) {
-        if (success) {
-                 $('#assignedDepartment').val(department).change();
-                // Fill the form fields with sample data using jQuery
-                 $('#sampleId').val(sample.SampleID);
-                 $('#sampleName').val(sample.StandardName);
-                 $('#modalsampleImage').attr('src', sample.SampleFileKey);
-                 // Show the modal using Bootstrap's Modal plugin with options
-                 const myModal = new bootstrap.Modal($('#receiveSampleModal')[0], {
-                     backdrop: 'static', // Prevent closing on outside click
-                     keyboard: false     // Prevent closing with the Esc key
-                 });
-                 myModal.show();
-        }else{
-             toastr.error('No parameters for '+department+' department');
-        } 
-    });
-  }
-
-  function validateUser(department, SampleID, callback) {
-    // Prepare the data to send in the request body
-    const data = { department: department, SampleID: SampleID };
-  // Use the fetch API
-    fetch('ajax/validateUserDepartment.php', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json', // Set the content type as JSON
-        },
-        body: JSON.stringify(data), // Convert data to a JSON string
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        return response.json(); // Parse the JSON response
-    })
-    .then(data => {
-        if (data.success) {
-            callback(true);
-        } else {
-            callback(false);
-        }
-    })
-    .catch(error => {
-       callback(false);
-    });
-}
-
- 
-  // Fetch sample data using AJAX and populate the table
-  function fetchSamples() {
-    let department = localStorage.getItem('department');
-    $.ajax({
-        url: 'ajax/SamplesRecievedList.php',
-        type: 'POST',
-        data: { department: department },
-        dataType: 'json',
-        success: function (response) {
-            if (!response.success) {
-                // Display backend error message using alert
-                toastr.error(response.message || 'An unexpected error occurred.');
-                return;
-            }
-         // Clear the table body
-            const tbody = $('#sampleTable tbody');
-            tbody.empty();
-
-            if (response.samples && response.samples.length > 0) {
-                response.samples.forEach(sample => {
-                tbody.append(`
-                        <tr>
-                            <td>${sample.SampleID}</td>
-                            <td>${sample.StandardName}</td>
-                            <td><img id="sampleImage" src="${sample.SampleFileKey}" alt="Sample Image" class="img-fluid rounded border" style="max-height: 200px;"></td>
-                            <td>
-                                <button class="btn btn-primary btn-sm receiveSampleBtn" data-sample='${JSON.stringify(sample)}'>
-                                    Receive Sample
-                                </button>
-                            </td>
-                        </tr>
-                    `);
-                });
-
-                // Attach event listeners to buttons
-                $('.receiveSampleBtn').on('click', function () {
-                    const sample = $(this).data('sample');
-                    showReceiveForm(sample);
-                });
-            } else {
-                // No samples found, use alert
-                toastr.error('No samples found for the selected department.');
-            }
-        },
-        error: function (jqXHR, textStatus, errorThrown) {
-            console.error('AJAX error:', textStatus, errorThrown);
-            toastr.error('An error occurred while fetching the samples. Please try again.');
-        }
-    });
-  }
-   
-  function receivesampletolab(){
-        // Collect form data
-          const formData = new FormData(document.getElementById('receiveSampleForm'));
-  
-        for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i); // Get the key
-            const value = localStorage.getItem(key); // Get the corresponding value
-            formData.append(key, value); // Append the key-value pair to formData
-        }
-  
-        // Send AJAX request
-        fetch('ajax/receiveSample.php', { // Update with the correct PHP script path
-            method: 'POST',
-            body: formData
-        })
-        .then(response => response.json()) // Expect JSON response from server
-        .then(data => {
-            if (data.success) {
-                toastr.success('Sample received successfully!');
-         fetchSamples(); // Call the fetch function if implemented
-                // Close the modal
-                const modal = bootstrap.Modal.getInstance(document.getElementById('receiveSampleModal'));
-                modal.hide();
-                // Optionally, refresh the table or page content
-               
-            } else {
-                toastr.error('Error: ' + data.message);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            toastr.error('An unexpected error occurred.');
-        });
-        
-        
-
-       fetch('ajax/save_coc_handler.php', {
-           method: 'POST',
-           body: formData
-       })
-       .then(response => response.json()) // Expecting JSON response from the server
-       .then(data => {
-           if (data.success) {
-              toastr.success("Chain of custody saved successfully!");
-               // Optionally, clear the form or perform other actions
-               document.getElementById('chainOfCustodyForm').reset();
-           } else {
-               toastr.error('Error: ' + data.message);
-           }
-       })
-       .catch(error => {
-           console.error('Error:', error);
-           toastr.error('An error occurred while saving the data.');
-       });
-        
-        
-    }
- 
-   $(document).ready(function () {
-        fetchSamples();
-    });
+let sampleRows=[],currentPage=1,totalPages=1,searchTimer=null;
+function escapeHtml(value){return String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function validateUser(department,SampleID,callback){fetch('ajax/validateUserDepartment.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({department:department,SampleID:SampleID})}).then(response=>{if(!response.ok)throw new Error('Department validation failed');return response.json();}).then(data=>callback(!!data.success)).catch(()=>callback(false));}
+function showReceiveForm(sample){const department=localStorage.getItem('department')||'';validateUser(department,sample.SampleID,function(success){if(!success){toastr.error('No parameters for '+department+' department.');return;}$('#assignedDepartment').val(department);$('#sampleId').val(sample.SampleID);$('#sampleName').val(sample.StandardName);$('#modalsampleImage').attr('src',sample.SampleFileKey||'');$('#sampleImagePreview').toggleClass('d-none',!sample.SampleFileKey);bootstrap.Modal.getOrCreateInstance(document.getElementById('receiveSampleModal'),{backdrop:'static',keyboard:false}).show();});}
+function renderSamples(response){const tbody=$('#sampleTable tbody');tbody.empty();sampleRows=response.samples||[];if(!sampleRows.length){tbody.append('<tr><td colspan="3" class="text-center text-muted py-5"><i class="fa fa-inbox fa-2x d-block mb-2"></i>No pending samples found.</td></tr>');}else{sampleRows.forEach((sample,index)=>tbody.append('<tr><td class="fw-semibold">'+escapeHtml(sample.SampleID)+'</td><td>'+escapeHtml(sample.StandardName)+'</td><td><button type="button" class="btn btn-primary btn-sm receiveSampleBtn" data-index="'+index+'"><i class="fa fa-check me-1"></i>Receive</button></td></tr>'));}const total=Number(response.total_records||0),size=Number($('#pageSize').val()),start=total?((currentPage-1)*size)+1:0,end=Math.min(currentPage*size,total);$('#samplePageInfo').text('Showing '+start+'–'+end+' of '+total+' samples');$('#previousPage').prop('disabled',currentPage<=1);$('#nextPage').prop('disabled',currentPage>=totalPages);}
+function fetchSamples(){const department=localStorage.getItem('department')||'';$('#departmentLabel').text(department?department.charAt(0).toUpperCase()+department.slice(1)+' Department':'Department not selected');$('#sampleTable tbody').html('<tr><td colspan="3" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Loading samples...</td></tr>');$.ajax({url:'ajax/SamplesRecievedList.php',type:'GET',dataType:'json',data:{department:department,page:currentPage,limit:$('#pageSize').val(),query:$('#sampleSearch').val().trim()},success:function(response){if(!response.success){$('#sampleTable tbody').html('<tr><td colspan="3" class="text-center text-danger py-4">'+escapeHtml(response.message||'Unable to load samples.')+'</td></tr>');toastr.error(response.message||'Unable to load samples.');return;}totalPages=Math.max(1,Number(response.total_pages||1));renderSamples(response);},error:function(xhr){$('#sampleTable tbody').html('<tr><td colspan="3" class="text-center text-danger py-4">Could not load samples. Please try again.</td></tr>');console.error(xhr.responseText);toastr.error('An error occurred while fetching samples.');}});}
+$(document).on('click','.receiveSampleBtn',function(){const sample=sampleRows[Number($(this).attr('data-index'))];if(sample)showReceiveForm(sample);});
+$('#sampleSearch').on('input',function(){clearTimeout(searchTimer);searchTimer=setTimeout(function(){currentPage=1;fetchSamples();},350);});
+$('#pageSize').on('change',function(){currentPage=1;fetchSamples();});
+$('#previousPage').on('click',function(){if(currentPage>1){currentPage--;fetchSamples();}});
+$('#nextPage').on('click',function(){if(currentPage<totalPages){currentPage++;fetchSamples();}});
+$('#refreshSamples').on('click',fetchSamples);
+function searchAnonymousReceipts(){const query=($('#receiptSearchQuery').val()||'').trim(),output=document.getElementById('receiptSearchResults');if(!query){output.innerHTML='<div class="alert alert-warning py-2 mb-0">Enter a Batch Ref or Sample ID.</div>';return;}output.innerHTML='<div class="text-muted small"><span class="spinner-border spinner-border-sm me-2"></span>Searching registrations...</div>';fetch('ajax/searchSampleReceipts.php?q='+encodeURIComponent(query),{credentials:'same-origin'}).then(response=>response.json()).then(data=>{if(!data.success){output.innerHTML='<div class="alert alert-danger py-2 mb-0">'+escapeHtml(data.message||'Search failed.')+'</div>';return;}if(!data.registrations||!data.registrations.length){output.innerHTML='<div class="alert alert-info py-2 mb-0">No matching registrations found.</div>';return;}output.innerHTML=data.registrations.map(item=>{const chemicalUrl='ajax/printAnonymousSampleReceipt.php?header_id='+encodeURIComponent(item.header_id)+'&department=chemical',microUrl='ajax/printAnonymousSampleReceipt.php?header_id='+encodeURIComponent(item.header_id)+'&department=microbiological';return '<div class="sr-result"><div><div class="fw-semibold">Batch Ref: '+escapeHtml(item.document_no)+'</div><div class="sr-muted">'+escapeHtml(item.date||'')+' &middot; '+Number(item.sample_count||0)+' samples</div></div><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener" href="'+chemicalUrl+'">Chemical PDF</a><a class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener" href="'+microUrl+'">Microbiological PDF</a></div></div>';}).join('');}).catch(error=>{console.error('Receipt search failed:',error);output.innerHTML='<div class="alert alert-danger py-2 mb-0">Could not search registrations. Please try again.</div>';});}
+$('#searchReceiptsBtn').on('click',searchAnonymousReceipts);$('#receiptSearchQuery').on('keydown',function(e){if(e.key==='Enter'){e.preventDefault();searchAnonymousReceipts();}});
+function receivesampletolab(){const form=document.getElementById('receiveSampleForm');if(!form.reportValidity())return;const button=document.getElementById('receiveSampleSubmit');button.disabled=true;const original=button.innerHTML;button.innerHTML='<span class="spinner-border spinner-border-sm me-1"></span>Receiving...';const formData=new FormData(form);for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);formData.append(key,localStorage.getItem(key));}fetch('ajax/receiveSample.php',{method:'POST',body:formData}).then(response=>response.json()).then(data=>{if(!data.success)throw new Error(data.message||'Sample receipt failed.');toastr.success('Sample received successfully.');bootstrap.Modal.getInstance(document.getElementById('receiveSampleModal')).hide();form.reset();fetchSamples();}).catch(error=>toastr.error(error.message||'An unexpected error occurred.')).finally(()=>{button.disabled=false;button.innerHTML=original;});}
+document.getElementById('receiveSampleModal').addEventListener('hidden.bs.modal',function(){document.getElementById('receiveSampleForm').reset();$('#modalsampleImage').attr('src','');$('#sampleImagePreview').addClass('d-none');});
+$(document).ready(function(){fetchSamples();});
 </script>
-
 </body>
 </html>
