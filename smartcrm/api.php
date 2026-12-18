@@ -1470,20 +1470,20 @@ if ($action === 'listLeads') {
     $whereParts = array();
     if ($search !== '') {
         $safeSearch = DB_escape_string($search);
-        $whereParts[] = "(company_name LIKE '%$safeSearch%' OR contact_name LIKE '%$safeSearch%' OR email LIKE '%$safeSearch%')";
+        $whereParts[] = "(l.company_name LIKE '%$safeSearch%' OR l.contact_name LIKE '%$safeSearch%' OR l.email LIKE '%$safeSearch%')";
     }
     if ($status !== '') {
-        $whereParts[] = "status='" . DB_escape_string($status) . "'";
+        $whereParts[] = "l.status='" . DB_escape_string($status) . "'";
     }
     if ($source !== '') {
-        $whereParts[] = "source='" . DB_escape_string($source) . "'";
+        $whereParts[] = "l.source='" . DB_escape_string($source) . "'";
     }
     if ($assignedTo !== '') {
-        $whereParts[] = "assigned_to='" . DB_escape_string($assignedTo) . "'";
+        $whereParts[] = "l.assigned_to='" . DB_escape_string($assignedTo) . "'";
     }
     $ownerClause = $mineOnly
-        ? crm_owner_clause(crm_user_id(), 'assigned_to', false)
-        : crm_scope_owner_clause('assigned_to');
+        ? crm_owner_clause(crm_user_id(), 'l.assigned_to', false)
+        : crm_scope_owner_clause('l.assigned_to');
     if ($ownerClause !== '') {
         $whereParts[] = $ownerClause;
     }
