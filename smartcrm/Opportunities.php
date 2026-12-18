@@ -32,6 +32,10 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
 .crm-filters label { display: flex; align-items: center; gap: 8px; color: #6f6c7a; font-size: 13px; font-weight: 600; }
 .crm-filters select { min-width: 210px; padding: 8px 12px; border: 1px solid #e1dfe8; border-radius: 8px; background: #fff; color: #2f2b3a; font-size: 13px; }
 .crm-filters select:focus { border-color: #6b4fd6; outline: none; box-shadow: 0 0 0 2px rgba(107,79,214,0.12); }
+.crm-date-range { display: none; align-items: center; gap: 6px; }
+.crm-date-range input { width: 135px; min-width: 0; padding: 8px 9px; border: 1px solid #e1dfe8; border-radius: 8px; background: #fff; color: #2f2b3a; font-size: 13px; }
+.crm-date-range.visible { display: flex; }
+@media (max-width: 700px) { .crm-date-range, .crm-date-range input { width: 100%; } .crm-date-range input { flex: 1; } }
 @media (max-width: 700px) { .crm-filters, .crm-filters label { width: 100%; } .crm-filters select { flex: 1; min-width: 0; } }
 .pipeline-stats {
     position: sticky;
@@ -173,14 +177,21 @@ var CRM_CURRENCY_SYMBOL = '<?php echo $CurrencySymbol; ?>';
                 </select>
             </label>
             <label for="pipelinePeriod">Time Period:
-                <select id="pipelinePeriod" onchange="loadPipeline()">
+                <select id="pipelinePeriod" onchange="onPipelinePeriodChange()">
                     <option value="day">Today</option>
                     <option value="week">This Week</option>
                     <option value="month" selected>This Month</option>
                     <option value="year">This Year</option>
                     <option value="all">All Time</option>
+                    <option value="custom">Custom Range</option>
                 </select>
             </label>
+            <div class="crm-date-range" id="pipelineCustomDateRange">
+                <label for="pipelineFromDate">From:</label>
+                <input type="date" id="pipelineFromDate" onchange="loadPipeline()">
+                <label for="pipelineToDate">To:</label>
+                <input type="date" id="pipelineToDate" onchange="loadPipeline()">
+            </div>
         </div>
         <button class="btn-success" onclick="openOppModal()">+ New Opportunity</button>
     </div>
@@ -296,9 +307,28 @@ function onScopeChange() {
     loadPipeline();
 }
 
+function onPipelinePeriodChange() {
+    const period = document.getElementById('pipelinePeriod').value;
+    const dateRange = document.getElementById('pipelineCustomDateRange');
+    dateRange.classList.toggle('visible', period === 'custom');
+    loadPipeline();
+}
+
 function getPipelineDateRange(period) {
     if (period === 'all') {
         return { from: '', to: '', label: 'All time' };
+    }
+    if (period === 'custom') {
+        const from = document.getElementById('pipelineFromDate').value;
+        const to = document.getElementById('pipelineToDate').value;
+        if (from && to && from > to) {
+            throw new Error('The From date cannot be after the To date.');
+        }
+        let label = 'Custom range';
+        if (from && to) label += ' (' + from + ' to ' + to + ')';
+        else if (from) label += ' (from ' + from + ')';
+        else if (to) label += ' (through ' + to + ')';
+        return { from: from, to: to, label: label };
     }
 
     const now = new Date();
@@ -330,7 +360,13 @@ function getPipelineDateRange(period) {
 function loadPipeline() {
     const scope = document.getElementById('scopeFilter').value;
     const period = document.getElementById('pipelinePeriod').value;
-    const dateRange = getPipelineDateRange(period);
+    let dateRange;
+    try {
+        dateRange = getPipelineDateRange(period);
+    } catch (error) {
+        document.getElementById('pipelineDisplayInfo').textContent = error.message;
+        return;
+    }
     const dateParams = '&from_date=' + encodeURIComponent(dateRange.from) +
         '&to_date=' + encodeURIComponent(dateRange.to);
     const customerId = new URLSearchParams(window.location.search).get('contact_id');
