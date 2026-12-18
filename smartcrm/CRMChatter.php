@@ -202,9 +202,9 @@ if ($debtorPkey > 0) {
     <label>Source system
      <select name="source">
       <option value="">All systems</option>
-      <option value="crm" <?php echo $filterSource === 'crm' ? 'selected' : ''; ?>>SmartCRM</option>
-      <option value="accounting" <?php echo $filterSource === 'accounting' ? 'selected' : ''; ?>>SmartERPLIMS</option>
-      <option value="lims" <?php echo $filterSource === 'lims' ? 'selected' : ''; ?>>SmartLIMS</option>
+      <option value="crm" <?php echo $filterSource === 'crm' ? 'selected' : ''; ?>>crm</option>
+      <option value="accounting" <?php echo $filterSource === 'accounting' ? 'selected' : ''; ?>>accounting</option>
+      <option value="lims" <?php echo $filterSource === 'lims' ? 'selected' : ''; ?>>lims</option>
      </select>
     </label>
     <label>Event type
