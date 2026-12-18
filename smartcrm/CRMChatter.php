@@ -53,13 +53,70 @@ include($PathPrefix . 'includes/header.inc');
 
 $debtorPkey = isset($_GET['debtor_pkey']) ? (int)$_GET['debtor_pkey'] : 0;
 $messages = array();
-$where = $debtorPkey > 0 ? ' WHERE debtor_pkey = ' . $debtorPkey : '';
-$sql = "SELECT id, debtor_pkey, source_system, event_type, source_document_no,
-               message, metadata_json, created_by, event_at, created_at
-        FROM crm_chatter_messages" . $where . "
-        ORDER BY COALESCE(event_at, created_at) DESC, id DESC LIMIT 300";
+$filterSearch = trim((string)($_GET['q'] ?? ''));
+$filterSource = trim((string)($_GET['source'] ?? ''));
+$filterEventType = trim((string)($_GET['event_type'] ?? ''));
+$filterFrom = trim((string)($_GET['date_from'] ?? ''));
+$filterTo = trim((string)($_GET['date_to'] ?? ''));
+$perPage = isset($_GET['per_page']) ? (int)$_GET['per_page'] : 25;
+if (!in_array($perPage, array(25, 50, 100), true)) $perPage = 25;
+$page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+
+$whereParts = array();
+if ($debtorPkey > 0) $whereParts[] = 'm.debtor_pkey = ' . $debtorPkey;
+if ($filterSearch !== '') {
+    $safeSearch = DB_escape_string($filterSearch);
+    $whereParts[] = "(m.message LIKE '%" . $safeSearch . "%'
+        OR m.source_document_no LIKE '%" . $safeSearch . "%'
+        OR m.created_by LIKE '%" . $safeSearch . "%'
+        OR d.customer LIKE '%" . $safeSearch . "%'
+        OR d.itemcode LIKE '%" . $safeSearch . "%')";
+}
+$allowedSources = array('crm', 'smartcrm', 'erp', 'accounting', 'smarterplims', 'lims', 'smartlims', 'blockchain');
+if ($filterSource !== '' && in_array($filterSource, $allowedSources, true)) {
+    $whereParts[] = "LOWER(m.source_system) = '" . DB_escape_string($filterSource) . "'";
+} else {
+    $filterSource = '';
+}
+if ($filterEventType !== '') {
+    $whereParts[] = "m.event_type = '" . DB_escape_string($filterEventType) . "'";
+}
+if ($filterFrom !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $filterFrom) && checkdate((int)substr($filterFrom, 5, 2), (int)substr($filterFrom, 8, 2), (int)substr($filterFrom, 0, 4))) {
+    $whereParts[] = 'COALESCE(m.event_at, m.created_at) >= "' . DB_escape_string($filterFrom) . ' 00:00:00"';
+} else {
+    $filterFrom = '';
+}
+if ($filterTo !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $filterTo) && checkdate((int)substr($filterTo, 5, 2), (int)substr($filterTo, 8, 2), (int)substr($filterTo, 0, 4))) {
+    $whereParts[] = 'COALESCE(m.event_at, m.created_at) < DATE_ADD("' . DB_escape_string($filterTo) . '", INTERVAL 1 DAY)';
+} else {
+    $filterTo = '';
+}
+$where = $whereParts ? ' WHERE ' . implode(' AND ', $whereParts) : '';
+
+$fromSql = ' FROM crm_chatter_messages m LEFT JOIN debtors d ON d.pkey = m.debtor_pkey ';
+$countResult = DB_query('SELECT COUNT(*) AS total' . $fromSql . $where, $db);
+$countRow = DB_fetch_array($countResult);
+$totalMessages = (int)($countRow['total'] ?? 0);
+$totalPages = max(1, (int)ceil($totalMessages / $perPage));
+if ($page > $totalPages) $page = $totalPages;
+$offset = ($page - 1) * $perPage;
+
+$sql = "SELECT m.id, m.debtor_pkey, m.source_system, m.event_type, m.source_document_no,
+               m.message, m.metadata_json, m.created_by, m.event_at, m.created_at,
+               d.customer AS customer_name, d.itemcode AS customer_code
+        " . $fromSql . $where . "
+        ORDER BY COALESCE(m.event_at, m.created_at) DESC, m.id DESC
+        LIMIT " . (int)$perPage . " OFFSET " . (int)$offset;
 $result = DB_query($sql, $db);
 while ($row = DB_fetch_array($result)) $messages[] = $row;
+
+$eventTypes = array();
+$eventTypeResult = DB_query("SELECT DISTINCT event_type FROM crm_chatter_messages WHERE event_type IS NOT NULL AND event_type <> '' ORDER BY event_type", $db);
+while ($eventTypeRow = DB_fetch_array($eventTypeResult)) $eventTypes[] = $eventTypeRow['event_type'];
+
+$paginationParams = $_GET;
+unset($paginationParams['page']);
+$paginationBase = 'CRMChatter.php?' . http_build_query($paginationParams);
 
 $customerName = '';
 $accountSummaries = array();
@@ -113,6 +170,18 @@ if ($debtorPkey > 0) {
 .crm-chatter-message{white-space:pre-wrap;overflow-wrap:anywhere}
 .crm-chatter-ref{font-size:12px;color:#697782;margin-top:8px}
 .crm-chatter-empty{padding:30px;text-align:center;color:#697782;background:#fff;border:1px dashed #ccd4da;border-radius:8px}
+.crm-chatter-filters{margin-bottom:14px}
+.crm-chatter-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.crm-chatter-filter-grid label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:#52616b}
+.crm-chatter-filter-grid input,.crm-chatter-filter-grid select{width:100%;min-width:0;box-sizing:border-box;padding:8px;border:1px solid #ccd3da;border-radius:5px;background:#fff;color:#263238}
+.crm-chatter-filter-actions{display:flex;gap:8px;align-items:center;margin-top:12px}
+.crm-chatter-list-summary{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#697782;font-size:12px;padding:0 2px 10px}
+.crm-chatter-pagination{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 20px}
+.crm-chatter-pagination-links{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.crm-chatter-pagination a,.crm-chatter-pagination span{display:inline-block;padding:7px 11px;border:1px solid #d7dee3;border-radius:5px;text-decoration:none;background:#fff;color:#34434c}
+.crm-chatter-pagination .current{background:#eaf1f6;font-weight:700}
+.crm-chatter-customer{font-weight:600;color:#34434c}
+@media(max-width:600px){.crm-chatter-wrap{padding:10px}.crm-chatter-pagination{align-items:flex-start}}
 </style>
 <div class="crm-chatter-wrap">
  <div class="crm-chatter-head">
@@ -123,6 +192,52 @@ if ($debtorPkey > 0) {
   <?php if ($debtorPkey > 0) { ?>
    <a class="btn btn-default" href="Customers.php">Back to Customers</a>
   <?php } ?>
+ </div>
+ <?php if ($debtorPkey === 0) { ?>
+  <form method="get" class="crm-chatter-card crm-chatter-filters">
+   <div class="crm-chatter-filter-grid">
+    <label>Search customer, message or reference
+     <input type="search" name="q" value="<?php echo htmlspecialchars($filterSearch, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Customer, message, document or user">
+    </label>
+    <label>Source system
+     <select name="source">
+      <option value="">All systems</option>
+      <?php foreach (array('crm'=>'CRM','smartcrm'=>'SmartCRM','erp'=>'Accounting','accounting'=>'Accounting','smarterplims'=>'Accounting','lims'=>'Laboratory','smartlims'=>'Laboratory','blockchain'=>'Laboratory') as $sourceValue => $sourceLabel) { ?>
+       <option value="<?php echo htmlspecialchars($sourceValue, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $filterSource === $sourceValue ? 'selected' : ''; ?>><?php echo htmlspecialchars($sourceLabel . ' (' . $sourceValue . ')', ENT_QUOTES, 'UTF-8'); ?></option>
+      <?php } ?>
+     </select>
+    </label>
+    <label>Event type
+     <select name="event_type">
+      <option value="">All event types</option>
+      <?php foreach ($eventTypes as $eventType) { ?>
+       <option value="<?php echo htmlspecialchars($eventType, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $filterEventType === $eventType ? 'selected' : ''; ?>><?php echo htmlspecialchars(str_replace('_', ' ', $eventType), ENT_QUOTES, 'UTF-8'); ?></option>
+      <?php } ?>
+     </select>
+    </label>
+    <label>From date
+     <input type="date" name="date_from" value="<?php echo htmlspecialchars($filterFrom, ENT_QUOTES, 'UTF-8'); ?>">
+    </label>
+    <label>To date
+     <input type="date" name="date_to" value="<?php echo htmlspecialchars($filterTo, ENT_QUOTES, 'UTF-8'); ?>">
+    </label>
+    <label>Rows per page
+     <select name="per_page">
+      <?php foreach (array(25, 50, 100) as $pageSize) { ?>
+       <option value="<?php echo $pageSize; ?>" <?php echo $perPage === $pageSize ? 'selected' : ''; ?>><?php echo $pageSize; ?></option>
+      <?php } ?>
+     </select>
+    </label>
+   </div>
+   <div class="crm-chatter-filter-actions">
+    <button class="btn btn-primary" type="submit">Apply filters</button>
+    <a class="btn btn-default" href="CRMChatter.php">Clear filters</a>
+   </div>
+  </form>
+ <?php } ?>
+ <div class="crm-chatter-list-summary">
+  <span>Showing <?php echo $totalMessages ? ($offset + 1) : 0; ?>–<?php echo min($offset + $perPage, $totalMessages); ?> of <?php echo number_format($totalMessages); ?> entries</span>
+  <span>Page <?php echo $page; ?> of <?php echo $totalPages; ?></span>
  </div>
  <?php if ($debtorPkey > 0) { ?>
   <form method="post" class="crm-chatter-card">
@@ -168,6 +283,7 @@ if ($debtorPkey > 0) {
      echo htmlspecialchars(isset($sourceLabels[$sourceKey]) ? $sourceLabels[$sourceKey] : 'System', ENT_QUOTES, 'UTF-8');
     ?></span>
     <span><?php echo htmlspecialchars(str_replace('_', ' ', (string)$message['event_type']), ENT_QUOTES, 'UTF-8'); ?></span>
+    <?php if (!empty($message['customer_name'])) { ?><span class="crm-chatter-customer"><?php echo htmlspecialchars((string)$message['customer_name'], ENT_QUOTES, 'UTF-8'); ?></span><?php } ?>
     <span><?php echo htmlspecialchars((string)($message['event_at'] ?: $message['created_at']), ENT_QUOTES, 'UTF-8'); ?></span>
     <span>By <?php echo htmlspecialchars((string)$message['created_by'], ENT_QUOTES, 'UTF-8'); ?></span>
    </div>
@@ -189,6 +305,16 @@ if ($debtorPkey > 0) {
     </div>
    <?php } ?>
   </div>
+ <?php } ?>
+ <?php if ($totalPages > 1) { ?>
+  <nav class="crm-chatter-pagination" aria-label="Customer Chatter pages">
+   <div class="crm-chatter-pagination-links">
+    <?php if ($page > 1) { ?><a href="<?php echo htmlspecialchars($paginationBase . '&page=1', ENT_QUOTES, 'UTF-8'); ?>">First</a><a href="<?php echo htmlspecialchars($paginationBase . '&page=' . ($page - 1), ENT_QUOTES, 'UTF-8'); ?>">Previous</a><?php } ?>
+    <span class="current"><?php echo $page; ?> / <?php echo $totalPages; ?></span>
+    <?php if ($page < $totalPages) { ?><a href="<?php echo htmlspecialchars($paginationBase . '&page=' . ($page + 1), ENT_QUOTES, 'UTF-8'); ?>">Next</a><a href="<?php echo htmlspecialchars($paginationBase . '&page=' . $totalPages, ENT_QUOTES, 'UTF-8'); ?>">Last</a><?php } ?>
+   </div>
+   <span><?php echo number_format($totalMessages); ?> matching entries</span>
+  </nav>
  <?php } ?>
 </div>
 <?php include($PathPrefix . 'includes/footer.inc'); ?>
