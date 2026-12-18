@@ -187,7 +187,7 @@ if ($debtorPkey > 0) {
  <div class="crm-chatter-head">
   <div>
    <h2 style="margin:0">Chatter<?php echo $customerName !== '' ? ' — ' . htmlspecialchars($customerName, ENT_QUOTES, 'UTF-8') : ''; ?></h2>
-   <div style="color:#697782;font-size:13px">Customer history from the CRM, Accounting and Laboratory Management systems.</div>
+   <div style="color:#697782;font-size:13px">Customer activity from SmartCRM, SmartERPLIMS and SmartLIMS.</div>
   </div>
   <?php if ($debtorPkey > 0) { ?>
    <a class="btn btn-default" href="Customers.php">Back to Customers</a>
@@ -289,7 +289,6 @@ if ($debtorPkey > 0) {
    </div>
    <div class="crm-chatter-message"><?php
     $displayMessage = (string)$message['message'];
-    $displayMessage = str_ireplace(array('SmartERPLIMS', 'SmartLIMS (Blockchain)', 'SmartLIMS', 'Blockchain'), array('Accounting System', 'Laboratory Management System', 'Laboratory Management System', 'Laboratory Management System'), $displayMessage);
     echo htmlspecialchars($displayMessage, ENT_QUOTES, 'UTF-8');
    ?></div>
    <?php
