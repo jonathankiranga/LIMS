@@ -72,7 +72,7 @@ if ($filterSearch !== '') {
         OR d.customer LIKE '%" . $safeSearch . "%'
         OR d.itemcode LIKE '%" . $safeSearch . "%')";
 }
-$allowedSources = array('crm', 'smartcrm', 'erp', 'accounting', 'smarterplims', 'lims', 'smartlims', 'blockchain');
+$allowedSources = array('crm', 'accounting', 'lims');
 if ($filterSource !== '' && in_array($filterSource, $allowedSources, true)) {
     $whereParts[] = "LOWER(m.source_system) = '" . DB_escape_string($filterSource) . "'";
 } else {
@@ -202,9 +202,9 @@ if ($debtorPkey > 0) {
     <label>Source system
      <select name="source">
       <option value="">All systems</option>
-      <?php foreach (array('crm'=>'CRM','smartcrm'=>'SmartCRM','erp'=>'Accounting','accounting'=>'Accounting','smarterplims'=>'Accounting','lims'=>'Laboratory','smartlims'=>'Laboratory','blockchain'=>'Laboratory') as $sourceValue => $sourceLabel) { ?>
-       <option value="<?php echo htmlspecialchars($sourceValue, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $filterSource === $sourceValue ? 'selected' : ''; ?>><?php echo htmlspecialchars($sourceLabel . ' (' . $sourceValue . ')', ENT_QUOTES, 'UTF-8'); ?></option>
-      <?php } ?>
+      <option value="crm" <?php echo $filterSource === 'crm' ? 'selected' : ''; ?>>SmartCRM</option>
+      <option value="accounting" <?php echo $filterSource === 'accounting' ? 'selected' : ''; ?>>SmartERPLIMS</option>
+      <option value="lims" <?php echo $filterSource === 'lims' ? 'selected' : ''; ?>>SmartLIMS</option>
      </select>
     </label>
     <label>Event type
@@ -278,7 +278,7 @@ if ($debtorPkey > 0) {
   <div class="crm-chatter-card">
    <div class="crm-chatter-meta">
     <span class="crm-chatter-source"><?php
-     $sourceLabels = array('crm' => 'CRM', 'smartcrm' => 'CRM', 'erp' => 'Accounting', 'accounting' => 'Accounting', 'smarterplims' => 'Accounting', 'lims' => 'Laboratory', 'smartlims' => 'Laboratory', 'blockchain' => 'Laboratory');
+     $sourceLabels = array('crm' => 'SmartCRM', 'accounting' => 'SmartERPLIMS', 'lims' => 'SmartLIMS');
      $sourceKey = strtolower(trim((string)$message['source_system']));
      echo htmlspecialchars(isset($sourceLabels[$sourceKey]) ? $sourceLabels[$sourceKey] : 'System', ENT_QUOTES, 'UTF-8');
     ?></span>
