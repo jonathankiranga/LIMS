@@ -3920,17 +3920,17 @@ if ($action === 'getSalesKpi') {
     $safeMonthStart = DB_escape_string($monthStart);
     $safeMonthEnd = DB_escape_string($monthEnd);
 
-    // Monthly target achievement is measured only from Won opportunities.
-    // The selected month is matched against expected_close_date; attribution uses
-    // the CRM opportunity assignee, and archived opportunities are excluded.
+    // Monthly target achievement uses the same opportunity date, Won-stage,
+    // archive and value rules as the Sales Pipeline.
+    // Salesperson attribution remains based on the opportunity assignee.
     $pipelineSQL = "SELECT o.assigned_to AS userid,
-                           COALESCE(SUM(o.expected_value),0) AS pipeline_value,
+                           COALESCE(SUM(COALESCE(o.closed_value, o.expected_value, 0)),0) AS pipeline_value,
                            COUNT(*) AS opportunity_count
                     FROM crm_opportunities o
                     INNER JOIN crm_pipeline_stages s ON s.id=o.pipeline_stage_id
-                    WHERE o.expected_close_date >= '$safeMonthStart'
-                      AND o.expected_close_date < '$safeMonthEnd'
-                      AND (o.is_archived IS NULL OR o.is_archived=0)
+                    WHERE o.created_at >= '$safeMonthStart 00:00:00'
+                      AND o.created_at < '$safeMonthEnd 00:00:00'
+                      AND o.is_archived=0
                       AND LOWER(s.stage_name) LIKE '%won%'
                     GROUP BY o.assigned_to";
     $pipelineResult = DB_query($pipelineSQL, $db, '', '', false, false);
