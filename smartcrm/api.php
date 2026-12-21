@@ -1634,8 +1634,13 @@ if ($action === 'saveLead') {
     }
     $user = $_SESSION['UserID'] ?? '';
     // An opportunity without an explicit assignee belongs to its creator.
-    if (!isset($_POST['assigned_to']) || trim((string)$_POST['assigned_to']) === '') {
-        $data['assigned_to'] = DB_escape_string($user);
+    $assignmentMissing = !isset($_POST['assigned_to']) || trim((string)$_POST['assigned_to']) === '';
+    if ($assignmentMissing) {
+        if ($id > 0) {
+            unset($data['assigned_to']);
+        } else {
+            $data['assigned_to'] = DB_escape_string($user);
+        }
     }
     $now = date('Y-m-d H:i:s');
     
@@ -1647,6 +1652,9 @@ if ($action === 'saveLead') {
             } else {
                 $setParts[] = "`$col`=NULL";
             }
+        }
+        if ($assignmentMissing) {
+            $setParts[] = "`assigned_to`=`created_by`";
         }
         $setParts[] = "`updated_at`='" . DB_escape_string($now) . "'";
         $SQL = "UPDATE crm_leads SET " . implode(',', $setParts) . " WHERE id=" . $id;
