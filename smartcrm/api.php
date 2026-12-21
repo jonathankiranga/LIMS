@@ -3934,10 +3934,9 @@ if ($action === 'getSalesKpi') {
     $safeMonthStart = DB_escape_string($monthStart);
     $safeMonthEnd = DB_escape_string($monthEnd);
 
-    // Monthly target achievement uses the same opportunity date, Won-stage,
-    // archive and value rules as the Sales Pipeline.
-    // Salesperson attribution remains based on the opportunity assignee.
-    $pipelineSQL = "SELECT o.assigned_to AS userid,
+    // Sales performance reports attribute Won opportunities to their creator,
+    // not their current assignee. Operational assignment remains independent.
+    $pipelineSQL = "SELECT o.created_by AS userid,
                            COALESCE(SUM(COALESCE(o.closed_value, o.expected_value, 0)),0) AS pipeline_value,
                            COUNT(*) AS opportunity_count
                     FROM crm_opportunities o
@@ -3946,7 +3945,7 @@ if ($action === 'getSalesKpi') {
                       AND o.created_at < '$safeMonthEnd 00:00:00'
                       AND o.is_archived=0
                       AND LOWER(s.stage_name) LIKE '%won%'
-                    GROUP BY o.assigned_to";
+                    GROUP BY o.created_by";
     $pipelineResult = DB_query($pipelineSQL, $db, '', '', false, false);
     if ($pipelineResult === false) {
         log_api_error('getSalesKpi pipeline query failed', array('errno'=>DB_error_no($db),'error'=>DB_error_msg($db),'sql'=>$pipelineSQL));
