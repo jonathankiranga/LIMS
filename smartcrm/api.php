@@ -2349,7 +2349,7 @@ if ($action === 'getPipelineStats') {
     // Summary totals cover every active opportunity matching the ownership scope
     // and the selected date range; they are not calculated from rendered cards.
     $summaryWhere = crm_scope_where(array_merge(
-        array('o.is_archived=0', crm_scope_owner_clause('o.created_by')),
+        array('o.is_archived=0', crm_scope_owner_clause('o.assigned_to')),
         $dateConditions
     ));
     $summarySQL = "SELECT
@@ -2378,7 +2378,7 @@ if ($action === 'getPipelineStats') {
     // Closed-won value is based on the recorded closed_value. Fall back to
     // expected_value for older Won opportunities whose closed_value is NULL.
     $wonWhere = crm_scope_where(array_merge(
-        array("LOWER(s.stage_name) LIKE '%won%'", 'o.is_archived=0', crm_scope_owner_clause('o.created_by')),
+        array("LOWER(s.stage_name) LIKE '%won%'", 'o.is_archived=0', crm_scope_owner_clause('o.assigned_to')),
         $dateConditions
     ));
     $wonSQL = "SELECT COALESCE(SUM(COALESCE(o.closed_value, o.expected_value, 0)), 0) AS won_business_value
