@@ -3937,14 +3937,15 @@ if ($action === 'getSalesKpi') {
     // Sales performance reports attribute Won opportunities to their creator,
     // not their current assignee. Operational assignment remains independent.
     $pipelineSQL = "SELECT o.created_by AS userid,
-                           COALESCE(SUM(COALESCE(o.closed_value, o.expected_value, 0)),0) AS pipeline_value,
+                           COALESCE(SUM(CASE WHEN LOWER(s.stage_name) LIKE '%won%'
+                                             THEN COALESCE(o.closed_value, o.expected_value, 0)
+                                             ELSE 0 END),0) AS pipeline_value,
                            COUNT(*) AS opportunity_count
                     FROM crm_opportunities o
                     INNER JOIN crm_pipeline_stages s ON s.id=o.pipeline_stage_id
                     WHERE o.created_at >= '$safeMonthStart 00:00:00'
                       AND o.created_at < '$safeMonthEnd 00:00:00'
                       AND o.is_archived=0
-                      AND LOWER(s.stage_name) LIKE '%won%'
                     GROUP BY o.created_by";
     $pipelineResult = DB_query($pipelineSQL, $db, '', '', false, false);
     if ($pipelineResult === false) {
@@ -3991,6 +3992,15 @@ if ($action === 'getSalesKpi') {
     $totalPipeline = $unassignedPipeline;
     while ($userRow = DB_fetch_array($usersResult)) {
         $userId = trim((string)$userRow['userid']);
+        $transactionCount = isset($pipelineCountByUser[$userId])
+            ? (int)$pipelineCountByUser[$userId]
+            : 0;
+
+        // Exclude users with no opportunity transactions in any stage.
+        if ($transactionCount === 0) {
+            continue;
+        }
+
         $target = (float)$userRow['target_amount'];
         $pipeline = isset($pipelineByUser[$userId]) ? (float)$pipelineByUser[$userId] : 0.0;
         $totalTarget += $target;
@@ -4005,7 +4015,7 @@ if ($action === 'getSalesKpi') {
             'target_amount' => $target,
             'actual_sales' => $pipeline,
             'pipeline_value' => $pipeline,
-            'opportunity_count' => isset($pipelineCountByUser[$userId]) ? (int)$pipelineCountByUser[$userId] : 0,
+            'opportunity_count' => $transactionCount,
             'variance' => $pipeline - $target,
             'achievement_percent' => $target > 0 ? ($pipeline / $target * 100) : null
         );
