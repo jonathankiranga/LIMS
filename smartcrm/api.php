@@ -513,7 +513,7 @@ if ($action === 'manageSectors') {
 }
 
 if ($action === 'listArchivedOpportunities') {
-    $conditions = array('o.is_archived=1', crm_scope_owner_clause('o.created_by'));
+    $conditions = array('o.is_archived=1', crm_scope_owner_clause('o.assigned_to'));
     $search = trim((string)($_GET['search'] ?? ''));
     if ($search !== '') {
         $safe = DB_escape_string($search);
@@ -543,7 +543,7 @@ if ($action === 'restoreOpportunity') {
     }
     $sql = "UPDATE crm_opportunities SET is_archived=0, archived_at=NULL, archived_by=NULL, updated_at=NOW()
             WHERE id=$id AND is_archived=1"
-            . (crm_scope_owner_clause('created_by') !== '' ? " AND " . crm_scope_owner_clause('created_by') : '');
+            . (crm_scope_owner_clause('assigned_to') !== '' ? " AND " . crm_scope_owner_clause('assigned_to') : '');
     if (DB_query($sql, $db, '', '', false, false) === false) {
         http_response_code(500);
         echo json_encode(array('error' => 'Unable to restore opportunity.'));
@@ -888,7 +888,7 @@ if ($action === 'listContacts') {
     $search = isset($_GET['search']) ? trim((string)$_GET['search']) : '';
     $category = isset($_GET['category']) ? trim((string)$_GET['category']) : '';
 
-    $opportunityScope = crm_scope_owner_clause('o.created_by');
+    $opportunityScope = crm_scope_owner_clause('o.assigned_to');
     $opportunityScopeSql = $opportunityScope !== '' ? ' AND ' . $opportunityScope : '';
     $activityScope = crm_scope_owner_clause('c.created_by');
     $activityScopeSql = $activityScope !== '' ? ' AND ' . $activityScope : '';
@@ -2750,7 +2750,7 @@ if ($action === 'saveQuotationRequest') {
                        FROM crm_opportunities o
                        LEFT JOIN crm_leads l ON l.id=o.lead_id
                        LEFT JOIN newcontacts n ON n.pkey=o.contact_id"
-                       . crm_scope_where(array('o.id='.$opportunityId, 'o.is_archived=0', crm_scope_owner_clause('o.created_by')))
+                       . crm_scope_where(array('o.id='.$opportunityId, 'o.is_archived=0', crm_scope_owner_clause('o.assigned_to')))
                        . ' LIMIT 1';
     $opportunityResult = DB_query($opportunitySQL, $db, '', '', false, false);
     if ($opportunityResult === false || DB_num_rows($opportunityResult) === 0) {
@@ -3547,7 +3547,7 @@ if ($action === 'saveCommunication') {
         echo json_encode(array('error'=>'Unable to start transaction; communication was not saved')); exit;
     }
     if ($opportunityId > 0) {
-        $scopeClause = crm_scope_owner_clause('o.created_by');
+        $scopeClause = crm_scope_owner_clause('o.assigned_to');
         $checkSQL = "SELECT o.id,o.pipeline_stage_id FROM crm_opportunities o WHERE o.id=".$opportunityId
             . ($scopeClause !== '' ? " AND ".$scopeClause : "") . " FOR UPDATE";
         $check = DB_query($checkSQL,$db,'','',false,false);
@@ -4124,12 +4124,12 @@ if ($action === 'getDashboardStats') {
     }
     $opportunityOwnerClause = '';
     if ($opportunityScope === 'my') {
-        $opportunityOwnerClause = crm_owner_clause(crm_user_id(), 'created_by', false);
+        $opportunityOwnerClause = crm_owner_clause(crm_user_id(), 'assigned_to', false);
         if (crm_user_id() === '') {
             $opportunityOwnerClause = '1=0';
         }
     } elseif ($opportunityScope === 'unassigned') {
-        $opportunityOwnerClause = "(created_by IS NULL OR created_by = '')";
+        $opportunityOwnerClause = "(assigned_to IS NULL OR assigned_to = '')";
     }
 
     $SQL = "SELECT COUNT(*) as cnt, COALESCE(SUM(expected_value), 0) as val FROM crm_opportunities"
@@ -4175,7 +4175,7 @@ if ($action === 'getWeeklyReport') {
     $safeEnd = DB_escape_string($weekEnd);
     $taskOwnerClause = crm_scope_owner_clause('TaskOwner');
     $leadOwnerClause = crm_scope_owner_clause('assigned_to');
-    $oppOwnerClause = crm_scope_owner_clause('o.created_by');
+    $oppOwnerClause = crm_scope_owner_clause('o.assigned_to');
     
     $tasksResult = DB_query("SELECT pkey, Taskname, Status, TaskOwner, datedue, taskdetails 
                             FROM tasks WHERE datecreated BETWEEN '$safeStart' AND '$safeEnd 23:59:59'"
@@ -4210,7 +4210,7 @@ if ($action === 'getWeeklyReport') {
     }
     
     $pipeResult = DB_query("SELECT COALESCE(SUM(expected_value), 0) as total FROM crm_opportunities WHERE pipeline_stage_id NOT IN (SELECT id FROM crm_pipeline_stages WHERE stage_name LIKE '%Won%' OR stage_name LIKE '%Lost%')"
-        . ($leadOwnerClause !== '' ? " AND $leadOwnerClause" : ''), $db, '', '', false, false);
+        . ($oppOwnerClause !== '' ? " AND $oppOwnerClause" : ''), $db, '', '', false, false);
     if ($row = DB_fetch_array($pipeResult)) {
         $report['total_pipeline_value'] = (float)$row['total'];
     }
