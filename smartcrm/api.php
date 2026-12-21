@@ -1633,6 +1633,10 @@ if ($action === 'saveLead') {
         }
     }
     $user = $_SESSION['UserID'] ?? '';
+    // An opportunity without an explicit assignee belongs to its creator.
+    if (!isset($_POST['assigned_to']) || trim((string)$_POST['assigned_to']) === '') {
+        $data['assigned_to'] = DB_escape_string($user);
+    }
     $now = date('Y-m-d H:i:s');
     
     if ($id > 0) {
@@ -2057,9 +2061,11 @@ if ($action === 'listOpportunities') {
     if ($assignedTo !== '') {
         $whereParts[] = "o.assigned_to='" . DB_escape_string($assignedTo) . "'";
     }
+    // Pipeline ownership follows the assignee. Legacy/unassigned assignees
+    // are backfilled to created_by by the opportunity ownership migration.
     $ownerClause = $mineOnly
-        ? crm_owner_clause(crm_user_id(), 'o.created_by', false)
-        : crm_scope_owner_clause('o.created_by');
+        ? crm_owner_clause(crm_user_id(), 'o.assigned_to', false)
+        : crm_scope_owner_clause('o.assigned_to');
     if ($ownerClause !== '') {
         $whereParts[] = $ownerClause;
     }
@@ -2126,7 +2132,7 @@ if ($action === 'getOpportunity') {
                    (SELECT COUNT(*) FROM crm_quotation_requests qr WHERE qr.opportunity_id=o.id AND qr.erp_quote_entryno IS NOT NULL" . $quotationScopeSql . ") AS erp_quotation_count
             FROM crm_opportunities o
             LEFT JOIN crm_pipeline_stages s ON s.id=o.pipeline_stage_id "
-        . crm_scope_where(array('o.id=' . $id, 'o.is_archived=0', crm_scope_owner_clause('o.created_by')))
+        . crm_scope_where(array('o.id=' . $id, 'o.is_archived=0', crm_scope_owner_clause('o.assigned_to')))
         . ' LIMIT 1';
     $Result = DB_query($SQL, $db, '', '', false, false);
     if ($Result === false || DB_num_rows($Result) === 0) {
@@ -2269,7 +2275,7 @@ if ($action === 'archiveOpportunity' || $action === 'deleteOpportunity') {
     }
 
     $checkSQL = "SELECT id FROM crm_opportunities"
-        . crm_scope_where(array('id=' . $id, 'is_archived=0', crm_scope_owner_clause('created_by')))
+        . crm_scope_where(array('id=' . $id, 'is_archived=0', crm_scope_owner_clause('assigned_to')))
         . " LIMIT 1";
     $checkResult = DB_query($checkSQL, $db, '', '', false, false);
     if ($checkResult === false || DB_num_rows($checkResult) === 0) {
@@ -2305,7 +2311,7 @@ if ($action === 'listPipelineStages') {
 }
 
 if ($action === 'getPipelineStats') {
-    $ownerClause = crm_scope_owner_clause('o.created_by');
+    $ownerClause = crm_scope_owner_clause('o.assigned_to');
     $dateConditions = crm_opportunity_date_conditions('o');
     if (isset($dateConditions['error'])) {
         echo json_encode(array('error' => $dateConditions['error']));
