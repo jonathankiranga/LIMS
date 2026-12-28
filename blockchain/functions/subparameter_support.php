@@ -207,6 +207,9 @@ function calculateSubparameterExpression($expression, array $componentValues, $s
 
 
 function getSubparameterParentDefinition($conn, $resultsID) {
+    $tableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+    if (!$tableCheck || $tableCheck->num_rows === 0) return null;
+
     $stmt = $conn->prepare("SELECT rev.RevisionID, rev.ParentResultMode,
                                    rev.ParentCalculationExpression, rev.ParentRoundingScale
                             FROM test_result_component_results cr
