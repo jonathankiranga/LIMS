@@ -152,6 +152,7 @@ try {
                 $componentTypes[$codeRow['ComponentCode']] = $codeRow['ResultType'];
             }
             preg_match_all('/[A-Za-z_][A-Za-z0-9_]*/', (string)$revision['ParentCalculationExpression'], $referencedCodes);
+            if (empty($referencedCodes[0])) throw new Exception('A calculated parent must reference at least one component code.');
             foreach (array_unique($referencedCodes[0]) as $referencedCode) {
                 if (!isset($componentTypes[$referencedCode])) throw new Exception('Calculation references an unknown component code: ' . $referencedCode);
                 if ($componentTypes[$referencedCode] !== 'quantitativeField') throw new Exception('Calculated parent expressions may use quantitative components only: ' . $referencedCode);
