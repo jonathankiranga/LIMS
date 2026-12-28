@@ -109,15 +109,22 @@ try {
         }
         if ($revision['ParentResultMode'] === 'calculated') {
             if (($revision['ParentResultType'] ?? '') !== 'quantitativeField') throw new Exception('A calculated parent must have a quantitative result type.');
-            $codeStmt = $conn->prepare("SELECT ComponentCode, UnitOfMeasure FROM testparameter_component_revisions WHERE RevisionID = ? AND IsActive = 1");
+            $codeStmt = $conn->prepare("SELECT ComponentCode, UnitOfMeasure, ResultType FROM testparameter_component_revisions WHERE RevisionID = ? AND IsActive = 1");
             $codeStmt->bind_param('i', $revisionID);
             $codeStmt->execute();
             $codeResult = $codeStmt->get_result();
             $dummyValues = array();
             $dummyUnits = array();
+            $componentTypes = array();
             while ($codeRow = $codeResult->fetch_assoc()) {
                 $dummyValues[$codeRow['ComponentCode']] = 1;
                 $dummyUnits[$codeRow['ComponentCode']] = trim((string)($codeRow['UnitOfMeasure'] ?? ''));
+                $componentTypes[$codeRow['ComponentCode']] = $codeRow['ResultType'];
+            }
+            preg_match_all('/[A-Za-z_][A-Za-z0-9_]*/', (string)$revision['ParentCalculationExpression'], $referencedCodes);
+            foreach (array_unique($referencedCodes[0]) as $referencedCode) {
+                if (!isset($componentTypes[$referencedCode])) throw new Exception('Calculation references an unknown component code: ' . $referencedCode);
+                if ($componentTypes[$referencedCode] !== 'quantitativeField') throw new Exception('Calculated parent expressions may use quantitative components only: ' . $referencedCode);
             }
             $codeStmt->close();
             calculateSubparameterExpression(
