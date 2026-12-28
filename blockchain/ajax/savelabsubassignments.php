@@ -1,6 +1,25 @@
 <?php
-
-require '../db_connection.php'; // Ensure this connects to your MySQLi instance
+if (session_status() === PHP_SESSION_NONE) {
+    session_name('BlockchainLIMS');
+    session_start();
+}
+$sessionUserID = (int)($_SESSION['UserID'] ?? 0);
+$sessionDepartment = strtolower(trim((string)($_SESSION['department'] ?? '')));
+$sessionRole = strtolower(trim((string)($_SESSION['role'] ?? '')));
+$isSessionAdministrator = ($sessionUserID === 1 || $sessionDepartment === 'admin' || $sessionRole === 'admin');
+if ($sessionUserID <= 0) {
+    http_response_code(401);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'message' => 'Your session has expired. Please sign in again.']);
+    exit;
+}
+if (!$isSessionAdministrator) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'message' => 'Administrator authorization is required to assign laboratory work.']);
+    exit;
+}
+require '../db_connection.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Get JSON input
