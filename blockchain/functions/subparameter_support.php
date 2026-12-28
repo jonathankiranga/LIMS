@@ -340,6 +340,9 @@ function finalizeSubparameterParentIfReady($conn, $resultsID, $sampleID, $userID
             $units,
             (string)($definition['ParentUnitOfMeasure'] ?? '')
         );
+        if (abs((float)$calculatedValue) > 999999.9999) {
+            throw new RuntimeException('Calculated parent result exceeds the supported numeric storage range.');
+        }
     }
 
     if ($mode === 'calculated') {
