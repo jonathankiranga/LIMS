@@ -157,7 +157,7 @@ function renderComponentRows(parent) {
         const $row = renderSingleResultRow(componentRow, true);
         const status = Number(component.StatusID || 1);
         let existingValue = '';
-        if (component.ResultType === 'quantitativeField') existingValue = component.MRL_Result || '';
+        if (component.ResultType === 'quantitativeField') existingValue = component.MRL_Result || component.ResultStatus || '';
         else if (component.ResultType === 'qualitativeField') existingValue = component.ResultStatus || '';
         else if (component.ResultType === 'rangeField') existingValue = component.RangeResult || component.ResultStatus || '';
         if (existingValue !== '') {
