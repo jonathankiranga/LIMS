@@ -343,7 +343,7 @@ function saveResult(dataObj) {
                 $row.css('background-color', '#d4edda').addClass('saved-row').attr('data-has-audit', '1');
                 applyLimitTooltip($row);
                 setTimeout(() => $row.css('background-color', ''), 2000);
-                if (dataObj.saveAction === 'continue') $row.attr('data-existing-value', '1');
+                if (dataObj.saveAction === 'continue' && ($row.attr('data-componentresultid') || $row.attr('data-parentresultmode') === 'independent')) $row.attr('data-existing-value', '1');
                 if (dataObj.saveAction === 'review') $row.fadeOut(500, function() { $(this).remove(); });
             } else {
                 alert('Error: ' + (res.message || 'Unknown error'));
