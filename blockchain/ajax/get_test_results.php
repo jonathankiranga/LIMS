@@ -185,14 +185,14 @@ if ($groupBySample) {
             $testRow['components'] = $componentsByParent[(int)$testRow['resultsID']] ?? array();
             if (!empty($testRow['components'])) {
                 $revision = $testRow['components'][0];
-                $testRow['ParameterName'] = $revision['RevisionParameterName'] ?? $testRow['ParameterName'];
-                $testRow['ParamCategory'] = $revision['RevisionCategory'] ?? $testRow['ParamCategory'];
+                $testRow['ParameterName'] = $revision['RevisionParameterName'];
+                $testRow['ParamCategory'] = $revision['RevisionCategory'];
                 $testRow['Category'] = $testRow['ParamCategory'];
                 if ($revision['ParentResultMode'] !== 'grouping') {
-                    $testRow['ResultType'] = $revision['ParentResultType'] ?? $testRow['ResultType'];
-                    $testRow['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'] ?? $testRow['UnitOfMeasure'];
+                    $testRow['ResultType'] = $revision['ParentResultType'];
+                    $testRow['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'];
                     $testRow['Method'] = $revision['ParentMethod'] ?? ($testRow['Method'] ?? '');
-                    $testRow['Limits'] = $revision['ParentLimits'] ?? $testRow['Limits'];
+                    $testRow['Limits'] = $revision['ParentLimits'];
                     $testRow['MRL'] = $revision['ParentMRL'] ?? null;
                     $testRow['MRLUnit'] = $revision['ParentMRLUnit'] ?? null;
                     $testRow['MinLimit'] = $revision['ParentMinLimit'] ?? null;
