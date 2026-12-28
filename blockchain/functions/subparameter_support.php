@@ -12,6 +12,14 @@ function snapshotApprovedComponentsForResult($conn, $resultsID, $parameterID, $s
         throw new InvalidArgumentException('Invalid result identifiers for component snapshot.');
     }
 
+    $parameterCheck = $conn->prepare("SELECT ParameterID FROM testparameters WHERE ParameterID = ? AND StandardID = ? LIMIT 1");
+    if (!$parameterCheck) throw new RuntimeException('Unable to verify standard-specific parameter for component snapshot.');
+    $parameterCheck->bind_param('ii', $parameterID, $standardID);
+    if (!$parameterCheck->execute()) throw new RuntimeException('Unable to verify standard-specific parameter for component snapshot.');
+    $parameterExists = $parameterCheck->get_result()->num_rows > 0;
+    $parameterCheck->close();
+    if (!$parameterExists) return 0;
+
     // Allow existing LIMS registrations to continue before the additive
     // sub-parameter migration has been installed.
     $tableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
