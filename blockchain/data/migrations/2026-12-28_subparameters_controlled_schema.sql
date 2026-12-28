@@ -123,24 +123,6 @@ CREATE TABLE IF NOT EXISTS testparameter_revision_audit (
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS test_result_parent_correction_audit (
-    CorrectionAuditID BIGINT NOT NULL AUTO_INCREMENT,
-    ParentResultsID INT(11) NOT NULL,
-    ResultType VARCHAR(40) NOT NULL,
-    OldValue VARCHAR(255) DEFAULT NULL,
-    NewValue VARCHAR(255) NOT NULL,
-    Reason TEXT NOT NULL,
-    UserID INT(11) NOT NULL,
-    UserName VARCHAR(255) DEFAULT NULL,
-    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (CorrectionAuditID),
-    KEY idx_parent_correction_results (ParentResultsID),
-    KEY idx_parent_correction_created (CreatedAt),
-    CONSTRAINT fk_parent_correction_result
-        FOREIGN KEY (ParentResultsID) REFERENCES test_results(resultsID)
-        ON UPDATE CASCADE ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE IF NOT EXISTS test_result_component_audit (
     ComponentAuditID BIGINT NOT NULL AUTO_INCREMENT,
     ComponentResultID INT NOT NULL,
