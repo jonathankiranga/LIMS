@@ -331,7 +331,7 @@ function saveResult(row) {
                 const $row = $trForResult(row.resultsid);
                 $row.addClass('saved').attr('data-has-audit', '1');
                 applyLimitTooltip($row);
-                if (row.saveAction === 'continue') $row.attr('data-existing-value', '1');
+                if (row.saveAction === 'continue' && ($row.attr('data-componentresultid') || $row.attr('data-parentresultmode') === 'independent')) $row.attr('data-existing-value', '1');
                 if (row.saveAction === 'review') $row.fadeOut(500, function() { $(this).remove(); });
                 else { $row.css('background-color', '#d4edda'); setTimeout(() => $row.css('background-color', ''), 2000); }
             } else {
