@@ -191,7 +191,7 @@
           <table class="table table-sm table-bordered align-middle mb-0" id="componentsDefinitionTable">
             <thead class="table-light"><tr>
               <th style="min-width:105px;">Code</th><th style="min-width:150px;">Component</th><th style="min-width:130px;">Result type</th>
-              <th style="min-width:85px;">Unit</th><th style="min-width:110px;">Limits</th><th style="min-width:125px;">Method</th>
+              <th style="min-width:75px;">Unit</th><th style="min-width:75px;">Min</th><th style="min-width:75px;">Max</th><th style="min-width:110px;">Limits</th><th style="min-width:125px;">Method</th>
               <th class="text-center">Required</th><th class="text-center">COA</th><th></th>
             </tr></thead>
             <tbody id="componentsDefinitionRows"></tbody>
@@ -574,6 +574,153 @@ selectdropdown.appendChild(optgroup);
 });
 }
 populateMRLUnitSelect();
+
+function addComponentDefinitionRow(component = {}) {
+    const $tr = $('<tr>');
+    const $code = $('<input>', {type:'text', class:'form-control form-control-sm component-code', maxlength:60}).val(component.ComponentCode || '');
+    const $name = $('<input>', {type:'text', class:'form-control form-control-sm component-name', maxlength:255}).val(component.ComponentName || '');
+    const $type = $('<select>', {class:'form-select form-select-sm component-type'}).html(
+        '<option value="quantitativeField">Quantitative</option><option value="qualitativeField">Qualitative</option><option value="rangeField">Range</option>'
+    ).val(component.ResultType || 'quantitativeField');
+    const $unit = $('<input>', {type:'text', class:'form-control form-control-sm component-unit', maxlength:50}).val(component.UnitOfMeasure || '');
+    const $min = $('<input>', {type:'number', step:'any', class:'form-control form-control-sm component-min'}).val(component.MinLimit ?? '');
+    const $max = $('<input>', {type:'number', step:'any', class:'form-control form-control-sm component-max'}).val(component.MaxLimit ?? '');
+    const $limits = $('<input>', {type:'text', class:'form-control form-control-sm component-limits', maxlength:255}).val(component.Limits || '');
+    const $method = $('<input>', {type:'text', class:'form-control form-control-sm component-method', maxlength:255}).val(component.Method || '');
+    const $mandatory = $('<input>', {type:'checkbox', class:'form-check-input component-mandatory'}).prop('checked', component.IsMandatory === undefined ? true : Number(component.IsMandatory) === 1);
+    const $reportable = $('<input>', {type:'checkbox', class:'form-check-input component-reportable'}).prop('checked', component.IsReportable === undefined ? true : Number(component.IsReportable) === 1);
+    const $remove = $('<button>', {type:'button', class:'btn btn-outline-danger btn-sm remove-component', title:'Remove component'}).html('<i class="fas fa-times"></i>');
+    [$('<td>').append($code), $('<td>').append($name), $('<td>').append($type), $('<td>').append($unit),
+     $('<td>').append($min), $('<td>').append($max), $('<td>').append($limits), $('<td>').append($method),
+     $('<td class="text-center">').append($mandatory), $('<td class="text-center">').append($reportable),
+     $('<td class="text-center">').append($remove)].forEach($td => $tr.append($td));
+    $('#componentsDefinitionRows').append($tr);
+}
+
+function setComponentsEditorMode(canEdit, canApprove, revision) {
+    $('#componentsDefinitionRows input, #componentsDefinitionRows select').prop('disabled', !canEdit);
+    $('#addComponentRow').prop('disabled', !canEdit);
+    $('#parentResultMode, #parentCalculationExpression').prop('disabled', !canEdit);
+    $('#saveComponentsBtn, #submitComponentsBtn').toggle(canEdit);
+    $('#approveComponentsBtn').toggle(!!canApprove);
+    const status = revision ? revision.RevisionStatus : 'not configured';
+    $('#componentsRevisionStatus').text(status.replace('_', ' ').toUpperCase())
+        .attr('class', 'badge ' + (status === 'approved' ? 'bg-success' : status === 'under_review' ? 'bg-warning text-dark' : status === 'draft' ? 'bg-secondary' : 'bg-light text-dark'));
+    if (!canEdit && revision && revision.RevisionStatus === 'under_review') {
+        $('#componentsReadOnlyNotice').text('This revision is awaiting independent approval. It cannot be edited while under review.').show();
+    } else if (!canEdit) {
+        $('#componentsReadOnlyNotice').text('This draft belongs to another administrator. You can review it, but cannot change it.').show();
+    } else {
+        $('#componentsReadOnlyNotice').hide();
+    }
+}
+
+function loadComponentDefinition(parameterID, standardID, parameterName) {
+    $('#componentsParameterID').val(parameterID);
+    $('#componentsStandardID').val(standardID);
+    $('#componentsRevisionID').val('');
+    $('#componentsParameterLabel').text(parameterName + ' · Standard ' + standardID);
+    $('#componentsDefinitionRows').empty();
+    $('#parentResultMode').val('grouping');
+    $('#parentCalculationExpression').val('');
+    $('#parentCalculationWrap').hide();
+    $('#componentsRevisionHelp').text('Changes are saved as a draft. They do not affect sample testing until a different administrator approves the revision.');
+    fetch('ajax/get_parameter_components.php?parameterID=' + encodeURIComponent(parameterID) + '&standardID=' + encodeURIComponent(standardID))
+        .then(response => response.json())
+        .then(data => {
+            if (!data.success) throw new Error(data.message || 'Unable to load components.');
+            const revision = data.revision;
+            if (revision) {
+                $('#componentsRevisionStatus').text(String(revision.RevisionStatus || '').toUpperCase());
+                $('#parentResultMode').val(revision.ParentResultMode || 'grouping');
+                $('#parentCalculationExpression').val(revision.ParentCalculationExpression || '');
+                if (revision.RevisionStatus === 'draft') $('#componentsRevisionID').val(revision.RevisionID);
+                (data.components || []).forEach(addComponentDefinitionRow);
+            }
+            if (!data.components || data.components.length === 0) addComponentDefinitionRow();
+            $('#parentCalculationWrap').toggle($('#parentResultMode').val() === 'calculated');
+            setComponentsEditorMode(!!data.canEditDraft, !!data.canApprove, revision);
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('componentsModal')).show();
+        })
+        .catch(error => toastr.error(error.message || 'Unable to load component definitions.'));
+}
+
+function collectComponentDefinitions() {
+    const components = [];
+    $('#componentsDefinitionRows tr').each(function(index) {
+        const $row = $(this);
+        components.push({
+            ComponentCode: $row.find('.component-code').val().trim(),
+            ComponentName: $row.find('.component-name').val().trim(),
+            DisplayOrder: index + 1,
+            ResultType: $row.find('.component-type').val(),
+            UnitOfMeasure: $row.find('.component-unit').val().trim(),
+            MinLimit: $row.find('.component-min').val(),
+            MaxLimit: $row.find('.component-max').val(),
+            Limits: $row.find('.component-limits').val().trim(),
+            Method: $row.find('.component-method').val().trim(),
+            IsMandatory: $row.find('.component-mandatory').is(':checked') ? 1 : 0,
+            IsReportable: $row.find('.component-reportable').is(':checked') ? 1 : 0
+        });
+    });
+    return components;
+}
+
+function saveComponentDraft() {
+    const components = collectComponentDefinitions();
+    if (!components.length || components.some(component => !component.ComponentCode || !component.ComponentName)) {
+        toastr.error('Every component needs a unique code and a name.');
+        return Promise.reject(new Error('Component code and name are required.'));
+    }
+    const payload = {
+        action: 'save',
+        parameterID: Number($('#componentsParameterID').val()),
+        standardID: Number($('#componentsStandardID').val()),
+        revisionID: Number($('#componentsRevisionID').val()) || 0,
+        parentResultMode: $('#parentResultMode').val(),
+        parentCalculationExpression: $('#parentCalculationExpression').val(),
+        components: components
+    };
+    $('#saveComponentsBtn, #submitComponentsBtn').prop('disabled', true);
+    return fetch('ajax/save_parameter_components.php', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)
+    }).then(response => response.json()).then(data => {
+        if (!data.success) throw new Error(data.message || 'Draft could not be saved.');
+        $('#componentsRevisionID').val(data.revisionID);
+        toastr.success(data.message);
+        return data;
+    }).finally(() => $('#saveComponentsBtn, #submitComponentsBtn').prop('disabled', false));
+}
+
+$(document).on('click', '.manageComponents', function() {
+    loadComponentDefinition($(this).data('parameterid'), $(this).data('standardid'), $(this).data('parametername') || 'Selected parameter');
+});
+$('#addComponentRow').on('click', () => addComponentDefinitionRow());
+$(document).on('click', '.remove-component', function() { $(this).closest('tr').remove(); });
+$('#parentResultMode').on('change', function() { $('#parentCalculationWrap').toggle($(this).val() === 'calculated'); });
+$('#saveComponentsBtn').on('click', function() {
+    saveComponentDraft().catch(error => toastr.error(error.message));
+});
+$('#submitComponentsBtn').on('click', function() {
+    saveComponentDraft().then(() => {
+        const payload = {action:'submit', parameterID:Number($('#componentsParameterID').val()), revisionID:Number($('#componentsRevisionID').val())};
+        return fetch('ajax/save_parameter_components.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    }).then(response => response.json()).then(data => {
+        if (!data.success) throw new Error(data.message || 'Submission failed.');
+        toastr.success(data.message);
+        loadComponentDefinition($('#componentsParameterID').val(), $('#componentsStandardID').val(), $('#componentsParameterLabel').text());
+    }).catch(error => toastr.error(error.message));
+});
+$('#approveComponentsBtn').on('click', function() {
+    if (!confirm('Approve this controlled test definition revision? It will apply to new sample executions only.')) return;
+    const payload = {action:'approve', parameterID:Number($('#componentsParameterID').val()), revisionID:Number($('#componentsRevisionID').val()) || 0};
+    fetch('ajax/save_parameter_components.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)})
+        .then(response => response.json()).then(data => {
+            if (!data.success) throw new Error(data.message || 'Approval failed.');
+            toastr.success(data.message);
+            loadComponentDefinition($('#componentsParameterID').val(), $('#componentsStandardID').val(), $('#componentsParameterLabel').text());
+        }).catch(error => toastr.error(error.message));
+});
 
 function fetchParameters(standardID, page = 1) {
 $.ajax({
