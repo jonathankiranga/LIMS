@@ -42,7 +42,20 @@ function snapshotApprovedComponentsForResult($conn, $resultsID, $parameterID, $s
     $revision = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
-    if (!$revision) return 0;
+    if (!$revision) {
+        $withdrawnStmt = $conn->prepare("SELECT COUNT(*) AS inactive_count
+            FROM testparameter_revisions
+            WHERE ParameterID = ? AND RevisionStatus IN ('superseded','withdrawn')");
+        if (!$withdrawnStmt) throw new RuntimeException('Unable to verify component definition lifecycle.');
+        $withdrawnStmt->bind_param('i', $parameterID);
+        if (!$withdrawnStmt->execute()) throw new RuntimeException('Unable to verify component definition lifecycle.');
+        $inactiveCount = (int)($withdrawnStmt->get_result()->fetch_assoc()['inactive_count'] ?? 0);
+        $withdrawnStmt->close();
+        if ($inactiveCount > 0) {
+            throw new RuntimeException('This test has a withdrawn/superseded component definition but no active approved revision. Contact the laboratory administrator before registration.');
+        }
+        return 0;
+    }
     $revisionID = (int)$revision['RevisionID'];
 
     $stmt = $conn->prepare("SELECT ComponentRevisionID, ComponentCode, ComponentName, ResultType,
