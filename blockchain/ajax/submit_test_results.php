@@ -1,7 +1,8 @@
 <?php
 require_once '../db_connection.php'; 
 require_once '../functions/functions.php';
-require_once '../functions/crm_event_outbox.php'; 
+require_once '../functions/crm_event_outbox.php';
+require_once '../functions/subparameter_support.php'; 
 
 // Retrieve and decode JSON data
 $jsonInput = file_get_contents('php://input');
@@ -15,7 +16,8 @@ if (!$data) {
 // Extract variables - removed integer casting to support alpha-numeric IDs
 $username      = $data['username'] ?? ($data['user_name'] ?? (isset($data['user_id']) ? 'User ID ' . $data['user_id'] : 'System'));
 $user_id       = $data['user_id'] ?? '';
-$resultsID     = $data['resultsid'] ?? ''; 
+$resultsID     = $data['resultsid'] ?? '';
+$componentResultID = (int)($data['componentResultID'] ?? 0); 
 $sampleID      = $data['sampleID'] ?? '';
 $parameterName = $data['parameterName'] ?? '';
 $resultType    = $data['resultType'] ?? '';
@@ -61,6 +63,7 @@ if (empty($resultColumn)) {
 // Blockchain Payload Preparation
 $testresults = [
     'resultsID'   => $resultsID,
+    'componentResultID' => $componentResultID,
     'sampleID'    => $sampleID,
     'resultType'  => $resultType,
     'resultValue' => $resultValue,
@@ -92,41 +95,112 @@ try {
         throw new Exception('Invalid save action.');
     }
 
-    $stmtAudit = $conn->prepare("INSERT INTO test_result_audit_trail
-        (resultsID, SampleID, ParameterName, ResultType, ResultValue, ActionType, UserID, UserName, CreatedAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)");
-    if (!$stmtAudit) throw new Exception("Audit trail prepare failed: " . $conn->error);
-    $stmtAudit->bind_param('ssssssss', $resultsID, $sampleID, $parameterName, $resultType, $resultValue, $saveAction, $user_id, $username);
-    if (!$stmtAudit->execute()) throw new Exception("Audit trail insert failed: " . $stmtAudit->error);
-    $stmtAudit->close();
+    $auditTable = 'test_result_audit_trail';
+    $auditRecordID = $resultsID;
+    $parentWasSubmitted = false;
 
-    // Save and Continue must leave the result record and pending status unchanged.
-    // Save and Review commits the value and moves it to the existing review-queue state.
-    if ($saveAction === 'review') {
-        $updateQuery = "UPDATE test_results SET MRL_Result = NULL, ResultStatus = NULL, RangeResult = NULL, $resultColumn = ?, User_name = ?, StatusID = 2 WHERE resultsID = ?";
-        $stmtUpdate = $conn->prepare($updateQuery);
-        if (!$stmtUpdate) throw new Exception("Prepare failed: " . $conn->error);
-        $stmtUpdate->bind_param('sss', $resultValue, $username, $resultsID);
-        if (!$stmtUpdate->execute()) throw new Exception("Execute failed: " . $stmtUpdate->error);
-        $stmtUpdate->close();
-    }
+    if ($componentResultID > 0) {
+        // Component result identity and its parent sample are checked under a row lock.
+        $componentStmt = $conn->prepare("SELECT cr.ComponentResultID, cr.ParentResultsID, cr.ResultType,
+                                                cr.StatusID, tr.SampleID, tr.StatusID AS ParentStatus
+                                         FROM test_result_component_results cr
+                                         INNER JOIN test_results tr ON tr.resultsID = cr.ParentResultsID
+                                         WHERE cr.ComponentResultID = ? AND cr.ParentResultsID = ?
+                                           AND tr.SampleID = ?
+                                         FOR UPDATE");
+        if (!$componentStmt) throw new Exception('Component result lookup failed: ' . $conn->error);
+        $componentStmt->bind_param('iis', $componentResultID, $resultsID, $sampleID);
+        if (!$componentStmt->execute()) throw new Exception('Component result lookup failed: ' . $componentStmt->error);
+        $component = $componentStmt->get_result()->fetch_assoc();
+        $componentStmt->close();
 
-    if ($saveAction === 'review') {
-        lims_queue_crm_sample_stage(
-            $conn,
-            'results_submitted_for_review',
-            $sampleID,
-            'Test results for sample ' . $sampleID . ' were submitted for review.',
-            array('submitted_by' => $username, 'result_id' => (string)$resultsID)
-        );
+        if (!$component) throw new Exception('The selected component does not belong to this sample result.');
+        if ((int)$component['StatusID'] !== 1 || (int)$component['ParentStatus'] !== 1) {
+            throw new Exception('This component or its parent test is no longer open for result entry.');
+        }
+        if ($resultType !== $component['ResultType']) {
+            throw new Exception('The submitted result type does not match the approved component definition.');
+        }
+        if ($resultType === 'quantitativeField' && !is_numeric($resultValue)) {
+            throw new Exception('A quantitative component requires a numeric result.');
+        }
+
+        $auditAction = ($saveAction === 'review') ? 'SUBMITTED' : 'CONTINUE';
+        $stmtAudit = $conn->prepare("INSERT INTO test_result_component_audit
+            (ComponentResultID, ParentResultsID, ActionType, ResultType, OldValue, NewValue, Reason, UserID, UserName, CreatedAt)
+            VALUES (?, ?, ?, ?, NULL, ?, NULL, ?, ?, CURRENT_TIMESTAMP)");
+        if (!$stmtAudit) throw new Exception('Component audit prepare failed: ' . $conn->error);
+        $stmtAudit->bind_param('iisssis', $componentResultID, $resultsID, $auditAction, $resultType, $resultValue, $user_id, $username);
+        if (!$stmtAudit->execute()) throw new Exception('Component audit insert failed: ' . $stmtAudit->error);
+        $stmtAudit->close();
+
+        $auditTable = 'test_result_component_audit';
+        $auditRecordID = $componentResultID;
+
+        if ($saveAction === 'review') {
+            $updateQuery = "UPDATE test_result_component_results
+                            SET MRL_Result = NULL, ResultStatus = NULL, RangeResult = NULL,
+                                $resultColumn = ?, User_name = ?, StatusID = 2, EnteredAt = NOW()
+                            WHERE ComponentResultID = ? AND ParentResultsID = ? AND StatusID = 1";
+            $stmtUpdate = $conn->prepare($updateQuery);
+            if (!$stmtUpdate) throw new Exception('Component result update prepare failed: ' . $conn->error);
+            $stmtUpdate->bind_param('ssii', $resultValue, $username, $componentResultID, $resultsID);
+            if (!$stmtUpdate->execute() || $stmtUpdate->affected_rows !== 1) {
+                throw new Exception('Component result changed while it was being saved.');
+            }
+            $stmtUpdate->close();
+
+            $completion = finalizeSubparameterParentIfReady($conn, $resultsID, $sampleID, $user_id, $username);
+            $parentWasSubmitted = !empty($completion['parentSubmitted']);
+            if ($parentWasSubmitted) {
+                lims_queue_crm_sample_stage(
+                    $conn,
+                    'results_submitted_for_review',
+                    $sampleID,
+                    'All required component results for sample ' . $sampleID . ' were submitted for review.',
+                    array('submitted_by' => $username, 'result_id' => (string)$resultsID, 'component_result_id' => $componentResultID)
+                );
+            }
+        }
+    } else {
+        // An independent parent result may be entered only after all required
+        // components are submitted. Grouping/calculated parents are system-controlled.
+        if ($saveAction === 'review') {
+            assertSubparameterParentCanBeSubmitted($conn, (int)$resultsID);
+        }
+
+        $stmtAudit = $conn->prepare("INSERT INTO test_result_audit_trail
+            (resultsID, SampleID, ParameterName, ResultType, ResultValue, ActionType, UserID, UserName, CreatedAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)");
+        if (!$stmtAudit) throw new Exception("Audit trail prepare failed: " . $conn->error);
+        $stmtAudit->bind_param('ssssssss', $resultsID, $sampleID, $parameterName, $resultType, $resultValue, $saveAction, $user_id, $username);
+        if (!$stmtAudit->execute()) throw new Exception("Audit trail insert failed: " . $stmtAudit->error);
+        $stmtAudit->close();
+
+        if ($saveAction === 'review') {
+            $updateQuery = "UPDATE test_results SET MRL_Result = NULL, ResultStatus = NULL, RangeResult = NULL, $resultColumn = ?, User_name = ?, StatusID = 2 WHERE resultsID = ? AND StatusID = 1";
+            $stmtUpdate = $conn->prepare($updateQuery);
+            if (!$stmtUpdate) throw new Exception("Prepare failed: " . $conn->error);
+            $stmtUpdate->bind_param('sss', $resultValue, $username, $resultsID);
+            if (!$stmtUpdate->execute() || $stmtUpdate->affected_rows !== 1) throw new Exception("Result row changed while it was being saved.");
+            $stmtUpdate->close();
+
+            lims_queue_crm_sample_stage(
+                $conn,
+                'results_submitted_for_review',
+                $sampleID,
+                'Test results for sample ' . $sampleID . ' were submitted for review.',
+                array('submitted_by' => $username, 'result_id' => (string)$resultsID)
+            );
+        }
     }
 
     // 3. Metadata and Actions
-    log_transaction_metadata($conn, $blockId, $resultsID, 'test_result_audit_trail');
+    log_transaction_metadata($conn, $blockId, $auditRecordID, $auditTable);
     logAction($conn, 'RESULT_SAVE_' . strtoupper($saveAction), $sampleID, $current_hash, $user_id, 'SUCCESS');
 
     $conn->commit();
-    echo json_encode(['success' => true, 'saveAction' => $saveAction, 'message' => ($saveAction === 'continue' ? 'Entry recorded in the audit trail. Result remains pending.' : 'Result saved and sent for review.')]);
+    echo json_encode(['success' => true, 'saveAction' => $saveAction, 'message' => ($saveAction === 'continue' ? 'Entry recorded in the audit trail. Result remains pending.' : ($componentResultID > 0 && !$parentWasSubmitted ? 'Component result saved. Other required components or the independent parent result are still pending.' : 'Result saved and sent for review.'))]);
 
 } catch (Exception $e) {
     $conn->rollback();
