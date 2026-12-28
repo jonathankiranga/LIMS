@@ -273,7 +273,7 @@ function getSubparameterParentDefinition($conn, $resultsID) {
     if (!$revisionTableCheck || $revisionTableCheck->num_rows === 0) return null;
     if (!subparameterSchemaReady($conn)) throw new RuntimeException('The sub-parameter database migration is incomplete.');
 
-    $stmt = $conn->prepare("SELECT rev.RevisionID, rev.ParentResultMode,
+    $stmt = $conn->prepare("SELECT rev.RevisionID, rev.Category, rev.ParentResultMode,
                                    rev.ParentCalculationExpression, rev.ParentRoundingScale, rev.ParentUnitOfMeasure
                             FROM test_result_component_results cr
                             INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
