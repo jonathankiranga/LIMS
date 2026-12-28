@@ -175,6 +175,7 @@ function renderComponentRows(parent) {
             $resultControl.val(existingValue);
         }
         $row.attr('data-existing-value', existingValue !== '' ? '1' : '0');
+        $row.attr('data-saved-value', existingValue);
 
         if (status >= 2) {
             let savedValue = '';
@@ -244,6 +245,7 @@ function renderSingleResultRow(row, isComponent) {
                 : (row.ResultType === 'qualitativeField' ? (row.ResultStatus || '') : (row.RangeResult || ''));
             if (parentValue !== '') $tr.find('.result-value').val(parentValue);
             $tr.attr('data-existing-value', parentValue !== '' ? '1' : '0');
+            $tr.attr('data-saved-value', parentValue);
         }
     }
 
@@ -291,7 +293,9 @@ function prepareSave($tr, saveAction) {
     }
 
     let correctionReason = '';
-    if ((componentResultID || $tr.attr('data-parentresultmode') === 'independent') && $tr.attr('data-existing-value') === '1') {
+    const previousValue = String($tr.attr('data-saved-value') || '');
+    if ((componentResultID || $tr.attr('data-parentresultmode') === 'independent') &&
+        previousValue !== '' && previousValue !== String(resultValue)) {
         correctionReason = prompt('This component already has a result from an earlier analysis. Enter the reason for correcting it:');
         if (correctionReason === null) return;
         if (!correctionReason.trim()) {
@@ -343,7 +347,9 @@ function saveResult(dataObj) {
                 $row.css('background-color', '#d4edda').addClass('saved-row').attr('data-has-audit', '1');
                 applyLimitTooltip($row);
                 setTimeout(() => $row.css('background-color', ''), 2000);
-                if (dataObj.saveAction === 'continue' && ($row.attr('data-componentresultid') || $row.attr('data-parentresultmode') === 'independent')) $row.attr('data-existing-value', '1');
+                if (dataObj.saveAction === 'continue' && ($row.attr('data-componentresultid') || $row.attr('data-parentresultmode') === 'independent')) {
+                    $row.attr('data-existing-value', '1').attr('data-saved-value', dataObj.resultValue);
+                }
                 if (dataObj.saveAction === 'review') $row.fadeOut(500, function() { $(this).remove(); });
             } else {
                 alert('Error: ' + (res.message || 'Unknown error'));
