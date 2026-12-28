@@ -311,7 +311,7 @@ try {
                 ParentCalculationExpression = ?, ParentUnitOfMeasure = ?, ParentMethod = ?, ParentLimits = ?,
                 ParentMRL = ?, ParentMRLUnit = ?, ParentMinLimit = ?, ParentMaxLimit = ?, ParentRoundingScale = ?
             WHERE RevisionID = ?");
-        $stmt->bind_param('ssssssssssddii', $parameter['ParameterName'], $parameter['Category'], $mode,
+        $stmt->bind_param('sssssssdsddii', $parameter['ParameterName'], $parameter['Category'], $mode,
             $parameter['ParentResultType'], $parentCalculation, $parameter['UnitOfMeasure'],
             $parameter['Method'], $parameter['Limits'], $parameter['MRL'], $parameter['MRLUnit'],
             $parameter['MinLimit'], $parameter['MaxLimit'], $roundingScale, $revisionID);
@@ -350,7 +350,7 @@ try {
              ParentUnitOfMeasure, ParentMethod, ParentLimits, ParentMRL, ParentMRLUnit, ParentMinLimit, ParentMaxLimit,
              ParentCalculationExpression, ParentRoundingScale, RevisionStatus, CreatedBy, CreatedAt)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, NOW())");
-        $stmt->bind_param('iisssssssssddsii', $parameterID, $revisionNo, $parameter['ParameterName'],
+        $stmt->bind_param('iisssssssdsddsii', $parameterID, $revisionNo, $parameter['ParameterName'],
             $parameter['Category'], $mode, $parameter['ParentResultType'], $parameter['UnitOfMeasure'],
             $parameter['Method'], $parameter['Limits'], $parameter['MRL'], $parameter['MRLUnit'],
             $parameter['MinLimit'], $parameter['MaxLimit'], $parentCalculation, $roundingScale, $userID);
