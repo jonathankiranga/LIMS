@@ -183,22 +183,6 @@ if ($groupBySample) {
     foreach ($groups as &$sampleGroup) {
         foreach ($sampleGroup['tests'] as &$testRow) {
             $testRow['components'] = $componentsByParent[(int)$testRow['resultsID']] ?? array();
-        if (!empty($testRow['components'])) {
-            $revision = $testRow['components'][0];
-            $testRow['ParameterName'] = $revision['RevisionParameterName'] ?? $testRow['ParameterName'];
-            $testRow['ParamCategory'] = $revision['RevisionCategory'] ?? $testRow['ParamCategory'];
-            $testRow['Category'] = $testRow['ParamCategory'];
-            if ($revision['ParentResultMode'] !== 'grouping') {
-                $testRow['ResultType'] = $revision['ParentResultType'] ?? $testRow['ResultType'];
-                $testRow['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'] ?? $testRow['UnitOfMeasure'];
-                $testRow['Method'] = $revision['ParentMethod'] ?? ($testRow['Method'] ?? '');
-                $testRow['Limits'] = $revision['ParentLimits'] ?? $testRow['Limits'];
-                $testRow['MRL'] = $revision['ParentMRL'] ?? null;
-                $testRow['MRLUnit'] = $revision['ParentMRLUnit'] ?? null;
-                $testRow['MinLimit'] = $revision['ParentMinLimit'] ?? null;
-                $testRow['MaxLimit'] = $revision['ParentMaxLimit'] ?? null;
-            }
-        }
             if (!empty($testRow['components'])) {
                 $revision = $testRow['components'][0];
                 $testRow['ParameterName'] = $revision['RevisionParameterName'] ?? $testRow['ParameterName'];
@@ -222,6 +206,22 @@ if ($groupBySample) {
 } else {
     foreach ($groups as &$testRow) {
         $testRow['components'] = $componentsByParent[(int)$testRow['resultsID']] ?? array();
+        if (!empty($testRow['components'])) {
+            $revision = $testRow['components'][0];
+            $testRow['ParameterName'] = $revision['RevisionParameterName'] ?? $testRow['ParameterName'];
+            $testRow['ParamCategory'] = $revision['RevisionCategory'] ?? $testRow['ParamCategory'];
+            $testRow['Category'] = $testRow['ParamCategory'];
+            if ($revision['ParentResultMode'] !== 'grouping') {
+                $testRow['ResultType'] = $revision['ParentResultType'] ?? $testRow['ResultType'];
+                $testRow['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'] ?? $testRow['UnitOfMeasure'];
+                $testRow['Method'] = $revision['ParentMethod'] ?? ($testRow['Method'] ?? '');
+                $testRow['Limits'] = $revision['ParentLimits'] ?? $testRow['Limits'];
+                $testRow['MRL'] = $revision['ParentMRL'] ?? null;
+                $testRow['MRLUnit'] = $revision['ParentMRLUnit'] ?? null;
+                $testRow['MinLimit'] = $revision['ParentMinLimit'] ?? null;
+                $testRow['MaxLimit'] = $revision['ParentMaxLimit'] ?? null;
+            }
+        }
     }
     unset($testRow);
 }
