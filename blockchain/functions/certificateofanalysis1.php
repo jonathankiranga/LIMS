@@ -489,7 +489,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' || !empty($_REQUEST['preview'])) {
          WHERE base_tp.BaseID = tr.ParameterID AND base_tp.StandardID = tr.StandardID)
     ) AS CoaDepartment
     FROM test_results tr
-    LEFT JOIN testparameters tp ON tp.ParameterID=tr.ParameterID AND tp.StandardID=tr.StandardID
+    LEFT JOIN testparameters tp
+      ON tp.StandardID = tr.StandardID
+     AND tp.ParameterID = COALESCE(
+          (SELECT exact_tp.ParameterID
+           FROM testparameters exact_tp
+           WHERE exact_tp.ParameterID = tr.ParameterID AND exact_tp.StandardID = tr.StandardID
+           LIMIT 1),
+          (SELECT MIN(base_tp.ParameterID)
+           FROM testparameters base_tp
+           WHERE base_tp.BaseID = tr.ParameterID
+             AND base_tp.StandardID = tr.StandardID
+             AND (SELECT COUNT(DISTINCT category_check.Category)
+                  FROM testparameters category_check
+                  WHERE category_check.BaseID = tr.ParameterID
+                    AND category_check.StandardID = tr.StandardID) = 1)
+     )
     LEFT JOIN teststandards ts ON ts.StandardID=tr.StandardID
     WHERE tr.`SampleID` = ? AND tr.`StatusID` = 4
     ORDER BY CoaDepartment, tr.resultsID");
