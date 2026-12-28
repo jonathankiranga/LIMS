@@ -23,9 +23,9 @@ The following implementation work has been committed to this branch:
 - Component-level result entry, required/optional completion rules, calculated parent results using a restricted arithmetic evaluator, and unit-consistency checks.
 - Component review/authorization status propagation, reviewer return-for-correction, and append-only audit events for entry, correction, optional not-tested dispositions, reanalysis, departmental decisions and final authorization.
 - Component display in departmental review, final review, COA interpretation defaults and AI interpretation context.
-- A targeted PHP lint/calculation test workflow at `.github/workflows/subparameters-validation.yml`.
+- A focused calculation-engine test script at `blockchain/tests/subparameter_calculation_test.php`.
 
-**Release control:** the SQL migration has not been run against any database. Existing standalone tests and quotations/ERP billing are intended to remain unchanged. Production release remains blocked until the migration is reviewed and applied in a controlled environment, PHP lint and functional tests pass, and historical/ordinary test regression checks are completed. No merge to `master` has been made.
+**Release control:** the SQL migration has not been run against any database. Existing standalone tests and quotations/ERP billing are intended to remain unchanged. Production release remains blocked until the migration is reviewed and applied in a controlled environment, PHP lint and functional tests pass, and historical/ordinary test regression checks are completed. The attempted GitHub Actions validation job failed before any job steps or logs were available, so it provided no PHP lint result; the temporary workflow was removed rather than leaving a permanently failing check. No merge to `master` has been made.
 
 ## 2. Existing data model to preserve
 
