@@ -56,7 +56,7 @@ try {
     $stmt->close();
     if (!$parameter) throw new Exception('The selected parameter does not belong to this standard.');
 
-    if ($action === 'submit' || $action === 'approve') {
+    if ($action === 'submit' || $action === 'approve' || $action === 'return') {
         if ($standardID <= 0) throw new Exception('A valid standard is required.');
         if ($revisionID <= 0) throw new Exception('A revision must be selected.');
         $stmt = $conn->prepare("SELECT RevisionID, RevisionNo, RevisionStatus, CreatedBy, ParentResultMode, ParentResultType, ParentCalculationExpression, ParentRoundingScale, ParentUnitOfMeasure
@@ -100,6 +100,34 @@ try {
 
             $conn->commit();
             echo json_encode(['success' => true, 'message' => 'Revision submitted for independent review.']);
+            exit;
+        }
+
+        if ($action === 'return') {
+            $returnReason = trim((string)($data['reason'] ?? ''));
+            if (!$isAdministrator || (int)$revision['CreatedBy'] === $userID) {
+                throw new Exception('A different administrator must return this revision for correction.');
+            }
+            if ($revision['RevisionStatus'] !== 'under_review') throw new Exception('Only a revision under review can be returned.');
+            if ($returnReason === '') throw new Exception('A reason is required when returning a revision for correction.');
+
+            $stmt = $conn->prepare("UPDATE testparameter_revisions
+                SET RevisionStatus = 'draft', SubmittedBy = NULL, SubmittedAt = NULL
+                WHERE RevisionID = ? AND RevisionStatus = 'under_review'");
+            $stmt->bind_param('i', $revisionID);
+            if (!$stmt->execute() || $stmt->affected_rows !== 1) throw new Exception('The revision could not be returned.');
+            $stmt->close();
+
+            $returnDetails = json_encode(['revision_no' => (int)$revision['RevisionNo'], 'reason' => $returnReason]);
+            $stmt = $conn->prepare("INSERT INTO testparameter_revision_audit
+                (RevisionID, ActionType, OldStatus, NewStatus, Details, UserID, UserName)
+                VALUES (?, 'RETURNED', 'under_review', 'draft', ?, ?, ?)");
+            $stmt->bind_param('isis', $revisionID, $returnDetails, $userID, $userName);
+            if (!$stmt->execute()) throw new Exception('Unable to record revision return audit.');
+            $stmt->close();
+
+            $conn->commit();
+            echo json_encode(['success' => true, 'message' => 'Revision returned to its creator with the review reason recorded.']);
             exit;
         }
 
