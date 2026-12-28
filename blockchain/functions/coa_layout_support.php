@@ -44,7 +44,8 @@ function coaCompactStyles() {
         .coa-report .coa-results-table th { background-color: #3498db; color: #fff; font-size: 8px; font-weight: bold; padding: 2px 3px; border: 0.5px solid #ddd; text-align: left; }
         .coa-report .coa-results-table td { font-size: 8px; line-height: 1.2; padding: 2px 3px; border: 0.5px solid #ddd; vertical-align: top; }
         .coa-report .coa-results-table .coa-department-heading { font-size: 8px; font-weight: bold; padding: 3px 3px 1px; border-left: 0; border-right: 0; border-top: 0.8px solid #888; border-bottom: 0.5px solid #bbb; }
-        .coa-report .coa-results-table .coa-component-parameter { padding-left: 10px; }
+        .coa-report .coa-results-table .coa-component-parameter td:first-child { padding-left: 12px; }
+        .coa-report .coa-results-table .coa-parent-parameter td { font-weight: bold; padding: 2px 3px 1px; border-top: 0.5px solid #bbb; border-bottom: 0; }
         .coa-report .coa-section-label { margin: 4px 0 2px; padding: 0; font-size: 8px; line-height: 1.2; }
         .coa-report p { margin: 0; padding: 0; }
     </style>';
