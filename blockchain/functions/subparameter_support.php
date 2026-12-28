@@ -222,7 +222,7 @@ function getSubparameterParentDefinition($conn, $resultsID) {
     if (!$tableCheck || $tableCheck->num_rows === 0) return null;
 
     $stmt = $conn->prepare("SELECT rev.RevisionID, rev.ParentResultMode,
-                                   rev.ParentCalculationExpression, rev.ParentRoundingScale
+                                   rev.ParentCalculationExpression, rev.ParentRoundingScale, rev.ParentUnitOfMeasure
                             FROM test_result_component_results cr
                             INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
                             WHERE cr.ParentResultsID = ?
@@ -308,7 +308,7 @@ function finalizeSubparameterParentIfReady($conn, $resultsID, $sampleID, $userID
 
     $calculatedValue = null;
     if ($mode === 'calculated') {
-        $stmt = $conn->prepare("SELECT ComponentCode, ResultType, MRL_Result, ResultStatus, RangeResult
+        $stmt = $conn->prepare("SELECT ComponentCode, ResultType, UnitOfMeasure, MRL_Result, ResultStatus, RangeResult
                                 FROM test_result_component_results
                                 WHERE ParentResultsID = ?
                                 ORDER BY ComponentRevisionID");
@@ -317,7 +317,9 @@ function finalizeSubparameterParentIfReady($conn, $resultsID, $sampleID, $userID
         if (!$stmt->execute()) throw new RuntimeException('Unable to load component values for calculation: ' . $stmt->error);
         $result = $stmt->get_result();
         $values = array();
+        $units = array();
         while ($row = $result->fetch_assoc()) {
+            $units[$row['ComponentCode']] = trim((string)($row['UnitOfMeasure'] ?? ''));
             $values[$row['ComponentCode']] = ($row['ResultType'] === 'quantitativeField')
                 ? $row['MRL_Result']
                 : (($row['ResultType'] === 'qualitativeField') ? $row['ResultStatus'] : $row['RangeResult']);
@@ -326,7 +328,9 @@ function finalizeSubparameterParentIfReady($conn, $resultsID, $sampleID, $userID
         $calculatedValue = calculateSubparameterExpression(
             $definition['ParentCalculationExpression'],
             $values,
-            (int)($definition['ParentRoundingScale'] ?? 4)
+            (int)($definition['ParentRoundingScale'] ?? 4),
+            $units,
+            (string)($definition['ParentUnitOfMeasure'] ?? '')
         );
     }
 
