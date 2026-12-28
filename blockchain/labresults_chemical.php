@@ -120,8 +120,64 @@ function loadGrid(page = 1) {
 }
 
 function renderRow(row) {
+    if (Array.isArray(row.components) && row.components.length > 0) {
+        return renderComponentRows(row);
+    }
+    return renderSingleResultRow(row, false);
+}
+
+function renderComponentRows(parent) {
+    const rows = [];
+    const mode = parent.ParentResultMode || 'grouping';
+
+    if (mode === 'independent') {
+        rows.push(renderSingleResultRow(parent, false));
+    } else {
+        const label = mode === 'calculated'
+            ? parent.ParameterName + ' — calculated from components'
+            : parent.ParameterName;
+        const $heading = $('<tr>', {class:'component-parent-heading'});
+        $heading.append($('<td>').text(parent.SampleID));
+        $heading.append($('<td>', {colspan:5}).append($('<strong>').text(label)));
+        rows.push($heading);
+    }
+
+    parent.components.forEach(component => {
+        const componentRow = {
+            resultsID: parent.resultsID,
+            SampleID: parent.SampleID,
+            ParameterName: component.ComponentName + (Number(component.IsMandatory) === 1 ? ' *' : ' (optional)'),
+            ResultType: component.ResultType,
+            UnitOfMeasure: component.UnitOfMeasure,
+            Limits: component.Limits,
+            HasAuditTrail: false,
+            ComponentResultID: component.ComponentResultID,
+            ComponentStatusID: Number(component.StatusID || 1)
+        };
+        const $row = renderSingleResultRow(componentRow, true);
+        const status = Number(component.StatusID || 1);
+
+        if (status >= 2) {
+            let savedValue = '';
+            if (component.ResultType === 'quantitativeField') savedValue = component.MRL_Result || '';
+            else if (component.ResultType === 'qualitativeField') savedValue = component.ResultStatus || '';
+            else if (component.ResultType === 'rangeField') savedValue = component.RangeResult || '';
+            $row.find('.result-value').val(savedValue).prop('disabled', true);
+            $row.find('.result-type').prop('disabled', true);
+            $row.children().eq(5).empty().append(
+                $('<span>', {class:'badge bg-secondary'}).text(status === 2 ? 'Submitted for review' : 'Reviewed')
+            );
+        }
+        rows.push($row);
+    });
+
+    return rows;
+}
+
+function renderSingleResultRow(row, isComponent) {
     const $tr = $('<tr>').attr({
         'data-resultsid': row.resultsID,
+        'data-componentresultid': isComponent ? row.ComponentResultID : '',
         'data-sampleid': row.SampleID,
         'data-parametername': row.ParameterName,
         'data-resulttype': row.ResultType || '',
@@ -129,8 +185,9 @@ function renderRow(row) {
         'data-unit': row.UnitOfMeasure || '',
         'data-has-audit': row.HasAuditTrail ? '1' : '0'
     });
+    if (isComponent) $tr.addClass('component-result-row');
 
-    const $tdSample = $('<td>').text(row.SampleID);
+    const $tdSample = $('<td>').text(isComponent ? '↳' : row.SampleID);
     const $tdParam  = $('<td>').text(row.ParameterName);
     const $tdType   = $('<td>');
     const $tdUnits  = $('<td>').text(row.UnitOfMeasure || '');
@@ -146,8 +203,12 @@ function renderRow(row) {
         showRowEditor($tr, $(this).val());
     });
 
-    const $continueBtn = $('<button>', { class: 'btn-save-row btn-save-continue', title: 'Record in audit trail and keep pending' }).html('<i class="fas fa-save"></i> Save and Continue').on('click', function() { triggerRowSave($tr, 'continue'); });
-    const $reviewBtn = $('<button>', { class: 'btn-save-row btn-save-review', title: 'Save and send for review' }).html('<i class="fas fa-check"></i> Save and Review').on('click', function() { triggerRowSave($tr, 'review'); });
+    const $continueBtn = $('<button>', { class: 'btn-save-row btn-save-continue', title: 'Record in audit trail and keep pending' })
+        .html('<i class="fas fa-save"></i> Save and Continue')
+        .on('click', function() { triggerRowSave($tr, 'continue'); });
+    const $reviewBtn = $('<button>', { class: 'btn-save-row btn-save-review', title: 'Save and send for review' })
+        .html('<i class="fas fa-check"></i> Save and Review')
+        .on('click', function() { triggerRowSave($tr, 'review'); });
 
     $tdType.append($sel);
     $tdAction.append($continueBtn, $('<br>'), $reviewBtn);
@@ -189,6 +250,7 @@ function showRowEditor($tr, type) {
 
 function triggerRowSave($tr, saveAction) {
     const resultsid = $tr.attr('data-resultsid');
+    const componentResultID = $tr.attr('data-componentresultid') || '';
     const sampleID = $tr.attr('data-sampleid');
     const parameterName = $tr.attr('data-parametername');
     const resultType = $tr.find('.result-type').val();
@@ -202,6 +264,7 @@ function triggerRowSave($tr, saveAction) {
 
     saveResult({
         resultsid,
+        componentResultID,
         sampleID,
         parameterName,
         resultType,
