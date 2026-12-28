@@ -938,19 +938,19 @@ function accreditationParameterName($sample){
 
 function validateresults($row){
      $results = array('results' => '', 'standard' => '', 'grade' => '');
-     if($row['MRL_Result']){
+     if(isset($row['MRL_Result']) && $row['MRL_Result'] !== null && $row['MRL_Result'] !== ''){
          $results['results'] = formatResultNumber($row, $row['MRL_Result']).' '.$row['MRLUnit'];
          $results['standard']= $row['MRL'];
          $results['grade']   = ($row['MRL']>$row['MRL_Result'])?'green':'red';
      }
      
-     if($row['ResultStatus']){
+     if(isset($row['ResultStatus']) && $row['ResultStatus'] !== null && $row['ResultStatus'] !== ''){
          $results['results'] = $row['ResultStatus'];
          $results['standard'] = '-';
          $results['grade']   ='';
      }
      
-     if($row['RangeResult']){
+     if(isset($row['RangeResult']) && $row['RangeResult'] !== null && $row['RangeResult'] !== ''){
          $results['results']  = formatResultNumber($row, $row['RangeResult']).' '.$row['UnitOfMeasure'];
          $results['standard'] = $row['MinLimit'].' - '.$row['MaxLimit'];
          $results['grade']    = 'green';
