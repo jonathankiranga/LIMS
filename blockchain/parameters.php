@@ -193,7 +193,7 @@
           <table class="table table-sm table-bordered align-middle mb-0" id="componentsDefinitionTable">
             <thead class="table-light"><tr>
               <th style="min-width:105px;">Code</th><th style="min-width:150px;">Component</th><th style="min-width:130px;">Result type</th>
-              <th style="min-width:75px;">Unit</th><th style="min-width:75px;">Min</th><th style="min-width:75px;">Max</th><th style="min-width:110px;">Limits</th><th style="min-width:145px;">Method / revision</th>
+              <th style="min-width:75px;">Unit</th><th style="min-width:75px;">Min</th><th style="min-width:75px;">Max</th><th style="min-width:80px;">MRL</th><th style="min-width:85px;">MRL unit</th><th style="min-width:110px;">Limits</th><th style="min-width:145px;">Method / revision</th>
               <th class="text-center">Required</th><th class="text-center">COA</th><th></th>
             </tr></thead>
             <tbody id="componentsDefinitionRows"></tbody>
@@ -588,13 +588,15 @@ function addComponentDefinitionRow(component = {}) {
     const $unit = $('<input>', {type:'text', class:'form-control form-control-sm component-unit', maxlength:50}).val(component.UnitOfMeasure || '');
     const $min = $('<input>', {type:'number', step:'any', class:'form-control form-control-sm component-min'}).val(component.MinLimit ?? '');
     const $max = $('<input>', {type:'number', step:'any', class:'form-control form-control-sm component-max'}).val(component.MaxLimit ?? '');
+    const $mrl = $('<input>', {type:'number', step:'any', class:'form-control form-control-sm component-mrl'}).val(component.MRL ?? '');
+    const $mrlUnit = $('<input>', {type:'text', class:'form-control form-control-sm component-mrl-unit', maxlength:50}).val(component.MRLUnit || '');
     const $limits = $('<input>', {type:'text', class:'form-control form-control-sm component-limits', maxlength:255}).val(component.Limits || '');
     const $method = $('<input>', {type:'text', class:'form-control form-control-sm component-method', maxlength:255}).val(component.Method || '');
     const $mandatory = $('<input>', {type:'checkbox', class:'form-check-input component-mandatory'}).prop('checked', component.IsMandatory === undefined ? true : Number(component.IsMandatory) === 1);
     const $reportable = $('<input>', {type:'checkbox', class:'form-check-input component-reportable'}).prop('checked', component.IsReportable === undefined ? true : Number(component.IsReportable) === 1);
     const $remove = $('<button>', {type:'button', class:'btn btn-outline-danger btn-sm remove-component', title:'Remove component'}).html('<i class="fas fa-times"></i>');
     [$('<td>').append($code), $('<td>').append($name), $('<td>').append($type), $('<td>').append($unit),
-     $('<td>').append($min), $('<td>').append($max), $('<td>').append($limits), $('<td>').append($method),
+     $('<td>').append($min), $('<td>').append($max), $('<td>').append($mrl), $('<td>').append($mrlUnit), $('<td>').append($limits), $('<td>').append($method),
      $('<td class="text-center">').append($mandatory), $('<td class="text-center">').append($reportable),
      $('<td class="text-center">').append($remove)].forEach($td => $tr.append($td));
     $('#componentsDefinitionRows').append($tr);
@@ -662,6 +664,8 @@ function collectComponentDefinitions() {
             UnitOfMeasure: $row.find('.component-unit').val().trim(),
             MinLimit: $row.find('.component-min').val(),
             MaxLimit: $row.find('.component-max').val(),
+            MRL: $row.find('.component-mrl').val(),
+            MRLUnit: $row.find('.component-mrl-unit').val().trim(),
             Limits: $row.find('.component-limits').val().trim(),
             Method: $row.find('.component-method').val().trim(),
             IsMandatory: $row.find('.component-mandatory').is(':checked') ? 1 : 0,
