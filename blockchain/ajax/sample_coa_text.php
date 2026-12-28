@@ -14,11 +14,25 @@ if ($sampleID === '' || $headerID <= 0) {
 function validateresults($row) {
     $results = array('results' => '', 'standard' => '', 'grade' => '');
     if (isset($row['MRL_Result']) && $row['MRL_Result'] !== null && $row['MRL_Result'] !== '') {
+        $unit = trim((string)($row['MRLUnit'] ?? '')) !== '' ? $row['MRLUnit'] : ($row['UnitOfMeasure'] ?? '');
         $results['results'] = (function_exists('formatResultNumber')
             ? formatResultNumber($row, $row['MRL_Result'])
-            : (string)$row['MRL_Result']) . ' ' . (string)($row['MRLUnit'] ?? '');
-        $results['standard'] = $row['MRL'] ?? '';
-        $results['grade'] = ((float)($row['MRL'] ?? 0) > (float)$row['MRL_Result']) ? 'green' : 'red';
+            : (string)$row['MRL_Result']) . ' ' . (string)$unit;
+        $hasMRL = isset($row['MRL']) && $row['MRL'] !== null && trim((string)$row['MRL']) !== '';
+        $hasMin = isset($row['MinLimit']) && $row['MinLimit'] !== null && trim((string)$row['MinLimit']) !== '';
+        $hasMax = isset($row['MaxLimit']) && $row['MaxLimit'] !== null && trim((string)$row['MaxLimit']) !== '';
+        if ($hasMRL) {
+            $results['standard'] = $row['MRL'];
+            $results['grade'] = ((float)$row['MRL_Result'] < (float)$row['MRL']) ? 'green' : 'red';
+        } elseif ($hasMin || $hasMax) {
+            $results['standard'] = ($hasMin ? $row['MinLimit'] : '-') . ' - ' . ($hasMax ? $row['MaxLimit'] : '-');
+            $results['grade'] = 'green';
+            if ($hasMin && (float)$row['MRL_Result'] < (float)$row['MinLimit']) $results['grade'] = 'blue';
+            if ($hasMax && (float)$row['MRL_Result'] > (float)$row['MaxLimit']) $results['grade'] = 'red';
+        } else {
+            $results['standard'] = $row['Limits'] ?? '';
+            $results['grade'] = '';
+        }
     }
     if (isset($row['ResultStatus']) && $row['ResultStatus'] !== null && $row['ResultStatus'] !== '') {
         $results['results'] = (string)$row['ResultStatus'];
