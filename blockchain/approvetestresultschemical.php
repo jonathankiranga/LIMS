@@ -311,7 +311,20 @@ function submitApproval() {
         return;
     }
 
+    let decisionReason = '';
+    if (approvalStatus !== '1') {
+        decisionReason = prompt(approvalStatus === '2'
+            ? 'Enter the reason for requesting reanalysis:'
+            : 'Enter the reason for rejecting this sample:');
+        if (decisionReason === null) return;
+        if (!decisionReason.trim()) {
+            toastr.error('A reason is required for reanalysis or rejection.');
+            return;
+        }
+    }
+
     const formData = new FormData();
+    formData.append('decisionReason', decisionReason);
     formData.append('blockApproval', '1');
     formData.append('HeaderID', headerID);
     formData.append('SampleID', sampleID);
