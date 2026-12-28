@@ -114,6 +114,73 @@ if ($groupBySample) {
     $groups = array_values($groups);
 }
 
+// Attach component observations to their parent result for departmental and
+// final reviewers. Existing standalone results simply have an empty component list.
+$parentIDs = array();
+if ($groupBySample) {
+    foreach ($groups as $sampleGroup) {
+        foreach (($sampleGroup['tests'] ?? array()) as $testRow) {
+            $parentIDs[] = (int)$testRow['resultsID'];
+        }
+    }
+} else {
+    foreach ($groups as $testRow) $parentIDs[] = (int)$testRow['resultsID'];
+}
+$parentIDs = array_values(array_unique(array_filter($parentIDs)));
+
+$componentTable = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+$componentsByParent = array();
+if ($componentTable && $componentTable->num_rows > 0 && count($parentIDs) > 0) {
+    $placeholders = implode(',', array_fill(0, count($parentIDs), '?'));
+    $componentSql = "SELECT cr.ComponentResultID, cr.ParentResultsID, cr.ComponentCode,
+                            cr.ComponentName, cr.ResultType, cr.UnitOfMeasure, cr.Limits,
+                            cr.MRL_Result, cr.ResultStatus, cr.RangeResult, cr.StatusID,
+                            cr.IsMandatory, cr.IsReportable, rev.ParentResultMode
+                     FROM test_result_component_results cr
+                     INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+                     WHERE cr.ParentResultsID IN ($placeholders)
+                     ORDER BY cr.ParentResultsID, cr.ComponentRevisionID";
+    $componentStmt = $conn->prepare($componentSql);
+    if (!$componentStmt) {
+        header('Content-Type: application/json');
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Unable to prepare component review lookup.']);
+        exit;
+    }
+    $types = str_repeat('i', count($parentIDs));
+    $bind = array($types);
+    foreach ($parentIDs as $index => $id) $bind[] = &$parentIDs[$index];
+    call_user_func_array(array($componentStmt, 'bind_param'), $bind);
+    if (!$componentStmt->execute()) {
+        header('Content-Type: application/json');
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Unable to load component review results.']);
+        exit;
+    }
+    $componentResult = $componentStmt->get_result();
+    while ($component = $componentResult->fetch_assoc()) {
+        $parentID = (int)$component['ParentResultsID'];
+        if (!isset($componentsByParent[$parentID])) $componentsByParent[$parentID] = array();
+        $componentsByParent[$parentID][] = $component;
+    }
+    $componentStmt->close();
+}
+
+if ($groupBySample) {
+    foreach ($groups as &$sampleGroup) {
+        foreach ($sampleGroup['tests'] as &$testRow) {
+            $testRow['components'] = $componentsByParent[(int)$testRow['resultsID']] ?? array();
+        }
+        unset($testRow);
+    }
+    unset($sampleGroup);
+} else {
+    foreach ($groups as &$testRow) {
+        $testRow['components'] = $componentsByParent[(int)$testRow['resultsID']] ?? array();
+    }
+    unset($testRow);
+}
+
 header('Content-Type: application/json');
 echo json_encode([
     'success' => count($groups) > 0,
