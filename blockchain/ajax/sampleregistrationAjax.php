@@ -3,6 +3,7 @@ require_once '../db_connection.php';
 require_once '../functions/functions.php';
 require_once '../functions/crm_event_outbox.php';
 require_once '../functions/tasks.php';
+require_once '../functions/subparameter_support.php';
 require_once 'getrefferencesfunction.inc';
 
 // Only accept POST
@@ -446,6 +447,10 @@ try {
                 $teststmt->bind_param("iisiisi", $TestID, $HeaderID, $SampleID, $std, $param, $user_here, $basepid);
                 if (!$teststmt->execute()) {
                     throw new Exception("Error executing test_results: " . $teststmt->error);
+                }
+                $newResultsID = (int)$conn->insert_id;
+                if ($newResultsID > 0) {
+                    snapshotApprovedComponentsForResult($conn, $newResultsID, $param, $std);
                 }
             }
         }
