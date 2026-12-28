@@ -268,9 +268,8 @@ function calculateSubparameterExpression($expression, array $componentValues, $s
 }
 
 function getSubparameterParentDefinition($conn, $resultsID) {
-    $tableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
     $revisionTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
-    if (!$tableCheck || $tableCheck->num_rows === 0 || !$revisionTableCheck || $revisionTableCheck->num_rows === 0) return null;
+    if (!$revisionTableCheck || $revisionTableCheck->num_rows === 0) return null;
     if (!subparameterSchemaReady($conn)) throw new RuntimeException('The sub-parameter database migration is incomplete.');
 
     $stmt = $conn->prepare("SELECT rev.RevisionID, rev.ParentResultMode,
