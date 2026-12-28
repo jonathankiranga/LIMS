@@ -297,34 +297,48 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
                 WHERE tr.HeaderID = ?
                   AND tr.SampleID = ?
                   AND tr.StatusID = 2";
+        $componentTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+        $revisionTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
+        $componentTablesReady = $componentTableCheck && $componentTableCheck->num_rows > 0
+            && $revisionTableCheck && $revisionTableCheck->num_rows > 0;
+
+        // Component-controlled tests use the department captured in their
+        // approved execution revision. Standalone tests retain the existing
+        // exact ParameterID + StandardID mapping and safe BaseID fallback.
+        $revisionDepartmentExpr = $componentTablesReady
+            ? "(SELECT rev.Category
+                FROM test_result_component_results cr
+                INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+                WHERE cr.ParentResultsID = tr.resultsID
+                LIMIT 1)"
+            : "NULL";
+        $liveDepartmentExpr = "(CASE
+            WHEN EXISTS (
+                SELECT 1 FROM testparameters exact_tp
+                WHERE exact_tp.ParameterID = tr.ParameterID
+                  AND exact_tp.StandardID = tr.StandardID
+            ) THEN (
+                SELECT exact_tp.Category
+                FROM testparameters exact_tp
+                WHERE exact_tp.ParameterID = tr.ParameterID
+                  AND exact_tp.StandardID = tr.StandardID
+                LIMIT 1
+            )
+            ELSE (
+                SELECT CASE
+                    WHEN COUNT(DISTINCT category_check.Category) = 1
+                    THEN MIN(category_check.Category)
+                    ELSE NULL
+                END
+                FROM testparameters category_check
+                WHERE category_check.BaseID = tr.ParameterID
+                  AND category_check.StandardID = tr.StandardID
+            )
+        END)";
+        $departmentExpr = "COALESCE(" . $revisionDepartmentExpr . ", " . $liveDepartmentExpr . ")";
+
         if (!$isAdminApproval) {
-            $sql .= " AND (
-                EXISTS (
-                    SELECT 1 FROM testparameters tp
-                    WHERE tp.ParameterID = tr.ParameterID
-                      AND tp.StandardID = tr.StandardID
-                      AND tp.Category = ?
-                )
-                OR (
-                    NOT EXISTS (
-                        SELECT 1 FROM testparameters exact_tp
-                        WHERE exact_tp.ParameterID = tr.ParameterID
-                          AND exact_tp.StandardID = tr.StandardID
-                    )
-                    AND EXISTS (
-                        SELECT 1 FROM testparameters base_tp
-                        WHERE base_tp.BaseID = tr.ParameterID
-                          AND base_tp.StandardID = tr.StandardID
-                          AND base_tp.Category = ?
-                          AND (
-                              SELECT COUNT(DISTINCT category_check.Category)
-                              FROM testparameters category_check
-                              WHERE category_check.BaseID = tr.ParameterID
-                                AND category_check.StandardID = tr.StandardID
-                          ) = 1
-                    )
-                )
-            )";
+            $sql .= " AND " . $departmentExpr . " = ?";
         }
         $sql .= " FOR UPDATE";
 
@@ -333,7 +347,7 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
         if ($isAdminApproval) {
             $stmt->bind_param('is', $headerID, $sampleID);
         } else {
-            $stmt->bind_param('isss', $headerID, $sampleID, $department, $department);
+            $stmt->bind_param('iss', $headerID, $sampleID, $department);
         }
         if (!$stmt->execute()) throw new Exception('Failed to load sample tests: '.$stmt->error);
 
