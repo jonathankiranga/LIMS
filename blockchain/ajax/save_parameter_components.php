@@ -50,6 +50,7 @@ try {
     if (!$parameter) throw new Exception('The selected parameter does not belong to this standard.');
 
     if ($action === 'submit' || $action === 'approve') {
+        if ($standardID <= 0) throw new Exception('A valid standard is required.');
         if ($revisionID <= 0) throw new Exception('A revision must be selected.');
         $stmt = $conn->prepare("SELECT RevisionID, RevisionNo, RevisionStatus, CreatedBy
                                 FROM testparameter_revisions
@@ -204,6 +205,19 @@ try {
         $oldStatus = 'draft';
         $revisionNo = (int)$existing['RevisionNo'];
     } else {
+        $latestStmt = $conn->prepare("SELECT RevisionStatus, CreatedBy FROM testparameter_revisions
+                                      WHERE ParameterID = ? ORDER BY RevisionNo DESC LIMIT 1 FOR UPDATE");
+        $latestStmt->bind_param('i', $parameterID);
+        $latestStmt->execute();
+        $latestRevision = $latestStmt->get_result()->fetch_assoc();
+        $latestStmt->close();
+        if ($latestRevision && $latestRevision['RevisionStatus'] === 'under_review') {
+            throw new Exception('The current revision is awaiting independent review. Wait for that decision before creating another draft.');
+        }
+        if ($latestRevision && $latestRevision['RevisionStatus'] === 'draft') {
+            throw new Exception('A draft revision already exists. Reopen that draft instead of creating a duplicate.');
+        }
+
         $stmt = $conn->prepare("SELECT COALESCE(MAX(RevisionNo), 0) + 1 AS NextRevision
                                 FROM testparameter_revisions
                                 WHERE ParameterID = ?");
