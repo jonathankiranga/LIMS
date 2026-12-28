@@ -13,19 +13,19 @@ if ($sampleID === '' || $headerID <= 0) {
 // Keep approval-window result grading identical to the COA reports.
 function validateresults($row) {
     $results = array('results' => '', 'standard' => '', 'grade' => '');
-    if (!empty($row['MRL_Result'])) {
+    if (isset($row['MRL_Result']) && $row['MRL_Result'] !== null && $row['MRL_Result'] !== '') {
         $results['results'] = (function_exists('formatResultNumber')
             ? formatResultNumber($row, $row['MRL_Result'])
             : (string)$row['MRL_Result']) . ' ' . (string)($row['MRLUnit'] ?? '');
         $results['standard'] = $row['MRL'] ?? '';
         $results['grade'] = ((float)($row['MRL'] ?? 0) > (float)$row['MRL_Result']) ? 'green' : 'red';
     }
-    if (!empty($row['ResultStatus'])) {
+    if (isset($row['ResultStatus']) && $row['ResultStatus'] !== null && $row['ResultStatus'] !== '') {
         $results['results'] = (string)$row['ResultStatus'];
         $results['standard'] = '-';
         $results['grade'] = '';
     }
-    if (!empty($row['RangeResult'])) {
+    if (isset($row['RangeResult']) && $row['RangeResult'] !== null && $row['RangeResult'] !== '') {
         $results['results'] = (function_exists('formatResultNumber')
             ? formatResultNumber($row, $row['RangeResult'])
             : (string)$row['RangeResult']) . ' ' . (string)($row['UnitOfMeasure'] ?? '');
@@ -69,7 +69,12 @@ function coaTextDefaults($conn, $sampleID, $headerID) {
     // Some result rows reference testparameters.BaseID rather than ParameterID.
     $stmt = $conn->prepare("SELECT tr.*, tp.ParameterName, tp.MinLimit, tp.MaxLimit, tp.MRL, tp.MRLUnit,
                                   tp.UnitOfMeasure, tp.ResultType AS ParameterResultType,
-                                  COALESCE(bp.ResultType, tp.ResultType, 'quantitativeField') AS ResultType
+                                  COALESCE(bp.ResultType, tp.ResultType, 'quantitativeField') AS ResultType,
+                                  (SELECT rev.ParentResultMode
+                                   FROM test_result_component_results cr
+                                   INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+                                   WHERE cr.ParentResultsID = tr.resultsID
+                                   LIMIT 1) AS ParentResultMode
         FROM test_results tr
         LEFT JOIN testparameters tp
           ON tp.StandardID = tr.StandardID
@@ -83,6 +88,10 @@ function coaTextDefaults($conn, $sampleID, $headerID) {
             $rs = $stmt->get_result();
             $parts = [];
             while ($r = $rs->fetch_assoc()) {
+                // A grouping-only parent is a label; component measurements
+                // are the reportable observations and must not create a fake parent result.
+                if (($r['ParentResultMode'] ?? '') === 'grouping') continue;
+
                 // Use the same result/standard/grade rules as the COA validateresults().
                 $validated = validateresults($r);
                 $grade = $validated['grade'];
@@ -130,9 +139,37 @@ function coaTextDefaults($conn, $sampleID, $headerID) {
                     $parts[] = 'Test Results for ' . $name . ' are ' . $interpretation . '.';
                 }
             }
+            $stmt->close();
+
+            // Add reportable component measurements to the default interpretation.
+            $componentStmt = $conn->prepare("SELECT cr.*
+                FROM test_result_component_results cr
+                INNER JOIN test_results tr ON tr.resultsID = cr.ParentResultsID
+                WHERE tr.SampleID = ? AND tr.HeaderID = ?
+                  AND cr.IsReportable = 1 AND cr.StatusID IN (2,3,4)
+                ORDER BY tr.resultsID, cr.ComponentRevisionID");
+            if ($componentStmt) {
+                $componentStmt->bind_param('si', $sampleID, $headerID);
+                if ($componentStmt->execute()) {
+                    $componentResult = $componentStmt->get_result();
+                    while ($component = $componentResult->fetch_assoc()) {
+                        $validated = validateresults($component);
+                        $value = (string)$validated['results'];
+                        if ($value === '') continue;
+                        $name = trim((string)($component['ComponentName'] ?? 'Component'));
+                        $grade = $validated['grade'];
+                        $interpretation = ($grade === '')
+                            ? $value
+                            : (($grade === 'blue') ? 'below the minimum specified level'
+                            : (($grade === 'green') ? 'Optimum'
+                            : (($grade === 'red') ? 'above the maximum specified level' : $value)));
+                        $parts[] = 'Test Results for ' . $name . ' are ' . $interpretation . '.';
+                    }
+                }
+                $componentStmt->close();
+            }
             $defaults['ResultsInterpretation'] = implode("\n", $parts);
         }
-        $stmt->close();
     }
     return $defaults;
 }
