@@ -621,7 +621,7 @@ function loadComponentDefinition(parameterID, standardID, parameterName) {
     $('#componentsParameterID').val(parameterID);
     $('#componentsStandardID').val(standardID);
     $('#componentsRevisionID').val('');
-    $('#componentsParameterLabel').text(parameterName + ' · Standard ' + standardID);
+    $('#componentsParameterLabel').text(parameterName + ' · Standard ' + standardID).data('parametername', parameterName);
     $('#componentsDefinitionRows').empty();
     $('#parentResultMode').val('grouping');
     $('#parentCalculationExpression').val('');
@@ -692,6 +692,7 @@ function saveComponentDraft() {
     }).then(response => response.json()).then(data => {
         if (!data.success) throw new Error(data.message || 'Draft could not be saved.');
         $('#componentsRevisionID').val(data.revisionID);
+        $('#componentsRevisionStatus').text('DRAFT').attr('class', 'badge bg-secondary');
         toastr.success(data.message);
         return data;
     }).finally(() => $('#saveComponentsBtn, #submitComponentsBtn').prop('disabled', false));
@@ -713,7 +714,7 @@ $('#submitComponentsBtn').on('click', function() {
     }).then(response => response.json()).then(data => {
         if (!data.success) throw new Error(data.message || 'Submission failed.');
         toastr.success(data.message);
-        loadComponentDefinition($('#componentsParameterID').val(), $('#componentsStandardID').val(), $('#componentsParameterLabel').text());
+        loadComponentDefinition($('#componentsParameterID').val(), $('#componentsStandardID').val(), $('#componentsParameterLabel').data('parametername') || 'Selected parameter');
     }).catch(error => toastr.error(error.message));
 });
 $('#approveComponentsBtn').on('click', function() {
