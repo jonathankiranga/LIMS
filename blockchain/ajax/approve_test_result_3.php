@@ -149,6 +149,20 @@ if (isset($_POST['reviewBlockApproval']) && (int)$_POST['reviewBlockApproval'] =
         if ($updated !== count($resultIDs)) {
             throw new Exception('Sample review changed during approval. Expected ' . count($resultIDs) . ' result row(s), updated ' . $updated . '. No partial review block was committed.');
         }
+
+        // Carry final authorization/rejection to every component result in the
+        // same locked parent result set.
+        $componentUpdate = $conn->prepare("UPDATE test_result_component_results
+            SET approvedby = ?, approved_at = NOW(), StatusID = ?
+            WHERE ParentResultsID IN ($placeholders) AND StatusID = 3");
+        if (!$componentUpdate) throw new Exception('Failed to prepare component final authorization: ' . $conn->error);
+        $componentBind = array_merge(['si' . str_repeat('i', count($resultIDs)), $userID, $statusID], $resultIDs);
+        $componentRefs = [];
+        foreach ($componentBind as $k => $v) $componentRefs[$k] = &$componentBind[$k];
+        call_user_func_array([$componentUpdate, 'bind_param'], $componentRefs);
+        if (!$componentUpdate->execute()) throw new Exception('Failed to update component final authorization: ' . $componentUpdate->error);
+        $componentUpdate->close();
+
         // Save the rich-text COA wording with this exact sample block.
         if ($approvalStatus === 1) {
             $interpretation = sanitizeCoaRichText($_POST['ResultsInterpretation'] ?? '');
@@ -338,6 +352,20 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
         if ($updated !== count($resultIDs)) {
             throw new Exception('Department approval changed during processing. Expected ' . count($resultIDs) . ' result row(s), updated ' . $updated . '. No partial department approval was committed.');
         }
+
+        // Component status and reviewer/approver identity follow the parent
+        // result's existing departmental decision.
+        $componentTimestamp = ($level === 'reviewedby') ? 'reviewed_at' : 'approved_at';
+        $componentUpdate = $conn->prepare("UPDATE test_result_component_results
+            SET `$level` = ?, `$componentTimestamp` = NOW(), StatusID = ?
+            WHERE ParentResultsID IN ($placeholders) AND StatusID = 2");
+        if (!$componentUpdate) throw new Exception('Failed to prepare component department decision: ' . $conn->error);
+        $componentBind = array_merge(['si' . str_repeat('i', count($resultIDs)), $userID, $statusID], $resultIDs);
+        $componentRefs = [];
+        foreach ($componentBind as $k => $v) $componentRefs[$k] = &$componentBind[$k];
+        call_user_func_array([$componentUpdate, 'bind_param'], $componentRefs);
+        if (!$componentUpdate->execute()) throw new Exception('Failed to update component department decision: ' . $componentUpdate->error);
+        $componentUpdate->close();
 
         $placeholders = implode(',', array_fill(0, count($testIDs), '?'));
         $sql = "UPDATE sample_tests
