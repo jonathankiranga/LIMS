@@ -102,7 +102,7 @@ try {
     if ($componentResultID > 0) {
         // Component result identity and its parent sample are checked under a row lock.
         $componentStmt = $conn->prepare("SELECT cr.ComponentResultID, cr.ParentResultsID, cr.ResultType,
-                                                cr.StatusID, cr.MRL_Result, cr.ResultStatus, cr.RangeResult, tr.SampleID, tr.StatusID AS ParentStatus
+                                                cr.StatusID, cr.IsMandatory, cr.MRL_Result, cr.ResultStatus, cr.RangeResult, tr.SampleID, tr.StatusID AS ParentStatus
                                          FROM test_result_component_results cr
                                          INNER JOIN test_results tr ON tr.resultsID = cr.ParentResultsID
                                          WHERE cr.ComponentResultID = ? AND cr.ParentResultsID = ?
@@ -121,7 +121,13 @@ try {
         if ($resultType !== $component['ResultType']) {
             throw new Exception('The submitted result type does not match the approved component definition.');
         }
-        if ($resultType === 'quantitativeField' && !is_numeric($resultValue)) {
+        $isNotTested = (strtolower(trim((string)$resultValue)) === 'not tested');
+        if ($isNotTested && (int)$component['IsMandatory'] === 1) {
+            throw new Exception('A mandatory component cannot be marked Not tested.');
+        }
+        if ($isNotTested) {
+            $resultColumn = 'ResultStatus';
+        } elseif ($resultType === 'quantitativeField' && !is_numeric($resultValue)) {
             throw new Exception('A quantitative component requires a numeric result.');
         }
 
@@ -129,7 +135,7 @@ try {
             ? (string)((($component['MRL_Result'] ?? '') !== '') ? $component['MRL_Result'] : ($component['ResultStatus'] ?? ''))
             : (($resultType === 'qualitativeField')
                 ? (string)($component['ResultStatus'] ?? '')
-                : (string)($component['RangeResult'] ?? ''));
+                : (string)((($component['RangeResult'] ?? '') !== '') ? $component['RangeResult'] : ($component['ResultStatus'] ?? '')));
         $correctionReason = trim((string)($data['correctionReason'] ?? ''));
         $isCorrection = ($oldValue !== '' && $oldValue !== (string)$resultValue);
         if ($saveAction === 'review' && $isCorrection && $correctionReason === '') {
@@ -137,7 +143,7 @@ try {
         }
         $auditAction = ($saveAction === 'continue')
             ? 'CONTINUE'
-            : ($isCorrection ? 'CORRECTED' : 'SUBMITTED');
+            : ($isCorrection ? 'CORRECTED' : ($isNotTested ? 'NOT_TESTED' : 'SUBMITTED'));
         $stmtAudit = $conn->prepare("INSERT INTO test_result_component_audit
             (ComponentResultID, ParentResultsID, ActionType, ResultType, OldValue, NewValue, Reason, UserID, UserName, CreatedAt)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)");
