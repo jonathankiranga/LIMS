@@ -7,6 +7,15 @@ $groupBySample = isset($_GET['groupBySample']) && (int)$_GET['groupBySample'] ==
 $wholeSample = isset($_GET['wholeSample']) && (int)$_GET['wholeSample'] === 1;
 
 $allowedDepartments = ['microbiological', 'chemical'];
+$componentTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+$revisionTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
+$componentTablesReady = $componentTableCheck && $componentTableCheck->num_rows > 0
+    && $revisionTableCheck && $revisionTableCheck->num_rows > 0;
+$departmentExpr = $componentTablesReady
+    ? "COALESCE((SELECT rev.Category FROM test_result_component_results cr
+                INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+                WHERE cr.ParentResultsID = tr.resultsID LIMIT 1), tp.Category)"
+    : "tp.Category";
 if (!$wholeSample && !in_array($department, $allowedDepartments, true)) {
     header('Content-Type: application/json');
     echo json_encode(['success' => false, 'message' => 'Invalid department supplied by the calling program.']);
@@ -20,7 +29,7 @@ $sql = "
         tp.*,
         ts.*,
         COALESCE(bp.ResultType, tp.ResultType, 'quantitativeField') AS ResultType,
-        tp.Category AS ParamCategory
+        $departmentExpr AS ParamCategory
     FROM test_results tr
     JOIN sample_header sp ON tr.HeaderID = sp.HeaderID
     LEFT JOIN testparameters tp
@@ -55,7 +64,7 @@ $params = [$statusID];
 $types = 'i';
 
 if (!$wholeSample) {
-    $sql .= " AND tp.Category = ?";
+    $sql .= " AND $departmentExpr = ?";
     $params[] = $department;
     $types .= 's';
 }
@@ -130,12 +139,16 @@ $parentIDs = array_values(array_unique(array_filter($parentIDs)));
 
 $componentTable = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
 $componentsByParent = array();
-if ($componentTable && $componentTable->num_rows > 0 && count($parentIDs) > 0) {
+if ($componentTable && $componentTable->num_rows > 0 && $revisionTableCheck && $revisionTableCheck->num_rows > 0 && count($parentIDs) > 0) {
     $placeholders = implode(',', array_fill(0, count($parentIDs), '?'));
     $componentSql = "SELECT cr.ComponentResultID, cr.ParentResultsID, cr.ComponentCode,
                             cr.ComponentName, cr.ResultType, cr.UnitOfMeasure, cr.Limits,
                             cr.MRL_Result, cr.ResultStatus, cr.RangeResult, cr.StatusID,
-                            cr.IsMandatory, cr.IsReportable, rev.ParentResultMode
+                            cr.IsMandatory, cr.IsReportable, cr.Method, cr.MRL, cr.MRLUnit, cr.MinLimit, cr.MaxLimit,
+                            rev.ParentResultMode, rev.ParameterName AS RevisionParameterName,
+                            rev.Category AS RevisionCategory, rev.ParentResultType,
+                            rev.ParentUnitOfMeasure, rev.ParentMethod, rev.ParentLimits,
+                            rev.ParentMRL, rev.ParentMRLUnit, rev.ParentMinLimit, rev.ParentMaxLimit
                      FROM test_result_component_results cr
                      INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
                      WHERE cr.ParentResultsID IN ($placeholders)
@@ -170,6 +183,38 @@ if ($groupBySample) {
     foreach ($groups as &$sampleGroup) {
         foreach ($sampleGroup['tests'] as &$testRow) {
             $testRow['components'] = $componentsByParent[(int)$testRow['resultsID']] ?? array();
+        if (!empty($testRow['components'])) {
+            $revision = $testRow['components'][0];
+            $testRow['ParameterName'] = $revision['RevisionParameterName'] ?? $testRow['ParameterName'];
+            $testRow['ParamCategory'] = $revision['RevisionCategory'] ?? $testRow['ParamCategory'];
+            $testRow['Category'] = $testRow['ParamCategory'];
+            if ($revision['ParentResultMode'] !== 'grouping') {
+                $testRow['ResultType'] = $revision['ParentResultType'] ?? $testRow['ResultType'];
+                $testRow['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'] ?? $testRow['UnitOfMeasure'];
+                $testRow['Method'] = $revision['ParentMethod'] ?? ($testRow['Method'] ?? '');
+                $testRow['Limits'] = $revision['ParentLimits'] ?? $testRow['Limits'];
+                $testRow['MRL'] = $revision['ParentMRL'] ?? null;
+                $testRow['MRLUnit'] = $revision['ParentMRLUnit'] ?? null;
+                $testRow['MinLimit'] = $revision['ParentMinLimit'] ?? null;
+                $testRow['MaxLimit'] = $revision['ParentMaxLimit'] ?? null;
+            }
+        }
+            if (!empty($testRow['components'])) {
+                $revision = $testRow['components'][0];
+                $testRow['ParameterName'] = $revision['RevisionParameterName'] ?? $testRow['ParameterName'];
+                $testRow['ParamCategory'] = $revision['RevisionCategory'] ?? $testRow['ParamCategory'];
+                $testRow['Category'] = $testRow['ParamCategory'];
+                if ($revision['ParentResultMode'] !== 'grouping') {
+                    $testRow['ResultType'] = $revision['ParentResultType'] ?? $testRow['ResultType'];
+                    $testRow['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'] ?? $testRow['UnitOfMeasure'];
+                    $testRow['Method'] = $revision['ParentMethod'] ?? ($testRow['Method'] ?? '');
+                    $testRow['Limits'] = $revision['ParentLimits'] ?? $testRow['Limits'];
+                    $testRow['MRL'] = $revision['ParentMRL'] ?? null;
+                    $testRow['MRLUnit'] = $revision['ParentMRLUnit'] ?? null;
+                    $testRow['MinLimit'] = $revision['ParentMinLimit'] ?? null;
+                    $testRow['MaxLimit'] = $revision['ParentMaxLimit'] ?? null;
+                }
+            }
         }
         unset($testRow);
     }
