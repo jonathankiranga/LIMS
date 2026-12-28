@@ -102,7 +102,7 @@ try {
     if ($componentResultID > 0) {
         // Component result identity and its parent sample are checked under a row lock.
         $componentStmt = $conn->prepare("SELECT cr.ComponentResultID, cr.ParentResultsID, cr.ResultType,
-                                                cr.StatusID, tr.SampleID, tr.StatusID AS ParentStatus
+                                                cr.StatusID, cr.MRL_Result, cr.ResultStatus, cr.RangeResult, tr.SampleID, tr.StatusID AS ParentStatus
                                          FROM test_result_component_results cr
                                          INNER JOIN test_results tr ON tr.resultsID = cr.ParentResultsID
                                          WHERE cr.ComponentResultID = ? AND cr.ParentResultsID = ?
@@ -125,12 +125,25 @@ try {
             throw new Exception('A quantitative component requires a numeric result.');
         }
 
-        $auditAction = ($saveAction === 'review') ? 'SUBMITTED' : 'CONTINUE';
+        $oldValue = ($resultType === 'quantitativeField')
+            ? (string)($component['MRL_Result'] ?? '')
+            : (($resultType === 'qualitativeField')
+                ? (string)($component['ResultStatus'] ?? '')
+                : (string)($component['RangeResult'] ?? ''));
+        $correctionReason = trim((string)($data['correctionReason'] ?? ''));
+        $isCorrection = ($oldValue !== '' && $oldValue !== (string)$resultValue);
+        if ($saveAction === 'review' && $isCorrection && $correctionReason === '') {
+            throw new Exception('A reason is required when correcting a previously entered component result.');
+        }
+        $auditAction = ($saveAction === 'continue')
+            ? 'CONTINUE'
+            : ($isCorrection ? 'CORRECTED' : 'SUBMITTED');
         $stmtAudit = $conn->prepare("INSERT INTO test_result_component_audit
             (ComponentResultID, ParentResultsID, ActionType, ResultType, OldValue, NewValue, Reason, UserID, UserName, CreatedAt)
-            VALUES (?, ?, ?, ?, NULL, ?, NULL, ?, ?, CURRENT_TIMESTAMP)");
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)");
         if (!$stmtAudit) throw new Exception('Component audit prepare failed: ' . $conn->error);
-        $stmtAudit->bind_param('iisssis', $componentResultID, $resultsID, $auditAction, $resultType, $resultValue, $user_id, $username);
+        $stmtAudit->bind_param('iisssssis', $componentResultID, $resultsID, $auditAction, $resultType,
+            $oldValue, $resultValue, $correctionReason, $user_id, $username);
         if (!$stmtAudit->execute()) throw new Exception('Component audit insert failed: ' . $stmtAudit->error);
         $stmtAudit->close();
 
