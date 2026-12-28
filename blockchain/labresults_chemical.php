@@ -165,7 +165,7 @@ function renderComponentRows(parent) {
 
         if (status >= 2) {
             let savedValue = '';
-            if (component.ResultType === 'quantitativeField') savedValue = component.MRL_Result || '';
+            if (component.ResultType === 'quantitativeField') savedValue = component.MRL_Result || component.ResultStatus || '';
             else if (component.ResultType === 'qualitativeField') savedValue = component.ResultStatus || '';
             else if (component.ResultType === 'rangeField') savedValue = component.RangeResult || '';
             $row.find('.result-value').val(savedValue).prop('disabled', true);
