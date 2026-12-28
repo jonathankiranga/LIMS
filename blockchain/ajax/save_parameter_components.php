@@ -4,6 +4,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 require_once '../db_connection.php';
+require_once '../functions/subparameter_support.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -52,7 +53,7 @@ try {
     if ($action === 'submit' || $action === 'approve') {
         if ($standardID <= 0) throw new Exception('A valid standard is required.');
         if ($revisionID <= 0) throw new Exception('A revision must be selected.');
-        $stmt = $conn->prepare("SELECT RevisionID, RevisionNo, RevisionStatus, CreatedBy
+        $stmt = $conn->prepare("SELECT RevisionID, RevisionNo, RevisionStatus, CreatedBy, ParentResultMode, ParentCalculationExpression, ParentRoundingScale
                                 FROM testparameter_revisions
                                 WHERE RevisionID = ? AND ParameterID = ?
                                 FOR UPDATE");
@@ -101,6 +102,20 @@ try {
         }
         if ($revision['RevisionStatus'] !== 'under_review') {
             throw new Exception('Only a revision awaiting review can be approved.');
+        }
+        if ($revision['ParentResultMode'] === 'calculated') {
+            $codeStmt = $conn->prepare("SELECT ComponentCode FROM testparameter_component_revisions WHERE RevisionID = ? AND IsActive = 1");
+            $codeStmt->bind_param('i', $revisionID);
+            $codeStmt->execute();
+            $codeResult = $codeStmt->get_result();
+            $dummyValues = array();
+            while ($codeRow = $codeResult->fetch_assoc()) $dummyValues[$codeRow['ComponentCode']] = 1;
+            $codeStmt->close();
+            calculateSubparameterExpression(
+                $revision['ParentCalculationExpression'],
+                $dummyValues,
+                (int)($revision['ParentRoundingScale'] ?? 4)
+            );
         }
 
         $stmt = $conn->prepare("UPDATE testparameter_revisions
