@@ -49,7 +49,7 @@ if ($componentAuditTable && $componentAuditTable->num_rows > 0
         UNION ALL
         SELECT CONCAT('P-', pa.CorrectionAuditID) AS AuditID,
                pa.CreatedAt, pa.UserID, pa.UserName, tr.SampleID,
-               tp.ParameterName,
+               COALESCE(rev.ParameterName, tp.ParameterName, 'Test') AS ParameterName,
                pa.ResultType,
                CONCAT('Old: ', COALESCE(pa.OldValue, ''), ' | New: ', pa.NewValue, ' | Reason: ', pa.Reason) AS ResultValue,
                'CORRECTED' AS ActionType, pa.ParentResultsID AS resultsID
@@ -57,6 +57,13 @@ if ($componentAuditTable && $componentAuditTable->num_rows > 0
         INNER JOIN test_results tr ON tr.resultsID = pa.ParentResultsID
         LEFT JOIN testparameters tp
           ON tp.ParameterID = tr.ParameterID AND tp.StandardID = tr.StandardID
+        LEFT JOIN testparameter_revisions rev
+          ON rev.RevisionID = (
+              SELECT cr.RevisionID
+              FROM test_result_component_results cr
+              WHERE cr.ParentResultsID = pa.ParentResultsID
+              LIMIT 1
+          )
     ) AS audit_records";
 } else {
     $auditSourceSql = "test_result_audit_trail";
