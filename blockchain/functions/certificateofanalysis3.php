@@ -6,6 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once(dirname(__FILE__) . '/../vendor/autoload.php'); // Adjust the path as necessary
 require_once 'BarCodeClass.inc';
 require_once 'functions.php';
+require_once __DIR__ . '/coa_layout_support.php';
 
 $config = include('../include/config.php'); // Load the config file
 $secretKey   = $config['SECRET_KEY'];  // Access the SECRET_KEY from config
@@ -462,10 +463,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' || !empty($_REQUEST['preview'])) {
         ? (string)($savedCoaText['Notes'] ?? '')
         : TSDescription($sampleID);
  
-    $stmt = $conn->prepare("SELECT tr.*,tp.*,ts.* FROM test_results tr 
+    $stmt = $conn->prepare("SELECT tr.*,tp.*,ts.*,
+    COALESCE(
+        (SELECT exact_tp.Category FROM testparameters exact_tp
+         WHERE exact_tp.ParameterID = tr.ParameterID AND exact_tp.StandardID = tr.StandardID
+         LIMIT 1),
+        (SELECT CASE WHEN COUNT(DISTINCT base_tp.Category) = 1 THEN MIN(base_tp.Category) ELSE NULL END
+         FROM testparameters base_tp
+         WHERE base_tp.BaseID = tr.ParameterID AND base_tp.StandardID = tr.StandardID)
+    ) AS CoaDepartment
+    FROM test_results tr
     LEFT JOIN testparameters tp ON tp.ParameterID=tr.ParameterID AND tp.StandardID=tr.StandardID
     LEFT JOIN teststandards ts ON ts.StandardID=tr.StandardID
-    WHERE tr.`SampleID` = ? AND tr.`StatusID` = 4 ");
+    WHERE tr.`SampleID` = ? AND tr.`StatusID` = 4
+    ORDER BY CoaDepartment, tr.resultsID");
     $stmt->bind_param("s",$sampleID);
     $stmt->execute();
     $result = $stmt->get_result();
@@ -483,9 +494,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' || !empty($_REQUEST['preview'])) {
     $pdf->AddPage();
 
     // Start creating HTML content
-    $html = '<div style="width: 100%; font-family: montserrat, sans-serif; font-size: 10px;margin-left: 15mm; margin-right: 15mm;">';
+    $html = coaCompactStyles() . '<div class="coa-report" style="width: 100%; font-family: montserrat, sans-serif; font-size: 8px; line-height: 1.2; margin-left: 15mm; margin-right: 15mm;">';
     $html .= '<div style="font-family: montserrat, sans-serif; font-size: 9px; font-weight: bold; margin-bottom: 3px;">' . htmlspecialchars((string)($samples[0]['StandardName'] ?? ''), ENT_QUOTES, 'UTF-8') . '</div>';
-            $html .= '<table style="width: 100%; table-layout: fixed; border-collapse: collapse; border: 1px solid #ddd;">
+            $html .= '<table class="coa-results-table" style="width: 100%; table-layout: fixed; border-collapse: collapse; border: 1px solid #ddd;">
                 <thead>
     <tr style="background-color: #3498db; color: white; font-size: 10px;">
         <th nobr="true" style="font-family: montserrat; font-size: 10px; font-weight: bold; border: 1px solid #ddd; padding: 4px; text-align: left; width: 50%; white-space: nowrap;">Parameter</th>
@@ -496,24 +507,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' || !empty($_REQUEST['preview'])) {
 </thead><tbody>';
      // Generate table rows dynamically
 
-     foreach ($samples as $sample) {
-        $validatedresults = validateresults($sample);
-        $resutlts = (strpos($validatedresults['results'], '<sup>') !== false)
-            ? $validatedresults['results']
-            : htmlentities($validatedresults['results'], ENT_QUOTES, 'UTF-8');
+     foreach (coaGroupResultsByDepartment($samples) as $departmentGroup) {
+        $html .= '<tr><td colspan="4" class="coa-department-heading">' . htmlspecialchars($departmentGroup['label'], ENT_QUOTES, 'UTF-8') . '</td></tr>';
+        foreach ($departmentGroup['samples'] as $sample) {
+            $validatedresults = validateresults($sample);
+            $resutlts = (strpos($validatedresults['results'], '<sup>') !== false)
+                ? $validatedresults['results']
+                : htmlentities($validatedresults['results'], ENT_QUOTES, 'UTF-8');
 
-        $html .= '<tr>
-            <td style="border: 1px solid #ddd; padding: 17px; width: 50%;">' . accreditationParameterName($sample) . '</td>
-            <td style="border: 1px solid #ddd; padding: 8px; width: 15%;">' . htmlspecialchars((string)($sample['UnitOfMeasure'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>
-            <td style="border: 1px solid #ddd; padding: 8px; width: 20%;">' . $resutlts . '</td>
-            <td style="border: 1px solid #ddd; padding: 8px; width: 15%;">' . $sample['Method'] . '</td>
-          </tr>';
+            $html .= '<tr>
+                <td style="width: 50%;">' . accreditationParameterName($sample) . '</td>
+                <td style="width: 15%;">' . htmlspecialchars((string)($sample['UnitOfMeasure'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>
+                <td style="width: 20%;">' . $resutlts . '</td>
+                <td style="width: 15%;">' . htmlspecialchars((string)($sample['Method'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>
+              </tr>';
+        }
     }
 
     $html .= '</tbody></table>';
-    $html .= '<div style="text-align: center; margin-top: 10px;">*******End of Test Results*******</div>';
-    $html .= '<div style="text-align: left; margin-top: 6px; font-size: 7px;">* Not Accredited &nbsp;&nbsp; ~ Subcontracted</div>'; // Add footer
-    $html .= '<div style="text-align: left; margin-top: 10px;"><u>NOTES</u></div>';
+    $html .= '<div style="text-align: center; margin-top: 4px;">*******End of Test Results*******</div>';
+    $html .= '<div style="text-align: left; margin-top: 3px; font-size: 7px;">* Not Accredited &nbsp;&nbsp; ~ Subcontracted</div>'; // Add footer
+    $html .= '<div style="text-align: left; margin-top: 4px;"><u>NOTES</u></div>';
     $notesText = (string)$SampletypeNotes;
     if ($savedCoaText !== null && trim((string)($savedCoaText['Notes'] ?? '')) !== '') {
         $html .= '<div style="text-align: left; font-family: montserrat, sans-serif; font-size: 8px; line-height: 0.8; margin: 0; padding: 0;color: #000000;">' . sanitizeCoaRichText($notesText) . '</div>';
@@ -523,7 +537,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' || !empty($_REQUEST['preview'])) {
         }
     }
 
-    $html .= '<div style="text-align: left; margin-top: 10px;"><u>INTERPRETATION OF ANALYSIS RESULTS</u></div>';
+    $html .= '<div style="text-align: left; margin-top: 4px;"><u>INTERPRETATION OF ANALYSIS RESULTS</u></div>';
     $html .= '<div style="text-align: left; font-family: montserrat, sans-serif; font-size: 8px; line-height: 1.0; margin: 0; padding: 0;color: grey;">';
     if ($savedCoaText !== null) {
         $html .= sanitizeCoaRichText((string)($savedCoaText['ResultsInterpretation'] ?? ''));
