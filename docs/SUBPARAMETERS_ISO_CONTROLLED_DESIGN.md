@@ -437,6 +437,10 @@ The implementation is not complete until it demonstrates that:
 13. Reissued certificates retain the original certificate history.
 14. ERP billing remains unchanged for a package unless explicitly configured otherwise.
 15. Historical records using existing `ParameterID` and `BaseID` relationships remain readable.
+16. “Save and Continue” retains component and independent-parent draft values after the grid is refreshed or the user returns to the sample.
+17. An explicitly assigned result can only be entered by its assigned analyst; unassigned work continues to follow the existing department workflow.
+18. Department reviewers can only review their own department, while final whole-sample authorization is restricted to the authorized final approver.
+19. Reopening a sample resets component review states for reanalysis without deleting prior observations or audit events.
 
 ## 14. Decisions requiring laboratory approval
 
