@@ -131,14 +131,14 @@ function coaTextDefaults($conn, $sampleID, $headerID) {
                 // are the reportable observations and must not create a fake parent result.
                 if (($r['ParentResultMode'] ?? '') === 'grouping') continue;
                 if (!empty($r['RevisionParameterName'])) $r['ParameterName'] = $r['RevisionParameterName'];
-                if (isset($r['RevisionParentResultType'])) $r['ResultType'] = $r['RevisionParentResultType'];
-                if (isset($r['RevisionParentUnit'])) $r['UnitOfMeasure'] = $r['RevisionParentUnit'];
-                if (isset($r['RevisionParentMethod'])) $r['Method'] = $r['RevisionParentMethod'];
-                if (isset($r['RevisionParentLimits'])) $r['Limits'] = $r['RevisionParentLimits'];
-                if (isset($r['RevisionParentMRL'])) $r['MRL'] = $r['RevisionParentMRL'];
-                if (isset($r['RevisionParentMRLUnit'])) $r['MRLUnit'] = $r['RevisionParentMRLUnit'];
-                if (isset($r['RevisionParentMinLimit'])) $r['MinLimit'] = $r['RevisionParentMinLimit'];
-                if (isset($r['RevisionParentMaxLimit'])) $r['MaxLimit'] = $r['RevisionParentMaxLimit'];
+                if (array_key_exists('RevisionParentResultType', $r)) $r['ResultType'] = $r['RevisionParentResultType'];
+                if (array_key_exists('RevisionParentUnit', $r)) $r['UnitOfMeasure'] = $r['RevisionParentUnit'];
+                if (array_key_exists('RevisionParentMethod', $r)) $r['Method'] = $r['RevisionParentMethod'];
+                if (array_key_exists('RevisionParentLimits', $r)) $r['Limits'] = $r['RevisionParentLimits'];
+                if (array_key_exists('RevisionParentMRL', $r)) $r['MRL'] = $r['RevisionParentMRL'];
+                if (array_key_exists('RevisionParentMRLUnit', $r)) $r['MRLUnit'] = $r['RevisionParentMRLUnit'];
+                if (array_key_exists('RevisionParentMinLimit', $r)) $r['MinLimit'] = $r['RevisionParentMinLimit'];
+                if (array_key_exists('RevisionParentMaxLimit', $r)) $r['MaxLimit'] = $r['RevisionParentMaxLimit'];
 
                 // Use the same result/standard/grade rules as the COA validateresults().
                 $validated = validateresults($r);
