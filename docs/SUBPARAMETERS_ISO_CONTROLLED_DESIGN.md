@@ -418,6 +418,8 @@ The migration is a separate SQL script. It has not been automatically applied to
 
 The code provides controlled calculation expressions and records component-level results. It does not invent a laboratory-specific pass/fail aggregation policy for a parent. The laboratory must approve and configure those technical rules before production use.
 
+The current branch enforces authenticated user identity, department scope and existing analyst assignments for result entry, and restricts definition/assignment administration and final sample approval. It does **not yet enforce analyst-versus-result-reviewer separation** for every result approval; that control must be confirmed against the laboratory's procedure and completed before production if independent result review is required. Competence records and method-specific QC/equipment evidence also require validation against the laboratory's existing records and procedures.
+
 ## 13. Minimum acceptance tests
 
 The implementation is not complete until it demonstrates that:
