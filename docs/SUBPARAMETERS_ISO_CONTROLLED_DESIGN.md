@@ -162,18 +162,45 @@ Controls:
 
 ## 7. COA requirements
 
-All COA implementations must use the same approved result-selection and status rules. The repository currently contains multiple COA generation paths; these must be updated together to avoid different certificates showing different results.
+All COA implementations must use the same approved result-selection, department-grouping and status rules. The repository currently contains three COA generation paths — `certificateofanalysis1.php`, `certificateofanalysis2.php` and `certificateofanalysis3.php` — and all three must be updated consistently so that equivalent samples do not produce differently grouped or selected results.
+
+### 7.1 Group results by department
+
+- Group reportable tests under their actual department classification in the LIMS.
+- Use the department assigned to the test/execution record or the authoritative existing department relationship. Do not infer a department from a test name, parameter name or hard-coded category list.
+- Display a department heading once, immediately before that department's results.
+- Omit a department heading when it has no reportable results on the certificate.
+- Keep the existing test and component order within each department unless an approved sequence/display order is defined.
+- A test must appear under one authoritative department for that execution; do not duplicate it across departments merely because it has multiple components.
+
+### 7.2 Compact report layout
+
+The COA must be space-efficient. Use the available page area to present the maximum readable amount of technical information without decorative spacing.
+
+- Use a short, bold department heading; do not use large banners, shaded panels or oversized section blocks.
+- Use compact tables with minimal cell padding, narrow row heights and restrained borders.
+- Do not insert blank rows between department headings, parent tests or components.
+- Indent component names only slightly beneath their parent; keep components directly adjacent to the parent and to one another.
+- Avoid unnecessary paragraph margins, large line spacing, repeated labels and excess whitespace.
+- Keep column headings concise and avoid repeating them for every parent test. Repeat table headings only when required by a page break or readability.
+- Use compact, legible typography. Do not reduce text to an unreadable size to force content onto a page.
+- Keep a parent test heading with its first component where practical; do not create large empty areas solely to keep an entire component group together.
+- Apply the same compact spacing and grouping behaviour in all three COA templates.
+
+### 7.3 Result content and traceability
 
 The COA should:
-- show the parent as a heading when it is grouping-only;
+- show the parent as a compact heading/row when it is grouping-only;
 - show reportable component results with their own units and applicable specification/limits;
 - show a calculated parent result only where the approved test definition requires it;
+- include an independently reportable parent result where configured;
+- omit components not configured as reportable on the COA;
 - identify the applicable test method and revision where required;
-- distinguish missing, not tested, not applicable and invalid results;
+- distinguish missing, not tested, not applicable and invalid results where those states are reportable;
 - include the authorized signatory and issue details;
 - retain certificate number, issue date and amendment/replacement history.
 
-COA generation must use the approved result records for the sample, not current mutable master limits. A later change to a parameter definition must not rewrite a previously issued certificate.
+COA generation must use the approved result records and the department classification applicable to that sample execution, not current mutable master definitions or limits. A later change to a parameter, department assignment or definition must not rewrite a previously issued certificate. The issued certificate and its audit history must retain the information actually used at the time of authorization.
 
 ## 8. Interpretation and reporting
 
@@ -288,7 +315,7 @@ The implementation is not complete until it demonstrates that:
 6. A definition change does not alter an in-progress or historical sample's applicable criteria.
 7. An analyst cannot perform a prohibited approval action.
 8. Review rejection, correction and retest retain the original history.
-9. All COA paths produce consistent approved results.
+9. All three COA paths group results by the authoritative department classification and produce consistent approved results using the compact layout requirements in Section 7.
 10. Reissued certificates retain the original certificate history.
 11. ERP billing remains unchanged for a package unless explicitly configured otherwise.
 12. Historical records using existing `ParameterID` and `BaseID` relationships remain readable.
