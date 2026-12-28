@@ -591,21 +591,21 @@ $samples = array_values(array_filter($samples, function($sample) {
     return false;
 }));
 
-$html = coaCompactStyles() . '<div class="coa-report" style="width: 100%; font-family: montserrat, sans-serif; font-size: 8px; line-height: 1.2; margin-left: 10mm; margin-right: 10mm;">';
-    $html .= '<div style="font-family: montserrat, sans-serif; font-size: 9px; font-weight: bold; margin-bottom: 3px;">' . htmlspecialchars((string)($samples[0]['StandardName'] ?? ''), ENT_QUOTES, 'UTF-8') . '</div>';
+$html = coaCompactStyles() . '<div class="coa-report" style="width: 100%; font-family: montserrat, sans-serif; font-size: 8pt; line-height: 1.2; margin-left: 10mm; margin-right: 10mm;">';
+    $html .= '<div style="font-family: montserrat, sans-serif; font-size: 9pt; font-weight: bold; margin-bottom: 3px;">' . htmlspecialchars((string)($samples[0]['StandardName'] ?? ''), ENT_QUOTES, 'UTF-8') . '</div>';
     // COA 1 and 2 must always display the color-limit columns (Low, Opt, High).
     $hasColorGrade = true;
         $html .= '<table class="coa-results-table" style="width: 100%; table-layout: fixed; border-collapse: collapse; border: 1px solid #ddd;">
                 <thead>
     <tr style="background-color: #3498db; color: white; font-size: 10px;">
-        <th nobr="true" style="font-family: montserrat; font-size: 8px; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: left; width: 25%; white-space: nowrap;">Parameter</th>
-        <th nobr="true" style="font-family: montserrat; font-size: 8px; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: left; width: 9%; white-space: nowrap;">Unit</th>
-        <th nobr="true" style="font-family: montserrat; font-size: 8px; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: left; width: 13%; white-space: nowrap;">Results</th>
-        <th nobr="true" style="font-family: montserrat; font-size: 8px; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: left; width: 15%; white-space: nowrap;">Method</th>
-        <th nobr="true" style="font-family: montserrat; font-size: 8px; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: center; width: 6%; white-space: nowrap;">Low</th>
-        <th nobr="true" style="font-family: montserrat; font-size: 8px; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: center; width: 6%; white-space: nowrap;">Opt</th>
-        <th nobr="true" style="font-family: montserrat; font-size: 8px; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: center; width: 6%; white-space: nowrap;">High</th>
-        <th nobr="true" style="font-family: montserrat; font-size: 8px; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: left; width: 20%; white-space: nowrap;">Limit</th>
+        <th nobr="true" style="font-family: montserrat; font-size: 8pt; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: left; width: 25%; white-space: nowrap;">Parameter</th>
+        <th nobr="true" style="font-family: montserrat; font-size: 8pt; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: left; width: 9%; white-space: nowrap;">Unit</th>
+        <th nobr="true" style="font-family: montserrat; font-size: 8pt; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: left; width: 13%; white-space: nowrap;">Results</th>
+        <th nobr="true" style="font-family: montserrat; font-size: 8pt; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: left; width: 15%; white-space: nowrap;">Method</th>
+        <th nobr="true" style="font-family: montserrat; font-size: 8pt; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: center; width: 6%; white-space: nowrap;">Low</th>
+        <th nobr="true" style="font-family: montserrat; font-size: 8pt; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: center; width: 6%; white-space: nowrap;">Opt</th>
+        <th nobr="true" style="font-family: montserrat; font-size: 8pt; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: center; width: 6%; white-space: nowrap;">High</th>
+        <th nobr="true" style="font-family: montserrat; font-size: 8pt; font-weight: bold; border: 1px solid #ddd; padding: 2px; text-align: left; width: 20%; white-space: nowrap;">Limit</th>
     </tr>
 </thead><tbody>';
      // Generate table rows dynamically
@@ -642,15 +642,15 @@ $html = coaCompactStyles() . '<div class="coa-report" style="width: 100%; font-f
     $html .= '<div style="text-align: left; margin-top: 4px;"><u>NOTES</u></div>';
     $notesText = (string)$SampletypeNotes;
     if ($savedCoaText !== null && trim((string)($savedCoaText['Notes'] ?? '')) !== '') {
-        $html .= '<div style="text-align: left; font-family: montserrat, sans-serif; font-size: 8px; line-height: 0.8; margin: 0; padding: 0;color: #000000;">' . sanitizeCoaRichText($notesText) . '</div>';
+        $html .= '<div style="text-align: left; font-family: montserrat, sans-serif; font-size: 8pt; line-height: 0.8; margin: 0; padding: 0;color: #000000;">' . sanitizeCoaRichText($notesText) . '</div>';
     } else {
         foreach (explode("\n", $notesText) as $line) {
-            $html .= '<div style="text-align: left; font-family: montserrat, sans-serif; font-size: 8px; line-height: 0.5; margin: 0; padding: 0;color: #000000;">' . htmlspecialchars($line, ENT_QUOTES, 'UTF-8') . '</div>';
+            $html .= '<div style="text-align: left; font-family: montserrat, sans-serif; font-size: 8pt; line-height: 0.5; margin: 0; padding: 0;color: #000000;">' . htmlspecialchars($line, ENT_QUOTES, 'UTF-8') . '</div>';
         }
     }
 
     $html .= '<div style="text-align: left; margin-top: 4px;"><u>INTERPRETATION OF ANALYSIS RESULTS</u></div>';
-    $html .= '<div style="text-align: left; font-family: montserrat, sans-serif; font-size: 8px; line-height: 1.0; margin: 0; padding: 0;color: grey;">';
+    $html .= '<div style="text-align: left; font-family: montserrat, sans-serif; font-size: 8pt; line-height: 1.0; margin: 0; padding: 0;color: grey;">';
     if ($savedCoaText !== null) {
         $html .= sanitizeCoaRichText((string)($savedCoaText['ResultsInterpretation'] ?? ''));
     } else {
