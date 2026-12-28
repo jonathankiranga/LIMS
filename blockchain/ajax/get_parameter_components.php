@@ -28,6 +28,8 @@ $stmt = $conn->prepare("SELECT tp.ParameterID, tp.StandardID, tp.ParameterName, 
                                COALESCE(bp.ResultType, 'quantitativeField') AS ParentResultType
                         FROM testparameters tp
                         LEFT JOIN baseparameters bp ON bp.ParameterID = tp.BaseID
+                        LEFT JOIN teststandards ts ON ts.StandardID = tp.StandardID
+                        LEFT JOIN standard_methods sm ON sm.MethodID = ts.sm
                         WHERE tp.ParameterID = ? AND tp.StandardID = ?
                         LIMIT 1");
 if (!$stmt) {
