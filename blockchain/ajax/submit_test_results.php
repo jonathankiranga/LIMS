@@ -275,6 +275,8 @@ try {
         $isIndependentParent = $parentDefinition
             && ($parentDefinition['ParentResultMode'] ?? '') === 'independent';
         $parentAuditAction = $saveAction;
+        $parentCorrectionOldValue = null;
+        $parentCorrectionReason = null;
 
         if ($isIndependentParent) {
             $existingStmt = $conn->prepare("SELECT MRL_Result, ResultStatus, RangeResult
@@ -297,21 +299,23 @@ try {
             if ($oldParentValue !== '' && !$sameParentValue) {
                 $correctionReason = trim((string)($data['correctionReason'] ?? ''));
                 if ($correctionReason === '') throw new Exception('A reason is required to correct an existing independent parent result.');
-                $correctionStmt = $conn->prepare("INSERT INTO test_result_parent_correction_audit
-                    (ParentResultsID, ResultType, OldValue, NewValue, Reason, UserID, UserName, CreatedAt)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, NOW())");
-                if (!$correctionStmt) throw new Exception('Unable to prepare parent correction audit.');
-                $correctionStmt->bind_param('issssis', $resultsID, $resultType, $oldParentValue, $resultValue, $correctionReason, $user_id, $username);
-                if (!$correctionStmt->execute()) throw new Exception('Unable to record the parent result correction.');
-                $correctionStmt->close();
+                $parentCorrectionOldValue = $oldParentValue;
+                $parentCorrectionReason = $correctionReason;
+                $parentAuditAction = 'CORRECTED';
             }
         }
 
         $stmtAudit = $conn->prepare("INSERT INTO test_result_audit_trail
-            (resultsID, SampleID, ParameterName, ResultType, ResultValue, ActionType, UserID, UserName, CreatedAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)");
+            (resultsID, SampleID, ParameterName, ResultType, ResultValue, ActionType,
+             OldValue, NewValue, CorrectionReason, UserID, UserName, CreatedAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)");
         if (!$stmtAudit) throw new Exception("Audit trail prepare failed: " . $conn->error);
-        $stmtAudit->bind_param('ssssssss', $resultsID, $sampleID, $parameterName, $resultType, $resultValue, $parentAuditAction, $user_id, $username);
+        $stmtAudit->bind_param(
+            'sssssssssss',
+            $resultsID, $sampleID, $parameterName, $resultType, $resultValue, $parentAuditAction,
+            $parentCorrectionOldValue, $parentCorrectionOldValue === null ? null : $resultValue,
+            $parentCorrectionReason, $user_id, $username
+        );
         if (!$stmtAudit->execute()) throw new Exception("Audit trail insert failed: " . $stmtAudit->error);
         $stmtAudit->close();
 
