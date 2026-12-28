@@ -385,3 +385,44 @@ function assertSubparameterParentCanBeSubmitted($conn, $resultsID) {
         throw new RuntimeException('Complete all required components and submit any entered optional components before submitting the parent result.');
     }
 }
+
+
+function auditSubparameterStatusTransition($conn, array $parentResultIDs, $oldStatus, $actionType, $userID, $reason = '') {
+    $parentResultIDs = array_values(array_unique(array_filter(array_map('intval', $parentResultIDs))));
+    if (!$parentResultIDs) return 0;
+
+    $userName = 'User ID ' . (int)$userID;
+    $userStmt = $conn->prepare("SELECT full_name FROM users WHERE user_id = ? LIMIT 1");
+    if ($userStmt) {
+        $userStmt->bind_param('i', $userID);
+        if ($userStmt->execute()) {
+            $userRow = $userStmt->get_result()->fetch_assoc();
+            if (!empty($userRow['full_name'])) $userName = (string)$userRow['full_name'];
+        }
+        $userStmt->close();
+    }
+
+    $placeholders = implode(',', array_fill(0, count($parentResultIDs), '?'));
+    $sql = "INSERT INTO test_result_component_audit
+        (ComponentResultID, ParentResultsID, ActionType, ResultType, OldValue, NewValue, Reason, UserID, UserName, CreatedAt)
+        SELECT ComponentResultID, ParentResultsID, ?, ResultType, NULL, NULL, ?, ?, ?, CURRENT_TIMESTAMP
+        FROM test_result_component_results
+        WHERE ParentResultsID IN ($placeholders) AND StatusID = ?";
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) throw new RuntimeException('Unable to prepare component approval audit: ' . $conn->error);
+
+    $types = 'ssis' . str_repeat('i', count($parentResultIDs) + 1);
+    $bind = array($types, $actionType, $reason, (int)$userID, $userName);
+    foreach ($parentResultIDs as $index => $parentID) $bind[] = &$parentResultIDs[$index];
+    $bind[] = &$oldStatus;
+    call_user_func_array(array($stmt, 'bind_param'), $bind);
+
+    if (!$stmt->execute()) {
+        $error = $stmt->error;
+        $stmt->close();
+        throw new RuntimeException('Unable to record component approval audit: ' . $error);
+    }
+    $affected = $stmt->affected_rows;
+    $stmt->close();
+    return $affected;
+}
