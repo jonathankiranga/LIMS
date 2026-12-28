@@ -70,13 +70,14 @@ function snapshotApprovedComponentsForResult($conn, $resultsID, $parameterID, $s
         $mandatory = (int)$component['IsMandatory'];
         $reportable = (int)$component['IsReportable'];
 
-        $insert->bind_param('iiissssssddd sii',
+        $insert->bind_param('iiissssssdddsii',
             $resultsID, $revisionID, $componentRevisionID, $componentCode, $componentName,
             $resultType, $unit, $method, $limits, $min, $max, $mrl, $mrlUnit, $mandatory, $reportable);
         if (!$insert->execute()) {
+            $insertError = $insert->error;
             $insert->close();
             $stmt->close();
-            throw new RuntimeException('Unable to snapshot component ' . $componentName . ': ' . $insert->error);
+            throw new RuntimeException('Unable to snapshot component ' . $componentName . ': ' . $insertError);
         }
         $count++;
     }
