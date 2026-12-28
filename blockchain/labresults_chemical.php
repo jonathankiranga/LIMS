@@ -199,6 +199,7 @@ function renderSingleResultRow(row, isComponent) {
         'data-resulttype': row.ResultType || '',
         'data-limits': row.Limits || '',
         'data-unit': row.UnitOfMeasure || '',
+        'data-parentresultmode': row.ParentResultMode || '',
         'data-has-audit': row.HasAuditTrail ? '1' : '0'
     });
     if (isComponent) $tr.addClass('component-result-row');
@@ -287,7 +288,7 @@ function triggerRowSave($tr, saveAction) {
     }
 
     let correctionReason = '';
-    if ((componentResultID || $tr.attr('data-parentresultmode') === 'independent') && $tr.attr('data-existing-value') === '1' && (saveAction || 'review') === 'review') {
+    if ((componentResultID || $tr.attr('data-parentresultmode') === 'independent') && $tr.attr('data-existing-value') === '1') {
         correctionReason = prompt('This component already has a result from an earlier analysis. Enter the reason for correcting it:');
         if (correctionReason === null) return;
         if (!correctionReason.trim()) {
@@ -330,6 +331,7 @@ function saveResult(row) {
                 const $row = $trForResult(row.resultsid);
                 $row.addClass('saved').attr('data-has-audit', '1');
                 applyLimitTooltip($row);
+                if (row.saveAction === 'continue') $row.attr('data-existing-value', '1');
                 if (row.saveAction === 'review') $row.fadeOut(500, function() { $(this).remove(); });
                 else { $row.css('background-color', '#d4edda'); setTimeout(() => $row.css('background-color', ''), 2000); }
             } else {
