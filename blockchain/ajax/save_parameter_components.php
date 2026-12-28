@@ -135,6 +135,8 @@ try {
     $allowedModes = ['grouping', 'independent', 'calculated'];
     if (!in_array($mode, $allowedModes, true)) throw new Exception('Invalid parent result mode.');
     $parentCalculation = trim((string)($data['parentCalculationExpression'] ?? ''));
+    $roundingScale = (int)($data['parentRoundingScale'] ?? 4);
+    if ($roundingScale < 0 || $roundingScale > 10) throw new Exception('Parent rounding scale must be between 0 and 10 decimal places.');
     if ($mode === 'calculated' && $parentCalculation === '') {
         throw new Exception('A documented parent calculation expression is required for a calculated-result parent.');
     }
