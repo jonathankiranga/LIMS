@@ -10,6 +10,18 @@ header('Content-Type: application/json; charset=utf-8');
  * ParameterID is authoritative; BaseID is a fallback only where no exact
  * ParameterID + StandardID mapping exists.
  */
+$componentTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+$revisionTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
+$componentTablesReady = $componentTableCheck && $componentTableCheck->num_rows > 0
+    && $revisionTableCheck && $revisionTableCheck->num_rows > 0;
+$revisionDepartmentExpr = $componentTablesReady
+    ? "(SELECT rev.Category
+        FROM test_result_component_results cr
+        INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+        WHERE cr.ParentResultsID = tr.resultsID
+        LIMIT 1)"
+    : "NULL";
+
 $sql = "
     SELECT
         x.HeaderID,
@@ -40,6 +52,7 @@ $sql = "
             tr.approvedby,
             tr.updated_at,
             COALESCE(
+                $revisionDepartmentExpr,
                 (
                     SELECT exact_tp.Category
                     FROM testparameters exact_tp
