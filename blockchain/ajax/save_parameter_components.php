@@ -179,7 +179,7 @@ try {
     }
 
     if ($revisionID > 0) {
-        $stmt = $conn->prepare("SELECT RevisionStatus, CreatedBy FROM testparameter_revisions
+        $stmt = $conn->prepare("SELECT RevisionNo, RevisionStatus, CreatedBy FROM testparameter_revisions
                                 WHERE RevisionID = ? AND ParameterID = ? FOR UPDATE");
         $stmt->bind_param('ii', $revisionID, $parameterID);
         $stmt->execute();
@@ -202,7 +202,7 @@ try {
         if (!$stmt->execute()) throw new Exception('Unable to replace draft components.');
         $stmt->close();
         $oldStatus = 'draft';
-        $revisionNo = 0;
+        $revisionNo = (int)$existing['RevisionNo'];
     } else {
         $stmt = $conn->prepare("SELECT COALESCE(MAX(RevisionNo), 0) + 1 AS NextRevision
                                 FROM testparameter_revisions
@@ -217,7 +217,7 @@ try {
              ParentUnitOfMeasure, ParentMethod, ParentLimits, ParentMinLimit, ParentMaxLimit,
              ParentCalculationExpression, RevisionStatus, CreatedBy, CreatedAt)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, NOW())");
-        $stmt->bind_param('iisssssss dsi', $parameterID, $revisionNo, $parameter['ParameterName'],
+        $stmt->bind_param('iissssssddsi', $parameterID, $revisionNo, $parameter['ParameterName'],
             $parameter['Category'], $mode, $parameter['UnitOfMeasure'], $parameter['Method'],
             $parameter['Limits'], $parameter['MinLimit'], $parameter['MaxLimit'], $parentCalculation, $userID);
         if (!$stmt->execute()) throw new Exception('Unable to create draft revision: ' . $stmt->error);
@@ -232,7 +232,7 @@ try {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)");
     if (!$insert) throw new Exception('Unable to prepare component save: ' . $conn->error);
     foreach ($validated as $component) {
-        $insert->bind_param('ississssdddsiiss',
+        $insert->bind_param('ississssdddsiis',
             $revisionID, $component['ComponentCode'], $component['ComponentName'], $component['DisplayOrder'],
             $component['ResultType'], $component['UnitOfMeasure'], $component['Method'], $component['Limits'],
             $component['MinLimit'], $component['MaxLimit'], $component['MRL'], $component['MRLUnit'],
