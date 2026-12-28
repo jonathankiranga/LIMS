@@ -47,7 +47,9 @@ if (!$sample) {
  * workflows, and include chemical and microbiological parameters.
  */
 $componentTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
-$hasComponentTable = $componentTableCheck && $componentTableCheck->num_rows > 0;
+$revisionTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
+$hasComponentTable = $componentTableCheck && $componentTableCheck->num_rows > 0
+    && $revisionTableCheck && $revisionTableCheck->num_rows > 0;
 $parentModeSelect = $hasComponentTable
     ? "(SELECT rev.ParentResultMode FROM test_result_component_results cr
         INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
