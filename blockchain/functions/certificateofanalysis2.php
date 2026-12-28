@@ -612,7 +612,7 @@ $samples = array_values(array_filter($samples, function($sample) {
     return false;
 }));
 
-$html = coaCompactStyles() . '<div class="coa-report" style="width: 100%; font-family: montserrat, sans-serif; font-size: 8px; line-height: 1.2; margin-left: 15mm; margin-right: 15mm;">';
+$html = coaCompactStyles() . '<div class="coa-report" style="width: 100%; font-family: montserrat, sans-serif; font-size: 8px; line-height: 1.2; margin-left: 10mm; margin-right: 10mm;">';
     $html .= '<div style="font-family: montserrat, sans-serif; font-size: 9px; font-weight: bold; margin-bottom: 3px;">' . htmlspecialchars((string)($samples[0]['StandardName'] ?? ''), ENT_QUOTES, 'UTF-8') . '</div>';
     // COA 1 and 2 must always display the color-limit columns (Low, Opt, High).
     $hasColorGrade = true;
