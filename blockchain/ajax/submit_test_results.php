@@ -235,7 +235,6 @@ try {
                 $correctionStmt->bind_param('issssis', $resultsID, $resultType, $oldParentValue, $resultValue, $correctionReason, $user_id, $username);
                 if (!$correctionStmt->execute()) throw new Exception('Unable to record the parent result correction.');
                 $correctionStmt->close();
-                if ($saveAction === 'continue') $parentAuditAction = 'DRAFT_CORRECTED';
             }
         }
 
