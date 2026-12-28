@@ -86,10 +86,21 @@ function coaTextDefaults($conn, $sampleID, $headerID) {
     $hasComponentTable = $componentTableCheck && $componentTableCheck->num_rows > 0
         && $revisionTableCheck && $revisionTableCheck->num_rows > 0;
     $parentModeSelect = $hasComponentTable
-        ? "(SELECT rev.ParentResultMode FROM test_result_component_results cr
-            INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
-            WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS ParentResultMode"
-        : "NULL AS ParentResultMode";
+        ? "(SELECT rev.ParentResultMode FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS ParentResultMode,
+           (SELECT rev.ParameterName FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParameterName,
+           (SELECT rev.Category FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionCategory,
+           (SELECT rev.ParentResultType FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentResultType,
+           (SELECT rev.ParentUnitOfMeasure FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentUnit,
+           (SELECT rev.ParentMethod FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentMethod,
+           (SELECT rev.ParentLimits FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentLimits,
+           (SELECT rev.ParentMRL FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentMRL,
+           (SELECT rev.ParentMRLUnit FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentMRLUnit,
+           (SELECT rev.ParentMinLimit FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentMinLimit,
+           (SELECT rev.ParentMaxLimit FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentMaxLimit"
+        : "NULL AS ParentResultMode, NULL AS RevisionParameterName, NULL AS RevisionCategory,
+           NULL AS RevisionParentResultType, NULL AS RevisionParentUnit, NULL AS RevisionParentMethod,
+           NULL AS RevisionParentLimits, NULL AS RevisionParentMRL, NULL AS RevisionParentMRLUnit,
+           NULL AS RevisionParentMinLimit, NULL AS RevisionParentMaxLimit";
     $stmt = $conn->prepare("SELECT tr.*, tp.ParameterName, tp.MinLimit, tp.MaxLimit, tp.MRL, tp.MRLUnit,
                                   tp.UnitOfMeasure, tp.ResultType AS ParameterResultType,
                                   COALESCE(bp.ResultType, tp.ResultType, 'quantitativeField') AS ResultType, " . $parentModeSelect . "
@@ -119,6 +130,15 @@ function coaTextDefaults($conn, $sampleID, $headerID) {
                 // A grouping-only parent is a label; component measurements
                 // are the reportable observations and must not create a fake parent result.
                 if (($r['ParentResultMode'] ?? '') === 'grouping') continue;
+                if (!empty($r['RevisionParameterName'])) $r['ParameterName'] = $r['RevisionParameterName'];
+                if (isset($r['RevisionParentResultType'])) $r['ResultType'] = $r['RevisionParentResultType'];
+                if (isset($r['RevisionParentUnit'])) $r['UnitOfMeasure'] = $r['RevisionParentUnit'];
+                if (isset($r['RevisionParentMethod'])) $r['Method'] = $r['RevisionParentMethod'];
+                if (isset($r['RevisionParentLimits'])) $r['Limits'] = $r['RevisionParentLimits'];
+                if (isset($r['RevisionParentMRL'])) $r['MRL'] = $r['RevisionParentMRL'];
+                if (isset($r['RevisionParentMRLUnit'])) $r['MRLUnit'] = $r['RevisionParentMRLUnit'];
+                if (isset($r['RevisionParentMinLimit'])) $r['MinLimit'] = $r['RevisionParentMinLimit'];
+                if (isset($r['RevisionParentMaxLimit'])) $r['MaxLimit'] = $r['RevisionParentMaxLimit'];
 
                 // Use the same result/standard/grade rules as the COA validateresults().
                 $validated = validateresults($r);
