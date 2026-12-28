@@ -46,6 +46,14 @@ if (!$sample) {
  * Keep the same ParameterID/BaseID mapping used by the review and COA
  * workflows, and include chemical and microbiological parameters.
  */
+$componentTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+$hasComponentTable = $componentTableCheck && $componentTableCheck->num_rows > 0;
+$parentModeSelect = $hasComponentTable
+    ? "(SELECT rev.ParentResultMode FROM test_result_component_results cr
+        INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+        WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS ParentResultMode"
+    : "NULL AS ParentResultMode";
+
 $sql = "SELECT
             tr.resultsID,
             tr.StatusID,
@@ -64,7 +72,8 @@ $sql = "SELECT
             ts.StandardCode,
             ts.StandardName,
             ts.Description AS StandardDescription,
-            ts.ApplicableRegulation
+            ts.ApplicableRegulation,
+            " . $parentModeSelect . "
         FROM test_results tr
         LEFT JOIN testparameters tp
           ON tp.StandardID = tr.StandardID
@@ -92,6 +101,8 @@ $tests = array();
 $hasRecordedResult = false;
 
 while ($row = $result->fetch_assoc()) {
+    if (($row['ParentResultMode'] ?? '') === 'grouping') continue;
+
     $actual = '';
     if ($row['ResultStatus'] !== null && trim((string)$row['ResultStatus']) !== '') {
         $actual = (string)$row['ResultStatus'];
@@ -125,6 +136,60 @@ while ($row = $result->fetch_assoc()) {
     );
 }
 $stmt->close();
+
+// Include the reportable component measurements captured for this sample.
+// Grouping-only parent rows are labels, so their components supply the actual
+// interpretation data instead of a fabricated parent measurement.
+if ($hasComponentTable) {
+    $componentSql = "SELECT cr.*, ts.StandardCode, ts.StandardName,
+                            ts.Description AS StandardDescription, ts.ApplicableRegulation
+                     FROM test_result_component_results cr
+                     INNER JOIN test_results tr ON tr.resultsID = cr.ParentResultsID
+                     LEFT JOIN teststandards ts ON ts.StandardID = tr.StandardID
+                     WHERE tr.HeaderID = ? AND tr.SampleID = ?
+                       AND cr.IsReportable = 1 AND cr.StatusID IN (2,3,4)
+                     ORDER BY tr.resultsID, cr.ComponentRevisionID";
+    $componentStmt = $conn->prepare($componentSql);
+    if (!$componentStmt) {
+        resultsInterpretationError(500, 'Unable to prepare component analysis results lookup.');
+    }
+    $componentStmt->bind_param('is', $headerID, $sampleID);
+    if (!$componentStmt->execute()) {
+        $componentStmt->close();
+        resultsInterpretationError(500, 'Unable to read component analysis results.');
+    }
+    $componentResult = $componentStmt->get_result();
+    while ($component = $componentResult->fetch_assoc()) {
+        $actual = '';
+        if ($component['ResultStatus'] !== null && trim((string)$component['ResultStatus']) !== '') {
+            $actual = (string)$component['ResultStatus'];
+        } elseif ($component['RangeResult'] !== null && trim((string)$component['RangeResult']) !== '') {
+            $actual = (string)$component['RangeResult'];
+        } elseif ($component['MRL_Result'] !== null && trim((string)$component['MRL_Result']) !== '') {
+            $actual = (string)$component['MRL_Result'];
+        }
+        if ($actual !== '') $hasRecordedResult = true;
+
+        $tests[] = array(
+            'parameter' => (string)($component['ComponentName'] ?? 'Component'),
+            'category' => ((string)$component['ResultType'] === 'qualitativeField' ? 'Qualitative' : 'Quantitative / range'),
+            'result_type' => (string)$component['ResultType'],
+            'actual_result' => ($actual !== '' ? $actual : 'Not recorded'),
+            'unit' => (string)($component['UnitOfMeasure'] ?? ''),
+            'test_method' => (string)($component['Method'] ?? ''),
+            'standard_code' => (string)($component['StandardCode'] ?? ''),
+            'standard_name' => (string)($component['StandardName'] ?? ''),
+            'standard_description' => (string)($component['StandardDescription'] ?? ''),
+            'applicable_regulation' => (string)($component['ApplicableRegulation'] ?? ''),
+            'configured_limits' => (string)($component['Limits'] ?? ''),
+            'minimum_limit' => ($component['MinLimit'] !== null ? (string)$component['MinLimit'] : ''),
+            'maximum_limit' => ($component['MaxLimit'] !== null ? (string)$component['MaxLimit'] : ''),
+            'mrl' => ($component['MRL'] !== null ? (string)$component['MRL'] : ''),
+            'mrl_unit' => (string)($component['MRLUnit'] ?? '')
+        );
+    }
+    $componentStmt->close();
+}
 
 if (count($tests) === 0) {
     resultsInterpretationError(404, 'No analysis results were found for this sample.');
