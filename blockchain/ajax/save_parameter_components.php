@@ -53,7 +53,7 @@ try {
     if ($action === 'submit' || $action === 'approve') {
         if ($standardID <= 0) throw new Exception('A valid standard is required.');
         if ($revisionID <= 0) throw new Exception('A revision must be selected.');
-        $stmt = $conn->prepare("SELECT RevisionID, RevisionNo, RevisionStatus, CreatedBy, ParentResultMode, ParentCalculationExpression, ParentRoundingScale
+        $stmt = $conn->prepare("SELECT RevisionID, RevisionNo, RevisionStatus, CreatedBy, ParentResultMode, ParentCalculationExpression, ParentRoundingScale, ParentUnitOfMeasure
                                 FROM testparameter_revisions
                                 WHERE RevisionID = ? AND ParameterID = ?
                                 FOR UPDATE");
@@ -104,17 +104,23 @@ try {
             throw new Exception('Only a revision awaiting review can be approved.');
         }
         if ($revision['ParentResultMode'] === 'calculated') {
-            $codeStmt = $conn->prepare("SELECT ComponentCode FROM testparameter_component_revisions WHERE RevisionID = ? AND IsActive = 1");
+            $codeStmt = $conn->prepare("SELECT ComponentCode, UnitOfMeasure FROM testparameter_component_revisions WHERE RevisionID = ? AND IsActive = 1");
             $codeStmt->bind_param('i', $revisionID);
             $codeStmt->execute();
             $codeResult = $codeStmt->get_result();
             $dummyValues = array();
-            while ($codeRow = $codeResult->fetch_assoc()) $dummyValues[$codeRow['ComponentCode']] = 1;
+            $dummyUnits = array();
+            while ($codeRow = $codeResult->fetch_assoc()) {
+                $dummyValues[$codeRow['ComponentCode']] = 1;
+                $dummyUnits[$codeRow['ComponentCode']] = trim((string)($codeRow['UnitOfMeasure'] ?? ''));
+            }
             $codeStmt->close();
             calculateSubparameterExpression(
                 $revision['ParentCalculationExpression'],
                 $dummyValues,
-                (int)($revision['ParentRoundingScale'] ?? 4)
+                (int)($revision['ParentRoundingScale'] ?? 4),
+                $dummyUnits,
+                (string)($revision['ParentUnitOfMeasure'] ?? '')
             );
         }
 
