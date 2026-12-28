@@ -1,7 +1,24 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_name('BlockchainLIMS');
+    session_start();
+}
 require '../db_connection.php';
 
 header('Content-Type: application/json; charset=utf-8');
+
+$sessionUserID = (int)($_SESSION['UserID'] ?? 0);
+$sessionDepartment = strtolower(trim((string)($_SESSION['department'] ?? '')));
+if ($sessionUserID <= 0) {
+    http_response_code(401);
+    echo json_encode(array('success' => false, 'message' => 'Your session has expired. Please sign in again.'));
+    exit;
+}
+if ($sessionUserID !== 1 && $sessionDepartment !== 'admin') {
+    http_response_code(403);
+    echo json_encode(array('success' => false, 'message' => 'Administrator authorization is required for final approval progress.'));
+    exit;
+}
 
 /*
  * Final approver dashboard.
