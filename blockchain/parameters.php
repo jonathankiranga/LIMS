@@ -193,7 +193,7 @@
           <table class="table table-sm table-bordered align-middle mb-0" id="componentsDefinitionTable">
             <thead class="table-light"><tr>
               <th style="min-width:105px;">Code</th><th style="min-width:150px;">Component</th><th style="min-width:130px;">Result type</th>
-              <th style="min-width:75px;">Unit</th><th style="min-width:75px;">Min</th><th style="min-width:75px;">Max</th><th style="min-width:110px;">Limits</th><th style="min-width:125px;">Method</th>
+              <th style="min-width:75px;">Unit</th><th style="min-width:75px;">Min</th><th style="min-width:75px;">Max</th><th style="min-width:110px;">Limits</th><th style="min-width:145px;">Method / revision</th>
               <th class="text-center">Required</th><th class="text-center">COA</th><th></th>
             </tr></thead>
             <tbody id="componentsDefinitionRows"></tbody>
