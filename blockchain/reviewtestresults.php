@@ -398,7 +398,7 @@ async function openApprovalModal(index){const sample=wrResults[index];if(!sample
     if(mode==='grouping') tr.style.background='#f1f5f9';
     body.appendChild(tr);
     components.forEach(function(component){
-        var value=component.ResultType==='quantitativeField'?component.MRL_Result:(component.ResultType==='qualitativeField'?component.ResultStatus:component.RangeResult);
+        var value=component.ResultType==='quantitativeField'?(component.MRL_Result||component.ResultStatus):(component.ResultType==='qualitativeField'?component.ResultStatus:component.RangeResult);
         var componentRow=document.createElement('tr');
         var componentName='↳ '+(component.ComponentName||component.ComponentCode||'Component');
         if(Number(component.IsMandatory)!==1) componentName+=' (optional)';
