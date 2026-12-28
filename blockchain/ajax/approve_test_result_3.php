@@ -1,4 +1,8 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_name('BlockchainLIMS');
+    session_start();
+}
 require '../db_connection.php';
 require_once '../functions/functions.php';
 require_once '../functions/crm_event_outbox.php';
@@ -94,7 +98,12 @@ function getOrCreateSystemPrivateKey() {
 /* Whole-sample review block approval mode */
 if (isset($_POST['reviewBlockApproval']) && (int)$_POST['reviewBlockApproval'] === 1) {
     $headerID=(int)($_POST['HeaderID']??0); $sampleID=trim($_POST['SampleID']??''); $flag=(int)($_POST['flag']??3); $approvalStatus=(int)($_POST['approvalStatus']??0); $userID=trim($_POST['user_id']??'');
+    $sessionUserID = (int)($_SESSION['UserID'] ?? 0);
+    $sessionDepartment = strtolower(trim((string)($_SESSION['department'] ?? '')));
+    $isSessionAdministrator = ($sessionUserID === 1 || $sessionDepartment === 'admin');
     if($headerID<=0||$sampleID===''||$userID===''){echo json_encode(['success'=>false,'message'=>'Sample, header or user information is missing.']);exit;}
+    if($sessionUserID<=0 || $sessionUserID !== (int)$userID){http_response_code(401);echo json_encode(['success'=>false,'message'=>'Your session is invalid or has expired. Please sign in again.']);exit;}
+    if(!$isSessionAdministrator){http_response_code(403);echo json_encode(['success'=>false,'message'=>'Administrator authorization is required for final sample approval.']);exit;}
     if($flag!==3){echo json_encode(['success'=>false,'message'=>'Invalid review approval level.']);exit;}
     $statusMap=[1=>4,4=>0]; if(!isset($statusMap[$approvalStatus])){echo json_encode(['success'=>false,'message'=>'Invalid sample review decision.']);exit;}
     $statusID=$statusMap[$approvalStatus]; $decisionReason=trim((string)($_POST['decisionReason']??'')); if($approvalStatus===4 && $decisionReason===''){echo json_encode(['success'=>false,'message'=>'A reason is required for final rejection.']);exit;} $conn->begin_transaction();
@@ -252,6 +261,15 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
     $flag = (int)($_POST['flag'] ?? 3);
     $approvalStatus = (int)($_POST['approvalStatus'] ?? 0);
     $userID = trim($_POST['user_id'] ?? '');
+    $sessionUserID = (int)($_SESSION['UserID'] ?? 0);
+    $sessionDepartment = strtolower(trim((string)($_SESSION['department'] ?? '')));
+    $isSessionAdministrator = ($sessionUserID === 1 || $sessionDepartment === 'admin');
+
+    if ($sessionUserID <= 0 || $sessionUserID !== (int)$userID) {
+        http_response_code(401);
+        echo json_encode(['success'=>false,'message'=>'Your session is invalid or has expired. Please sign in again.']);
+        exit;
+    }
 
     /*
      * IMPORTANT: department is supplied by the calling approval program.
@@ -270,6 +288,16 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
     }
     if (!in_array($department, $allowedDepartments, true)) {
         echo json_encode(['success'=>false,'message'=>'Invalid department supplied by the calling program.']);
+        exit;
+    }
+    if ($isAdminApproval && !$isSessionAdministrator) {
+        http_response_code(403);
+        echo json_encode(['success'=>false,'message'=>'Administrator authorization is required for this approval scope.']);
+        exit;
+    }
+    if (!$isSessionAdministrator && $sessionDepartment !== $department) {
+        http_response_code(403);
+        echo json_encode(['success'=>false,'message'=>'You are not authorized to approve results for this department.']);
         exit;
     }
     if (!isset($statusMap[$approvalStatus])) {
@@ -551,6 +579,12 @@ if (!isset($statusMapping[$approvalStatus])) {
 
 $resultsID = (int)($_POST['resultsID'] ?? 0);
 $userID = $_POST['user_id'] ?? '';
+$sessionUserID = (int)($_SESSION['UserID'] ?? 0);
+if ($sessionUserID <= 0 || $sessionUserID !== (int)$userID) {
+    http_response_code(401);
+    echo json_encode(['success'=>false,'message'=>'Your session is invalid or has expired. Please sign in again.']);
+    exit;
+}
 $conn->begin_transaction();
 
 try {
