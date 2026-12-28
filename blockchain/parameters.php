@@ -181,7 +181,9 @@
         </div>
         <div id="parentCalculationWrap" class="mb-2" style="display:none;">
           <label for="parentCalculationExpression" class="form-label small mb-1">Approved calculation expression</label>
-          <textarea id="parentCalculationExpression" class="form-control form-control-sm" rows="2" placeholder="Document the calculation. It will not execute until its calculation engine is validated."></textarea>
+          <textarea id="parentCalculationExpression" class="form-control form-control-sm mb-1" rows="2" placeholder="Use component codes and arithmetic operators, e.g. PH + ALKALINITY."></textarea>
+          <label for="parentRoundingScale" class="form-label small mb-1">Decimal places</label>
+          <input type="number" id="parentRoundingScale" class="form-control form-control-sm" min="0" max="10" value="4" style="width:90px;">
         </div>
         <div class="d-flex align-items-center justify-content-between mb-1">
           <strong class="small">Component measurements</strong>
@@ -600,7 +602,7 @@ function addComponentDefinitionRow(component = {}) {
 function setComponentsEditorMode(canEdit, canApprove, revision) {
     $('#componentsDefinitionRows input, #componentsDefinitionRows select').prop('disabled', !canEdit);
     $('#addComponentRow').prop('disabled', !canEdit);
-    $('#parentResultMode, #parentCalculationExpression').prop('disabled', !canEdit);
+    $('#parentResultMode, #parentCalculationExpression, #parentRoundingScale').prop('disabled', !canEdit);
     $('#saveComponentsBtn, #submitComponentsBtn').toggle(canEdit);
     $('#approveComponentsBtn').toggle(!!canApprove);
     const status = revision ? revision.RevisionStatus : 'not configured';
@@ -623,6 +625,7 @@ function loadComponentDefinition(parameterID, standardID, parameterName) {
     $('#componentsDefinitionRows').empty();
     $('#parentResultMode').val('grouping');
     $('#parentCalculationExpression').val('');
+    $('#parentRoundingScale').val(4);
     $('#parentCalculationWrap').hide();
     $('#componentsRevisionHelp').text('Changes are saved as a draft. They do not affect sample testing until a different administrator approves the revision.');
     fetch('ajax/get_parameter_components.php?parameterID=' + encodeURIComponent(parameterID) + '&standardID=' + encodeURIComponent(standardID))
@@ -634,6 +637,7 @@ function loadComponentDefinition(parameterID, standardID, parameterName) {
                 $('#componentsRevisionStatus').text(String(revision.RevisionStatus || '').toUpperCase());
                 $('#parentResultMode').val(revision.ParentResultMode || 'grouping');
                 $('#parentCalculationExpression').val(revision.ParentCalculationExpression || '');
+                $('#parentRoundingScale').val(revision.ParentRoundingScale ?? 4);
                 if (revision.RevisionStatus === 'draft') $('#componentsRevisionID').val(revision.RevisionID);
                 (data.components || []).forEach(addComponentDefinitionRow);
             }
@@ -679,6 +683,7 @@ function saveComponentDraft() {
         revisionID: Number($('#componentsRevisionID').val()) || 0,
         parentResultMode: $('#parentResultMode').val(),
         parentCalculationExpression: $('#parentCalculationExpression').val(),
+        parentRoundingScale: Number($('#parentRoundingScale').val() || 4),
         components: components
     };
     $('#saveComponentsBtn, #submitComponentsBtn').prop('disabled', true);
