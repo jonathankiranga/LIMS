@@ -331,6 +331,15 @@ The system should provide a tamper-evident, access-controlled history for critic
 
 Each event should record the actor, timestamp, affected record, action, previous and new values where relevant, reason, and related sample/test/certificate identifiers.
 
+The existing Laboratory Audit report is the single read interface for these event families:
+- `test_result_audit_trail`: parent result entries and corrections, including old value, new value and correction reason.
+- `test_result_component_audit`: component result entries and corrections.
+- `testparameter_revision_audit`: parameter-definition revision actions and approval lifecycle.
+
+Do not create a separate parent-correction audit table. Parent corrections belong in `test_result_audit_trail`; the consolidation migration copies any existing correction rows before removing the redundant table. The report combines the three sources and identifies definition events as `DEFINITION`.
+
+The revision audit table and report query are in place, but the parameter-definition save/submit/approve endpoints still need to write revision events. Until those endpoints are implemented, the report cannot show definition changes that have not been recorded.
+
 Use database constraints and transactions to prevent orphaned records and partial updates. Access to audit history should be restricted, but authorized auditors must be able to retrieve it.
 
 ## 11. Impacted existing workflows
