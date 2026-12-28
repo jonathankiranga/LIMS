@@ -285,7 +285,7 @@ function openApprovalModal(index) {
 
         components.forEach(function(component) {
             var value = component.ResultType === 'quantitativeField'
-                ? component.MRL_Result
+                ? (component.MRL_Result || component.ResultStatus)
                 : (component.ResultType === 'qualitativeField' ? component.ResultStatus : component.RangeResult);
             var componentRow = document.createElement('tr');
             var componentName = '↳ ' + (component.ComponentName || component.ComponentCode || 'Component');
