@@ -586,16 +586,16 @@ if ($componentTable && $componentTable->num_rows > 0
                 if (!empty($sample['components'])) {
                     $revision = $sample['components'][0];
                     $sample['ParentResultMode'] = $revision['ParentResultMode'];
-                    $sample['ParameterName'] = $revision['RevisionParameterName'] ?? $sample['ParameterName'];
-                    $sample['CoaDepartment'] = $revision['RevisionCategory'] ?? $sample['CoaDepartment'];
+                    $sample['ParameterName'] = $revision['RevisionParameterName'];
+                    $sample['CoaDepartment'] = $revision['RevisionCategory'];
                     if ($sample['ParentResultMode'] !== 'grouping') {
-                        $sample['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'] ?? $sample['UnitOfMeasure'];
-                        $sample['Method'] = $revision['ParentMethod'] ?? $sample['Method'];
-                        $sample['Limits'] = $revision['ParentLimits'] ?? $sample['Limits'];
-                        $sample['MRL'] = $revision['ParentMRL'] ?? $sample['MRL'];
-                        $sample['MRLUnit'] = $revision['ParentMRLUnit'] ?? $sample['MRLUnit'];
-                        $sample['MinLimit'] = $revision['ParentMinLimit'] ?? $sample['MinLimit'];
-                        $sample['MaxLimit'] = $revision['ParentMaxLimit'] ?? $sample['MaxLimit'];
+                        $sample['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'];
+                        $sample['Method'] = $revision['ParentMethod'];
+                        $sample['Limits'] = $revision['ParentLimits'];
+                        $sample['MRL'] = $revision['ParentMRL'];
+                        $sample['MRLUnit'] = $revision['ParentMRLUnit'];
+                        $sample['MinLimit'] = $revision['ParentMinLimit'];
+                        $sample['MaxLimit'] = $revision['ParentMaxLimit'];
                     }
                 }
             }
