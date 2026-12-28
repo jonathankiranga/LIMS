@@ -724,7 +724,7 @@ $('#approveComponentsBtn').on('click', function() {
         .then(response => response.json()).then(data => {
             if (!data.success) throw new Error(data.message || 'Approval failed.');
             toastr.success(data.message);
-            loadComponentDefinition($('#componentsParameterID').val(), $('#componentsStandardID').val(), $('#componentsParameterLabel').text());
+            loadComponentDefinition($('#componentsParameterID').val(), $('#componentsStandardID').val(), $('#componentsParameterLabel').data('parametername') || 'Selected parameter');
         }).catch(error => toastr.error(error.message));
 });
 
