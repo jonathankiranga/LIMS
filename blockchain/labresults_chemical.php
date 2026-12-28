@@ -161,6 +161,7 @@ function renderComponentRows(parent) {
         else if (component.ResultType === 'qualitativeField') existingValue = component.ResultStatus || '';
         else if (component.ResultType === 'rangeField') existingValue = component.RangeResult || '';
         if (existingValue !== '') $row.find('.result-value').val(existingValue);
+        $row.attr('data-existing-value', existingValue !== '' ? '1' : '0');
 
         if (status >= 2) {
             let savedValue = '';
@@ -267,6 +268,16 @@ function triggerRowSave($tr, saveAction) {
         return;
     }
 
+    let correctionReason = '';
+    if (componentResultID && $tr.attr('data-existing-value') === '1' && (saveAction || 'review') === 'review') {
+        correctionReason = prompt('This component already has a result from an earlier analysis. Enter the reason for correcting it:');
+        if (correctionReason === null) return;
+        if (!correctionReason.trim()) {
+            alert('A correction reason is required.');
+            return;
+        }
+    }
+
     saveResult({
         resultsid,
         componentResultID,
@@ -274,6 +285,7 @@ function triggerRowSave($tr, saveAction) {
         parameterName,
         resultType,
         resultValue,
+        correctionReason,
         saveAction: saveAction || 'review'
     });
 }
