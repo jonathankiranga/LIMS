@@ -204,3 +204,144 @@ function calculateSubparameterExpression($expression, array $componentValues, $s
     $scale = max(0, min(10, (int)$scale));
     return number_format($stack[0], $scale, '.', '');
 }
+
+
+function getSubparameterParentDefinition($conn, $resultsID) {
+    $stmt = $conn->prepare("SELECT rev.RevisionID, rev.ParentResultMode,
+                                   rev.ParentCalculationExpression, rev.ParentRoundingScale
+                            FROM test_result_component_results cr
+                            INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+                            WHERE cr.ParentResultsID = ?
+                            LIMIT 1");
+    if (!$stmt) throw new RuntimeException('Unable to read component parent definition: ' . $conn->error);
+    $stmt->bind_param('i', $resultsID);
+    if (!$stmt->execute()) throw new RuntimeException('Unable to read component parent definition: ' . $stmt->error);
+    $definition = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $definition ?: null;
+}
+
+function getSubparameterCompletionState($conn, $resultsID) {
+    $stmt = $conn->prepare("SELECT
+        COUNT(*) AS TotalComponents,
+        SUM(CASE WHEN IsMandatory = 1 AND StatusID NOT IN (2,3,4) THEN 1 ELSE 0 END) AS RequiredPending,
+        SUM(CASE WHEN (MRL_Result IS NOT NULL OR ResultStatus IS NOT NULL OR RangeResult IS NOT NULL)
+                      AND StatusID NOT IN (2,3,4) THEN 1 ELSE 0 END) AS EnteredPending
+        FROM test_result_component_results
+        WHERE ParentResultsID = ?");
+    if (!$stmt) throw new RuntimeException('Unable to check component completion: ' . $conn->error);
+    $stmt->bind_param('i', $resultsID);
+    if (!$stmt->execute()) throw new RuntimeException('Unable to check component completion: ' . $stmt->error);
+    $state = $stmt->get_result()->fetch_assoc() ?: array();
+    $stmt->close();
+    $state['TotalComponents'] = (int)($state['TotalComponents'] ?? 0);
+    $state['RequiredPending'] = (int)($state['RequiredPending'] ?? 0);
+    $state['EnteredPending'] = (int)($state['EnteredPending'] ?? 0);
+    $state['Ready'] = $state['TotalComponents'] > 0
+        && $state['RequiredPending'] === 0
+        && $state['EnteredPending'] === 0;
+    return $state;
+}
+
+function finalizeSubparameterParentIfReady($conn, $resultsID, $sampleID, $userID, $userName) {
+    $definition = getSubparameterParentDefinition($conn, $resultsID);
+    if (!$definition) return array('hasComponents' => false, 'ready' => true, 'parentSubmitted' => false);
+
+    $state = getSubparameterCompletionState($conn, $resultsID);
+    if (!$state['Ready']) return array('hasComponents' => true, 'ready' => false, 'parentSubmitted' => false, 'state' => $state);
+
+    $mode = $definition['ParentResultMode'];
+    if ($mode === 'independent') {
+        return array('hasComponents' => true, 'ready' => true, 'parentSubmitted' => false, 'state' => $state);
+    }
+
+    $calculatedValue = null;
+    if ($mode === 'calculated') {
+        $stmt = $conn->prepare("SELECT ComponentCode, ResultType, MRL_Result, ResultStatus, RangeResult
+                                FROM test_result_component_results
+                                WHERE ParentResultsID = ?
+                                ORDER BY ComponentRevisionID");
+        if (!$stmt) throw new RuntimeException('Unable to load component values for calculation: ' . $conn->error);
+        $stmt->bind_param('i', $resultsID);
+        if (!$stmt->execute()) throw new RuntimeException('Unable to load component values for calculation: ' . $stmt->error);
+        $result = $stmt->get_result();
+        $values = array();
+        while ($row = $result->fetch_assoc()) {
+            $values[$row['ComponentCode']] = ($row['ResultType'] === 'quantitativeField')
+                ? $row['MRL_Result']
+                : (($row['ResultType'] === 'qualitativeField') ? $row['ResultStatus'] : $row['RangeResult']);
+        }
+        $stmt->close();
+        $calculatedValue = calculateSubparameterExpression(
+            $definition['ParentCalculationExpression'],
+            $values,
+            (int)($definition['ParentRoundingScale'] ?? 4)
+        );
+    }
+
+    if ($mode === 'calculated') {
+        $stmt = $conn->prepare("UPDATE test_results
+                                SET MRL_Result = ?, ResultStatus = NULL, RangeResult = NULL,
+                                    User_name = ?, StatusID = 2, updated_at = NOW()
+                                WHERE resultsID = ? AND StatusID = 1");
+        if (!$stmt) throw new RuntimeException('Unable to prepare calculated parent result: ' . $conn->error);
+        $stmt->bind_param('ssi', $calculatedValue, $userName, $resultsID);
+    } else {
+        $stmt = $conn->prepare("UPDATE test_results
+                                SET StatusID = 2, updated_at = NOW()
+                                WHERE resultsID = ? AND StatusID = 1");
+        if (!$stmt) throw new RuntimeException('Unable to prepare parent completion update: ' . $conn->error);
+        $stmt->bind_param('i', $resultsID);
+    }
+
+    if (!$stmt->execute()) throw new RuntimeException('Unable to submit completed parent test: ' . $stmt->error);
+    $updated = $stmt->affected_rows;
+    $stmt->close();
+
+    if ($updated === 1 && $mode === 'calculated') {
+        $parameterName = '';
+        $nameStmt = $conn->prepare("SELECT tp.ParameterName
+                                    FROM test_results tr
+                                    LEFT JOIN testparameters tp
+                                      ON tp.ParameterID = tr.ParameterID AND tp.StandardID = tr.StandardID
+                                    WHERE tr.resultsID = ? LIMIT 1");
+        if ($nameStmt) {
+            $nameStmt->bind_param('i', $resultsID);
+            $nameStmt->execute();
+            $nameRow = $nameStmt->get_result()->fetch_assoc();
+            $parameterName = (string)($nameRow['ParameterName'] ?? 'Calculated parent result');
+            $nameStmt->close();
+        }
+        $resultType = 'quantitativeField';
+        $actionType = 'CALCULATED';
+        $auditStmt = $conn->prepare("INSERT INTO test_result_audit_trail
+            (resultsID, SampleID, ParameterName, ResultType, ResultValue, ActionType, UserID, UserName, CreatedAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)");
+        if (!$auditStmt) throw new RuntimeException('Unable to prepare calculated result audit: ' . $conn->error);
+        $auditStmt->bind_param('isssssis', $resultsID, $sampleID, $parameterName, $resultType,
+            $calculatedValue, $actionType, $userID, $userName);
+        if (!$auditStmt->execute()) throw new RuntimeException('Unable to record calculated result audit: ' . $auditStmt->error);
+        $auditStmt->close();
+    }
+
+    return array(
+        'hasComponents' => true,
+        'ready' => true,
+        'parentSubmitted' => ($updated === 1),
+        'calculatedValue' => $calculatedValue,
+        'mode' => $mode,
+        'state' => $state
+    );
+}
+
+function assertSubparameterParentCanBeSubmitted($conn, $resultsID) {
+    $definition = getSubparameterParentDefinition($conn, $resultsID);
+    if (!$definition) return;
+    if ($definition['ParentResultMode'] === 'grouping' || $definition['ParentResultMode'] === 'calculated') {
+        throw new RuntimeException('This parent result is controlled by its components and cannot be entered manually.');
+    }
+    $state = getSubparameterCompletionState($conn, $resultsID);
+    if (!$state['Ready']) {
+        throw new RuntimeException('Complete all required components and submit any entered optional components before submitting the parent result.');
+    }
+}
