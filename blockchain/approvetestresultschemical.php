@@ -107,7 +107,7 @@ $approvalDepartmentValid = in_array($approvalDepartment, $validApprovalDepartmen
                 </div>
 
                 <input type="hidden" id="blockHeaderID">
-                <input type="hidden" id="flag" value="3">
+                <input type="hidden" id="flag" value="2">
                 <input type="hidden" id="blockDepartment" value="<?php echo htmlspecialchars($approvalDepartment, ENT_QUOTES, 'UTF-8'); ?>">
             </div>
         </div>
