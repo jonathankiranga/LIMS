@@ -22,14 +22,22 @@ $whereSql = count($where) ? ' WHERE ' . implode(' AND ', $where) : '';
 $componentAuditTable = $conn->query("SHOW TABLES LIKE 'test_result_component_audit'");
 $componentResultTable = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
 $revisionTable = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
-$parentCorrectionTable = $conn->query("SHOW TABLES LIKE 'test_result_parent_correction_audit'");
+$revisionAuditTable = $conn->query("SHOW TABLES LIKE 'testparameter_revision_audit'");
+
 if ($componentAuditTable && $componentAuditTable->num_rows > 0
     && $componentResultTable && $componentResultTable->num_rows > 0
     && $revisionTable && $revisionTable->num_rows > 0
-    && $parentCorrectionTable && $parentCorrectionTable->num_rows > 0) {
+    && $revisionAuditTable && $revisionAuditTable->num_rows > 0) {
     $auditSourceSql = "(
         SELECT AuditID, CreatedAt, UserID, UserName, SampleID, ParameterName,
-               ResultType, ResultValue, ActionType, resultsID
+               ResultType,
+               CASE
+                   WHEN OldValue IS NOT NULL OR CorrectionReason IS NOT NULL
+                   THEN CONCAT('Old: ', COALESCE(OldValue, ''), ' | New: ', COALESCE(NewValue, ResultValue),
+                               ' | Reason: ', COALESCE(CorrectionReason, ''))
+                   ELSE ResultValue
+               END AS ResultValue,
+               ActionType, resultsID
         FROM test_result_audit_trail
         UNION ALL
         SELECT CONCAT('C-', ca.ComponentAuditID) AS AuditID,
@@ -37,9 +45,10 @@ if ($componentAuditTable && $componentAuditTable->num_rows > 0
                CONCAT(COALESCE(rev.ParameterName, 'Test'), ' / ', cr.ComponentName) AS ParameterName,
                ca.ResultType,
                CASE
-                   WHEN ca.NewValue IS NOT NULL AND ca.NewValue <> '' THEN ca.NewValue
-                   WHEN ca.OldValue IS NOT NULL AND ca.OldValue <> '' THEN ca.OldValue
-                   ELSE COALESCE(ca.Reason, '')
+                   WHEN ca.OldValue IS NOT NULL OR ca.Reason IS NOT NULL
+                   THEN CONCAT('Old: ', COALESCE(ca.OldValue, ''), ' | New: ', COALESCE(ca.NewValue, ''),
+                               ' | Reason: ', COALESCE(ca.Reason, ''))
+                   ELSE COALESCE(ca.NewValue, '')
                END AS ResultValue,
                ca.ActionType, ca.ParentResultsID AS resultsID
         FROM test_result_component_audit ca
@@ -47,23 +56,17 @@ if ($componentAuditTable && $componentAuditTable->num_rows > 0
         INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
         INNER JOIN test_results tr ON tr.resultsID = ca.ParentResultsID
         UNION ALL
-        SELECT CONCAT('P-', pa.CorrectionAuditID) AS AuditID,
-               pa.CreatedAt, pa.UserID, pa.UserName, tr.SampleID,
-               COALESCE(rev.ParameterName, tp.ParameterName, 'Test') AS ParameterName,
-               pa.ResultType,
-               CONCAT('Old: ', COALESCE(pa.OldValue, ''), ' | New: ', pa.NewValue, ' | Reason: ', pa.Reason) AS ResultValue,
-               'CORRECTED' AS ActionType, pa.ParentResultsID AS resultsID
-        FROM test_result_parent_correction_audit pa
-        INNER JOIN test_results tr ON tr.resultsID = pa.ParentResultsID
-        LEFT JOIN testparameters tp
-          ON tp.ParameterID = tr.ParameterID AND tp.StandardID = tr.StandardID
-        LEFT JOIN testparameter_revisions rev
-          ON rev.RevisionID = (
-              SELECT cr.RevisionID
-              FROM test_result_component_results cr
-              WHERE cr.ParentResultsID = pa.ParentResultsID
-              LIMIT 1
-          )
+        SELECT CONCAT('R-', ra.RevisionAuditID) AS AuditID,
+               ra.CreatedAt, ra.UserID, COALESCE(ra.UserName, '') AS UserName,
+               '' AS SampleID, rev.ParameterName,
+               'DEFINITION' AS ResultType,
+               CONCAT('Revision ', rev.RevisionNo, ' | ', ra.ActionType,
+                      ' | ', COALESCE(ra.Details, ''),
+                      ' | Old status: ', COALESCE(ra.OldStatus, ''),
+                      ' | New status: ', COALESCE(ra.NewStatus, '')) AS ResultValue,
+               ra.ActionType, CONCAT('REV-', rev.RevisionID) AS resultsID
+        FROM testparameter_revision_audit ra
+        INNER JOIN testparameter_revisions rev ON rev.RevisionID = ra.RevisionID
     ) AS audit_records";
 } else {
     $auditSourceSql = "test_result_audit_trail";
