@@ -281,12 +281,12 @@ try {
         $stmt = $conn->prepare("UPDATE testparameter_revisions
             SET ParameterName = ?, Category = ?, ParentResultMode = ?, ParentResultType = ?,
                 ParentCalculationExpression = ?, ParentUnitOfMeasure = ?, ParentMethod = ?, ParentLimits = ?,
-                ParentMinLimit = ?, ParentMaxLimit = ?, ParentRoundingScale = ?
+                ParentMRL = ?, ParentMRLUnit = ?, ParentMinLimit = ?, ParentMaxLimit = ?, ParentRoundingScale = ?
             WHERE RevisionID = ?");
-        $stmt->bind_param('ssssssssddii', $parameter['ParameterName'], $parameter['Category'], $mode,
+        $stmt->bind_param('ssssssssssddii', $parameter['ParameterName'], $parameter['Category'], $mode,
             $parameter['ParentResultType'], $parentCalculation, $parameter['UnitOfMeasure'],
-            $parameter['Method'], $parameter['Limits'], $parameter['MinLimit'],
-            $parameter['MaxLimit'], $roundingScale, $revisionID);
+            $parameter['Method'], $parameter['Limits'], $parameter['MRL'], $parameter['MRLUnit'],
+            $parameter['MinLimit'], $parameter['MaxLimit'], $roundingScale, $revisionID);
         if (!$stmt->execute()) throw new Exception('Unable to update draft revision: ' . $stmt->error);
         $stmt->close();
         $stmt = $conn->prepare("DELETE FROM testparameter_component_revisions WHERE RevisionID = ?");
@@ -319,13 +319,13 @@ try {
 
         $stmt = $conn->prepare("INSERT INTO testparameter_revisions
             (ParameterID, RevisionNo, ParameterName, Category, ParentResultMode, ParentResultType,
-             ParentUnitOfMeasure, ParentMethod, ParentLimits, ParentMinLimit, ParentMaxLimit,
+             ParentUnitOfMeasure, ParentMethod, ParentLimits, ParentMRL, ParentMRLUnit, ParentMinLimit, ParentMaxLimit,
              ParentCalculationExpression, ParentRoundingScale, RevisionStatus, CreatedBy, CreatedAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, NOW())");
-        $stmt->bind_param('iisssssssddsii', $parameterID, $revisionNo, $parameter['ParameterName'],
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, NOW())");
+        $stmt->bind_param('iisssssssssddsii', $parameterID, $revisionNo, $parameter['ParameterName'],
             $parameter['Category'], $mode, $parameter['ParentResultType'], $parameter['UnitOfMeasure'],
-            $parameter['Method'], $parameter['Limits'], $parameter['MinLimit'], $parameter['MaxLimit'],
-            $parentCalculation, $roundingScale, $userID);
+            $parameter['Method'], $parameter['Limits'], $parameter['MRL'], $parameter['MRLUnit'],
+            $parameter['MinLimit'], $parameter['MaxLimit'], $parentCalculation, $roundingScale, $userID);
         if (!$stmt->execute()) throw new Exception('Unable to create draft revision: ' . $stmt->error);
         $revisionID = (int)$conn->insert_id;
         $stmt->close();
