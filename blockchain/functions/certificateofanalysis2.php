@@ -534,7 +534,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' || !empty($_REQUEST['preview'])) {
     $pdf->AddPage();
 
     // Start creating HTML content
-    $html = coaCompactStyles() . '<div class="coa-report" style="width: 100%; font-family: montserrat, sans-serif; font-size: 8px; line-height: 1.2; margin-left: 15mm; margin-right: 15mm;">';
+    // Attach the approved component observations captured for each parent result.
+// Only reportable components are rendered on the certificate.
+$componentTable = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+if ($componentTable && $componentTable->num_rows > 0 && !empty($samples)) {
+    $parentIDs = array_values(array_unique(array_map(function($sample) {
+        return (int)$sample['resultsID'];
+    }, $samples)));
+    $placeholders = implode(',', array_fill(0, count($parentIDs), '?'));
+    $componentSql = "SELECT cr.*, rev.ParentResultMode
+                     FROM test_result_component_results cr
+                     INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+                     WHERE cr.ParentResultsID IN ($placeholders)
+                     ORDER BY cr.ParentResultsID, cr.ComponentRevisionID";
+    $componentStmt = $conn->prepare($componentSql);
+    if ($componentStmt) {
+        $componentTypes = str_repeat('i', count($parentIDs));
+        $componentBind = array($componentTypes);
+        foreach ($parentIDs as $index => $parentID) $componentBind[] = &$parentIDs[$index];
+        call_user_func_array(array($componentStmt, 'bind_param'), $componentBind);
+        if ($componentStmt->execute()) {
+            $componentResult = $componentStmt->get_result();
+            $componentsByParent = array();
+            while ($component = $componentResult->fetch_assoc()) {
+                $parentID = (int)$component['ParentResultsID'];
+                if (!isset($componentsByParent[$parentID])) $componentsByParent[$parentID] = array();
+                $componentsByParent[$parentID][] = $component;
+            }
+            foreach ($samples as &$sample) {
+                $sample['components'] = $componentsByParent[(int)$sample['resultsID']] ?? array();
+                if (!empty($sample['components'])) {
+                    $sample['ParentResultMode'] = $sample['components'][0]['ParentResultMode'];
+                }
+            }
+            unset($sample);
+        }
+        $componentStmt->close();
+    }
+}
+
+$html = coaCompactStyles() . '<div class="coa-report" style="width: 100%; font-family: montserrat, sans-serif; font-size: 8px; line-height: 1.2; margin-left: 15mm; margin-right: 15mm;">';
     $html .= '<div style="font-family: montserrat, sans-serif; font-size: 9px; font-weight: bold; margin-bottom: 3px;">' . htmlspecialchars((string)($samples[0]['StandardName'] ?? ''), ENT_QUOTES, 'UTF-8') . '</div>';
     // COA 1 and 2 must always display the color-limit columns (Low, Opt, High).
     $hasColorGrade = true;
