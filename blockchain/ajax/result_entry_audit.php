@@ -22,9 +22,11 @@ $whereSql = count($where) ? ' WHERE ' . implode(' AND ', $where) : '';
 $componentAuditTable = $conn->query("SHOW TABLES LIKE 'test_result_component_audit'");
 $componentResultTable = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
 $revisionTable = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
+$parentCorrectionTable = $conn->query("SHOW TABLES LIKE 'test_result_parent_correction_audit'");
 if ($componentAuditTable && $componentAuditTable->num_rows > 0
     && $componentResultTable && $componentResultTable->num_rows > 0
-    && $revisionTable && $revisionTable->num_rows > 0) {
+    && $revisionTable && $revisionTable->num_rows > 0
+    && $parentCorrectionTable && $parentCorrectionTable->num_rows > 0) {
     $auditSourceSql = "(
         SELECT AuditID, CreatedAt, UserID, UserName, SampleID, ParameterName,
                ResultType, ResultValue, ActionType, resultsID
@@ -44,6 +46,17 @@ if ($componentAuditTable && $componentAuditTable->num_rows > 0
         INNER JOIN test_result_component_results cr ON cr.ComponentResultID = ca.ComponentResultID
         INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
         INNER JOIN test_results tr ON tr.resultsID = ca.ParentResultsID
+        UNION ALL
+        SELECT CONCAT('P-', pa.CorrectionAuditID) AS AuditID,
+               pa.CreatedAt, pa.UserID, pa.UserName, tr.SampleID,
+               tp.ParameterName,
+               pa.ResultType,
+               CONCAT('Old: ', COALESCE(pa.OldValue, ''), ' | New: ', pa.NewValue, ' | Reason: ', pa.Reason) AS ResultValue,
+               'CORRECTED' AS ActionType, pa.ParentResultsID AS resultsID
+        FROM test_result_parent_correction_audit pa
+        INNER JOIN test_results tr ON tr.resultsID = pa.ParentResultsID
+        LEFT JOIN testparameters tp
+          ON tp.ParameterID = tr.ParameterID AND tp.StandardID = tr.StandardID
     ) AS audit_records";
 } else {
     $auditSourceSql = "test_result_audit_trail";
