@@ -118,12 +118,30 @@ try {
             );
         }
 
+        $previousStmt = $conn->prepare("SELECT RevisionID, RevisionNo FROM testparameter_revisions
+                                          WHERE ParameterID = ? AND RevisionStatus = 'approved'
+                                          FOR UPDATE");
+        $previousStmt->bind_param('i', $parameterID);
+        $previousStmt->execute();
+        $previousRevision = $previousStmt->get_result()->fetch_assoc();
+        $previousStmt->close();
+
         $stmt = $conn->prepare("UPDATE testparameter_revisions
                                 SET RevisionStatus = 'superseded'
                                 WHERE ParameterID = ? AND RevisionStatus = 'approved'");
         $stmt->bind_param('i', $parameterID);
         if (!$stmt->execute()) throw new Exception('Unable to supersede the previous approved revision.');
         $stmt->close();
+
+        if ($previousRevision) {
+            $previousDetails = json_encode(['revision_no' => (int)$previousRevision['RevisionNo'], 'superseded_by' => (int)$revision['RevisionNo']]);
+            $previousAudit = $conn->prepare("INSERT INTO testparameter_revision_audit
+                (RevisionID, ActionType, OldStatus, NewStatus, Details, UserID, UserName)
+                VALUES (?, 'SUPERSEDED', 'approved', 'superseded', ?, ?, ?)");
+            $previousAudit->bind_param('isis', $previousRevision['RevisionID'], $previousDetails, $userID, $userName);
+            if (!$previousAudit->execute()) throw new Exception('Unable to record superseded revision audit.');
+            $previousAudit->close();
+        }
 
         $stmt = $conn->prepare("UPDATE testparameter_revisions
                                 SET RevisionStatus = 'approved', ApprovedBy = ?, ApprovedAt = NOW(), EffectiveFrom = NOW()
@@ -272,7 +290,7 @@ try {
     }
     $insert->close();
 
-    $auditDetails = json_encode(['revision_no' => $revisionNo, 'parent_result_mode' => $mode, 'component_count' => count($validated)]);
+    $auditDetails = json_encode(['revision_no' => $revisionNo, 'parent_result_mode' => $mode, 'component_count' => count($validated), 'components' => $validated]);
     $stmt = $conn->prepare("INSERT INTO testparameter_revision_audit
         (RevisionID, ActionType, OldStatus, NewStatus, Details, UserID, UserName)
         VALUES (?, 'DRAFT_SAVED', ?, 'draft', ?, ?, ?)");
