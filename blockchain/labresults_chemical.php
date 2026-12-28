@@ -332,14 +332,18 @@ function saveResult(row) {
         success: function(res) {
             $('#saveSpinner').hide();
             if (res.success) {
-                const $row = $trForResult(row.resultsid);
+                const $row = $trForResult(row.resultsid, row.componentResultID);
                 $row.addClass('saved').attr('data-has-audit', '1');
                 applyLimitTooltip($row);
                 if (row.saveAction === 'continue' && ($row.attr('data-componentresultid') || $row.attr('data-parentresultmode') === 'independent')) {
                     $row.attr('data-existing-value', '1').attr('data-saved-value', row.resultValue);
                 }
-                if (row.saveAction === 'review') $row.fadeOut(500, function() { $(this).remove(); });
-                else { $row.css('background-color', '#d4edda'); setTimeout(() => $row.css('background-color', ''), 2000); }
+                if (row.saveAction === 'review') {
+                    loadGrid(currentPage);
+                } else {
+                    $row.css('background-color', '#d4edda');
+                    setTimeout(() => $row.css('background-color', ''), 2000);
+                }
             } else {
                 alert("Save failed: " + res.message);
             }
@@ -350,6 +354,20 @@ function saveResult(row) {
             alert("An error occurred during save.");
         }
     });
+}
+
+function $trForResult(id, componentResultID) {
+    const componentKey = String(componentResultID || '');
+    return $('#resultsGrid tbody tr').filter(function() {
+        return String($(this).attr('data-resultsid')) === String(id)
+            && String($(this).attr('data-componentresultid') || '') === componentKey;
+    });
+}
+
+function applyLimitTooltip($row) {
+    const limit = $row.attr('data-limits') || 'Not configured';
+    const unit = $row.attr('data-unit') || '';
+    $row.find('.result-value').attr('title', 'Standard limit: ' + limit + (unit ? ' ' + unit : ''));
 }
 
 function renderPagination(totalPages, page) {
