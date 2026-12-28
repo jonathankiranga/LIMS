@@ -206,6 +206,7 @@
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
         <button type="button" class="btn btn-outline-primary btn-sm" id="submitComponentsBtn">Submit for review</button>
         <button type="button" class="btn btn-success btn-sm" id="saveComponentsBtn">Save draft</button>
+        <button type="button" class="btn btn-outline-danger btn-sm" id="returnComponentsBtn" style="display:none;">Return for correction</button>
         <button type="button" class="btn btn-primary btn-sm" id="approveComponentsBtn" style="display:none;">Approve revision</button>
       </div>
     </div>
@@ -604,7 +605,7 @@ function setComponentsEditorMode(canEdit, canApprove, revision) {
     $('#addComponentRow').prop('disabled', !canEdit);
     $('#parentResultMode, #parentCalculationExpression, #parentRoundingScale').prop('disabled', !canEdit);
     $('#saveComponentsBtn, #submitComponentsBtn').toggle(canEdit);
-    $('#approveComponentsBtn').toggle(!!canApprove);
+    $('#approveComponentsBtn, #returnComponentsBtn').toggle(!!canApprove);
     const status = revision ? revision.RevisionStatus : 'not configured';
     $('#componentsRevisionStatus').text(status.replace('_', ' ').toUpperCase())
         .attr('class', 'badge ' + (status === 'approved' ? 'bg-success' : status === 'under_review' ? 'bg-warning text-dark' : status === 'draft' ? 'bg-secondary' : 'bg-light text-dark'));
@@ -717,6 +718,28 @@ $('#submitComponentsBtn').on('click', function() {
         loadComponentDefinition($('#componentsParameterID').val(), $('#componentsStandardID').val(), $('#componentsParameterLabel').data('parametername') || 'Selected parameter');
     }).catch(error => toastr.error(error.message));
 });
+$('#returnComponentsBtn').on('click', function() {
+    const reason = prompt('Enter the review findings and required corrections:');
+    if (reason === null) return;
+    if (!reason.trim()) {
+        toastr.error('A review reason is required.');
+        return;
+    }
+    const payload = {
+        action:'return',
+        parameterID:Number($('#componentsParameterID').val()),
+        standardID:Number($('#componentsStandardID').val()),
+        revisionID:Number($('#componentsRevisionID').val()) || 0,
+        reason:reason.trim()
+    };
+    fetch('ajax/save_parameter_components.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)})
+        .then(response => response.json()).then(data => {
+            if (!data.success) throw new Error(data.message || 'Revision could not be returned.');
+            toastr.success(data.message);
+            loadComponentDefinition($('#componentsParameterID').val(), $('#componentsStandardID').val(), $('#componentsParameterLabel').data('parametername') || 'Selected parameter');
+        }).catch(error => toastr.error(error.message));
+});
+
 $('#approveComponentsBtn').on('click', function() {
     if (!confirm('Approve this controlled test definition revision? It will apply to new sample executions only.')) return;
     const payload = {action:'approve', parameterID:Number($('#componentsParameterID').val()), standardID:Number($('#componentsStandardID').val()), revisionID:Number($('#componentsRevisionID').val()) || 0};
