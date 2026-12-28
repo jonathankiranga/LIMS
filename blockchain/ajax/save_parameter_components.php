@@ -24,7 +24,8 @@ $requiredTables = array(
     'testparameter_component_revisions',
     'test_result_component_results',
     'testparameter_revision_audit',
-    'test_result_component_audit'
+    'test_result_component_audit',
+    'test_result_parent_correction_audit'
 );
 foreach ($requiredTables as $requiredTable) {
     $tableCheck = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($requiredTable) . "'");
