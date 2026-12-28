@@ -35,6 +35,8 @@ jobs:
             blockchain/ajax/save_parameter_components.php
             blockchain/ajax/getGridData.php
             blockchain/ajax/get_test_results.php
+            blockchain/ajax/get_department_approval_progress.php
+            blockchain/ajax/result_entry_audit.php
             blockchain/ajax/submit_test_results.php
             blockchain/ajax/approve_test_result_3.php
             blockchain/ajax/sample_coa_text.php
