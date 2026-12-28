@@ -1007,7 +1007,7 @@ function validateresults($row){
      $results = array('results' => '', 'standard' => '', 'grade' => '');
      if(isset($row['MRL_Result']) && $row['MRL_Result'] !== null && $row['MRL_Result'] !== ''){
          $unit = trim((string)($row['MRLUnit'] ?? '')) !== '' ? $row['MRLUnit'] : ($row['UnitOfMeasure'] ?? '');
-         $results['results'] = formatResultNumber($row, $row['MRL_Result']).' '.$unit;
+         $results['results'] = formatResultNumber($row, $row['MRL_Result']);
          $hasMRL = isset($row['MRL']) && $row['MRL'] !== null && trim((string)$row['MRL']) !== '';
          $hasMin = isset($row['MinLimit']) && $row['MinLimit'] !== null && trim((string)$row['MinLimit']) !== '';
          $hasMax = isset($row['MaxLimit']) && $row['MaxLimit'] !== null && trim((string)$row['MaxLimit']) !== '';
