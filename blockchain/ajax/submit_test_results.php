@@ -48,6 +48,33 @@ if (empty($resultType) || $resultValue === '' || empty($resultsID)) {
     exit;
 }
 
+if (!$isSessionAdministrator) {
+    $assignmentStmt = $conn->prepare("SELECT COUNT(*) AS TotalAssignments,
+        SUM(CASE WHEN user_id = ? OR subcontractor = ? THEN 1 ELSE 0 END) AS MatchingAssignments
+        FROM test_assignments WHERE resultsID = ?");
+    if (!$assignmentStmt) {
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Unable to verify the result assignment.']);
+        exit;
+    }
+    $assignmentResultsID = (int)$resultsID;
+    $assignmentStmt->bind_param('iii', $sessionUserID, $sessionUserID, $assignmentResultsID);
+    if (!$assignmentStmt->execute()) {
+        $assignmentStmt->close();
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Unable to verify the result assignment.']);
+        exit;
+    }
+    $assignment = $assignmentStmt->get_result()->fetch_assoc() ?: [];
+    $assignmentStmt->close();
+    if ((int)($assignment['TotalAssignments'] ?? 0) > 0
+        && (int)($assignment['MatchingAssignments'] ?? 0) < 1) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'This test result is assigned to another analyst.']);
+        exit;
+    }
+}
+
 // Handle Keys
 $dir = "userkeys/$user_id";
 $privateKeyPath = "$dir/private_key.pem";
