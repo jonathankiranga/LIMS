@@ -60,7 +60,9 @@ function coaRenderResultRow(array $sample, $layout = 'full', $isComponent = fals
     $resultHtml = (strpos($validated['results'], '<sup>') !== false)
         ? $validated['results']
         : htmlentities($validated['results'], ENT_QUOTES, 'UTF-8');
-    $standard = htmlentities((string)$validated['standard'], ENT_QUOTES, 'UTF-8');
+    $standardValue = (string)$validated['standard'];
+    if (($standardValue === '' || $standardValue === '-') && !empty($sample['Limits'])) $standardValue = (string)$sample['Limits'];
+    $standard = htmlentities($standardValue, ENT_QUOTES, 'UTF-8');
     $parameterName = accreditationParameterName($sample);
     if ($isComponent) $parameterName = '&nbsp;&nbsp;↳ ' . $parameterName;
     $unit = htmlspecialchars((string)($sample['UnitOfMeasure'] ?? ''), ENT_QUOTES, 'UTF-8');
