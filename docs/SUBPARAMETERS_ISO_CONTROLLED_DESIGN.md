@@ -20,8 +20,8 @@ The following implementation work has been committed to this branch:
 - Revision-controlled parent/component definitions with Draft → Under Review → Approved lifecycle and independent approval.
 - An additive SQL migration at `blockchain/data/migrations/2026-12-28_subparameters_controlled_schema.sql`.
 - Sample-registration snapshots of the approved component definition, preserving the definition used for each new execution.
-- Component-level result entry, required/optional completion rules, calculated parent results using a restricted arithmetic evaluator, and unit-consistency checks.
-- Component review/authorization status propagation, reviewer return-for-correction, and append-only audit events for entry, correction, optional not-tested dispositions, reanalysis, departmental decisions and final authorization.
+- Component-level result entry in the existing chemical and microbiological grids, with expandable parent rows, indented child rows, required/optional indicators, persisted drafts, required/optional completion rules, calculated parent results using a restricted arithmetic evaluator, and unit-consistency checks.
+- Component review/authorization status propagation, authenticated department/analyst checks that respect existing result assignments, reviewer return-for-correction, sample reopening, and append-only audit events for entry, correction, optional not-tested dispositions, reanalysis, departmental decisions and final authorization.
 - Component display in departmental review, final review, COA interpretation defaults and AI interpretation context.
 - A focused calculation-engine test script at `blockchain/tests/subparameter_calculation_test.php`.
 
@@ -64,13 +64,26 @@ The configuration must explicitly state whether a parent is:
 
 Do not infer this from whether child records happen to exist.
 
-## 4. Proposed logical data model
+### 3.4 Result-entry interface
 
-The following is a logical design, not a final SQL migration. Exact column types, keys and naming must be confirmed against the live schema before implementation.
+Keep the existing chemical and microbiological result-entry pages and their save/review flow. Do not introduce a separate sample-registration or billing workflow.
+
+- Display the parent test as the primary row.
+- Show a compact disclosure control for its component count; component rows are collapsed initially and expand beneath the parent when requested.
+- Keep child rows indented and clearly distinguish mandatory from optional components.
+- For an independent-result parent, retain its own result editor on the parent row; its components remain accessible beneath it.
+- For grouping-only and calculated parents, show the parent as a heading/summary row and enter observations on the component rows.
+- Display the configured unit and method context with each applicable row.
+- Keep draft entry separate from submission for review. “Save and Continue” persists a draft without advancing its review status; “Save and Review” submits that result and refreshes the affected parent group.
+- Use the same behaviour in both laboratory departments. Do not change the existing sample, assignment, departmental review or final authorization navigation.
+
+## 4. Logical data model and migration
+
+The following logical model is implemented by an additive migration at `blockchain/data/migrations/2026-12-28_subparameters_controlled_schema.sql`. The migration has not been applied. Its keys, column types and foreign-key compatibility must still be verified against the target database before deployment.
 
 ### 4.1 Component definitions
 
-Introduce a table such as `testparameter_components` linked to the standard-specific `testparameters.ParameterID`.
+Use `testparameter_revisions` for the parent definition revision and `testparameter_component_revisions` for the immutable component definitions belonging to that revision. Each parent revision is linked to the standard-specific `testparameters.ParameterID`.
 
 Each component definition should support:
 
@@ -106,7 +119,7 @@ Do not update an approved definition in place where doing so would change the me
 
 ### 4.3 Execution records
 
-At test execution, create a record that snapshots or immutably references the approved definition revisions used for that sample.
+At test execution, `test_result_component_results` records each component against the approved parent and component revision IDs, while retaining the component name, code, result type, method, unit and criteria used for that sample.
 
 The execution record should identify:
 - sample and requested test;
