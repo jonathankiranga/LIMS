@@ -1,11 +1,31 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_name('BlockchainLIMS');
+    session_start();
+}
 require '../db_connection.php';
 
 // --- Input ---
 $page         = isset($_POST['page']) ? max(1, (int)$_POST['page']) : 1;
 $filterColumn = isset($_POST['filterColumn']) ? $_POST['filterColumn'] : '';
 $filterValue  = isset($_POST['filterValue']) ? trim($_POST['filterValue']) : '';
-$category     = isset($_POST['category']) ? $_POST['category'] : '';
+$category     = isset($_POST['category']) ? strtolower(trim((string)$_POST['category'])) : '';
+
+$sessionUserID = (int)($_SESSION['UserID'] ?? 0);
+$sessionDepartment = strtolower(trim((string)($_SESSION['department'] ?? '')));
+$isSessionAdministrator = ($sessionUserID === 1 || $sessionDepartment === 'admin');
+if ($sessionUserID <= 0) {
+    http_response_code(401);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(array('data' => array(), 'message' => 'Your session has expired. Please sign in again.'));
+    exit;
+}
+if ($category !== 'subcontracted' && !$isSessionAdministrator && $category !== $sessionDepartment) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(array('data' => array(), 'message' => 'You are not authorized to view this laboratory department.'));
+    exit;
+}
 
 $limit  = 10;
 $offset = ($page - 1) * $limit;
@@ -36,6 +56,13 @@ $snapshotParameterNameExpr = $componentTablesReady
 if ($category === 'subcontracted') {
     $sampleID = isset($_POST['sampleID']) ? trim($_POST['sampleID']) : '';
     $userid   = isset($_POST['userid']) ? trim($_POST['userid']) : '';
+
+    if (!$isSessionAdministrator && (int)$userid !== $sessionUserID) {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(array('data' => array(), 'message' => 'You are not authorized to view this subcontracted work.'));
+        exit;
+    }
 
     if ($sampleID === '' || $userid === '') {
         header('Content-Type: application/json; charset=utf-8');
