@@ -6,6 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require '../db_connection.php';
 require_once '../functions/crm_event_outbox.php';
+require_once '../functions/subparameter_support.php';
 
 header('Content-Type: application/json');
 
@@ -63,8 +64,10 @@ try {
     $checkResult = $checkStmt->get_result();
     $totalRows = 0;
     $approvedRows = 0;
+    $resultIDs = [];
     while ($row = $checkResult->fetch_assoc()) {
         $totalRows++;
+        $resultIDs[] = (int)$row['resultsID'];
         if ((int)$row['StatusID'] === 4) {
             $approvedRows++;
         }
@@ -100,6 +103,55 @@ try {
 
     if ($updatedRows < 1) {
         throw new RuntimeException('No result records required resetting. The sample may already be in Analysis.');
+    }
+
+    // Reopen the component execution rows with their parent results. Preserve
+    // every entered observation; the next analyst submission is recorded as a
+    // new audit event and any changed value requires a correction reason.
+    $componentRowsUpdated = 0;
+    $componentTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+    if ($componentTableCheck && $componentTableCheck->num_rows > 0) {
+        if (!subparameterSchemaReady($conn)) {
+            throw new RuntimeException('The sub-parameter database migration is incomplete; component results cannot be safely reopened.');
+        }
+
+        foreach ([0, 2, 3, 4] as $previousComponentStatus) {
+            auditSubparameterStatusTransition(
+                $conn,
+                $resultIDs,
+                $previousComponentStatus,
+                'SAMPLE_REOPENED',
+                $userID,
+                $reason
+            );
+        }
+
+        $placeholders = implode(',', array_fill(0, count($resultIDs), '?'));
+        $componentSql = "UPDATE test_result_component_results
+                         SET StatusID = 1,
+                             reviewedby = NULL,
+                             reviewed_at = NULL,
+                             approvedby = NULL,
+                             approved_at = NULL
+                         WHERE ParentResultsID IN ($placeholders)";
+        $componentStmt = $conn->prepare($componentSql);
+        if (!$componentStmt) {
+            throw new RuntimeException('Failed to prepare component result reset: ' . $conn->error);
+        }
+
+        $componentTypes = str_repeat('i', count($resultIDs));
+        $componentBind = array_merge([$componentTypes], $resultIDs);
+        $componentRefs = [];
+        foreach ($componentBind as $key => $value) {
+            $componentRefs[$key] = &$componentBind[$key];
+        }
+        call_user_func_array([$componentStmt, 'bind_param'], $componentRefs);
+
+        if (!$componentStmt->execute()) {
+            throw new RuntimeException('Failed to reopen component results: ' . $componentStmt->error);
+        }
+        $componentRowsUpdated = (int)$componentStmt->affected_rows;
+        $componentStmt->close();
     }
 
     // Keep the business audit record in the same transaction as the status reset.
@@ -155,6 +207,7 @@ try {
         'activityID' => $activityID,
         'approvedRows' => $approvedRows,
         'updatedRows' => $updatedRows,
+        'componentRowsUpdated' => $componentRowsUpdated,
         'newStatus' => $newStatus
     ]);
 } catch (Throwable $throwable) {
