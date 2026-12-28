@@ -316,7 +316,13 @@ function prepareSave($tr, saveAction) {
     });
 }
 
-function $trForResult(id) { return $('#resultsGrid tbody tr').filter(function() { return String($(this).attr('data-resultsid')) === String(id); }); }
+function $trForResult(id, componentResultID) {
+    const componentKey = String(componentResultID || '');
+    return $('#resultsGrid tbody tr').filter(function() {
+        return String($(this).attr('data-resultsid')) === String(id)
+            && String($(this).attr('data-componentresultid') || '') === componentKey;
+    });
+}
 function applyLimitTooltip($row) {
     const limit = $row.attr('data-limits') || 'Not configured';
     const unit = $row.attr('data-unit') || '';
@@ -343,14 +349,18 @@ function saveResult(dataObj) {
         success: function(res) {
             $('#saveSpinner').hide();
             if (res.success) {
-                const $row = $trForResult(dataObj.resultsid);
-                $row.css('background-color', '#d4edda').addClass('saved-row').attr('data-has-audit', '1');
+                const $row = $trForResult(dataObj.resultsid, dataObj.componentResultID);
+                $row.addClass('saved-row').attr('data-has-audit', '1');
                 applyLimitTooltip($row);
-                setTimeout(() => $row.css('background-color', ''), 2000);
                 if (dataObj.saveAction === 'continue' && ($row.attr('data-componentresultid') || $row.attr('data-parentresultmode') === 'independent')) {
                     $row.attr('data-existing-value', '1').attr('data-saved-value', dataObj.resultValue);
                 }
-                if (dataObj.saveAction === 'review') $row.fadeOut(500, function() { $(this).remove(); });
+                if (dataObj.saveAction === 'review') {
+                    loadGrid(currentPage);
+                } else {
+                    $row.css('background-color', '#d4edda');
+                    setTimeout(() => $row.css('background-color', ''), 2000);
+                }
             } else {
                 alert('Error: ' + (res.message || 'Unknown error'));
             }
