@@ -552,7 +552,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' || !empty($_REQUEST['preview'])) {
     // Attach the approved component observations captured for each parent result.
 // Only reportable components are rendered on the certificate.
 $componentTable = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
-if ($componentTable && $componentTable->num_rows > 0 && !empty($samples)) {
+$revisionTable = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
+if ($componentTable && $componentTable->num_rows > 0
+    && $revisionTable && $revisionTable->num_rows > 0 && !empty($samples)) {
     $parentIDs = array_values(array_unique(array_map(function($sample) {
         return (int)$sample['resultsID'];
     }, $samples)));
