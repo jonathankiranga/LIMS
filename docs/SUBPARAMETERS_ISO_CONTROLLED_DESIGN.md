@@ -187,7 +187,73 @@ The COA must be space-efficient. Use the available page area to present the maxi
 - Keep a parent test heading with its first component where practical; do not create large empty areas solely to keep an entire component group together.
 - Apply the same compact spacing and grouping behaviour in all three COA templates.
 
-### 7.3 Result content and traceability
+### 7.3 CSS implementation requirements
+
+The compact layout must be enforced through the COA stylesheet, not by scattered inline styles in individual PHP templates. Use shared, COA-scoped classes so all three templates render consistently without changing unrelated application pages.
+
+Recommended class roles:
+- `.coa-report`: scope all COA-specific styles.
+- `.coa-department-heading`: compact department label.
+- `.coa-results-table`: results table.
+- `.coa-parent-parameter`: parent/grouping row.
+- `.coa-component-parameter`: indented component row.
+
+CSS rules should follow these principles:
+- Set small, consistent table cell padding (target approximately 2–3px vertically and 4–5px horizontally).
+- Use a compact but readable line height (approximately 1.15–1.25).
+- Remove default paragraph and heading margins inside result sections; use only a small controlled gap before a department heading.
+- Keep department headings bold and modest in size, with minimal top/bottom spacing and no oversized padding.
+- Use thin table borders and avoid decorative backgrounds, shadows, rounded cards or large section containers.
+- Apply only a small left padding to component rows to show hierarchy.
+- Avoid fixed row heights; allow text and long result values to wrap when necessary.
+- Preserve print styles, page dimensions, existing certificate header/footer, logos and signature layout.
+- Ensure the compact styles work in the actual PDF/print renderer used by the COA, not only in a browser preview.
+- Do not use broad selectors such as `table td` or `h2` outside the COA scope; avoid unintended changes to other pages.
+
+Illustrative shared CSS (final selectors must be aligned with the existing markup):
+
+```css
+.coa-report .coa-department-heading {
+    margin: 4px 0 2px;
+    padding: 0;
+    font-size: 9pt;
+    line-height: 1.15;
+    font-weight: 700;
+}
+
+.coa-report .coa-results-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0;
+    font-size: 8pt;
+    line-height: 1.2;
+}
+
+.coa-report .coa-results-table th,
+.coa-report .coa-results-table td {
+    padding: 2px 4px;
+    border: 0.5px solid #888;
+    vertical-align: top;
+}
+
+.coa-report .coa-parent-parameter td {
+    padding-top: 2px;
+    padding-bottom: 1px;
+    font-weight: 700;
+}
+
+.coa-report .coa-component-parameter td:first-child {
+    padding-left: 12px;
+}
+
+.coa-report p {
+    margin: 0;
+}
+```
+
+These values are starting targets, not permission to reduce readability. Verify the rendered PDF and adjust only where the existing paper size, font metrics or renderer requires it. Keep one shared stylesheet/rule set wherever the three COA templates can use the same markup; do not maintain three divergent copies.
+
+### 7.4 Result content and traceability
 
 The COA should:
 - show the parent as a compact heading/row when it is grouping-only;
@@ -315,7 +381,7 @@ The implementation is not complete until it demonstrates that:
 6. A definition change does not alter an in-progress or historical sample's applicable criteria.
 7. An analyst cannot perform a prohibited approval action.
 8. Review rejection, correction and retest retain the original history.
-9. All three COA paths group results by the authoritative department classification and produce consistent approved results using the compact layout requirements in Section 7.
+9. All three COA paths group results by the authoritative department classification and produce consistent approved results using the compact layout and shared CSS requirements in Section 7.
 10. Reissued certificates retain the original certificate history.
 11. ERP billing remains unchanged for a package unless explicitly configured otherwise.
 12. Historical records using existing `ParameterID` and `BaseID` relationships remain readable.
