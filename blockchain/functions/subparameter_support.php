@@ -216,7 +216,7 @@ function calculateSubparameterExpression($expression, array $componentValues, $s
     }
 
     if (count($stack) !== 1) throw new RuntimeException('Calculation expression is incomplete.');
-    $scale = max(0, min(10, (int)$scale));
+    $scale = max(0, min(4, (int)$scale));
     $expectedUnit = trim((string)$expectedUnit);
     if ($stack[0]['unit'] !== $expectedUnit) {
         throw new RuntimeException('The calculation output unit (' . ($stack[0]['unit'] !== '' ? $stack[0]['unit'] : 'unitless') .
