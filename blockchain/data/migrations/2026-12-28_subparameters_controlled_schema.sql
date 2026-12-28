@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS testparameter_revisions (
     ParentMinLimit DECIMAL(18,6) DEFAULT NULL,
     ParentMaxLimit DECIMAL(18,6) DEFAULT NULL,
     ParentCalculationExpression TEXT DEFAULT NULL,
+    ParentRoundingScale TINYINT UNSIGNED NOT NULL DEFAULT 4,
     RevisionStatus ENUM('draft','under_review','approved','superseded','withdrawn') NOT NULL DEFAULT 'draft',
     RevisionNotes TEXT DEFAULT NULL,
     CreatedBy INT NOT NULL,
