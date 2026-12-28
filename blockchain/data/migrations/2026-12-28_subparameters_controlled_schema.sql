@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS testparameter_revisions (
     ParameterID INT NOT NULL,
     RevisionNo INT NOT NULL,
     ParameterName VARCHAR(255) NOT NULL,
-    Category ENUM('chemical','microbiological') NOT NULL,
+    Category ENUM('chemical','microbiological') DEFAULT 'chemical',
     ParentResultMode ENUM('grouping','independent','calculated') NOT NULL DEFAULT 'grouping',
     ParentResultType VARCHAR(40) DEFAULT NULL,
     ParentUnitOfMeasure VARCHAR(50) DEFAULT NULL,
