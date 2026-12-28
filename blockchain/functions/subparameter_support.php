@@ -253,6 +253,43 @@ function finalizeSubparameterParentIfReady($conn, $resultsID, $sampleID, $userID
     $state = getSubparameterCompletionState($conn, $resultsID);
     if (!$state['Ready']) return array('hasComponents' => true, 'ready' => false, 'parentSubmitted' => false, 'state' => $state);
 
+    // Optional components left blank are explicitly recorded as "Not tested"
+    // before the parent can proceed. This avoids silently omitting them on the COA.
+    $optionalStmt = $conn->prepare("SELECT ComponentResultID, ComponentCode, ComponentName, ResultType
+        FROM test_result_component_results
+        WHERE ParentResultsID = ? AND IsMandatory = 0 AND StatusID = 1
+          AND MRL_Result IS NULL AND ResultStatus IS NULL AND RangeResult IS NULL
+        FOR UPDATE");
+    if (!$optionalStmt) throw new RuntimeException('Unable to inspect optional components: ' . $conn->error);
+    $optionalStmt->bind_param('i', $resultsID);
+    if (!$optionalStmt->execute()) throw new RuntimeException('Unable to inspect optional components: ' . $optionalStmt->error);
+    $optionalResult = $optionalStmt->get_result();
+    $optionalRows = array();
+    while ($optionalRow = $optionalResult->fetch_assoc()) $optionalRows[] = $optionalRow;
+    $optionalStmt->close();
+
+    if ($optionalRows) {
+        $markOptional = $conn->prepare("UPDATE test_result_component_results
+            SET ResultStatus = 'Not tested', User_name = ?, EnteredAt = NOW(), StatusID = 2
+            WHERE ComponentResultID = ? AND StatusID = 1");
+        $optionalAudit = $conn->prepare("INSERT INTO test_result_component_audit
+            (ComponentResultID, ParentResultsID, ActionType, ResultType, OldValue, NewValue, Reason, UserID, UserName, CreatedAt)
+            VALUES (?, ?, 'NOT_TESTED', ?, NULL, 'Not tested', 'Optional component not performed', ?, ?, CURRENT_TIMESTAMP)");
+        if (!$markOptional || !$optionalAudit) throw new RuntimeException('Unable to prepare optional component disposition.');
+        foreach ($optionalRows as $optionalRow) {
+            $componentResultID = (int)$optionalRow['ComponentResultID'];
+            $componentResultType = (string)$optionalRow['ResultType'];
+            $markOptional->bind_param('si', $userName, $componentResultID);
+            if (!$markOptional->execute() || $markOptional->affected_rows !== 1) {
+                throw new RuntimeException('Unable to record optional component disposition.');
+            }
+            $optionalAudit->bind_param('iisis', $componentResultID, $resultsID, $componentResultType, $userID, $userName);
+            if (!$optionalAudit->execute()) throw new RuntimeException('Unable to audit optional component disposition.');
+        }
+        $markOptional->close();
+        $optionalAudit->close();
+    }
+
     $mode = $definition['ParentResultMode'];
     if ($mode === 'independent') {
         return array('hasComponents' => true, 'ready' => true, 'parentSubmitted' => false, 'state' => $state);
