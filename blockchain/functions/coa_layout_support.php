@@ -38,17 +38,18 @@ function coaGroupResultsByDepartment(array $samples) {
 }
 
 function coaCompactStyles() {
-    return '<style>
-        .coa-report { font-family: montserrat, sans-serif; font-size: 8pt; line-height: 1.2; color: #111; }
-        .coa-report .coa-results-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0; font-size: 8pt; line-height: 1.2; }
-        .coa-report .coa-results-table th { background-color: #3498db; color: #fff; font-size: 8pt; font-weight: bold; padding: 2px 3px; border: 0.5px solid #ddd; text-align: left; }
-        .coa-report .coa-results-table td { font-size: 8pt; line-height: 1.2; padding: 2px 3px; border: 0.5px solid #ddd; vertical-align: top; }
-        .coa-report .coa-results-table .coa-department-heading { font-size: 8.5pt; font-weight: bold; padding: 3px 3px 1px; border-left: 0; border-right: 0; border-top: 0.8px solid #888; border-bottom: 0.5px solid #bbb; }
-        .coa-report .coa-results-table .coa-component-parameter td:first-child { padding-left: 12px; }
-        .coa-report .coa-results-table .coa-parent-parameter td { font-weight: bold; padding: 2px 3px 1px; border-top: 0.5px solid #bbb; border-bottom: 0; }
-        .coa-report .coa-section-label { margin: 4px 0 2px; padding: 0; font-size: 8pt; line-height: 1.2; }
-        .coa-report p { margin: 0; padding: 0; }
-    </style>';
+    // TCPDF consumes the shared stylesheet as embedded report CSS.
+    $stylesheetPath = dirname(__DIR__) . '/css/coa.css';
+    if (!is_file($stylesheetPath) || !is_readable($stylesheetPath)) {
+        throw new RuntimeException('The shared COA stylesheet is missing or unreadable: ' . $stylesheetPath);
+    }
+
+    $stylesheet = file_get_contents($stylesheetPath);
+    if ($stylesheet === false || trim($stylesheet) === '') {
+        throw new RuntimeException('The shared COA stylesheet could not be loaded.');
+    }
+
+    return '<style>' . $stylesheet . '</style>';
 }
 
 /**
