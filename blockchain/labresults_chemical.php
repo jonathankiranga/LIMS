@@ -195,7 +195,7 @@ function renderSingleResultRow(row, isComponent) {
 
     const $tdSample = $('<td>').text(isComponent ? '↳' : row.SampleID);
     const $tdParam  = $('<td>').text(row.ParameterName);
-    if (isComponent && row.Method) $tdParam.append($('<small>').addClass('d-block text-muted').text(row.Method));
+    if ((isComponent || row.ParentResultMode) && row.Method) $tdParam.append($('<small>').addClass('d-block text-muted').text(row.Method));
     const $tdType   = $('<td>');
     const $tdUnits  = $('<td>').text(row.UnitOfMeasure || '');
     const $tdInput  = $('<td>');
