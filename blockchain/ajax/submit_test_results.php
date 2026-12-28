@@ -98,6 +98,7 @@ try {
     $auditTable = 'test_result_audit_trail';
     $auditRecordID = $resultsID;
     $parentWasSubmitted = false;
+    $draftSaved = false;
 
     if ($componentResultID > 0) {
         // Component result identity and its parent sample are checked under a row lock.
@@ -138,11 +139,11 @@ try {
                 : (string)((($component['RangeResult'] ?? '') !== '') ? $component['RangeResult'] : ($component['ResultStatus'] ?? '')));
         $correctionReason = trim((string)($data['correctionReason'] ?? ''));
         $isCorrection = ($oldValue !== '' && $oldValue !== (string)$resultValue);
-        if ($saveAction === 'review' && $isCorrection && $correctionReason === '') {
+        if ($isCorrection && $correctionReason === '') {
             throw new Exception('A reason is required when correcting a previously entered component result.');
         }
         $auditAction = ($saveAction === 'continue')
-            ? 'CONTINUE'
+            ? ($isCorrection ? 'DRAFT_CORRECTED' : 'CONTINUE')
             : ($isCorrection ? 'CORRECTED' : ($isNotTested ? 'NOT_TESTED' : 'SUBMITTED'));
         $stmtAudit = $conn->prepare("INSERT INTO test_result_component_audit
             (ComponentResultID, ParentResultsID, ActionType, ResultType, OldValue, NewValue, Reason, UserID, UserName, CreatedAt)
@@ -156,20 +157,23 @@ try {
         $auditTable = 'test_result_component_audit';
         $auditRecordID = $componentResultID;
 
-        if ($saveAction === 'review') {
-            $clearColumns = array_values(array_diff(array('MRL_Result', 'ResultStatus', 'RangeResult'), array($resultColumn)));
-            $clearSql = implode(' = NULL, ', $clearColumns) . ' = NULL';
-            $updateQuery = "UPDATE test_result_component_results
-                            SET $clearSql, $resultColumn = ?, User_name = ?, StatusID = 2, EnteredAt = NOW()
-                            WHERE ComponentResultID = ? AND ParentResultsID = ? AND StatusID = 1";
-            $stmtUpdate = $conn->prepare($updateQuery);
-            if (!$stmtUpdate) throw new Exception('Component result update prepare failed: ' . $conn->error);
-            $stmtUpdate->bind_param('ssii', $resultValue, $username, $componentResultID, $resultsID);
-            if (!$stmtUpdate->execute() || $stmtUpdate->affected_rows !== 1) {
-                throw new Exception('Component result changed while it was being saved.');
-            }
-            $stmtUpdate->close();
+        $targetComponentStatus = ($saveAction === 'review') ? 2 : 1;
+        $clearColumns = array_values(array_diff(array('MRL_Result', 'ResultStatus', 'RangeResult'), array($resultColumn)));
+        $clearSql = implode(' = NULL, ', $clearColumns) . ' = NULL';
+        $updateQuery = "UPDATE test_result_component_results
+                        SET $clearSql, $resultColumn = ?, User_name = ?, StatusID = ?, EnteredAt = NOW()
+                        WHERE ComponentResultID = ? AND ParentResultsID = ? AND StatusID = 1";
+        $stmtUpdate = $conn->prepare($updateQuery);
+        if (!$stmtUpdate) throw new Exception('Component result update prepare failed: ' . $conn->error);
+        $stmtUpdate->bind_param('ssiii', $resultValue, $username, $targetComponentStatus, $componentResultID, $resultsID);
+        if (!$stmtUpdate->execute() || $stmtUpdate->affected_rows !== 1) {
+            throw new Exception('Component result changed while it was being saved.');
+        }
+        $stmtUpdate->close();
 
+        if ($saveAction === 'continue') {
+            $draftSaved = true;
+        } else {
             $completion = finalizeSubparameterParentIfReady($conn, $resultsID, $sampleID, $user_id, $username);
             $parentWasSubmitted = !empty($completion['parentSubmitted']);
             if ($parentWasSubmitted) {
@@ -197,36 +201,41 @@ try {
 
         if ($saveAction === 'review') {
             assertSubparameterParentCanBeSubmitted($conn, (int)$resultsID);
+        }
 
-            if ($parentDefinition && ($parentDefinition['ParentResultMode'] ?? '') === 'independent') {
-                $existingStmt = $conn->prepare("SELECT MRL_Result, ResultStatus, RangeResult
-                    FROM test_results WHERE resultsID = ? AND SampleID = ? FOR UPDATE");
-                if (!$existingStmt) throw new Exception('Unable to verify the previous parent result.');
-                $existingStmt->bind_param('is', $resultsID, $sampleID);
-                if (!$existingStmt->execute()) throw new Exception('Unable to read the previous parent result.');
-                $existingParent = $existingStmt->get_result()->fetch_assoc();
-                $existingStmt->close();
+        $isIndependentParent = $parentDefinition
+            && ($parentDefinition['ParentResultMode'] ?? '') === 'independent';
+        $parentAuditAction = $saveAction;
 
-                $oldParentValue = '';
-                if ($resultType === 'quantitativeField') $oldParentValue = (string)($existingParent['MRL_Result'] ?? '');
-                elseif ($resultType === 'qualitativeField') $oldParentValue = (string)($existingParent['ResultStatus'] ?? '');
-                else $oldParentValue = (string)($existingParent['RangeResult'] ?? '');
+        if ($isIndependentParent) {
+            $existingStmt = $conn->prepare("SELECT MRL_Result, ResultStatus, RangeResult
+                FROM test_results WHERE resultsID = ? AND SampleID = ? FOR UPDATE");
+            if (!$existingStmt) throw new Exception('Unable to verify the previous parent result.');
+            $existingStmt->bind_param('is', $resultsID, $sampleID);
+            if (!$existingStmt->execute()) throw new Exception('Unable to read the previous parent result.');
+            $existingParent = $existingStmt->get_result()->fetch_assoc();
+            $existingStmt->close();
 
-                $sameParentValue = ($oldParentValue === (string)$resultValue);
-                if ($resultType === 'quantitativeField' && $oldParentValue !== '' && is_numeric($oldParentValue) && is_numeric($resultValue)) {
-                    $sameParentValue = ((float)$oldParentValue === (float)$resultValue);
-                }
-                if ($oldParentValue !== '' && !$sameParentValue) {
-                    $correctionReason = trim((string)($data['correctionReason'] ?? ''));
-                    if ($correctionReason === '') throw new Exception('A reason is required to correct an existing independent parent result.');
-                    $correctionStmt = $conn->prepare("INSERT INTO test_result_parent_correction_audit
-                        (ParentResultsID, ResultType, OldValue, NewValue, Reason, UserID, UserName, CreatedAt)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, NOW())");
-                    if (!$correctionStmt) throw new Exception('Unable to prepare parent correction audit.');
-                    $correctionStmt->bind_param('issssis', $resultsID, $resultType, $oldParentValue, $resultValue, $correctionReason, $user_id, $username);
-                    if (!$correctionStmt->execute()) throw new Exception('Unable to record the parent result correction.');
-                    $correctionStmt->close();
-                }
+            $oldParentValue = '';
+            if ($resultType === 'quantitativeField') $oldParentValue = (string)($existingParent['MRL_Result'] ?? '');
+            elseif ($resultType === 'qualitativeField') $oldParentValue = (string)($existingParent['ResultStatus'] ?? '');
+            else $oldParentValue = (string)($existingParent['RangeResult'] ?? '');
+
+            $sameParentValue = ($oldParentValue === (string)$resultValue);
+            if ($resultType === 'quantitativeField' && $oldParentValue !== '' && is_numeric($oldParentValue) && is_numeric($resultValue)) {
+                $sameParentValue = ((float)$oldParentValue === (float)$resultValue);
+            }
+            if ($oldParentValue !== '' && !$sameParentValue) {
+                $correctionReason = trim((string)($data['correctionReason'] ?? ''));
+                if ($correctionReason === '') throw new Exception('A reason is required to correct an existing independent parent result.');
+                $correctionStmt = $conn->prepare("INSERT INTO test_result_parent_correction_audit
+                    (ParentResultsID, ResultType, OldValue, NewValue, Reason, UserID, UserName, CreatedAt)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, NOW())");
+                if (!$correctionStmt) throw new Exception('Unable to prepare parent correction audit.');
+                $correctionStmt->bind_param('issssis', $resultsID, $resultType, $oldParentValue, $resultValue, $correctionReason, $user_id, $username);
+                if (!$correctionStmt->execute()) throw new Exception('Unable to record the parent result correction.');
+                $correctionStmt->close();
+                if ($saveAction === 'continue') $parentAuditAction = 'DRAFT_CORRECTED';
             }
         }
 
@@ -234,25 +243,33 @@ try {
             (resultsID, SampleID, ParameterName, ResultType, ResultValue, ActionType, UserID, UserName, CreatedAt)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)");
         if (!$stmtAudit) throw new Exception("Audit trail prepare failed: " . $conn->error);
-        $stmtAudit->bind_param('ssssssss', $resultsID, $sampleID, $parameterName, $resultType, $resultValue, $saveAction, $user_id, $username);
+        $stmtAudit->bind_param('ssssssss', $resultsID, $sampleID, $parameterName, $resultType, $resultValue, $parentAuditAction, $user_id, $username);
         if (!$stmtAudit->execute()) throw new Exception("Audit trail insert failed: " . $stmtAudit->error);
         $stmtAudit->close();
 
-        if ($saveAction === 'review') {
-            $updateQuery = "UPDATE test_results SET MRL_Result = NULL, ResultStatus = NULL, RangeResult = NULL, $resultColumn = ?, User_name = ?, StatusID = 2 WHERE resultsID = ? AND StatusID = 1";
+        if ($saveAction === 'review' || ($saveAction === 'continue' && $isIndependentParent)) {
+            $targetParentStatus = ($saveAction === 'review') ? 2 : 1;
+            $updateQuery = "UPDATE test_results
+                            SET MRL_Result = NULL, ResultStatus = NULL, RangeResult = NULL,
+                                $resultColumn = ?, User_name = ?, StatusID = ?
+                            WHERE resultsID = ? AND StatusID = 1";
             $stmtUpdate = $conn->prepare($updateQuery);
             if (!$stmtUpdate) throw new Exception("Prepare failed: " . $conn->error);
-            $stmtUpdate->bind_param('sss', $resultValue, $username, $resultsID);
+            $stmtUpdate->bind_param('ssii', $resultValue, $username, $targetParentStatus, $resultsID);
             if (!$stmtUpdate->execute() || $stmtUpdate->affected_rows !== 1) throw new Exception("Result row changed while it was being saved.");
             $stmtUpdate->close();
 
-            lims_queue_crm_sample_stage(
-                $conn,
-                'results_submitted_for_review',
-                $sampleID,
-                'Test results for sample ' . $sampleID . ' were submitted for review.',
-                array('submitted_by' => $username, 'result_id' => (string)$resultsID)
-            );
+            if ($saveAction === 'continue') {
+                $draftSaved = true;
+            } else {
+                lims_queue_crm_sample_stage(
+                    $conn,
+                    'results_submitted_for_review',
+                    $sampleID,
+                    'Test results for sample ' . $sampleID . ' were submitted for review.',
+                    array('submitted_by' => $username, 'result_id' => (string)$resultsID)
+                );
+            }
         }
     }
 
@@ -261,7 +278,7 @@ try {
     logAction($conn, 'RESULT_SAVE_' . strtoupper($saveAction), $sampleID, $current_hash, $user_id, 'SUCCESS');
 
     $conn->commit();
-    echo json_encode(['success' => true, 'saveAction' => $saveAction, 'message' => ($saveAction === 'continue' ? 'Entry recorded in the audit trail. Result remains pending.' : ($componentResultID > 0 && !$parentWasSubmitted ? 'Component result saved. Other required components or the independent parent result are still pending.' : 'Result saved and sent for review.'))]);
+    echo json_encode(['success' => true, 'saveAction' => $saveAction, 'message' => ($saveAction === 'continue' ? ($draftSaved ? 'Draft result saved. It remains pending and has not been sent for review.' : 'Entry recorded in the audit trail. Result remains pending.') : ($componentResultID > 0 && !$parentWasSubmitted ? 'Component result saved. Other required components or the independent parent result are still pending.' : 'Result saved and sent for review.'))]);
 
 } catch (Exception $e) {
     $conn->rollback();
