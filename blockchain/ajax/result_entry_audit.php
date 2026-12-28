@@ -19,6 +19,33 @@ if ($search !== '') {
 }
 $whereSql = count($where) ? ' WHERE ' . implode(' AND ', $where) : '';
 
+$componentAuditTable = $conn->query("SHOW TABLES LIKE 'test_result_component_audit'");
+if ($componentAuditTable && $componentAuditTable->num_rows > 0) {
+    $auditSourceSql = "(
+        SELECT AuditID, CreatedAt, UserID, UserName, SampleID, ParameterName,
+               ResultType, ResultValue, ActionType, resultsID
+        FROM test_result_audit_trail
+        UNION ALL
+        SELECT CONCAT('C-', ca.ComponentAuditID) AS AuditID,
+               ca.CreatedAt, ca.UserID, ca.UserName, tr.SampleID,
+               CONCAT(COALESCE(tp.ParameterName, 'Test'), ' / ', cr.ComponentName) AS ParameterName,
+               ca.ResultType,
+               CASE
+                   WHEN ca.NewValue IS NOT NULL AND ca.NewValue <> '' THEN ca.NewValue
+                   WHEN ca.OldValue IS NOT NULL AND ca.OldValue <> '' THEN ca.OldValue
+                   ELSE COALESCE(ca.Reason, '')
+               END AS ResultValue,
+               ca.ActionType, ca.ParentResultsID AS resultsID
+        FROM test_result_component_audit ca
+        INNER JOIN test_result_component_results cr ON cr.ComponentResultID = ca.ComponentResultID
+        INNER JOIN test_results tr ON tr.resultsID = ca.ParentResultsID
+        LEFT JOIN testparameters tp
+          ON tp.ParameterID = tr.ParameterID AND tp.StandardID = tr.StandardID
+    ) AS audit_records";
+} else {
+    $auditSourceSql = "test_result_audit_trail";
+}
+
 function resultAuditBindParams($stmt, $types, &$values) {
     $bind = array();
     $bind[] = $types;
@@ -27,14 +54,14 @@ function resultAuditBindParams($stmt, $types, &$values) {
     }
     return call_user_func_array(array($stmt, 'bind_param'), $bind);
 }
-$countStmt = $conn->prepare('SELECT COUNT(*) AS total FROM test_result_audit_trail' . $whereSql);
+$countStmt = $conn->prepare('SELECT COUNT(*) AS total FROM ' . $auditSourceSql . $whereSql);
 if (!$countStmt) { http_response_code(500); echo json_encode(array('success'=>false,'message'=>'Could not prepare audit count query.')); exit; }
 if ($types !== '') resultAuditBindParams($countStmt, $types, $params);
 $countStmt->execute();
 $countResult = $countStmt->get_result()->fetch_assoc();
 $total = (int) ($countResult['total'] ?? 0);
 $countStmt->close();
-$sql = 'SELECT AuditID, CreatedAt, UserID, UserName, SampleID, ParameterName, ResultType, ResultValue, ActionType, resultsID FROM test_result_audit_trail' . $whereSql . ' ORDER BY CreatedAt DESC, AuditID DESC LIMIT ? OFFSET ?';
+$sql = 'SELECT AuditID, CreatedAt, UserID, UserName, SampleID, ParameterName, ResultType, ResultValue, ActionType, resultsID FROM ' . $auditSourceSql . $whereSql . ' ORDER BY CreatedAt DESC, AuditID DESC LIMIT ? OFFSET ?';
 $stmt = $conn->prepare($sql);
 if (!$stmt) { http_response_code(500); echo json_encode(array('success'=>false,'message'=>'Could not prepare result audit query.')); exit; }
 if ($types !== '') {
