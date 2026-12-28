@@ -970,7 +970,7 @@ function validateresults($row){
          $hasMax = isset($row['MaxLimit']) && $row['MaxLimit'] !== null && trim((string)$row['MaxLimit']) !== '';
          if ($hasMRL) {
              $results['standard'] = $row['MRL'];
-             $results['grade'] = ((float)$row['MRL_Result'] <= (float)$row['MRL']) ? 'green' : 'red';
+             $results['grade'] = ((float)$row['MRL_Result'] < (float)$row['MRL']) ? 'green' : 'red';
          } elseif ($hasMin || $hasMax) {
              $results['standard'] = ($hasMin ? $row['MinLimit'] : '-') . ' - ' . ($hasMax ? $row['MaxLimit'] : '-');
              $results['grade'] = 'green';
