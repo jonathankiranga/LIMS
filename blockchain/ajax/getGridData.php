@@ -144,6 +144,22 @@ if ($category === 'subcontracted') {
     $types = 's';
 }
 
+// Honour existing result-level assignments without forcing a new assignment
+// workflow: unassigned work remains visible to the department; explicitly
+// assigned work is visible only to its assigned analyst.
+if ($category !== 'subcontracted' && !$isSessionAdministrator) {
+    $sql .= " AND (
+        NOT EXISTS (SELECT 1 FROM test_assignments ta_any WHERE ta_any.resultsID = TR.resultsID)
+        OR EXISTS (
+            SELECT 1 FROM test_assignments ta_user
+            WHERE ta_user.resultsID = TR.resultsID
+              AND ta_user.user_id = ?
+        )
+    )";
+    $params[] = $sessionUserID;
+    $types .= 'i';
+}
+
 // --- Filtering ---
 if ($filterColumn && $filterValue !== '') {
     switch ($filterColumn) {
