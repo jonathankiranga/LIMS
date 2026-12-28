@@ -59,7 +59,8 @@ if ($category === 'subcontracted') {
                 tp.UnitOfMeasure,
                 tp.Limits,
                 EXISTS (SELECT 1 FROM test_result_audit_trail at WHERE at.resultsID = TR.resultsID) AS HasAuditTrail,
-                TR.StatusID
+                TR.StatusID,
+                TR.MRL_Result, TR.ResultStatus, TR.RangeResult
             FROM test_results TR
             JOIN sample_tests ST
                 ON ST.TestID = TR.TestID
