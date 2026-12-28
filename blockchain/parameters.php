@@ -183,7 +183,7 @@
           <label for="parentCalculationExpression" class="form-label small mb-1">Approved calculation expression</label>
           <textarea id="parentCalculationExpression" class="form-control form-control-sm mb-1" rows="2" placeholder="Use component codes and arithmetic operators, e.g. PH + ALKALINITY."></textarea>
           <label for="parentRoundingScale" class="form-label small mb-1">Decimal places</label>
-          <input type="number" id="parentRoundingScale" class="form-control form-control-sm" min="0" max="10" value="4" style="width:90px;">
+          <input type="number" id="parentRoundingScale" class="form-control form-control-sm" min="0" max="4" value="4" style="width:90px;">
         </div>
         <div class="d-flex align-items-center justify-content-between mb-1">
           <strong class="small">Component measurements</strong>
