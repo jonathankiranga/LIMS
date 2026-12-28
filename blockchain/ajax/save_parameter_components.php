@@ -265,20 +265,26 @@ try {
         $min = $minRaw !== '' ? (float)$minRaw : null;
         $max = $maxRaw !== '' ? (float)$maxRaw : null;
         $mrl = $mrlRaw !== '' ? (float)$mrlRaw : null;
+        $unit = trim((string)($component['UnitOfMeasure'] ?? ''));
+        $mrlUnit = trim((string)($component['MRLUnit'] ?? ''));
         if ($min !== null && $max !== null && $min > $max) throw new Exception('Minimum limit cannot exceed maximum limit for ' . $name . '.');
+        if (($min !== null || $max !== null || $mrl !== null) && $unit === '') {
+            throw new Exception('A unit of measure is required when limits or MRL are configured for ' . $name . '.');
+        }
+        if ($mrl !== null && $mrlUnit === '') $mrlUnit = $unit;
 
         $validated[] = [
             'ComponentCode' => $code,
             'ComponentName' => $name,
             'DisplayOrder' => (int)($component['DisplayOrder'] ?? ($index + 1)),
             'ResultType' => $type,
-            'UnitOfMeasure' => trim((string)($component['UnitOfMeasure'] ?? '')),
+            'UnitOfMeasure' => $unit,
             'Method' => trim((string)($component['Method'] ?? '')),
             'Limits' => trim((string)($component['Limits'] ?? '')),
             'MinLimit' => $min,
             'MaxLimit' => $max,
             'MRL' => $mrl,
-            'MRLUnit' => trim((string)($component['MRLUnit'] ?? '')),
+            'MRLUnit' => $mrlUnit,
             'IsMandatory' => !empty($component['IsMandatory']) ? 1 : 0,
             'IsReportable' => !empty($component['IsReportable']) ? 1 : 0,
             'CalculationExpression' => trim((string)($component['CalculationExpression'] ?? ''))
