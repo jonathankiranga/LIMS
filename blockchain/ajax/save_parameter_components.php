@@ -238,6 +238,7 @@ try {
     if ($mode === 'calculated' && $parentCalculation === '') {
         throw new Exception('A documented parent calculation expression is required for a calculated-result parent.');
     }
+    if ($mode !== 'calculated') $parentCalculation = '';
 
     $components = $data['components'] ?? null;
     if (!is_array($components) || count($components) < 1) throw new Exception('Add at least one component.');
