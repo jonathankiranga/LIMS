@@ -51,10 +51,19 @@ $revisionTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'")
 $hasComponentTable = $componentTableCheck && $componentTableCheck->num_rows > 0
     && $revisionTableCheck && $revisionTableCheck->num_rows > 0;
 $parentModeSelect = $hasComponentTable
-    ? "(SELECT rev.ParentResultMode FROM test_result_component_results cr
-        INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
-        WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS ParentResultMode"
-    : "NULL AS ParentResultMode";
+    ? "(SELECT rev.ParentResultMode FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS ParentResultMode,
+       (SELECT rev.ParameterName FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParameterName,
+       (SELECT rev.ParentResultType FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentResultType,
+       (SELECT rev.ParentUnitOfMeasure FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentUnit,
+       (SELECT rev.ParentMethod FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentMethod,
+       (SELECT rev.ParentLimits FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentLimits,
+       (SELECT rev.ParentMRL FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentMRL,
+       (SELECT rev.ParentMRLUnit FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentMRLUnit,
+       (SELECT rev.ParentMinLimit FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentMinLimit,
+       (SELECT rev.ParentMaxLimit FROM test_result_component_results cr INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS RevisionParentMaxLimit"
+    : "NULL AS ParentResultMode, NULL AS RevisionParameterName, NULL AS RevisionParentResultType,
+       NULL AS RevisionParentUnit, NULL AS RevisionParentMethod, NULL AS RevisionParentLimits,
+       NULL AS RevisionParentMRL, NULL AS RevisionParentMRLUnit, NULL AS RevisionParentMinLimit, NULL AS RevisionParentMaxLimit";
 
 $sql = "SELECT
             tr.resultsID,
@@ -114,6 +123,19 @@ $hasRecordedResult = false;
 
 while ($row = $result->fetch_assoc()) {
     if (($row['ParentResultMode'] ?? '') === 'grouping') continue;
+    if (!empty($row['RevisionParameterName'])) $row['ParameterName'] = $row['RevisionParameterName'];
+    foreach (array(
+        'RevisionParentResultType' => 'ResultType',
+        'RevisionParentUnit' => 'UnitOfMeasure',
+        'RevisionParentMethod' => 'Method',
+        'RevisionParentLimits' => 'Limits',
+        'RevisionParentMRL' => 'MRL',
+        'RevisionParentMRLUnit' => 'MRLUnit',
+        'RevisionParentMinLimit' => 'MinLimit',
+        'RevisionParentMaxLimit' => 'MaxLimit'
+    ) as $snapshotKey => $targetKey) {
+        if (array_key_exists($snapshotKey, $row)) $row[$targetKey] = $row[$snapshotKey];
+    }
 
     $actual = '';
     if ($row['ResultStatus'] !== null && trim((string)$row['ResultStatus']) !== '') {
