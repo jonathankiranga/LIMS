@@ -17,9 +17,16 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $userID = isset($_SESSION['UserID']) ? trim((string)$_SESSION['UserID']) : '';
+$sessionDepartment = strtolower(trim((string)($_SESSION['department'] ?? '')));
+$isSessionAdministrator = ((int)$userID === 1 || $sessionDepartment === 'admin');
 if ($userID === '') {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Your session has expired. Please sign in again.']);
+    exit;
+}
+if (!$isSessionAdministrator) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Administrator authorization is required to reopen an approved sample.']);
     exit;
 }
 
