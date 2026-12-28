@@ -10,7 +10,9 @@ header('Content-Type: application/json; charset=utf-8');
 
 $userID = (int)($_SESSION['UserID'] ?? 0);
 $userName = trim((string)($_SESSION['full_name'] ?? $_SESSION['username'] ?? ''));
-$isAdministrator = ($userID === 1) || (isset($_SESSION['role']) && strtolower((string)$_SESSION['role']) === 'admin');
+$isAdministrator = ($userID === 1)
+    || (isset($_SESSION['role']) && strtolower((string)$_SESSION['role']) === 'admin')
+    || (isset($_SESSION['department']) && strtolower((string)$_SESSION['department']) === 'admin');
 if (!$isAdministrator || $userID <= 0) {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Administrator access is required.']);
