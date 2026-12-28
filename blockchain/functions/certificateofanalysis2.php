@@ -557,7 +557,10 @@ if ($componentTable && $componentTable->num_rows > 0 && !empty($samples)) {
         return (int)$sample['resultsID'];
     }, $samples)));
     $placeholders = implode(',', array_fill(0, count($parentIDs), '?'));
-    $componentSql = "SELECT cr.*, rev.ParentResultMode
+    $componentSql = "SELECT cr.*, rev.ParentResultMode, rev.ParameterName AS RevisionParameterName,
+                            rev.Category AS RevisionCategory, rev.ParentUnitOfMeasure,
+                            rev.ParentMethod, rev.ParentLimits, rev.ParentMRL, rev.ParentMRLUnit,
+                            rev.ParentMinLimit, rev.ParentMaxLimit
                      FROM test_result_component_results cr
                      INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
                      WHERE cr.ParentResultsID IN ($placeholders)
@@ -579,7 +582,19 @@ if ($componentTable && $componentTable->num_rows > 0 && !empty($samples)) {
             foreach ($samples as &$sample) {
                 $sample['components'] = $componentsByParent[(int)$sample['resultsID']] ?? array();
                 if (!empty($sample['components'])) {
-                    $sample['ParentResultMode'] = $sample['components'][0]['ParentResultMode'];
+                    $revision = $sample['components'][0];
+                    $sample['ParentResultMode'] = $revision['ParentResultMode'];
+                    $sample['ParameterName'] = $revision['RevisionParameterName'] ?? $sample['ParameterName'];
+                    $sample['CoaDepartment'] = $revision['RevisionCategory'] ?? $sample['CoaDepartment'];
+                    if ($sample['ParentResultMode'] !== 'grouping') {
+                        $sample['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'] ?? $sample['UnitOfMeasure'];
+                        $sample['Method'] = $revision['ParentMethod'] ?? $sample['Method'];
+                        $sample['Limits'] = $revision['ParentLimits'] ?? $sample['Limits'];
+                        $sample['MRL'] = $revision['ParentMRL'] ?? $sample['MRL'];
+                        $sample['MRLUnit'] = $revision['ParentMRLUnit'] ?? $sample['MRLUnit'];
+                        $sample['MinLimit'] = $revision['ParentMinLimit'] ?? $sample['MinLimit'];
+                        $sample['MaxLimit'] = $revision['ParentMaxLimit'] ?? $sample['MaxLimit'];
+                    }
                 }
             }
             unset($sample);
