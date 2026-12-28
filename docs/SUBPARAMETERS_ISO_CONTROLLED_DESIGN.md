@@ -386,30 +386,48 @@ This list is an impact checklist, not a claim that every file must necessarily b
 - Test corrections, retests, failed results and incomplete component sets.
 - Obtain laboratory technical/quality approval before production activation.
 
+### Current implementation status — 28 December 2026
+
+The implementation is being developed on the `Subparameters` branch. The following code is present on that branch:
+
+- Revision-controlled parent/component definitions and independent review in `blockchain/parameters.php` and the related component AJAX endpoints.
+- Additive schema in `blockchain/data/migrations/2026-12-28_subparameters_controlled_schema.sql`.
+- Approved-definition snapshots and component result/audit records in `blockchain/functions/subparameter_support.php`.
+- Component-aware result entry in the chemical and biological result grids.
+- Component-aware departmental review, final authorization and sample reopening.
+- Department-grouped component output in all three COA generators.
+- Shared compact COA stylesheet at `blockchain/css/coa.css`, embedded for TCPDF through `blockchain/functions/coa_layout_support.php`.
+- Arithmetic calculation tests in `blockchain/tests/subparameter_calculation_test.php`.
+
+The migration is a separate SQL script. It has not been automatically applied to any database. The branch has not been merged into `master`.
+
+**Verification is still pending.** The calculation test file is present, but the complete PHP lint, database migration test, functional workflow tests, PDF rendering checks, security checks and regression tests have not yet been demonstrated against a working LIMS database. Do not treat the feature as production-ready until Phase 6 is complete.
+
+The code provides controlled calculation expressions and records component-level results. It does not invent a laboratory-specific pass/fail aggregation policy for a parent. The laboratory must approve and configure those technical rules before production use.
+
 ## 13. Minimum acceptance tests
 
 The implementation is not complete until it demonstrates that:
 
 1. An existing standalone parameter works unchanged.
 2. A parent with mandatory components cannot complete while a required component is missing.
-3. Each component stores and displays its own unit and criteria.
-4. A failed component is visible and cannot be hidden by a parent pass.
-5. A calculated result can be reproduced from retained inputs and its calculation revision.
+3. Each component stores and displays its own unit, method and criteria.
+4. A failed component remains visible during review and on the COA; no automatic parent pass may conceal it.
+5. A calculated result can be reproduced from retained inputs and its approved calculation revision.
 6. A definition change does not alter an in-progress or historical sample's applicable criteria.
-7. A calculated parent rejects unknown/non-quantitative inputs, incompatible units, output-unit mismatches, division by zero and values outside the parent result column's supported range.
-8. An omitted optional component is explicitly recorded as Not tested before parent completion; it is not silently treated as a passing result.
-9. A component correction preserves the previous value and requires a reason.
-10. Departmental review, reanalysis, rejection and final authorization create component-level audit events.
-7. An analyst cannot perform a prohibited approval action.
-8. Review rejection, correction and retest retain the original history.
-9. All three COA paths group results by the authoritative department classification and produce consistent approved results using the compact layout and shared CSS requirements in Section 7.
-10. Reissued certificates retain the original certificate history.
-11. ERP billing remains unchanged for a package unless explicitly configured otherwise.
-12. Historical records using existing `ParameterID` and `BaseID` relationships remain readable.
+7. A calculated parent rejects unknown or non-quantitative inputs, incompatible units, output-unit mismatches, division by zero and values outside the supported result range.
+8. An omitted optional component is explicitly recorded as Not tested before parent completion; it is not silently treated as passing.
+9. A component correction preserves the previous value and requires a reason when the value changes.
+10. Departmental review, reanalysis, rejection, final authorization and sample reopening create component-level audit events.
+11. An analyst cannot perform a prohibited approval action, and a reviewer cannot approve their own definition revision.
+12. All three COA paths group results by the authoritative department classification and produce consistent approved results using the compact layout and shared CSS requirements in Section 7.
+13. Reissued certificates retain the original certificate history.
+14. ERP billing remains unchanged for a package unless explicitly configured otherwise.
+15. Historical records using existing `ParameterID` and `BaseID` relationships remain readable.
 
 ## 14. Decisions requiring laboratory approval
 
-Before coding, the laboratory must approve:
+Before technical configuration is finalized and before production activation, the laboratory must approve:
 - whether each parent is grouping-only, independently reportable or calculated;
 - which components are mandatory;
 - how parent outcomes are derived;
