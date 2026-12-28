@@ -641,7 +641,7 @@ function loadComponentDefinition(parameterID, standardID, parameterName) {
                 $('#parentResultMode').val(revision.ParentResultMode || 'grouping');
                 $('#parentCalculationExpression').val(revision.ParentCalculationExpression || '');
                 $('#parentRoundingScale').val(revision.ParentRoundingScale ?? 4);
-                if (revision.RevisionStatus === 'draft') $('#componentsRevisionID').val(revision.RevisionID);
+                if (revision.RevisionStatus === 'draft' || revision.RevisionStatus === 'under_review') $('#componentsRevisionID').val(revision.RevisionID);
                 (data.components || []).forEach(addComponentDefinitionRow);
             }
             if (!data.components || data.components.length === 0) addComponentDefinitionRow();
