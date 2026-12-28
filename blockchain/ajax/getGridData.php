@@ -165,6 +165,59 @@ while ($row = $result->fetch_assoc()) {
 }
 $stmt->close();
 
+// Attach approved component execution rows to each parent result. The table
+// check keeps the existing standalone grid operational before the additive
+// sub-parameter migration is installed.
+$componentTable = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+if ($componentTable && $componentTable->num_rows > 0 && count($data) > 0) {
+    $parentIDs = array_values(array_unique(array_map(function($row) {
+        return (int)$row['resultsID'];
+    }, $data)));
+    $placeholders = implode(',', array_fill(0, count($parentIDs), '?'));
+    $componentSql = "SELECT cr.*, rev.ParentResultMode, rev.ParentCalculationExpression
+                     FROM test_result_component_results cr
+                     INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+                     WHERE cr.ParentResultsID IN ($placeholders)
+                     ORDER BY cr.ParentResultsID, cr.RevisionID, cr.ComponentRevisionID";
+    $componentStmt = $conn->prepare($componentSql);
+    if (!$componentStmt) {
+        http_response_code(500);
+        echo json_encode(array('data' => array(), 'message' => 'Unable to prepare component result lookup.'));
+        exit;
+    }
+    $componentTypes = str_repeat('i', count($parentIDs));
+    $componentBind = array($componentTypes);
+    foreach ($parentIDs as $index => $parentID) {
+        $componentBind[] = &$parentIDs[$index];
+    }
+    call_user_func_array(array($componentStmt, 'bind_param'), $componentBind);
+    if (!$componentStmt->execute()) {
+        http_response_code(500);
+        echo json_encode(array('data' => array(), 'message' => 'Unable to load component results.'));
+        exit;
+    }
+    $componentResult = $componentStmt->get_result();
+    $componentsByParent = array();
+    while ($component = $componentResult->fetch_assoc()) {
+        $parentID = (int)$component['ParentResultsID'];
+        if (!isset($componentsByParent[$parentID])) {
+            $componentsByParent[$parentID] = array();
+        }
+        $componentsByParent[$parentID][] = $component;
+    }
+    $componentStmt->close();
+
+    foreach ($data as &$row) {
+        $parentID = (int)$row['resultsID'];
+        $row['components'] = $componentsByParent[$parentID] ?? array();
+        if (!empty($row['components'])) {
+            $row['ParentResultMode'] = $row['components'][0]['ParentResultMode'];
+            $row['ParentCalculationExpression'] = $row['components'][0]['ParentCalculationExpression'];
+        }
+    }
+    unset($row);
+}
+
 header('Content-Type: application/json; charset=utf-8');
 echo json_encode(array(
     'data' => $data,
