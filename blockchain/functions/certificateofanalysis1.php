@@ -565,6 +565,15 @@ if ($componentTable && $componentTable->num_rows > 0 && !empty($samples)) {
     }
 }
 
+// Do not print an empty department when a grouping-only parent has no COA-visible components.
+$samples = array_values(array_filter($samples, function($sample) {
+    if (empty($sample['components']) || ($sample['ParentResultMode'] ?? '') !== 'grouping') return true;
+    foreach ($sample['components'] as $component) {
+        if ((int)($component['IsReportable'] ?? 0) === 1) return true;
+    }
+    return false;
+}));
+
 $html = coaCompactStyles() . '<div class="coa-report" style="width: 100%; font-family: montserrat, sans-serif; font-size: 8px; line-height: 1.2; margin-left: 15mm; margin-right: 15mm;">';
     $html .= '<div style="font-family: montserrat, sans-serif; font-size: 9px; font-weight: bold; margin-bottom: 3px;">' . htmlspecialchars((string)($samples[0]['StandardName'] ?? ''), ENT_QUOTES, 'UTF-8') . '</div>';
     // COA 1 and 2 must always display the color-limit columns (Low, Opt, High).
