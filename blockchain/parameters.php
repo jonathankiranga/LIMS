@@ -160,6 +160,56 @@
 </div>
 </div>
 
+<!-- Controlled sub-parameter definition editor -->
+<div id="componentsModal" class="modal fade" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <div><h5 class="modal-title mb-0">Test Components</h5><small class="text-muted" id="componentsParameterLabel"></small></div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body py-2">
+        <input type="hidden" id="componentsParameterID"><input type="hidden" id="componentsStandardID"><input type="hidden" id="componentsRevisionID">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+          <div class="d-flex align-items-center gap-2">
+            <label for="parentResultMode" class="small fw-semibold mb-0">Parent result</label>
+            <select id="parentResultMode" class="form-select form-select-sm" style="width:220px;">
+              <option value="grouping">Grouping only</option><option value="independent">Parent has its own result</option><option value="calculated">Calculated from components</option>
+            </select>
+          </div>
+          <span id="componentsRevisionStatus" class="badge bg-secondary">No revision</span>
+        </div>
+        <div id="parentCalculationWrap" class="mb-2" style="display:none;">
+          <label for="parentCalculationExpression" class="form-label small mb-1">Approved calculation expression</label>
+          <textarea id="parentCalculationExpression" class="form-control form-control-sm" rows="2" placeholder="Document the calculation. It will not execute until its calculation engine is validated."></textarea>
+        </div>
+        <div class="d-flex align-items-center justify-content-between mb-1">
+          <strong class="small">Component measurements</strong>
+          <button type="button" class="btn btn-outline-primary btn-sm" id="addComponentRow"><i class="fas fa-plus"></i> Add component</button>
+        </div>
+        <div class="table-responsive border rounded">
+          <table class="table table-sm table-bordered align-middle mb-0" id="componentsDefinitionTable">
+            <thead class="table-light"><tr>
+              <th style="min-width:105px;">Code</th><th style="min-width:150px;">Component</th><th style="min-width:130px;">Result type</th>
+              <th style="min-width:85px;">Unit</th><th style="min-width:110px;">Limits</th><th style="min-width:125px;">Method</th>
+              <th class="text-center">Required</th><th class="text-center">COA</th><th></th>
+            </tr></thead>
+            <tbody id="componentsDefinitionRows"></tbody>
+          </table>
+        </div>
+        <div class="small text-muted mt-2" id="componentsRevisionHelp">Changes are saved as a draft. They do not affect sample testing until a different administrator approves the revision.</div>
+        <div class="alert alert-warning py-2 px-3 mt-2 mb-0 small" id="componentsReadOnlyNotice" style="display:none;"></div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-outline-primary btn-sm" id="submitComponentsBtn">Submit for review</button>
+        <button type="button" class="btn btn-success btn-sm" id="saveComponentsBtn">Save draft</button>
+        <button type="button" class="btn btn-primary btn-sm" id="approveComponentsBtn" style="display:none;">Approve revision</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="js/quilljs/1.3.7/quill.min.js"></script>
 <script src="js/tom-select/tom-select.complete.min.js" type="text/javascript"></script>
 <script>
@@ -559,6 +609,11 @@ ${Number(parameter.IsActive) === 1
 }
 </td>
 <td>
+<button class="btn btn-outline-primary btn-sm manageComponents"
+data-parameterid="${parameter.ParameterID}"
+data-standardid="${parameter.StandardID}"
+data-parametername="${$('<div>').text(parameter.ParameterName).html()}"
+title="Manage sub-parameters"><i class="fas fa-sitemap"></i> Components</button>
 <button class="btn btn-warning btn-sm editParameter"
 data-ParameterID="${parameter.ParameterID}"
 data-matrixid="${parameter.BaseID}"
