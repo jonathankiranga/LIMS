@@ -167,7 +167,7 @@ if (isset($_POST['reviewBlockApproval']) && (int)$_POST['reviewBlockApproval'] =
             SET approvedby = ?, approved_at = NOW(), StatusID = ?
             WHERE ParentResultsID IN ($placeholders) AND StatusID = 3");
         if (!$componentUpdate) throw new Exception('Failed to prepare component final authorization: ' . $conn->error);
-        $componentBind = array_merge(['si' . str_repeat('i', count($resultIDs)), $userID, $statusID], $resultIDs);
+        $componentBind = array_merge(['ii' . str_repeat('i', count($resultIDs)), (int)$userID, (int)$statusID], $resultIDs);
         $componentRefs = [];
         foreach ($componentBind as $k => $v) $componentRefs[$k] = &$componentBind[$k];
         call_user_func_array([$componentUpdate, 'bind_param'], $componentRefs);
@@ -357,7 +357,7 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
                   AND StatusID = 2";
         $stmt = $conn->prepare($sql);
         if (!$stmt) throw new Exception('Failed to prepare block update: '.$conn->error);
-        $bind = array_merge(['si' . str_repeat('i', count($resultIDs)), $userID, $statusID], $resultIDs);
+        $bind = array_merge(['ii' . str_repeat('i', count($resultIDs)), (int)$userID, (int)$statusID], $resultIDs);
         $refs = [];
         foreach ($bind as $k => $v) $refs[$k] = &$bind[$k];
         call_user_func_array([$stmt, 'bind_param'], $refs);
@@ -390,7 +390,7 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
             SET `$level` = ?, `$componentTimestamp` = NOW(), StatusID = ?
             WHERE ParentResultsID IN ($placeholders) AND StatusID = 2");
         if (!$componentUpdate) throw new Exception('Failed to prepare component department decision: ' . $conn->error);
-        $componentBind = array_merge(['si' . str_repeat('i', count($resultIDs)), $userID, $statusID], $resultIDs);
+        $componentBind = array_merge(['ii' . str_repeat('i', count($resultIDs)), (int)$userID, (int)$statusID], $resultIDs);
         $componentRefs = [];
         foreach ($componentBind as $k => $v) $componentRefs[$k] = &$componentBind[$k];
         call_user_func_array([$componentUpdate, 'bind_param'], $componentRefs);
