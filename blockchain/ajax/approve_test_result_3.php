@@ -2,6 +2,7 @@
 require '../db_connection.php';
 require_once '../functions/functions.php';
 require_once '../functions/crm_event_outbox.php';
+require_once '../functions/subparameter_support.php';
 
 
 header('Content-Type: application/json');
@@ -96,7 +97,7 @@ if (isset($_POST['reviewBlockApproval']) && (int)$_POST['reviewBlockApproval'] =
     if($headerID<=0||$sampleID===''||$userID===''){echo json_encode(['success'=>false,'message'=>'Sample, header or user information is missing.']);exit;}
     if($flag!==3){echo json_encode(['success'=>false,'message'=>'Invalid review approval level.']);exit;}
     $statusMap=[1=>4,4=>0]; if(!isset($statusMap[$approvalStatus])){echo json_encode(['success'=>false,'message'=>'Invalid sample review decision.']);exit;}
-    $statusID=$statusMap[$approvalStatus]; $conn->begin_transaction();
+    $statusID=$statusMap[$approvalStatus]; $decisionReason=trim((string)($_POST['decisionReason']??'')); if($approvalStatus===4 && $decisionReason===''){echo json_encode(['success'=>false,'message'=>'A reason is required for final rejection.']);exit;} $conn->begin_transaction();
     try {
         // Lock every result in this sample block. Final approval is allowed only
         // after every required departmental result has reached StatusID 3.
@@ -149,6 +150,16 @@ if (isset($_POST['reviewBlockApproval']) && (int)$_POST['reviewBlockApproval'] =
         if ($updated !== count($resultIDs)) {
             throw new Exception('Sample review changed during approval. Expected ' . count($resultIDs) . ' result row(s), updated ' . $updated . '. No partial review block was committed.');
         }
+
+        // Preserve the component-level final decision in the immutable audit history.
+        auditSubparameterStatusTransition(
+            $conn,
+            $resultIDs,
+            3,
+            ($approvalStatus === 1) ? 'FINAL_APPROVED' : 'FINAL_REJECTED',
+            $userID,
+            ($decisionReason !== '') ? $decisionReason : 'Final laboratory authorization'
+        );
 
         // Carry final authorization/rejection to every component result in the
         // same locked parent result set.
@@ -267,6 +278,11 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
     }
 
     $statusID = $statusMap[$approvalStatus];
+    $decisionReason = trim((string)($_POST['decisionReason'] ?? ''));
+    if (in_array($approvalStatus, [2, 4], true) && $decisionReason === '') {
+        echo json_encode(['success'=>false,'message'=>'A reason is required for reanalysis or rejection.']);
+        exit;
+    }
     $level = ($flag === 2) ? 'reviewedby' : 'approvedby';
 
     $conn->begin_transaction();
@@ -352,6 +368,20 @@ if (isset($_POST['blockApproval']) && (int)$_POST['blockApproval'] === 1) {
         if ($updated !== count($resultIDs)) {
             throw new Exception('Department approval changed during processing. Expected ' . count($resultIDs) . ' result row(s), updated ' . $updated . '. No partial department approval was committed.');
         }
+
+        // Record the component-level review/rework/rejection decision before
+        // carrying the parent workflow status to the component execution rows.
+        $componentAction = ($approvalStatus === 1)
+            ? 'DEPARTMENT_APPROVED'
+            : (($approvalStatus === 2) ? 'REANALYSIS_REQUESTED' : 'DEPARTMENT_REJECTED');
+        auditSubparameterStatusTransition(
+            $conn,
+            $resultIDs,
+            2,
+            $componentAction,
+            $userID,
+            ($decisionReason !== '') ? $decisionReason : 'Departmental approval'
+        );
 
         // Component status and reviewer/approver identity follow the parent
         // result's existing departmental decision.
