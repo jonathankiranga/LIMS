@@ -192,7 +192,7 @@ if ($componentTable && $componentTable->num_rows > 0 && $revisionTableCheck && $
     $placeholders = implode(',', array_fill(0, count($parentIDs), '?'));
     $componentSql = "SELECT cr.*, rev.ParentResultMode, rev.ParentCalculationExpression,
                             rev.ParameterName AS RevisionParameterName, rev.Category AS RevisionCategory,
-                            rev.ParentUnitOfMeasure, rev.ParentMethod, rev.ParentLimits,
+                            rev.ParentResultType, rev.ParentUnitOfMeasure, rev.ParentMethod, rev.ParentLimits,
                             rev.ParentMRL, rev.ParentMRLUnit, rev.ParentMinLimit, rev.ParentMaxLimit
                      FROM test_result_component_results cr
                      INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
@@ -234,6 +234,7 @@ if ($componentTable && $componentTable->num_rows > 0 && $revisionTableCheck && $
             $row['ParentResultMode'] = $revision['ParentResultMode'];
             $row['ParentCalculationExpression'] = $revision['ParentCalculationExpression'];
             $row['ParameterName'] = $revision['RevisionParameterName'] ?? $row['ParameterName'];
+            $row['ResultType'] = $revision['ParentResultType'] ?? $row['ResultType'];
             $row['Category'] = $revision['RevisionCategory'] ?? ($row['Category'] ?? '');
             if ($row['ParentResultMode'] !== 'grouping') {
                 $row['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'] ?? $row['UnitOfMeasure'];
