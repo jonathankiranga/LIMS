@@ -123,18 +123,20 @@ $hasRecordedResult = false;
 
 while ($row = $result->fetch_assoc()) {
     if (($row['ParentResultMode'] ?? '') === 'grouping') continue;
-    if (!empty($row['RevisionParameterName'])) $row['ParameterName'] = $row['RevisionParameterName'];
-    foreach (array(
-        'RevisionParentResultType' => 'ResultType',
-        'RevisionParentUnit' => 'UnitOfMeasure',
-        'RevisionParentMethod' => 'Method',
-        'RevisionParentLimits' => 'Limits',
-        'RevisionParentMRL' => 'MRL',
-        'RevisionParentMRLUnit' => 'MRLUnit',
-        'RevisionParentMinLimit' => 'MinLimit',
-        'RevisionParentMaxLimit' => 'MaxLimit'
-    ) as $snapshotKey => $targetKey) {
-        if (array_key_exists($snapshotKey, $row)) $row[$targetKey] = $row[$snapshotKey];
+    if (!empty($row['ParentResultMode'])) {
+        if (!empty($row['RevisionParameterName'])) $row['ParameterName'] = $row['RevisionParameterName'];
+        foreach (array(
+            'RevisionParentResultType' => 'ResultType',
+            'RevisionParentUnit' => 'UnitOfMeasure',
+            'RevisionParentMethod' => 'Method',
+            'RevisionParentLimits' => 'Limits',
+            'RevisionParentMRL' => 'MRL',
+            'RevisionParentMRLUnit' => 'MRLUnit',
+            'RevisionParentMinLimit' => 'MinLimit',
+            'RevisionParentMaxLimit' => 'MaxLimit'
+        ) as $snapshotKey => $targetKey) {
+            if (array_key_exists($snapshotKey, $row)) $row[$targetKey] = $row[$snapshotKey];
+        }
     }
 
     $actual = '';
