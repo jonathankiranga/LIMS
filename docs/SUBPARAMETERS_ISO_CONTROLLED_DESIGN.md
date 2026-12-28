@@ -199,7 +199,8 @@ The COA must be space-efficient. Use the available page area to present the maxi
 - Indent component names only slightly beneath their parent; keep components directly adjacent to the parent and to one another.
 - Avoid unnecessary paragraph margins, large line spacing, repeated labels and excess whitespace.
 - Keep column headings concise and avoid repeating them for every parent test. Repeat table headings only when required by a page break or readability.
-- Use compact, legible typography. Do not reduce text to an unreadable size to force content onto a page.
+- Use compact, legible typography (approximately 8pt result text) and minimal cell padding (approximately 2px vertically). Do not reduce text to an unreadable size to force content onto a page.
+- Display the unit once in the Unit column; do not repeat it in the result cell.
 - Keep a parent test heading with its first component where practical; do not create large empty areas solely to keep an entire component group together.
 - Apply the same compact spacing and grouping behaviour in all three COA templates.
 
@@ -222,7 +223,7 @@ CSS rules should follow these principles:
 - Use thin table borders and avoid decorative backgrounds, shadows, rounded cards or large section containers.
 - Apply only a small left padding to component rows to show hierarchy.
 - Avoid fixed row heights; allow text and long result values to wrap when necessary.
-- Preserve print styles, page dimensions, existing certificate header/footer, logos and signature layout.
+- Preserve print styles, page dimensions, existing certificate header/footer, logos and signature layout. Use the available page width efficiently while retaining safe print margins.
 - Ensure the compact styles work in the actual PDF/print renderer used by the COA, not only in a browser preview.
 - Do not use broad selectors such as `table td` or `h2` outside the COA scope; avoid unintended changes to other pages.
 
