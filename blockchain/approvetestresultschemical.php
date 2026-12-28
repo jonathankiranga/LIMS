@@ -262,17 +262,33 @@ function openApprovalModal(index) {
     body.innerHTML = '';
 
     (sample.tests || []).forEach(function(test, i) {
+        const components = test.components || [];
+        const mode = components.length ? components[0].ParentResultMode : '';
         const limits = 'Limits: ' + (test.Limits || 'N/A') +
             ' | Unit: ' + (test.UnitOfMeasure || 'N/A');
-
         const tr = document.createElement('tr');
         tr.innerHTML =
             '<td>' + (i + 1) + '</td>' +
             '<td><strong>' + esc(test.ParameterName || '') + '</strong>' +
             (test.ParamCategory ? '<br><small>' + esc(test.ParamCategory) + '</small>' : '') + '</td>' +
-            '<td>' + esc(resultValue(test)) + '</td>' +
+            '<td>' + esc(mode === 'grouping' ? '' : resultValue(test)) + '</td>' +
             '<td>' + esc(limits) + '</td>';
+        if (mode === 'grouping') tr.style.background = '#f1f5f9';
         body.appendChild(tr);
+
+        components.forEach(function(component) {
+            var value = component.ResultType === 'quantitativeField'
+                ? component.MRL_Result
+                : (component.ResultType === 'qualitativeField' ? component.ResultStatus : component.RangeResult);
+            var componentRow = document.createElement('tr');
+            var componentName = '↳ ' + (component.ComponentName || component.ComponentCode || 'Component');
+            if (Number(component.IsMandatory) !== 1) componentName += ' (optional)';
+            componentRow.innerHTML =
+                '<td></td><td style="padding-left:18px;">' + esc(componentName) + '</td>' +
+                '<td>' + esc(value || '') + '</td>' +
+                '<td>' + esc('Limits: ' + (component.Limits || 'N/A') + ' | Unit: ' + (component.UnitOfMeasure || 'N/A')) + '</td>';
+            body.appendChild(componentRow);
+        });
     });
 
     bootstrap.Modal.getOrCreateInstance(document.getElementById('approveModal')).show();
