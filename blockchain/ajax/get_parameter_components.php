@@ -24,7 +24,7 @@ if (!$parameterID || !$standardID) {
 }
 
 $stmt = $conn->prepare("SELECT tp.ParameterID, tp.StandardID, tp.ParameterName, tp.Category, tp.UnitOfMeasure,
-                               tp.Method, tp.Limits, tp.MinLimit, tp.MaxLimit, tp.MRL, tp.MRLUnit,
+                               COALESCE(NULLIF(sm.standard_method, ''), tp.Method) AS Method, tp.Limits, tp.MinLimit, tp.MaxLimit, tp.MRL, tp.MRLUnit,
                                COALESCE(bp.ResultType, 'quantitativeField') AS ParentResultType
                         FROM testparameters tp
                         LEFT JOIN baseparameters bp ON bp.ParameterID = tp.BaseID
