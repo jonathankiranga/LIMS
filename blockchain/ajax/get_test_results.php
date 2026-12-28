@@ -1,10 +1,36 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_name('BlockchainLIMS');
+    session_start();
+}
 require '../db_connection.php';
 
 $statusID = isset($_GET['statusID']) ? (int)$_GET['statusID'] : 0;
 $department = strtolower(trim($_GET['department'] ?? ''));
 $groupBySample = isset($_GET['groupBySample']) && (int)$_GET['groupBySample'] === 1;
 $wholeSample = isset($_GET['wholeSample']) && (int)$_GET['wholeSample'] === 1;
+
+$sessionUserID = (int)($_SESSION['UserID'] ?? 0);
+$sessionDepartment = strtolower(trim((string)($_SESSION['department'] ?? '')));
+$isSessionAdministrator = ($sessionUserID === 1 || $sessionDepartment === 'admin');
+if ($sessionUserID <= 0) {
+    http_response_code(401);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'message' => 'Your session has expired. Please sign in again.']);
+    exit;
+}
+if ($wholeSample && !$isSessionAdministrator) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'message' => 'Administrator authorization is required for whole-sample review.']);
+    exit;
+}
+if (!$wholeSample && !$isSessionAdministrator && $department !== $sessionDepartment) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'message' => 'You are not authorized to view this laboratory department.']);
+    exit;
+}
 
 $allowedDepartments = ['microbiological', 'chemical'];
 $componentTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
