@@ -157,9 +157,10 @@ try {
         $auditRecordID = $componentResultID;
 
         if ($saveAction === 'review') {
+            $clearColumns = array_values(array_diff(array('MRL_Result', 'ResultStatus', 'RangeResult'), array($resultColumn)));
+            $clearSql = implode(' = NULL, ', $clearColumns) . ' = NULL';
             $updateQuery = "UPDATE test_result_component_results
-                            SET MRL_Result = NULL, ResultStatus = NULL, RangeResult = NULL,
-                                $resultColumn = ?, User_name = ?, StatusID = 2, EnteredAt = NOW()
+                            SET $clearSql, $resultColumn = ?, User_name = ?, StatusID = 2, EnteredAt = NOW()
                             WHERE ComponentResultID = ? AND ParentResultsID = ? AND StatusID = 1";
             $stmtUpdate = $conn->prepare($updateQuery);
             if (!$stmtUpdate) throw new Exception('Component result update prepare failed: ' . $conn->error);
