@@ -287,7 +287,7 @@ function triggerRowSave($tr, saveAction) {
     }
 
     let correctionReason = '';
-    if (componentResultID && $tr.attr('data-existing-value') === '1' && (saveAction || 'review') === 'review') {
+    if ((componentResultID || $tr.attr('data-parentresultmode') === 'independent') && $tr.attr('data-existing-value') === '1' && (saveAction || 'review') === 'review') {
         correctionReason = prompt('This component already has a result from an earlier analysis. Enter the reason for correcting it:');
         if (correctionReason === null) return;
         if (!correctionReason.trim()) {
