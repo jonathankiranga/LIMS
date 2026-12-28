@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS testparameter_component_revisions (
     CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (ComponentRevisionID),
     UNIQUE KEY uq_component_code_per_revision (RevisionID, ComponentCode),
+    UNIQUE KEY uq_component_revision_pair (RevisionID, ComponentRevisionID),
     KEY idx_component_revision_order (RevisionID, DisplayOrder),
     CONSTRAINT fk_component_revision_definition
         FOREIGN KEY (RevisionID) REFERENCES testparameter_revisions (RevisionID)
@@ -99,11 +100,9 @@ CREATE TABLE IF NOT EXISTS test_result_component_results (
     CONSTRAINT fk_component_result_parent
         FOREIGN KEY (ParentResultsID) REFERENCES test_results (resultsID)
         ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT fk_component_result_revision
-        FOREIGN KEY (RevisionID) REFERENCES testparameter_revisions (RevisionID)
-        ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT fk_component_result_component
-        FOREIGN KEY (ComponentRevisionID) REFERENCES testparameter_component_revisions (ComponentRevisionID)
+    CONSTRAINT fk_component_result_component_revision
+        FOREIGN KEY (RevisionID, ComponentRevisionID)
+        REFERENCES testparameter_component_revisions (RevisionID, ComponentRevisionID)
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
