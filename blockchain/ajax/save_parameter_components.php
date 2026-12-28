@@ -19,6 +19,22 @@ if (!$isAdministrator || $userID <= 0) {
     exit;
 }
 
+$requiredTables = array(
+    'testparameter_revisions',
+    'testparameter_component_revisions',
+    'test_result_component_results',
+    'testparameter_revision_audit',
+    'test_result_component_audit'
+);
+foreach ($requiredTables as $requiredTable) {
+    $tableCheck = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($requiredTable) . "'");
+    if (!$tableCheck || $tableCheck->num_rows === 0) {
+        http_response_code(503);
+        echo json_encode(['success' => false, 'message' => 'The sub-parameter database migration is incomplete or has not been applied.']);
+        exit;
+    }
+}
+
 $data = json_decode(file_get_contents('php://input'), true);
 if (!is_array($data)) {
     http_response_code(400);
