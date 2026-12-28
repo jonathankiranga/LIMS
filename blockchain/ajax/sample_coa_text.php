@@ -82,7 +82,9 @@ function coaTextDefaults($conn, $sampleID, $headerID) {
     // Use the same parameter mapping as ajax/get_test_results.php.
     // Some result rows reference testparameters.BaseID rather than ParameterID.
     $componentTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
-    $hasComponentTable = $componentTableCheck && $componentTableCheck->num_rows > 0;
+    $revisionTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
+    $hasComponentTable = $componentTableCheck && $componentTableCheck->num_rows > 0
+        && $revisionTableCheck && $revisionTableCheck->num_rows > 0;
     $parentModeSelect = $hasComponentTable
         ? "(SELECT rev.ParentResultMode FROM test_result_component_results cr
             INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
