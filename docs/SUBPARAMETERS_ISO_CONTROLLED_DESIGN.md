@@ -21,7 +21,7 @@ The following implementation work has been committed to this branch:
 - An additive SQL migration at `blockchain/data/migrations/2026-12-28_subparameters_controlled_schema.sql`.
 - Sample-registration snapshots of the approved component definition, preserving the definition used for each new execution.
 - Component-level result entry, required/optional completion rules, calculated parent results using a restricted arithmetic evaluator, and unit-consistency checks.
-- Component review/authorization status propagation and append-only audit events for entry, correction, reanalysis, departmental decisions and final authorization.
+- Component review/authorization status propagation, reviewer return-for-correction, and append-only audit events for entry, correction, optional not-tested dispositions, reanalysis, departmental decisions and final authorization.
 - Component display in departmental review, final review, COA interpretation defaults and AI interpretation context.
 - A targeted PHP lint/calculation test workflow at `.github/workflows/subparameters-validation.yml`.
 
@@ -395,6 +395,10 @@ The implementation is not complete until it demonstrates that:
 4. A failed component is visible and cannot be hidden by a parent pass.
 5. A calculated result can be reproduced from retained inputs and its calculation revision.
 6. A definition change does not alter an in-progress or historical sample's applicable criteria.
+7. A calculated parent rejects unknown/non-quantitative inputs, incompatible units, output-unit mismatches, division by zero and values outside the parent result column's supported range.
+8. An omitted optional component is explicitly recorded as Not tested before parent completion; it is not silently treated as a passing result.
+9. A component correction preserves the previous value and requires a reason.
+10. Departmental review, reanalysis, rejection and final authorization create component-level audit events.
 7. An analyst cannot perform a prohibited approval action.
 8. Review rejection, correction and retest retain the original history.
 9. All three COA paths group results by the authoritative department classification and produce consistent approved results using the compact layout and shared CSS requirements in Section 7.
