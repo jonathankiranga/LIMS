@@ -4,6 +4,21 @@
  * is created. Existing standalone parameters are untouched when no approved
  * revision exists.
  */
+function subparameterSchemaReady($conn) {
+    $requiredTables = array(
+        'testparameter_revisions',
+        'testparameter_component_revisions',
+        'test_result_component_results',
+        'testparameter_revision_audit',
+        'test_result_component_audit'
+    );
+    foreach ($requiredTables as $tableName) {
+        $check = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($tableName) . "'");
+        if (!$check || $check->num_rows === 0) return false;
+    }
+    return true;
+}
+
 function snapshotApprovedComponentsForResult($conn, $resultsID, $parameterID, $standardID) {
     $resultsID = (int)$resultsID;
     $parameterID = (int)$parameterID;
@@ -23,12 +38,9 @@ function snapshotApprovedComponentsForResult($conn, $resultsID, $parameterID, $s
     // Allow existing LIMS registrations to continue before the additive
     // sub-parameter migration has been installed.
     $tableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
-    $componentTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_component_revisions'");
-    $executionTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
-    if (!$tableCheck || $tableCheck->num_rows === 0
-        || !$componentTableCheck || $componentTableCheck->num_rows === 0
-        || !$executionTableCheck || $executionTableCheck->num_rows === 0) {
-        return 0;
+    if (!$tableCheck || $tableCheck->num_rows === 0) return 0;
+    if (!subparameterSchemaReady($conn)) {
+        throw new RuntimeException('The sub-parameter database migration is incomplete. Complete the migration before registering component-controlled tests.');
     }
 
     $stmt = $conn->prepare("SELECT RevisionID
@@ -246,6 +258,7 @@ function getSubparameterParentDefinition($conn, $resultsID) {
     $tableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
     $revisionTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
     if (!$tableCheck || $tableCheck->num_rows === 0 || !$revisionTableCheck || $revisionTableCheck->num_rows === 0) return null;
+    if (!subparameterSchemaReady($conn)) throw new RuntimeException('The sub-parameter database migration is incomplete.');
 
     $stmt = $conn->prepare("SELECT rev.RevisionID, rev.ParentResultMode,
                                    rev.ParentCalculationExpression, rev.ParentRoundingScale, rev.ParentUnitOfMeasure
@@ -432,6 +445,7 @@ function assertSubparameterParentCanBeSubmitted($conn, $resultsID) {
 
 
 function auditSubparameterStatusTransition($conn, array $parentResultIDs, $oldStatus, $actionType, $userID, $reason = '') {
+    if (!subparameterSchemaReady($conn)) throw new RuntimeException('The sub-parameter database migration is incomplete.');
     $parentResultIDs = array_values(array_unique(array_filter(array_map('intval', $parentResultIDs))));
     if (!$parentResultIDs) return 0;
 
