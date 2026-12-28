@@ -57,10 +57,13 @@ if ($category === 'subcontracted') {
                 tp.ParameterName,
                 COALESCE(bp.ResultType, tp.ResultType, 'quantitativeField') AS ResultType,
                 tp.UnitOfMeasure,
+                tp.Method,
                 tp.Limits,
-                EXISTS (SELECT 1 FROM test_result_audit_trail at WHERE at.resultsID = TR.resultsID) AS HasAuditTrail,
+                TR.MRL_Result,
+                TR.ResultStatus,
+                TR.RangeResult,
                 TR.StatusID,
-                TR.MRL_Result, TR.ResultStatus, TR.RangeResult
+                EXISTS (SELECT 1 FROM test_result_audit_trail at WHERE at.resultsID = TR.resultsID) AS HasAuditTrail
             FROM test_results TR
             JOIN sample_tests ST
                 ON ST.TestID = TR.TestID
@@ -92,10 +95,13 @@ if ($category === 'subcontracted') {
                 tp.ParameterName,
                 COALESCE(bp.ResultType, tp.ResultType, 'quantitativeField') AS ResultType,
                 tp.UnitOfMeasure,
+                tp.Method,
                 tp.Limits,
-                EXISTS (SELECT 1 FROM test_result_audit_trail at WHERE at.resultsID = TR.resultsID) AS HasAuditTrail,
+                TR.MRL_Result,
+                TR.ResultStatus,
+                TR.RangeResult,
                 TR.StatusID,
-                TR.MRL_Result, TR.ResultStatus, TR.RangeResult
+                EXISTS (SELECT 1 FROM test_result_audit_trail at WHERE at.resultsID = TR.resultsID) AS HasAuditTrail
             FROM test_results TR
             JOIN testparameters tp
                 ON TR.ParameterID = tp.ParameterID
@@ -177,7 +183,12 @@ while ($row = $result->fetch_assoc()) {
         'resultsID' => $row['resultsID'],
         'ResultType' => $row['ResultType'],
         'UnitOfMeasure' => $row['UnitOfMeasure'],
+        'Method' => $row['Method'] ?? '',
         'Limits' => $row['Limits'],
+        'MRL_Result' => $row['MRL_Result'],
+        'ResultStatus' => $row['ResultStatus'],
+        'RangeResult' => $row['RangeResult'],
+        'StatusID' => $row['StatusID'],
         'HasAuditTrail' => (bool)$row['HasAuditTrail']
     );
 }
