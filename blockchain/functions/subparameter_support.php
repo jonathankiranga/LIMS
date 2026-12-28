@@ -23,7 +23,11 @@ function snapshotApprovedComponentsForResult($conn, $resultsID, $parameterID, $s
     // Allow existing LIMS registrations to continue before the additive
     // sub-parameter migration has been installed.
     $tableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
-    if (!$tableCheck || $tableCheck->num_rows === 0) {
+    $componentTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_component_revisions'");
+    $executionTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+    if (!$tableCheck || $tableCheck->num_rows === 0
+        || !$componentTableCheck || $componentTableCheck->num_rows === 0
+        || !$executionTableCheck || $executionTableCheck->num_rows === 0) {
         return 0;
     }
 
@@ -227,7 +231,8 @@ function calculateSubparameterExpression($expression, array $componentValues, $s
 
 function getSubparameterParentDefinition($conn, $resultsID) {
     $tableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
-    if (!$tableCheck || $tableCheck->num_rows === 0) return null;
+    $revisionTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
+    if (!$tableCheck || $tableCheck->num_rows === 0 || !$revisionTableCheck || $revisionTableCheck->num_rows === 0) return null;
 
     $stmt = $conn->prepare("SELECT rev.RevisionID, rev.ParentResultMode,
                                    rev.ParentCalculationExpression, rev.ParentRoundingScale, rev.ParentUnitOfMeasure
