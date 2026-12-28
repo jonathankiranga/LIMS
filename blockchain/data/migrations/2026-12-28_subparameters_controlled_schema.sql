@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS testparameter_revisions (
     ParentUnitOfMeasure VARCHAR(50) DEFAULT NULL,
     ParentMethod VARCHAR(255) DEFAULT NULL,
     ParentLimits VARCHAR(255) DEFAULT NULL,
+    ParentMRL DECIMAL(18,6) DEFAULT NULL,
+    ParentMRLUnit VARCHAR(50) DEFAULT NULL,
     ParentMinLimit DECIMAL(18,6) DEFAULT NULL,
     ParentMaxLimit DECIMAL(18,6) DEFAULT NULL,
     ParentCalculationExpression TEXT DEFAULT NULL,
