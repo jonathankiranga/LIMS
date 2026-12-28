@@ -126,20 +126,48 @@ function renderRow(row) {
     return renderSingleResultRow(row, false);
 }
 
+function createComponentToggle(parentID, componentCount) {
+    const $toggle = $('<button>', {
+        type: 'button',
+        class: 'component-toggle',
+        'aria-expanded': 'false'
+    }).text('Show components (' + componentCount + ')');
+
+    $toggle.on('click', function() {
+        const isExpanded = $(this).attr('aria-expanded') === 'true';
+        const $componentRows = $('#resultsGrid tbody tr[data-component-parent="' + parentID + '"]');
+        if (isExpanded) {
+            $componentRows.hide();
+            $(this).attr('aria-expanded', 'false').text('Show components (' + componentCount + ')');
+        } else {
+            $componentRows.show();
+            $(this).attr('aria-expanded', 'true').text('Hide components (' + componentCount + ')');
+        }
+    });
+
+    return $toggle;
+}
+
 function renderComponentRows(parent) {
     const rows = [];
     const mode = parent.ParentResultMode || 'grouping';
+    const parentID = String(parent.resultsID);
+    const toggle = createComponentToggle(parentID, parent.components.length);
 
     if (mode === 'independent') {
-        rows.push(renderSingleResultRow(parent, false));
+        const $parentRow = renderSingleResultRow(parent, false);
+        $parentRow.addClass('component-parent-row');
+        $parentRow.children().eq(1).append(toggle);
+        rows.push($parentRow);
     } else {
         const label = mode === 'calculated'
             ? parent.ParameterName + ' — calculated from components'
             : parent.ParameterName;
         const $heading = $('<tr>', {class:'component-parent-heading'});
         $heading.append($('<td>').text(parent.SampleID));
-        $heading.append($('<td>', {colspan:5}).append($('<strong>').text(label)));
-        rows.push($heading);
+        const $labelCell = $('<td>', {colspan:5});
+        $labelCell.append($('<strong>').text(label), toggle);
+        rows.push($heading.append($labelCell));
     }
 
     parent.components.forEach(component => {
@@ -155,6 +183,7 @@ function renderComponentRows(parent) {
             ComponentStatusID: Number(component.StatusID || 1)
         };
         const $row = renderSingleResultRow(componentRow, true);
+        $row.attr('data-component-parent', parentID).hide();
         const status = Number(component.StatusID || 1);
         let existingValue = '';
         if (component.ResultType === 'quantitativeField') existingValue = component.MRL_Result || component.ResultStatus || '';
