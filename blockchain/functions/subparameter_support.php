@@ -10,7 +10,8 @@ function subparameterSchemaReady($conn) {
         'testparameter_component_revisions',
         'test_result_component_results',
         'testparameter_revision_audit',
-        'test_result_component_audit'
+        'test_result_component_audit',
+        'test_result_parent_correction_audit'
     );
     $checkStmt = $conn->prepare("SELECT COUNT(*) AS table_count
         FROM information_schema.tables
