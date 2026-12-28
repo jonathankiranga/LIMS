@@ -23,10 +23,12 @@ if (!$parameterID || !$standardID) {
     exit;
 }
 
-$stmt = $conn->prepare("SELECT ParameterID, StandardID, ParameterName, Category, UnitOfMeasure,
-                               Method, Limits, MinLimit, MaxLimit, MRL, MRLUnit
-                        FROM testparameters
-                        WHERE ParameterID = ? AND StandardID = ?
+$stmt = $conn->prepare("SELECT tp.ParameterID, tp.StandardID, tp.ParameterName, tp.Category, tp.UnitOfMeasure,
+                               tp.Method, tp.Limits, tp.MinLimit, tp.MaxLimit, tp.MRL, tp.MRLUnit,
+                               COALESCE(bp.ResultType, 'quantitativeField') AS ParentResultType
+                        FROM testparameters tp
+                        LEFT JOIN baseparameters bp ON bp.ParameterID = tp.BaseID
+                        WHERE tp.ParameterID = ? AND tp.StandardID = ?
                         LIMIT 1");
 if (!$stmt) {
     http_response_code(500);
