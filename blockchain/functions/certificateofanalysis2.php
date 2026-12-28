@@ -595,22 +595,26 @@ $html = coaCompactStyles() . '<div class="coa-report" style="width: 100%; font-f
      foreach (coaGroupResultsByDepartment($samples) as $departmentGroup) {
         $html .= '<tr><td colspan="8" class="coa-department-heading">' . htmlspecialchars($departmentGroup['label'], ENT_QUOTES, 'UTF-8') . '</td></tr>';
         foreach ($departmentGroup['samples'] as $sample) {
-            $validatedresults = validateresults($sample);
-            $resutlts = (strpos($validatedresults['results'], '<sup>') !== false)
-                ? $validatedresults['results']
-                : htmlentities($validatedresults['results'], ENT_QUOTES, 'UTF-8');
-            $standard = htmlentities($validatedresults['standard'], ENT_QUOTES, 'UTF-8');
+            $components = array_values(array_filter($sample['components'] ?? array(), function($component) {
+                return (int)($component['IsReportable'] ?? 0) === 1;
+            }));
+            $hasComponents = !empty($sample['components']);
+            $mode = $sample['ParentResultMode'] ?? 'grouping';
 
-            $html .= '<tr>
-                <td style="width: 25%;">' . accreditationParameterName($sample) . '</td>
-                <td style="width: 9%;">' . htmlspecialchars((string)($sample['UnitOfMeasure'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>
-                <td style="width: 13%;">' . $resutlts . '</td>
-                <td style="width: 15%;">' . htmlspecialchars((string)($sample['Method'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>
-                <td style="width: 6%; ' . (($validatedresults['grade'] ?? '') === 'blue' ? 'background-color: #000000; color: white;' : '') . '"></td>
-                <td style="width: 6%; ' . (($validatedresults['grade'] ?? '') === 'green' ? 'background-color: green; color: white;' : '') . '"></td>
-                <td style="width: 6%; ' . (($validatedresults['grade'] ?? '') === 'red' ? 'background-color: red; color: white;' : '') . '"></td>
-                <td style="width: 20%;">' . $standard . '</td>
-              </tr>';
+            if (!$hasComponents || $mode !== 'grouping') {
+                $html .= coaRenderResultRow($sample, 'full', false);
+            } elseif (!empty($components)) {
+                $html .= coaRenderParentHeading($sample, 8);
+            }
+
+            foreach ($components as $component) {
+                $componentSample = array_merge($sample, $component);
+                $componentSample['ParameterName'] = $component['ComponentName'];
+                $componentSample['UnitOfMeasure'] = $component['UnitOfMeasure'] ?? '';
+                $componentSample['Method'] = ($component['Method'] ?? '') !== '' ? $component['Method'] : ($sample['Method'] ?? '');
+                $componentSample['Limits'] = $component['Limits'] ?? '';
+                $html .= coaRenderResultRow($componentSample, 'full', true);
+            }
         }
     }
 
