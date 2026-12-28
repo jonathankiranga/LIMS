@@ -12,6 +12,22 @@ $offset = ($page - 1) * $limit;
 $params = array();
 $types  = '';
 
+$componentTablesReady = false;
+$componentTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+$revisionTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
+$componentTablesReady = $componentTableCheck && $componentTableCheck->num_rows > 0
+    && $revisionTableCheck && $revisionTableCheck->num_rows > 0;
+$snapshotCategoryExpr = $componentTablesReady
+    ? "COALESCE((SELECT rev.Category FROM test_result_component_results cr
+                INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+                WHERE cr.ParentResultsID = TR.resultsID LIMIT 1), tp.Category)"
+    : "tp.Category";
+$snapshotParameterNameExpr = $componentTablesReady
+    ? "COALESCE((SELECT rev.ParameterName FROM test_result_component_results cr
+                INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+                WHERE cr.ParentResultsID = TR.resultsID LIMIT 1), tp.ParameterName)"
+    : "tp.ParameterName";
+
 /*
  * Subcontracted results use the existing assignment relationship and
  * eligibility rules from getassignedTestParameters2.php. The chemical and
@@ -87,7 +103,7 @@ if ($category === 'subcontracted') {
             LEFT JOIN baseparameters bp
                 ON tp.BaseID = bp.ParameterID
             WHERE TR.StatusID = 1
-              AND tp.Category = ?";
+              AND $snapshotCategoryExpr = ?";
 
     $params = array($category);
     $types = 's';
@@ -103,7 +119,7 @@ if ($filterColumn && $filterValue !== '') {
             break;
 
         case 'ParameterName':
-            $sql .= " AND tp.ParameterName LIKE ?";
+            $sql .= " AND $snapshotParameterNameExpr LIKE ?";
             $params[] = '%' . $filterValue . '%';
             $types .= 's';
             break;
@@ -131,7 +147,7 @@ $stmt->close();
 $totalPages = (int) ceil($totalRows / $limit);
 
 // --- Final query with pagination ---
-$sql .= " GROUP BY TR.resultsID ORDER BY TR.SampleID DESC, tp.ParameterName ASC LIMIT ? OFFSET ?";
+$sql .= " GROUP BY TR.resultsID ORDER BY TR.SampleID DESC, $snapshotParameterNameExpr ASC LIMIT ? OFFSET ?";
 $params[] = $limit;
 $params[] = $offset;
 $types .= 'ii';
@@ -169,12 +185,15 @@ $stmt->close();
 // check keeps the existing standalone grid operational before the additive
 // sub-parameter migration is installed.
 $componentTable = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
-if ($componentTable && $componentTable->num_rows > 0 && count($data) > 0) {
+if ($componentTable && $componentTable->num_rows > 0 && $revisionTableCheck && $revisionTableCheck->num_rows > 0 && count($data) > 0) {
     $parentIDs = array_values(array_unique(array_map(function($row) {
         return (int)$row['resultsID'];
     }, $data)));
     $placeholders = implode(',', array_fill(0, count($parentIDs), '?'));
-    $componentSql = "SELECT cr.*, rev.ParentResultMode, rev.ParentCalculationExpression
+    $componentSql = "SELECT cr.*, rev.ParentResultMode, rev.ParentCalculationExpression,
+                            rev.ParameterName AS RevisionParameterName, rev.Category AS RevisionCategory,
+                            rev.ParentUnitOfMeasure, rev.ParentMethod, rev.ParentLimits,
+                            rev.ParentMRL, rev.ParentMRLUnit, rev.ParentMinLimit, rev.ParentMaxLimit
                      FROM test_result_component_results cr
                      INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
                      WHERE cr.ParentResultsID IN ($placeholders)
@@ -211,8 +230,20 @@ if ($componentTable && $componentTable->num_rows > 0 && count($data) > 0) {
         $parentID = (int)$row['resultsID'];
         $row['components'] = $componentsByParent[$parentID] ?? array();
         if (!empty($row['components'])) {
-            $row['ParentResultMode'] = $row['components'][0]['ParentResultMode'];
-            $row['ParentCalculationExpression'] = $row['components'][0]['ParentCalculationExpression'];
+            $revision = $row['components'][0];
+            $row['ParentResultMode'] = $revision['ParentResultMode'];
+            $row['ParentCalculationExpression'] = $revision['ParentCalculationExpression'];
+            $row['ParameterName'] = $revision['RevisionParameterName'] ?? $row['ParameterName'];
+            $row['Category'] = $revision['RevisionCategory'] ?? ($row['Category'] ?? '');
+            if ($row['ParentResultMode'] !== 'grouping') {
+                $row['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'] ?? $row['UnitOfMeasure'];
+                $row['Method'] = $revision['ParentMethod'] ?? ($row['Method'] ?? '');
+                $row['Limits'] = $revision['ParentLimits'] ?? $row['Limits'];
+                $row['MRL'] = $revision['ParentMRL'] ?? null;
+                $row['MRLUnit'] = $revision['ParentMRLUnit'] ?? null;
+                $row['MinLimit'] = $revision['ParentMinLimit'] ?? null;
+                $row['MaxLimit'] = $revision['ParentMaxLimit'] ?? null;
+            }
         }
     }
     unset($row);
