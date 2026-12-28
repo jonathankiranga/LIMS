@@ -38,10 +38,12 @@ if ($parameterID <= 0 || $standardID <= 0) {
 $conn->begin_transaction();
 
 try {
-    $stmt = $conn->prepare("SELECT ParameterID, StandardID, ParameterName, Category, UnitOfMeasure,
-                                   Method, Limits, MinLimit, MaxLimit, MRL, MRLUnit
-                            FROM testparameters
-                            WHERE ParameterID = ? AND StandardID = ?
+    $stmt = $conn->prepare("SELECT tp.ParameterID, tp.StandardID, tp.ParameterName, tp.Category, tp.UnitOfMeasure,
+                                   tp.Method, tp.Limits, tp.MinLimit, tp.MaxLimit, tp.MRL, tp.MRLUnit,
+                                   COALESCE(bp.ResultType, 'quantitativeField') AS ParentResultType
+                            FROM testparameters tp
+                            LEFT JOIN baseparameters bp ON bp.ParameterID = tp.BaseID
+                            WHERE tp.ParameterID = ? AND tp.StandardID = ?
                             LIMIT 1 FOR UPDATE");
     if (!$stmt) throw new Exception('Unable to prepare parameter lookup: ' . $conn->error);
     $stmt->bind_param('ii', $parameterID, $standardID);
@@ -53,7 +55,7 @@ try {
     if ($action === 'submit' || $action === 'approve') {
         if ($standardID <= 0) throw new Exception('A valid standard is required.');
         if ($revisionID <= 0) throw new Exception('A revision must be selected.');
-        $stmt = $conn->prepare("SELECT RevisionID, RevisionNo, RevisionStatus, CreatedBy, ParentResultMode, ParentCalculationExpression, ParentRoundingScale, ParentUnitOfMeasure
+        $stmt = $conn->prepare("SELECT RevisionID, RevisionNo, RevisionStatus, CreatedBy, ParentResultMode, ParentResultType, ParentCalculationExpression, ParentRoundingScale, ParentUnitOfMeasure
                                 FROM testparameter_revisions
                                 WHERE RevisionID = ? AND ParameterID = ?
                                 FOR UPDATE");
@@ -104,6 +106,7 @@ try {
             throw new Exception('Only a revision awaiting review can be approved.');
         }
         if ($revision['ParentResultMode'] === 'calculated') {
+            if (($revision['ParentResultType'] ?? '') !== 'quantitativeField') throw new Exception('A calculated parent must have a quantitative result type.');
             $codeStmt = $conn->prepare("SELECT ComponentCode, UnitOfMeasure FROM testparameter_component_revisions WHERE RevisionID = ? AND IsActive = 1");
             $codeStmt->bind_param('i', $revisionID);
             $codeStmt->execute();
