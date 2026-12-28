@@ -159,8 +159,18 @@ function renderComponentRows(parent) {
         let existingValue = '';
         if (component.ResultType === 'quantitativeField') existingValue = component.MRL_Result || '';
         else if (component.ResultType === 'qualitativeField') existingValue = component.ResultStatus || '';
-        else if (component.ResultType === 'rangeField') existingValue = component.RangeResult || '';
-        if (existingValue !== '') $row.find('.result-value').val(existingValue);
+        else if (component.ResultType === 'rangeField') existingValue = component.RangeResult || component.ResultStatus || '';
+        if (existingValue !== '') {
+            const $resultControl = $row.find('.result-value');
+            if (existingValue === 'Not tested') {
+                if ($resultControl.is('select') && !$resultControl.find('option[value="Not tested"]').length) {
+                    $resultControl.append($('<option>').val('Not tested').text('Not tested'));
+                } else if ($resultControl.attr('type') === 'number') {
+                    $resultControl.attr('type', 'text');
+                }
+            }
+            $resultControl.val(existingValue);
+        }
         $row.attr('data-existing-value', existingValue !== '' ? '1' : '0');
 
         if (status >= 2) {
