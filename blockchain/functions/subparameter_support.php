@@ -92,7 +92,7 @@ function snapshotApprovedComponentsForResult($conn, $resultsID, $parameterID, $s
  * Evaluate a restricted arithmetic expression without eval().
  * Supported syntax: component codes, decimal numbers, + - * / and parentheses.
  */
-function calculateSubparameterExpression($expression, array $componentValues, $scale = 4) {
+function calculateSubparameterExpression($expression, array $componentValues, $scale = 4, array $componentUnits = array(), $expectedUnit = '') {
     $expression = trim((string)$expression);
     if ($expression === '') throw new RuntimeException('The approved calculation expression is empty.');
 
@@ -117,7 +117,7 @@ function calculateSubparameterExpression($expression, array $componentValues, $s
         $token = $entry[0];
         if (preg_match('/^[0-9]+(?:\\.[0-9]+)?$/', $token)) {
             if (!$expectOperand) throw new RuntimeException('Missing operator in calculation expression.');
-            $output[] = array('number', (float)$token);
+            $output[] = array('number', (float)$token, '');
             $expectOperand = false;
         } elseif (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $token)) {
             if (!$expectOperand) throw new RuntimeException('Missing operator in calculation expression.');
@@ -126,7 +126,7 @@ function calculateSubparameterExpression($expression, array $componentValues, $s
             }
             $value = $componentValues[$token];
             if (!is_numeric($value)) throw new RuntimeException('Calculation component is not numeric: ' . $token);
-            $output[] = array('number', (float)$value);
+            $output[] = array('number', (float)$value, trim((string)($componentUnits[$token] ?? '')));
             $expectOperand = false;
         } elseif ($token === '(') {
             if (!$expectOperand) throw new RuntimeException('Missing operator before parenthesis.');
@@ -174,37 +174,48 @@ function calculateSubparameterExpression($expression, array $componentValues, $s
     $stack = array();
     foreach ($output as $item) {
         if ($item[0] === 'number') {
-            $stack[] = $item[1];
+            $stack[] = array('value' => $item[1], 'unit' => $item[2]);
             continue;
         }
         $op = $item[1];
         if ($op === 'u-' || $op === 'u+') {
             if (count($stack) < 1) throw new RuntimeException('Invalid unary operator in calculation.');
-            $value = array_pop($stack);
-            $stack[] = ($op === 'u-') ? -$value : $value;
+            $operand = array_pop($stack);
+            $stack[] = array('value' => ($op === 'u-') ? -$operand['value'] : $operand['value'], 'unit' => $operand['unit']);
             continue;
         }
         if (count($stack) < 2) throw new RuntimeException('Invalid calculation expression.');
         $right = array_pop($stack);
         $left = array_pop($stack);
-        if ($op === '+') $value = $left + $right;
-        elseif ($op === '-') $value = $left - $right;
-        elseif ($op === '*') $value = $left * $right;
-        elseif ($op === '/') {
-            if ($right == 0.0) throw new RuntimeException('Division by zero in calculation.');
-            $value = $left / $right;
+        if ($op === '+' || $op === '-') {
+            if ($left['unit'] !== $right['unit']) {
+                throw new RuntimeException('Addition and subtraction require matching component units. Convert inputs in the approved method before calculation.');
+            }
+            $value = ($op === '+') ? $left['value'] + $right['value'] : $left['value'] - $right['value'];
+            $unit = $left['unit'];
+        } elseif ($op === '*') {
+            $value = $left['value'] * $right['value'];
+            $unit = ($left['unit'] === '') ? $right['unit'] : (($right['unit'] === '') ? $left['unit'] : $left['unit'] . '*' . $right['unit']);
+        } elseif ($op === '/') {
+            if ($right['value'] == 0.0) throw new RuntimeException('Division by zero in calculation.');
+            $value = $left['value'] / $right['value'];
+            $unit = ($right['unit'] === '') ? $left['unit'] : (($left['unit'] === $right['unit']) ? '' : $left['unit'] . '/' . $right['unit']);
         } else {
             throw new RuntimeException('Unsupported calculation operator.');
         }
         if (!is_finite($value)) throw new RuntimeException('Calculation produced a non-finite result.');
-        $stack[] = $value;
+        $stack[] = array('value' => $value, 'unit' => $unit);
     }
 
     if (count($stack) !== 1) throw new RuntimeException('Calculation expression is incomplete.');
     $scale = max(0, min(10, (int)$scale));
-    return number_format($stack[0], $scale, '.', '');
+    $expectedUnit = trim((string)$expectedUnit);
+    if ($stack[0]['unit'] !== $expectedUnit) {
+        throw new RuntimeException('The calculation output unit (' . ($stack[0]['unit'] !== '' ? $stack[0]['unit'] : 'unitless') .
+            ') does not match the configured parent unit (' . ($expectedUnit !== '' ? $expectedUnit : 'unitless') . ').');
+    }
+    return number_format($stack[0]['value'], $scale, '.', '');
 }
-
 
 function getSubparameterParentDefinition($conn, $resultsID) {
     $tableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
