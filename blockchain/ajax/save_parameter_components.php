@@ -273,6 +273,9 @@ try {
             throw new Exception('A unit of measure is required when limits or MRL are configured for ' . $name . '.');
         }
         if ($mrl !== null && $mrlUnit === '') $mrlUnit = $unit;
+        if ($mrl !== null && $mrlUnit !== $unit) {
+            throw new Exception('The MRL unit must match the component result unit unless a validated conversion is configured: ' . $name . '.');
+        }
 
         $validated[] = [
             'ComponentCode' => $code,
