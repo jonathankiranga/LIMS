@@ -1,4 +1,8 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_name('BlockchainLIMS');
+    session_start();
+}
 require_once '../db_connection.php'; 
 require_once '../functions/functions.php';
 require_once '../functions/crm_event_outbox.php';
@@ -16,6 +20,21 @@ if (!$data) {
 // Extract variables - removed integer casting to support alpha-numeric IDs
 $username      = $data['username'] ?? ($data['user_name'] ?? (isset($data['user_id']) ? 'User ID ' . $data['user_id'] : 'System'));
 $user_id       = $data['user_id'] ?? '';
+$sessionUserID = (int)($_SESSION['UserID'] ?? 0);
+$sessionDepartment = strtolower(trim((string)($_SESSION['department'] ?? '')));
+$isSessionAdministrator = ($sessionUserID === 1 || $sessionDepartment === 'admin');
+
+if ($sessionUserID <= 0 || $sessionUserID !== (int)$user_id) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Your session is invalid or has expired. Please sign in again.']);
+    exit;
+}
+if (!$isSessionAdministrator && !in_array($sessionDepartment, ['chemical', 'microbiological'], true)) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Your account is not authorized for laboratory result entry.']);
+    exit;
+}
+
 $resultsID     = $data['resultsid'] ?? '';
 $componentResultID = (int)($data['componentResultID'] ?? 0); 
 $sampleID      = $data['sampleID'] ?? '';
@@ -103,9 +122,11 @@ try {
     if ($componentResultID > 0) {
         // Component result identity and its parent sample are checked under a row lock.
         $componentStmt = $conn->prepare("SELECT cr.ComponentResultID, cr.ParentResultsID, cr.ResultType,
-                                                cr.StatusID, cr.IsMandatory, cr.MRL_Result, cr.ResultStatus, cr.RangeResult, tr.SampleID, tr.StatusID AS ParentStatus
+                                                cr.StatusID, cr.IsMandatory, cr.MRL_Result, cr.ResultStatus, cr.RangeResult,
+                                                tr.SampleID, tr.StatusID AS ParentStatus, rev.Category AS ParentCategory
                                          FROM test_result_component_results cr
                                          INNER JOIN test_results tr ON tr.resultsID = cr.ParentResultsID
+                                         INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
                                          WHERE cr.ComponentResultID = ? AND cr.ParentResultsID = ?
                                            AND tr.SampleID = ?
                                          FOR UPDATE");
@@ -116,6 +137,9 @@ try {
         $componentStmt->close();
 
         if (!$component) throw new Exception('The selected component does not belong to this sample result.');
+        if (!$isSessionAdministrator && strtolower((string)$component['ParentCategory']) !== $sessionDepartment) {
+            throw new Exception('You are not authorized to enter results for this laboratory department.');
+        }
         if ((int)$component['StatusID'] !== 1 || (int)$component['ParentStatus'] !== 1) {
             throw new Exception('This component or its parent test is no longer open for result entry.');
         }
@@ -190,6 +214,24 @@ try {
         // An independent parent result may be entered only after all required
         // components are submitted. Grouping/calculated parents are system-controlled.
         $parentDefinition = getSubparameterParentDefinition($conn, (int)$resultsID);
+        $resultDepartment = $parentDefinition['Category'] ?? '';
+        if ($resultDepartment === '') {
+            $departmentStmt = $conn->prepare("SELECT tp.Category
+                FROM test_results tr
+                INNER JOIN testparameters tp
+                  ON tp.ParameterID = tr.ParameterID AND tp.StandardID = tr.StandardID
+                WHERE tr.resultsID = ? AND tr.SampleID = ?
+                LIMIT 1");
+            if (!$departmentStmt) throw new Exception('Unable to verify the test department.');
+            $departmentStmt->bind_param('is', $resultsID, $sampleID);
+            if (!$departmentStmt->execute()) throw new Exception('Unable to verify the test department.');
+            $departmentRow = $departmentStmt->get_result()->fetch_assoc();
+            $departmentStmt->close();
+            $resultDepartment = (string)($departmentRow['Category'] ?? '');
+        }
+        if (!$isSessionAdministrator && strtolower($resultDepartment) !== $sessionDepartment) {
+            throw new Exception('You are not authorized to enter results for this laboratory department.');
+        }
         if ($parentDefinition) {
             if (($parentDefinition['ParentResultMode'] ?? '') !== 'independent') {
                 throw new Exception('This parent result is system-controlled. Enter or review its component results instead.');
