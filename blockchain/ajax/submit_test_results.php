@@ -185,10 +185,19 @@ try {
     } else {
         // An independent parent result may be entered only after all required
         // components are submitted. Grouping/calculated parents are system-controlled.
+        $parentDefinition = getSubparameterParentDefinition($conn, (int)$resultsID);
+        if ($parentDefinition) {
+            if (($parentDefinition['ParentResultMode'] ?? '') !== 'independent') {
+                throw new Exception('This parent result is system-controlled. Enter or review its component results instead.');
+            }
+            if (($parentDefinition['ParentResultType'] ?? '') !== $resultType) {
+                throw new Exception('The parent result type does not match its approved definition revision.');
+            }
+        }
+
         if ($saveAction === 'review') {
             assertSubparameterParentCanBeSubmitted($conn, (int)$resultsID);
 
-            $parentDefinition = getSubparameterParentDefinition($conn, (int)$resultsID);
             if ($parentDefinition && ($parentDefinition['ParentResultMode'] ?? '') === 'independent') {
                 $existingStmt = $conn->prepare("SELECT MRL_Result, ResultStatus, RangeResult
                     FROM test_results WHERE resultsID = ? AND SampleID = ? FOR UPDATE");
