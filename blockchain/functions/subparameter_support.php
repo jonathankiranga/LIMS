@@ -86,3 +86,121 @@ function snapshotApprovedComponentsForResult($conn, $resultsID, $parameterID, $s
     $stmt->close();
     return $count;
 }
+
+
+/**
+ * Evaluate a restricted arithmetic expression without eval().
+ * Supported syntax: component codes, decimal numbers, + - * / and parentheses.
+ */
+function calculateSubparameterExpression($expression, array $componentValues, $scale = 4) {
+    $expression = trim((string)$expression);
+    if ($expression === '') throw new RuntimeException('The approved calculation expression is empty.');
+
+    preg_match_all('/[0-9]+(?:\\.[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*|[()+\\-*\\/]/', $expression, $matches, PREG_OFFSET_CAPTURE);
+    $tokens = $matches[0];
+    if (!$tokens) throw new RuntimeException('The calculation expression contains no valid tokens.');
+
+    $cursor = 0;
+    foreach ($tokens as $token) {
+        $gap = substr($expression, $cursor, $token[1] - $cursor);
+        if (trim($gap) !== '') throw new RuntimeException('Unsupported character in calculation expression.');
+        $cursor = $token[1] + strlen($token[0]);
+    }
+    if (trim(substr($expression, $cursor)) !== '') throw new RuntimeException('Unsupported character in calculation expression.');
+
+    $output = array();
+    $operators = array();
+    $expectOperand = true;
+    $precedence = array('+' => 1, '-' => 1, '*' => 2, '/' => 2, 'u+' => 3, 'u-' => 3);
+
+    foreach ($tokens as $entry) {
+        $token = $entry[0];
+        if (preg_match('/^[0-9]+(?:\\.[0-9]+)?$/', $token)) {
+            if (!$expectOperand) throw new RuntimeException('Missing operator in calculation expression.');
+            $output[] = array('number', (float)$token);
+            $expectOperand = false;
+        } elseif (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $token)) {
+            if (!$expectOperand) throw new RuntimeException('Missing operator in calculation expression.');
+            if (!array_key_exists($token, $componentValues)) {
+                throw new RuntimeException('Calculation references an unavailable component: ' . $token);
+            }
+            $value = $componentValues[$token];
+            if (!is_numeric($value)) throw new RuntimeException('Calculation component is not numeric: ' . $token);
+            $output[] = array('number', (float)$value);
+            $expectOperand = false;
+        } elseif ($token === '(') {
+            if (!$expectOperand) throw new RuntimeException('Missing operator before parenthesis.');
+            $operators[] = $token;
+            $expectOperand = true;
+        } elseif ($token === ')') {
+            if ($expectOperand) throw new RuntimeException('Incomplete expression before closing parenthesis.');
+            $foundOpen = false;
+            while ($operators) {
+                $op = array_pop($operators);
+                if ($op === '(') { $foundOpen = true; break; }
+                $output[] = array('operator', $op);
+            }
+            if (!$foundOpen) throw new RuntimeException('Unmatched closing parenthesis.');
+            $expectOperand = false;
+        } else {
+            $op = $token;
+            if ($expectOperand) {
+                if ($op !== '+' && $op !== '-') throw new RuntimeException('An operator is missing its left operand.');
+                $op = ($op === '-') ? 'u-' : 'u+';
+            }
+            while ($operators) {
+                $top = end($operators);
+                if ($top === '(') break;
+                $topPrecedence = $precedence[$top] ?? 0;
+                $currentPrecedence = $precedence[$op] ?? 0;
+                if ($topPrecedence > $currentPrecedence || ($topPrecedence === $currentPrecedence && $op !== 'u-' && $op !== 'u+')) {
+                    $output[] = array('operator', array_pop($operators));
+                } else {
+                    break;
+                }
+            }
+            $operators[] = $op;
+            $expectOperand = true;
+        }
+    }
+
+    if ($expectOperand) throw new RuntimeException('Calculation expression ends with an operator.');
+    while ($operators) {
+        $op = array_pop($operators);
+        if ($op === '(') throw new RuntimeException('Unmatched opening parenthesis.');
+        $output[] = array('operator', $op);
+    }
+
+    $stack = array();
+    foreach ($output as $item) {
+        if ($item[0] === 'number') {
+            $stack[] = $item[1];
+            continue;
+        }
+        $op = $item[1];
+        if ($op === 'u-' || $op === 'u+') {
+            if (count($stack) < 1) throw new RuntimeException('Invalid unary operator in calculation.');
+            $value = array_pop($stack);
+            $stack[] = ($op === 'u-') ? -$value : $value;
+            continue;
+        }
+        if (count($stack) < 2) throw new RuntimeException('Invalid calculation expression.');
+        $right = array_pop($stack);
+        $left = array_pop($stack);
+        if ($op === '+') $value = $left + $right;
+        elseif ($op === '-') $value = $left - $right;
+        elseif ($op === '*') $value = $left * $right;
+        elseif ($op === '/') {
+            if ($right == 0.0) throw new RuntimeException('Division by zero in calculation.');
+            $value = $left / $right;
+        } else {
+            throw new RuntimeException('Unsupported calculation operator.');
+        }
+        if (!is_finite($value)) throw new RuntimeException('Calculation produced a non-finite result.');
+        $stack[] = $value;
+    }
+
+    if (count($stack) !== 1) throw new RuntimeException('Calculation expression is incomplete.');
+    $scale = max(0, min(10, (int)$scale));
+    return number_format($stack[0], $scale, '.', '');
+}
