@@ -67,14 +67,16 @@ function coaTextDefaults($conn, $sampleID, $headerID) {
 
     // Use the same parameter mapping as ajax/get_test_results.php.
     // Some result rows reference testparameters.BaseID rather than ParameterID.
+    $componentTableCheck = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+    $hasComponentTable = $componentTableCheck && $componentTableCheck->num_rows > 0;
+    $parentModeSelect = $hasComponentTable
+        ? "(SELECT rev.ParentResultMode FROM test_result_component_results cr
+            INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
+            WHERE cr.ParentResultsID = tr.resultsID LIMIT 1) AS ParentResultMode"
+        : "NULL AS ParentResultMode";
     $stmt = $conn->prepare("SELECT tr.*, tp.ParameterName, tp.MinLimit, tp.MaxLimit, tp.MRL, tp.MRLUnit,
                                   tp.UnitOfMeasure, tp.ResultType AS ParameterResultType,
-                                  COALESCE(bp.ResultType, tp.ResultType, 'quantitativeField') AS ResultType,
-                                  (SELECT rev.ParentResultMode
-                                   FROM test_result_component_results cr
-                                   INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
-                                   WHERE cr.ParentResultsID = tr.resultsID
-                                   LIMIT 1) AS ParentResultMode
+                                  COALESCE(bp.ResultType, tp.ResultType, 'quantitativeField') AS ResultType, " . $parentModeSelect . "
         FROM test_results tr
         LEFT JOIN testparameters tp
           ON tp.StandardID = tr.StandardID
@@ -142,12 +144,12 @@ function coaTextDefaults($conn, $sampleID, $headerID) {
             $stmt->close();
 
             // Add reportable component measurements to the default interpretation.
-            $componentStmt = $conn->prepare("SELECT cr.*
+            $componentStmt = $hasComponentTable ? $conn->prepare("SELECT cr.*
                 FROM test_result_component_results cr
                 INNER JOIN test_results tr ON tr.resultsID = cr.ParentResultsID
                 WHERE tr.SampleID = ? AND tr.HeaderID = ?
                   AND cr.IsReportable = 1 AND cr.StatusID IN (2,3,4)
-                ORDER BY tr.resultsID, cr.ComponentRevisionID");
+                ORDER BY tr.resultsID, cr.ComponentRevisionID") : null;
             if ($componentStmt) {
                 $componentStmt->bind_param('si', $sampleID, $headerID);
                 if ($componentStmt->execute()) {
