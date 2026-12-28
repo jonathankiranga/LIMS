@@ -12,10 +12,23 @@ function subparameterSchemaReady($conn) {
         'testparameter_revision_audit',
         'test_result_component_audit'
     );
+    $checkStmt = $conn->prepare("SELECT COUNT(*) AS table_count
+        FROM information_schema.tables
+        WHERE table_schema = DATABASE() AND table_name = ?");
+    if (!$checkStmt) return false;
     foreach ($requiredTables as $tableName) {
-        $check = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($tableName) . "'");
-        if (!$check || $check->num_rows === 0) return false;
+        $checkStmt->bind_param('s', $tableName);
+        if (!$checkStmt->execute()) {
+            $checkStmt->close();
+            return false;
+        }
+        $row = $checkStmt->get_result()->fetch_assoc();
+        if ((int)($row['table_count'] ?? 0) !== 1) {
+            $checkStmt->close();
+            return false;
+        }
     }
+    $checkStmt->close();
     return true;
 }
 
