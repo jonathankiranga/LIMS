@@ -2,7 +2,7 @@
 
 **Repository:** `jonathankiranga/LIMS`  
 **Branch:** `Subparameters`  
-**Status:** Design specification — implementation not yet started  
+**Status:** Implementation in progress on `Subparameters`; database migration has not been applied  
 **Intended reference:** ISO/IEC 17025:2017 and the laboratory's approved quality-management procedures
 
 ## 1. Purpose
@@ -10,6 +10,22 @@
 This document defines a controlled design for supporting sub-parameters, component measurements and calculated test results in the LIMS. The objective is to improve technical traceability, result integrity, review and authorization while preserving existing laboratory workflows and historical records.
 
 This is a software design specification. It does not by itself establish ISO/IEC 17025 conformity or accreditation. The laboratory must validate the design against its scope, methods, documented procedures and accreditation body's requirements.
+
+## Implementation progress
+
+The following implementation work has been committed to this branch:
+
+- A compact, department-grouped COA layout shared by all three COA generators, with reportable component rows beneath their parent tests.
+- A shared COA stylesheet with compact typography, minimal table padding and restrained department/parent headings.
+- Revision-controlled parent/component definitions with Draft → Under Review → Approved lifecycle and independent approval.
+- An additive SQL migration at `blockchain/data/migrations/2026-12-28_subparameters_controlled_schema.sql`.
+- Sample-registration snapshots of the approved component definition, preserving the definition used for each new execution.
+- Component-level result entry, required/optional completion rules, calculated parent results using a restricted arithmetic evaluator, and unit-consistency checks.
+- Component review/authorization status propagation and append-only audit events for entry, correction, reanalysis, departmental decisions and final authorization.
+- Component display in departmental review, final review, COA interpretation defaults and AI interpretation context.
+- A targeted PHP lint/calculation test workflow at `.github/workflows/subparameters-validation.yml`.
+
+**Release control:** the SQL migration has not been run against any database. Existing standalone tests and quotations/ERP billing are intended to remain unchanged. Production release remains blocked until the migration is reviewed and applied in a controlled environment, PHP lint and functional tests pass, and historical/ordinary test regression checks are completed. No merge to `master` has been made.
 
 ## 2. Existing data model to preserve
 
@@ -39,7 +55,7 @@ A parent test groups multiple component measurements. Each component has its own
 
 ### 3.3 Parent parameter with calculated result
 
-Individual component results are inputs to a documented calculation. The calculation definition, version, inputs, units, rounding and output must be traceable. The calculated result must not replace or erase the underlying observations.
+Individual component results are inputs to a documented calculation. The calculation definition, version, inputs, units, rounding and output must be traceable. The current implementation accepts only arithmetic expressions using component codes, decimal constants, parentheses and +, -, * or /. It rejects unknown/non-quantitative inputs, division by zero, incompatible units and a result unit that differs from the configured parent unit. The calculation scale is captured in the approved revision. The calculated result must not replace or erase the underlying observations.
 
 The configuration must explicitly state whether a parent is:
 - a grouping-only parent;
@@ -79,7 +95,7 @@ A component definition must be scoped to the applicable standard-specific test d
 Approved test definitions and method references must be versioned.
 
 Use controlled revision records for:
-- method identity and revision;
+- method identity and revision label captured in the controlled test-definition revision;
 - parameter/component definition and revision;
 - acceptance criteria and units;
 - calculation definitions.
