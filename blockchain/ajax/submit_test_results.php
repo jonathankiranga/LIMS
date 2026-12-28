@@ -187,6 +187,38 @@ try {
         // components are submitted. Grouping/calculated parents are system-controlled.
         if ($saveAction === 'review') {
             assertSubparameterParentCanBeSubmitted($conn, (int)$resultsID);
+
+            $parentDefinition = getSubparameterParentDefinition($conn, (int)$resultsID);
+            if ($parentDefinition && ($parentDefinition['ParentResultMode'] ?? '') === 'independent') {
+                $existingStmt = $conn->prepare("SELECT MRL_Result, ResultStatus, RangeResult
+                    FROM test_results WHERE resultsID = ? AND SampleID = ? FOR UPDATE");
+                if (!$existingStmt) throw new Exception('Unable to verify the previous parent result.');
+                $existingStmt->bind_param('is', $resultsID, $sampleID);
+                if (!$existingStmt->execute()) throw new Exception('Unable to read the previous parent result.');
+                $existingParent = $existingStmt->get_result()->fetch_assoc();
+                $existingStmt->close();
+
+                $oldParentValue = '';
+                if ($resultType === 'quantitativeField') $oldParentValue = (string)($existingParent['MRL_Result'] ?? '');
+                elseif ($resultType === 'qualitativeField') $oldParentValue = (string)($existingParent['ResultStatus'] ?? '');
+                else $oldParentValue = (string)($existingParent['RangeResult'] ?? '');
+
+                $sameParentValue = ($oldParentValue === (string)$resultValue);
+                if ($resultType === 'quantitativeField' && $oldParentValue !== '' && is_numeric($oldParentValue) && is_numeric($resultValue)) {
+                    $sameParentValue = ((float)$oldParentValue === (float)$resultValue);
+                }
+                if ($oldParentValue !== '' && !$sameParentValue) {
+                    $correctionReason = trim((string)($data['correctionReason'] ?? ''));
+                    if ($correctionReason === '') throw new Exception('A reason is required to correct an existing independent parent result.');
+                    $correctionStmt = $conn->prepare("INSERT INTO test_result_parent_correction_audit
+                        (ParentResultsID, ResultType, OldValue, NewValue, Reason, UserID, UserName, CreatedAt)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, NOW())");
+                    if (!$correctionStmt) throw new Exception('Unable to prepare parent correction audit.');
+                    $correctionStmt->bind_param('issssis', $resultsID, $resultType, $oldParentValue, $resultValue, $correctionReason, $user_id, $username);
+                    if (!$correctionStmt->execute()) throw new Exception('Unable to record the parent result correction.');
+                    $correctionStmt->close();
+                }
+            }
         }
 
         $stmtAudit = $conn->prepare("INSERT INTO test_result_audit_trail
