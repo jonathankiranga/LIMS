@@ -75,7 +75,7 @@ echo json_encode([
     'parameter' => $parameter,
     'revision' => $revision,
     'components' => $components,
-    'canEditDraft' => !$revision || ($revision['RevisionStatus'] === 'draft' && (int)$revision['CreatedBy'] === $userID),
+    'canEditDraft' => !$revision || in_array($revision['RevisionStatus'], ['approved','superseded','withdrawn'], true) || ($revision['RevisionStatus'] === 'draft' && (int)$revision['CreatedBy'] === $userID),
     'canApprove' => $revision && $revision['RevisionStatus'] === 'under_review' && (int)$revision['CreatedBy'] !== $userID
 ]);
 $conn->close();
