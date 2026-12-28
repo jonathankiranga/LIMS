@@ -311,7 +311,7 @@ try {
                 ParentCalculationExpression = ?, ParentUnitOfMeasure = ?, ParentMethod = ?, ParentLimits = ?,
                 ParentMRL = ?, ParentMRLUnit = ?, ParentMinLimit = ?, ParentMaxLimit = ?, ParentRoundingScale = ?
             WHERE RevisionID = ?");
-        $stmt->bind_param('sssssssdsddii', $parameter['ParameterName'], $parameter['Category'], $mode,
+        $stmt->bind_param('ssssssssdsddii', $parameter['ParameterName'], $parameter['Category'], $mode,
             $parameter['ParentResultType'], $parentCalculation, $parameter['UnitOfMeasure'],
             $parameter['Method'], $parameter['Limits'], $parameter['MRL'], $parameter['MRLUnit'],
             $parameter['MinLimit'], $parameter['MaxLimit'], $roundingScale, $revisionID);
