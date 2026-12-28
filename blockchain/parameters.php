@@ -703,7 +703,7 @@ $('#saveComponentsBtn').on('click', function() {
 });
 $('#submitComponentsBtn').on('click', function() {
     saveComponentDraft().then(() => {
-        const payload = {action:'submit', parameterID:Number($('#componentsParameterID').val()), revisionID:Number($('#componentsRevisionID').val())};
+        const payload = {action:'submit', parameterID:Number($('#componentsParameterID').val()), standardID:Number($('#componentsStandardID').val()), revisionID:Number($('#componentsRevisionID').val())};
         return fetch('ajax/save_parameter_components.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
     }).then(response => response.json()).then(data => {
         if (!data.success) throw new Error(data.message || 'Submission failed.');
@@ -713,7 +713,7 @@ $('#submitComponentsBtn').on('click', function() {
 });
 $('#approveComponentsBtn').on('click', function() {
     if (!confirm('Approve this controlled test definition revision? It will apply to new sample executions only.')) return;
-    const payload = {action:'approve', parameterID:Number($('#componentsParameterID').val()), revisionID:Number($('#componentsRevisionID').val()) || 0};
+    const payload = {action:'approve', parameterID:Number($('#componentsParameterID').val()), standardID:Number($('#componentsStandardID').val()), revisionID:Number($('#componentsRevisionID').val()) || 0};
     fetch('ajax/save_parameter_components.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)})
         .then(response => response.json()).then(data => {
             if (!data.success) throw new Error(data.message || 'Approval failed.');
