@@ -1,4 +1,6 @@
 <?php
+require_once '../functions/subparameter_support.php';
+
 require_once '../db_connection.php'; 
 require_once '../functions/functions.php'; // Include PHPMailer via Composer
 require_once '../functions/tasks.php'; // Include PHPMailer via Composer
@@ -347,6 +349,15 @@ $parameterData[$i] = [
                                         if (!$teststmt->execute()) {
                                           echo json_encode(['success' => false, 'message' => "Error executing statement test_results: $SampleID " . $teststmt->error ]);
                                           exit; // Stop further processing
+                                        }
+                                        $newResultsID = (int)$conn->insert_id;
+                                        if ($newResultsID > 0) {
+                                            snapshotApprovedComponentsForResult(
+                                                $conn,
+                                                $newResultsID,
+                                                (int)$tedata['parameterId'],
+                                                (int)$tedata['sampleType']
+                                            );
                                         }
                                   }
 
