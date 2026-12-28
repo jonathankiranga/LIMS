@@ -234,6 +234,13 @@ function renderSingleResultRow(row, isComponent) {
     if (row.ResultType) {
         $sel.val(row.ResultType);
         showRowEditor($tr, row.ResultType);
+        if (!isComponent && row.ParentResultMode) {
+            const parentValue = row.ResultType === 'quantitativeField'
+                ? (row.MRL_Result || '')
+                : (row.ResultType === 'qualitativeField' ? (row.ResultStatus || '') : (row.RangeResult || ''));
+            if (parentValue !== '') $tr.find('.result-value').val(parentValue);
+            $tr.attr('data-existing-value', parentValue !== '' ? '1' : '0');
+        }
     }
 
     return $tr;
