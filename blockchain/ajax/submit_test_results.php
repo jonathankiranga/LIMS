@@ -126,7 +126,7 @@ try {
         }
 
         $oldValue = ($resultType === 'quantitativeField')
-            ? (string)($component['MRL_Result'] ?? '')
+            ? (string)((($component['MRL_Result'] ?? '') !== '') ? $component['MRL_Result'] : ($component['ResultStatus'] ?? ''))
             : (($resultType === 'qualitativeField')
                 ? (string)($component['ResultStatus'] ?? '')
                 : (string)($component['RangeResult'] ?? ''));
