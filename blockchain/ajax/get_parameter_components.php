@@ -17,11 +17,14 @@ if (!$isAdministrator) {
     exit;
 }
 
-$revisionTableCheck = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
-if (!$revisionTableCheck || $revisionTableCheck->num_rows === 0) {
-    http_response_code(503);
-    echo json_encode(['success' => false, 'message' => 'The sub-parameter database migration has not been applied.']);
-    exit;
+$requiredTables = array('testparameter_revisions', 'testparameter_component_revisions');
+foreach ($requiredTables as $requiredTable) {
+    $tableCheck = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($requiredTable) . "'");
+    if (!$tableCheck || $tableCheck->num_rows === 0) {
+        http_response_code(503);
+        echo json_encode(['success' => false, 'message' => 'The sub-parameter database migration is incomplete or has not been applied.']);
+        exit;
+    }
 }
 
 $parameterID = filter_input(INPUT_GET, 'parameterID', FILTER_VALIDATE_INT);
