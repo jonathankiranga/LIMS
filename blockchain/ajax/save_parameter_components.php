@@ -209,9 +209,15 @@ try {
         $codes[strtolower($code)] = true;
         if (!in_array($type, ['quantitativeField', 'qualitativeField', 'rangeField'], true)) throw new Exception('Unsupported result type for component ' . $name . '.');
 
-        $min = ($component['MinLimit'] ?? '') !== '' ? (float)$component['MinLimit'] : null;
-        $max = ($component['MaxLimit'] ?? '') !== '' ? (float)$component['MaxLimit'] : null;
-        $mrl = ($component['MRL'] ?? '') !== '' ? (float)$component['MRL'] : null;
+        $minRaw = trim((string)($component['MinLimit'] ?? ''));
+        $maxRaw = trim((string)($component['MaxLimit'] ?? ''));
+        $mrlRaw = trim((string)($component['MRL'] ?? ''));
+        foreach (array('minimum limit' => $minRaw, 'maximum limit' => $maxRaw, 'MRL' => $mrlRaw) as $label => $rawValue) {
+            if ($rawValue !== '' && !is_numeric($rawValue)) throw new Exception('The ' . $label . ' for ' . $name . ' must be numeric.');
+        }
+        $min = $minRaw !== '' ? (float)$minRaw : null;
+        $max = $maxRaw !== '' ? (float)$maxRaw : null;
+        $mrl = $mrlRaw !== '' ? (float)$mrlRaw : null;
         if ($min !== null && $max !== null && $min > $max) throw new Exception('Minimum limit cannot exceed maximum limit for ' . $name . '.');
 
         $validated[] = [
