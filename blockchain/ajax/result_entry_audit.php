@@ -20,7 +20,11 @@ if ($search !== '') {
 $whereSql = count($where) ? ' WHERE ' . implode(' AND ', $where) : '';
 
 $componentAuditTable = $conn->query("SHOW TABLES LIKE 'test_result_component_audit'");
-if ($componentAuditTable && $componentAuditTable->num_rows > 0) {
+$componentResultTable = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
+$revisionTable = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
+if ($componentAuditTable && $componentAuditTable->num_rows > 0
+    && $componentResultTable && $componentResultTable->num_rows > 0
+    && $revisionTable && $revisionTable->num_rows > 0) {
     $auditSourceSql = "(
         SELECT AuditID, CreatedAt, UserID, UserName, SampleID, ParameterName,
                ResultType, ResultValue, ActionType, resultsID
