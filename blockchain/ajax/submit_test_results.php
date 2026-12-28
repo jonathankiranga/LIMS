@@ -305,6 +305,7 @@ try {
             }
         }
 
+        $parentCorrectionNewValue = ($parentCorrectionOldValue === null) ? null : $resultValue;
         $stmtAudit = $conn->prepare("INSERT INTO test_result_audit_trail
             (resultsID, SampleID, ParameterName, ResultType, ResultValue, ActionType,
              OldValue, NewValue, CorrectionReason, UserID, UserName, CreatedAt)
@@ -313,8 +314,7 @@ try {
         $stmtAudit->bind_param(
             'sssssssssss',
             $resultsID, $sampleID, $parameterName, $resultType, $resultValue, $parentAuditAction,
-            $parentCorrectionOldValue, $parentCorrectionOldValue === null ? null : $resultValue,
-            $parentCorrectionReason, $user_id, $username
+            $parentCorrectionOldValue, $parentCorrectionNewValue, $parentCorrectionReason, $user_id, $username
         );
         if (!$stmtAudit->execute()) throw new Exception("Audit trail insert failed: " . $stmtAudit->error);
         $stmtAudit->close();
