@@ -549,17 +549,26 @@ $html = coaCompactStyles() . '<div class="coa-report" style="width: 100%; font-f
      foreach (coaGroupResultsByDepartment($samples) as $departmentGroup) {
         $html .= '<tr><td colspan="4" class="coa-department-heading">' . htmlspecialchars($departmentGroup['label'], ENT_QUOTES, 'UTF-8') . '</td></tr>';
         foreach ($departmentGroup['samples'] as $sample) {
-            $validatedresults = validateresults($sample);
-            $resutlts = (strpos($validatedresults['results'], '<sup>') !== false)
-                ? $validatedresults['results']
-                : htmlentities($validatedresults['results'], ENT_QUOTES, 'UTF-8');
+            $components = array_values(array_filter($sample['components'] ?? array(), function($component) {
+                return (int)($component['IsReportable'] ?? 0) === 1;
+            }));
+            $hasComponents = !empty($sample['components']);
+            $mode = $sample['ParentResultMode'] ?? 'grouping';
 
-            $html .= '<tr>
-                <td style="width: 50%;">' . accreditationParameterName($sample) . '</td>
-                <td style="width: 15%;">' . htmlspecialchars((string)($sample['UnitOfMeasure'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>
-                <td style="width: 20%;">' . $resutlts . '</td>
-                <td style="width: 15%;">' . htmlspecialchars((string)($sample['Method'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>
-              </tr>';
+            if (!$hasComponents || $mode !== 'grouping') {
+                $html .= coaRenderResultRow($sample, 'simple', false);
+            } elseif (!empty($components)) {
+                $html .= coaRenderParentHeading($sample, 4);
+            }
+
+            foreach ($components as $component) {
+                $componentSample = array_merge($sample, $component);
+                $componentSample['ParameterName'] = $component['ComponentName'];
+                $componentSample['UnitOfMeasure'] = $component['UnitOfMeasure'] ?? '';
+                $componentSample['Method'] = ($component['Method'] ?? '') !== '' ? $component['Method'] : ($sample['Method'] ?? '');
+                $componentSample['Limits'] = $component['Limits'] ?? '';
+                $html .= coaRenderResultRow($componentSample, 'simple', true);
+            }
         }
     }
 
