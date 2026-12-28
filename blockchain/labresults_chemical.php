@@ -156,6 +156,11 @@ function renderComponentRows(parent) {
         };
         const $row = renderSingleResultRow(componentRow, true);
         const status = Number(component.StatusID || 1);
+        let existingValue = '';
+        if (component.ResultType === 'quantitativeField') existingValue = component.MRL_Result || '';
+        else if (component.ResultType === 'qualitativeField') existingValue = component.ResultStatus || '';
+        else if (component.ResultType === 'rangeField') existingValue = component.RangeResult || '';
+        if (existingValue !== '') $row.find('.result-value').val(existingValue);
 
         if (status >= 2) {
             let savedValue = '';
