@@ -233,13 +233,13 @@ if ($componentTable && $componentTable->num_rows > 0 && $revisionTableCheck && $
             $revision = $row['components'][0];
             $row['ParentResultMode'] = $revision['ParentResultMode'];
             $row['ParentCalculationExpression'] = $revision['ParentCalculationExpression'];
-            $row['ParameterName'] = $revision['RevisionParameterName'] ?? $row['ParameterName'];
-            $row['ResultType'] = $revision['ParentResultType'] ?? $row['ResultType'];
+            $row['ParameterName'] = $revision['RevisionParameterName'];
+            $row['ResultType'] = $revision['ParentResultType'];
             $row['Category'] = $revision['RevisionCategory'] ?? ($row['Category'] ?? '');
             if ($row['ParentResultMode'] !== 'grouping') {
-                $row['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'] ?? $row['UnitOfMeasure'];
+                $row['UnitOfMeasure'] = $revision['ParentUnitOfMeasure'];
                 $row['Method'] = $revision['ParentMethod'] ?? ($row['Method'] ?? '');
-                $row['Limits'] = $revision['ParentLimits'] ?? $row['Limits'];
+                $row['Limits'] = $revision['ParentLimits'];
                 $row['MRL'] = $revision['ParentMRL'] ?? null;
                 $row['MRLUnit'] = $revision['ParentMRLUnit'] ?? null;
                 $row['MinLimit'] = $revision['ParentMinLimit'] ?? null;
