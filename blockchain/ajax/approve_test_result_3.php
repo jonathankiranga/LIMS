@@ -139,7 +139,7 @@ if (isset($_POST['reviewBlockApproval']) && (int)$_POST['reviewBlockApproval'] =
                   AND StatusID = 3";
         $stmt = $conn->prepare($sql);
         if (!$stmt) throw new Exception('Failed to prepare sample review update: ' . $conn->error);
-        $bind = array_merge(['si' . str_repeat('i', count($resultIDs)), $userID, $statusID], $resultIDs);
+        $bind = array_merge(['ii' . str_repeat('i', count($resultIDs)), (int)$userID, (int)$statusID], $resultIDs);
         $refs = [];
         foreach ($bind as $k => $v) $refs[$k] = &$bind[$k];
         call_user_func_array([$stmt, 'bind_param'], $refs);
