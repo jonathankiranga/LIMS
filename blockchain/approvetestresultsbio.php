@@ -318,7 +318,20 @@ function submitApproval() {
         return;
     }
 
+    let decisionReason = '';
+    if (approvalStatus !== '1') {
+        decisionReason = prompt(approvalStatus === '2'
+            ? 'Enter the reason for requesting reanalysis:'
+            : 'Enter the reason for rejecting this sample:');
+        if (decisionReason === null) return;
+        if (!decisionReason.trim()) {
+            toastr.error('A reason is required for reanalysis or rejection.');
+            return;
+        }
+    }
+
     const formData = new FormData();
+    formData.append('decisionReason', decisionReason);
     for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
         if (key === 'user_id') formData.set(key, localStorage.getItem(key));
