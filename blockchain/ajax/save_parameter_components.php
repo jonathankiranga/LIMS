@@ -1,0 +1,261 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_name('BlockchainLIMS');
+    session_start();
+}
+require_once '../db_connection.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+$userID = (int)($_SESSION['UserID'] ?? 0);
+$userName = trim((string)($_SESSION['full_name'] ?? $_SESSION['username'] ?? ''));
+$isAdministrator = ($userID === 1) || (isset($_SESSION['role']) && strtolower((string)$_SESSION['role']) === 'admin');
+if (!$isAdministrator || $userID <= 0) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Administrator access is required.']);
+    exit;
+}
+
+$data = json_decode(file_get_contents('php://input'), true);
+if (!is_array($data)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'Invalid request data.']);
+    exit;
+}
+
+$action = strtolower(trim((string)($data['action'] ?? 'save')));
+$parameterID = (int)($data['parameterID'] ?? 0);
+$standardID = (int)($data['standardID'] ?? 0);
+$revisionID = (int)($data['revisionID'] ?? 0);
+
+if ($parameterID <= 0 || $standardID <= 0) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'A valid parameter and standard are required.']);
+    exit;
+}
+
+$conn->begin_transaction();
+
+try {
+    $stmt = $conn->prepare("SELECT ParameterID, StandardID, ParameterName, Category, UnitOfMeasure,
+                                   Method, Limits, MinLimit, MaxLimit, MRL, MRLUnit
+                            FROM testparameters
+                            WHERE ParameterID = ? AND StandardID = ?
+                            LIMIT 1 FOR UPDATE");
+    if (!$stmt) throw new Exception('Unable to prepare parameter lookup: ' . $conn->error);
+    $stmt->bind_param('ii', $parameterID, $standardID);
+    if (!$stmt->execute()) throw new Exception('Unable to load selected parameter: ' . $stmt->error);
+    $parameter = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$parameter) throw new Exception('The selected parameter does not belong to this standard.');
+
+    if ($action === 'submit' || $action === 'approve') {
+        if ($revisionID <= 0) throw new Exception('A revision must be selected.');
+        $stmt = $conn->prepare("SELECT RevisionID, RevisionNo, RevisionStatus, CreatedBy
+                                FROM testparameter_revisions
+                                WHERE RevisionID = ? AND ParameterID = ?
+                                FOR UPDATE");
+        if (!$stmt) throw new Exception('Unable to prepare revision lookup: ' . $conn->error);
+        $stmt->bind_param('ii', $revisionID, $parameterID);
+        if (!$stmt->execute()) throw new Exception('Unable to load revision: ' . $stmt->error);
+        $revision = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$revision) throw new Exception('The selected revision was not found.');
+
+        $countStmt = $conn->prepare("SELECT COUNT(*) AS ComponentCount
+                                     FROM testparameter_component_revisions
+                                     WHERE RevisionID = ? AND IsActive = 1");
+        $countStmt->bind_param('i', $revisionID);
+        $countStmt->execute();
+        $componentCount = (int)$countStmt->get_result()->fetch_assoc()['ComponentCount'];
+        $countStmt->close();
+        if ($componentCount < 1) throw new Exception('Add at least one active component before submitting a revision.');
+
+        if ($action === 'submit') {
+            if ($revision['RevisionStatus'] !== 'draft' || (int)$revision['CreatedBy'] !== $userID) {
+                throw new Exception('Only the creator can submit their own draft revision.');
+            }
+            $stmt = $conn->prepare("UPDATE testparameter_revisions
+                                    SET RevisionStatus = 'under_review', SubmittedBy = ?, SubmittedAt = NOW()
+                                    WHERE RevisionID = ? AND RevisionStatus = 'draft'");
+            $stmt->bind_param('ii', $userID, $revisionID);
+            if (!$stmt->execute() || $stmt->affected_rows !== 1) throw new Exception('The draft could not be submitted for review.');
+            $stmt->close();
+
+            $auditDetails = json_encode(['revision_no' => (int)$revision['RevisionNo']]);
+            $stmt = $conn->prepare("INSERT INTO testparameter_revision_audit
+                (RevisionID, ActionType, OldStatus, NewStatus, Details, UserID, UserName)
+                VALUES (?, 'SUBMITTED', 'draft', 'under_review', ?, ?, ?)");
+            $stmt->bind_param('isis', $revisionID, $auditDetails, $userID, $userName);
+            if (!$stmt->execute()) throw new Exception('Unable to record revision submission audit.');
+            $stmt->close();
+
+            $conn->commit();
+            echo json_encode(['success' => true, 'message' => 'Revision submitted for independent review.']);
+            exit;
+        }
+
+        if (!$isAdministrator || (int)$revision['CreatedBy'] === $userID) {
+            throw new Exception('A different administrator must approve this revision.');
+        }
+        if ($revision['RevisionStatus'] !== 'under_review') {
+            throw new Exception('Only a revision awaiting review can be approved.');
+        }
+
+        $stmt = $conn->prepare("UPDATE testparameter_revisions
+                                SET RevisionStatus = 'superseded'
+                                WHERE ParameterID = ? AND RevisionStatus = 'approved'");
+        $stmt->bind_param('i', $parameterID);
+        if (!$stmt->execute()) throw new Exception('Unable to supersede the previous approved revision.');
+        $stmt->close();
+
+        $stmt = $conn->prepare("UPDATE testparameter_revisions
+                                SET RevisionStatus = 'approved', ApprovedBy = ?, ApprovedAt = NOW(), EffectiveFrom = NOW()
+                                WHERE RevisionID = ? AND RevisionStatus = 'under_review'");
+        $stmt->bind_param('ii', $userID, $revisionID);
+        if (!$stmt->execute() || $stmt->affected_rows !== 1) throw new Exception('The revision could not be approved.');
+        $stmt->close();
+
+        $auditDetails = json_encode(['revision_no' => (int)$revision['RevisionNo']]);
+        $stmt = $conn->prepare("INSERT INTO testparameter_revision_audit
+            (RevisionID, ActionType, OldStatus, NewStatus, Details, UserID, UserName)
+            VALUES (?, 'APPROVED', 'under_review', 'approved', ?, ?, ?)");
+        $stmt->bind_param('isis', $revisionID, $auditDetails, $userID, $userName);
+        if (!$stmt->execute()) throw new Exception('Unable to record revision approval audit.');
+        $stmt->close();
+
+        $conn->commit();
+        echo json_encode(['success' => true, 'message' => 'Sub-parameter definition approved. It will apply to new sample executions only.']);
+        exit;
+    }
+
+    if ($action !== 'save') throw new Exception('Unsupported action.');
+    $mode = (string)($data['parentResultMode'] ?? 'grouping');
+    $allowedModes = ['grouping', 'independent', 'calculated'];
+    if (!in_array($mode, $allowedModes, true)) throw new Exception('Invalid parent result mode.');
+    $parentCalculation = trim((string)($data['parentCalculationExpression'] ?? ''));
+    if ($mode === 'calculated' && $parentCalculation === '') {
+        throw new Exception('A documented parent calculation expression is required for a calculated-result parent.');
+    }
+
+    $components = $data['components'] ?? null;
+    if (!is_array($components) || count($components) < 1) throw new Exception('Add at least one component.');
+    if (count($components) > 100) throw new Exception('A maximum of 100 components is allowed per test definition.');
+
+    $validated = [];
+    $codes = [];
+    foreach ($components as $index => $component) {
+        if (!is_array($component)) throw new Exception('Invalid component row.');
+        $code = trim((string)($component['ComponentCode'] ?? ''));
+        $name = trim((string)($component['ComponentName'] ?? ''));
+        $type = (string)($component['ResultType'] ?? 'quantitativeField');
+        if (!preg_match('/^[A-Za-z0-9_-]{1,60}$/', $code)) throw new Exception('Each component requires a code using letters, numbers, hyphens or underscores.');
+        if ($name === '' || mb_strlen($name) > 255) throw new Exception('Each component requires a name of no more than 255 characters.');
+        if (isset($codes[strtolower($code)])) throw new Exception('Component codes must be unique within a test definition.');
+        $codes[strtolower($code)] = true;
+        if (!in_array($type, ['quantitativeField', 'qualitativeField', 'rangeField'], true)) throw new Exception('Unsupported result type for component ' . $name . '.');
+
+        $min = ($component['MinLimit'] ?? '') !== '' ? (float)$component['MinLimit'] : null;
+        $max = ($component['MaxLimit'] ?? '') !== '' ? (float)$component['MaxLimit'] : null;
+        $mrl = ($component['MRL'] ?? '') !== '' ? (float)$component['MRL'] : null;
+        if ($min !== null && $max !== null && $min > $max) throw new Exception('Minimum limit cannot exceed maximum limit for ' . $name . '.');
+
+        $validated[] = [
+            'ComponentCode' => $code,
+            'ComponentName' => $name,
+            'DisplayOrder' => (int)($component['DisplayOrder'] ?? ($index + 1)),
+            'ResultType' => $type,
+            'UnitOfMeasure' => trim((string)($component['UnitOfMeasure'] ?? '')),
+            'Method' => trim((string)($component['Method'] ?? '')),
+            'Limits' => trim((string)($component['Limits'] ?? '')),
+            'MinLimit' => $min,
+            'MaxLimit' => $max,
+            'MRL' => $mrl,
+            'MRLUnit' => trim((string)($component['MRLUnit'] ?? '')),
+            'IsMandatory' => !empty($component['IsMandatory']) ? 1 : 0,
+            'IsReportable' => !empty($component['IsReportable']) ? 1 : 0,
+            'CalculationExpression' => trim((string)($component['CalculationExpression'] ?? ''))
+        ];
+    }
+
+    if ($revisionID > 0) {
+        $stmt = $conn->prepare("SELECT RevisionStatus, CreatedBy FROM testparameter_revisions
+                                WHERE RevisionID = ? AND ParameterID = ? FOR UPDATE");
+        $stmt->bind_param('ii', $revisionID, $parameterID);
+        $stmt->execute();
+        $existing = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$existing || $existing['RevisionStatus'] !== 'draft' || (int)$existing['CreatedBy'] !== $userID) {
+            throw new Exception('Only your own draft revision can be edited.');
+        }
+        $stmt = $conn->prepare("UPDATE testparameter_revisions
+            SET ParameterName = ?, Category = ?, ParentResultMode = ?, ParentCalculationExpression = ?,
+                ParentUnitOfMeasure = ?, ParentMethod = ?, ParentLimits = ?, ParentMinLimit = ?, ParentMaxLimit = ?
+            WHERE RevisionID = ?");
+        $stmt->bind_param('sssssssddi', $parameter['ParameterName'], $parameter['Category'], $mode, $parentCalculation,
+            $parameter['UnitOfMeasure'], $parameter['Method'], $parameter['Limits'], $parameter['MinLimit'],
+            $parameter['MaxLimit'], $revisionID);
+        if (!$stmt->execute()) throw new Exception('Unable to update draft revision: ' . $stmt->error);
+        $stmt->close();
+        $stmt = $conn->prepare("DELETE FROM testparameter_component_revisions WHERE RevisionID = ?");
+        $stmt->bind_param('i', $revisionID);
+        if (!$stmt->execute()) throw new Exception('Unable to replace draft components.');
+        $stmt->close();
+        $oldStatus = 'draft';
+        $revisionNo = 0;
+    } else {
+        $stmt = $conn->prepare("SELECT COALESCE(MAX(RevisionNo), 0) + 1 AS NextRevision
+                                FROM testparameter_revisions
+                                WHERE ParameterID = ?");
+        $stmt->bind_param('i', $parameterID);
+        $stmt->execute();
+        $revisionNo = (int)$stmt->get_result()->fetch_assoc()['NextRevision'];
+        $stmt->close();
+
+        $stmt = $conn->prepare("INSERT INTO testparameter_revisions
+            (ParameterID, RevisionNo, ParameterName, Category, ParentResultMode,
+             ParentUnitOfMeasure, ParentMethod, ParentLimits, ParentMinLimit, ParentMaxLimit,
+             ParentCalculationExpression, RevisionStatus, CreatedBy, CreatedAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, NOW())");
+        $stmt->bind_param('iisssssss dsi', $parameterID, $revisionNo, $parameter['ParameterName'],
+            $parameter['Category'], $mode, $parameter['UnitOfMeasure'], $parameter['Method'],
+            $parameter['Limits'], $parameter['MinLimit'], $parameter['MaxLimit'], $parentCalculation, $userID);
+        if (!$stmt->execute()) throw new Exception('Unable to create draft revision: ' . $stmt->error);
+        $revisionID = (int)$conn->insert_id;
+        $stmt->close();
+        $oldStatus = null;
+    }
+
+    $insert = $conn->prepare("INSERT INTO testparameter_component_revisions
+        (RevisionID, ComponentCode, ComponentName, DisplayOrder, ResultType, UnitOfMeasure, Method,
+         Limits, MinLimit, MaxLimit, MRL, MRLUnit, IsMandatory, IsReportable, CalculationExpression, IsActive)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)");
+    if (!$insert) throw new Exception('Unable to prepare component save: ' . $conn->error);
+    foreach ($validated as $component) {
+        $insert->bind_param('ississssdddsiiss',
+            $revisionID, $component['ComponentCode'], $component['ComponentName'], $component['DisplayOrder'],
+            $component['ResultType'], $component['UnitOfMeasure'], $component['Method'], $component['Limits'],
+            $component['MinLimit'], $component['MaxLimit'], $component['MRL'], $component['MRLUnit'],
+            $component['IsMandatory'], $component['IsReportable'], $component['CalculationExpression']);
+        if (!$insert->execute()) throw new Exception('Unable to save component ' . $component['ComponentName'] . ': ' . $insert->error);
+    }
+    $insert->close();
+
+    $auditDetails = json_encode(['revision_no' => $revisionNo, 'parent_result_mode' => $mode, 'component_count' => count($validated)]);
+    $stmt = $conn->prepare("INSERT INTO testparameter_revision_audit
+        (RevisionID, ActionType, OldStatus, NewStatus, Details, UserID, UserName)
+        VALUES (?, 'DRAFT_SAVED', ?, 'draft', ?, ?, ?)");
+    $stmt->bind_param('issis', $revisionID, $oldStatus, $auditDetails, $userID, $userName);
+    if (!$stmt->execute()) throw new Exception('Unable to record draft audit.');
+    $stmt->close();
+
+    $conn->commit();
+    echo json_encode(['success' => true, 'revisionID' => $revisionID, 'revisionNo' => $revisionNo,
+                      'message' => 'Draft revision saved. It does not affect sample execution until independently approved.']);
+} catch (Throwable $e) {
+    $conn->rollback();
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+}
+$conn->close();
+?>
