@@ -28,7 +28,7 @@ if ($componentAuditTable && $componentAuditTable->num_rows > 0) {
         UNION ALL
         SELECT CONCAT('C-', ca.ComponentAuditID) AS AuditID,
                ca.CreatedAt, ca.UserID, ca.UserName, tr.SampleID,
-               CONCAT(COALESCE(tp.ParameterName, 'Test'), ' / ', cr.ComponentName) AS ParameterName,
+               CONCAT(COALESCE(rev.ParameterName, 'Test'), ' / ', cr.ComponentName) AS ParameterName,
                ca.ResultType,
                CASE
                    WHEN ca.NewValue IS NOT NULL AND ca.NewValue <> '' THEN ca.NewValue
@@ -38,9 +38,8 @@ if ($componentAuditTable && $componentAuditTable->num_rows > 0) {
                ca.ActionType, ca.ParentResultsID AS resultsID
         FROM test_result_component_audit ca
         INNER JOIN test_result_component_results cr ON cr.ComponentResultID = ca.ComponentResultID
+        INNER JOIN testparameter_revisions rev ON rev.RevisionID = cr.RevisionID
         INNER JOIN test_results tr ON tr.resultsID = ca.ParentResultsID
-        LEFT JOIN testparameters tp
-          ON tp.ParameterID = tr.ParameterID AND tp.StandardID = tr.StandardID
     ) AS audit_records";
 } else {
     $auditSourceSql = "test_result_audit_trail";
