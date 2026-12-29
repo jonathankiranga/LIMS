@@ -34,6 +34,8 @@ try{
  foreach($organisms as $organism){$orgInsert->bind_param('iissii',$studyId,$organism['MethodOrganismID'],$organism['OrganismCode'],$organism['OrganismName'],$organism['DisplayOrder'],$organism['RequiredReplicates']);$orgInsert->execute();$organismMap[(int)$organism['MethodOrganismID']]=(int)$orgInsert->insert_id;}
  $orgInsert->close();
  $paramsStmt=$conn->prepare("SELECT MethodParameterID,ParameterCode,ParameterName,ValueType,UnitOfMeasure,IsMandatory,DayOffset,DisplayOrder FROM efficacy_method_parameters WHERE MethodID=? AND IsActive=1 ORDER BY DisplayOrder,ParameterName");$paramsStmt->bind_param('i',$methodId);$paramsStmt->execute();$methodParams=$paramsStmt->get_result()->fetch_all(MYSQLI_ASSOC);$paramsStmt->close();
+ $scheduleDays=array_map(static function($point){return (int)$point['DayOffset'];},$points);
+ foreach($methodParams as $methodParameter){if($methodParameter['DayOffset']!==null&&!in_array((int)$methodParameter['DayOffset'],$scheduleDays,true))throw new RuntimeException('Method parameter '.$methodParameter['ParameterName'].' is assigned to Day '.(int)$methodParameter['DayOffset'].', which is not included in the selected schedule.');}
  $paramInsert=$conn->prepare("INSERT INTO efficacy_study_parameters (StudyID,SourceMethodParameterID,ParameterCode,ParameterName,ValueType,UnitOfMeasure,IsMandatory,DayOffset,DisplayOrder) VALUES (?,?,?,?,?,?,?,?,?)");
  foreach($methodParams as $p){$paramInsert->bind_param('iissssiii',$studyId,$p['MethodParameterID'],$p['ParameterCode'],$p['ParameterName'],$p['ValueType'],$p['UnitOfMeasure'],$p['IsMandatory'],$p['DayOffset'],$p['DisplayOrder']);$paramInsert->execute();}
  $paramInsert->close();
