@@ -50,7 +50,7 @@ try{
  $parameterLines=preg_split('/\r\n|\r|\n/',trim((string)($_POST['parameters']??'')));
  $organisms=[];$parameters=[];
  foreach($organismLines as $line){$line=trim($line);if($line==='')continue;$parts=array_map('trim',explode('|',$line,3));if(count($parts)<2||$parts[0]===''||$parts[1]==='')throw new RuntimeException('Each organism line must be CODE|Organism name|Required replicates.');$replicates=isset($parts[2])&&$parts[2]!==''?(int)$parts[2]:1;if($replicates<1||$replicates>100)throw new RuntimeException('Required replicates must be between 1 and 100.');$organisms[]=['code'=>$parts[0],'name'=>$parts[1],'replicates'=>$replicates];}
- foreach($parameterLines as $line){$line=trim($line);if($line==='')continue;$parts=array_map('trim',explode('|',$line,5));if(count($parts)<3||$parts[0]===''||$parts[1]===''||!in_array(strtolower($parts[2]),['numeric','text'],true))throw new RuntimeException('Each parameter line must be CODE|Name|numeric or text|Unit|mandatory 1/0.');$parameters[]=['code'=>$parts[0],'name'=>$parts[1],'type'=>strtolower($parts[2]),'unit'=>$parts[3]??'','mandatory'=>isset($parts[4])?(int)$parts[4]:1];}
+ foreach($parameterLines as $line){$line=trim($line);if($line==='')continue;$parts=array_map('trim',explode('|',$line,6));if(count($parts)<3||$parts[0]===''||$parts[1]===''||!in_array(strtolower($parts[2]),['numeric','text'],true))throw new RuntimeException('Each parameter line must be CODE|Name|numeric or text|Unit|mandatory 1/0|Day offset.');$mandatory=isset($parts[4])&&$parts[4]!==''?(int)$parts[4]:1;if(!in_array($mandatory,[0,1],true))throw new RuntimeException('Parameter mandatory flag must be 1 or 0.');$dayRaw=$parts[5]??'';if($dayRaw!==''&&(!ctype_digit($dayRaw)||(int)$dayRaw>3650))throw new RuntimeException('Parameter day offset must be a whole day between 0 and 3650, or blank for every observation.');$parameters[]=['code'=>$parts[0],'name'=>$parts[1],'type'=>strtolower($parts[2]),'unit'=>$parts[3]??'','mandatory'=>$mandatory,'day_offset'=>$dayRaw===''?null:(int)$dayRaw];}
  if(!$organisms){throw new RuntimeException('Enter at least one test organism.');}
  $conn->begin_transaction();
  $revStmt=$conn->prepare("SELECT COALESCE(MAX(RevisionNo),0)+1 AS NextRevision FROM efficacy_methods WHERE MethodCode=?");
@@ -60,8 +60,8 @@ try{
  $orgStmt=$conn->prepare("INSERT INTO efficacy_method_organisms (MethodID,OrganismCode,OrganismName,DisplayOrder,RequiredReplicates) VALUES (?,?,?,?,?)");
  foreach($organisms as $index=>$organism){$orgStmt->bind_param('issii',$methodId,$organism['code'],$organism['name'],$index,$organism['replicates']);$orgStmt->execute();}
  $orgStmt->close();
- $paramStmt=$conn->prepare("INSERT INTO efficacy_method_parameters (MethodID,ParameterCode,ParameterName,ValueType,UnitOfMeasure,IsMandatory,DisplayOrder) VALUES (?,?,?,?,?,?,?)");
- foreach($parameters as $index=>$parameter){$paramStmt->bind_param('issssii',$methodId,$parameter['code'],$parameter['name'],$parameter['type'],$parameter['unit'],$parameter['mandatory'],$index);$paramStmt->execute();}
+ $paramStmt=$conn->prepare("INSERT INTO efficacy_method_parameters (MethodID,ParameterCode,ParameterName,ValueType,UnitOfMeasure,IsMandatory,DayOffset,DisplayOrder) VALUES (?,?,?,?,?,?,?,?)");
+ foreach($parameters as $index=>$parameter){$paramStmt->bind_param('issssiii',$methodId,$parameter['code'],$parameter['name'],$parameter['type'],$parameter['unit'],$parameter['mandatory'],$parameter['day_offset'],$index);$paramStmt->execute();}
  $paramStmt->close();
  $audit=$conn->prepare("INSERT INTO efficacy_configuration_audit (EntityType,EntityID,ActionType,NewStatus,Details,UserID,UserName) VALUES ('METHOD',?,'CREATED','draft',?,?,?)");
  $details='Created method revision '.$revision.' with '.count($organisms).' organism(s) and '.count($parameters).' parameter(s).';$audit->bind_param('isis',$methodId,$details,$userId,$userName);$audit->execute();$audit->close();
