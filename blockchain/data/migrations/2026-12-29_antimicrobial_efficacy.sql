@@ -350,7 +350,7 @@ CREATE TABLE IF NOT EXISTS efficacy_report_email_log (
 SET @lims_lab_parent := (
     SELECT id FROM menu_items
     WHERE parent_id IS NULL AND title IN ('Laboratory', 'Sample Management')
-    ORDER BY CASE WHEN title = 'Laboratory' THEN 0 ELSE 1 END, id
+    ORDER BY CASE WHEN title = 'Sample Management' THEN 0 ELSE 1 END, id
     LIMIT 1
 );
 
@@ -437,10 +437,6 @@ FROM role_security rs
 INNER JOIN menu_items existing ON existing.id = rs.security_id
 INNER JOIN menu_items mi ON (mi.id = @lims_setup_parent OR mi.parent_id = @lims_setup_parent)
 WHERE existing.url IN ('teststandards.php','parameters.php','Baseparameters.php','parametergroups.php')
-  AND NOT EXISTS (
-      SELECT 1 FROM role_security already
-      WHERE already.role_id = rs.role_id AND already.security_id = mi.id
-  )
   AND NOT EXISTS (
       SELECT 1 FROM role_security already
       WHERE already.role_id = rs.role_id AND already.security_id = mi.id
