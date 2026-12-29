@@ -86,10 +86,12 @@ function efficacy_get_study_report_data(mysqli $conn, $studyId)
     $observationsStmt = $conn->prepare("
         SELECT eo.*,
                sp.PointCode, sp.PointLabel, sp.DayOffset, sp.DueDate,
-               so.StudyOrganismID, so.OrganismCode, so.OrganismName
+               so.StudyOrganismID, so.OrganismCode, so.OrganismName,
+               u.full_name AS AnalystName
         FROM efficacy_observations eo
         INNER JOIN efficacy_study_points sp ON sp.StudyPointID = eo.StudyPointID
         INNER JOIN efficacy_study_organisms so ON so.StudyOrganismID = eo.StudyOrganismID
+        LEFT JOIN users u ON u.user_id = eo.EnteredBy
         WHERE eo.StudyID = ?
         ORDER BY sp.DayOffset ASC, so.DisplayOrder ASC, so.OrganismName ASC, eo.ReplicateNo ASC
     ");
@@ -252,14 +254,17 @@ function efficacy_render_report_html(array $data, $observationOnly = null)
             $html .= '<td>' . efficacy_h($row['PointLabel']) . '<br><small>Day ' . (int)$row['DayOffset'] . '</small></td>';
             $html .= '<td>' . efficacy_h($row['OrganismName']) . '</td>';
             $html .= '<td>' . (int)$row['ReplicateNo'] . '</td>';
-            $html .= '<td>' . efficacy_h($row['ObservedAt']) . '</td>';
+            $html .= '<td>' . efficacy_h($row['ObservedAt']) . '<br><small>Analyst: ' . efficacy_h($row['AnalystName'] ?? $row['EnteredBy']) . '</small></td>';
             $html .= '<td>' . efficacy_h($initialCount) . '</td>';
-            $html .= '<td>' . efficacy_h($count) . '<br><small>' . efficacy_h($row['CountQualifier']) . '</small></td>';
+            $html .= '<td>' . efficacy_h($count) . '<br><small>' . efficacy_h($row['CountQualifier']) . ($row['DetectionLimit'] !== null ? ' · LOD ' . $row['DetectionLimit'] : '') . '</small></td>';
             $html .= '<td>' . efficacy_h($row['CountUnit']) . '</td>';
             $html .= '<td>' . efficacy_h($logReduction) . '</td>';
             $html .= '<td>' . efficacy_h($criterionText) . '<br>' . efficacy_h($row['ReportInterpretation']) . '</td>';
             $html .= '<td>' . efficacy_h(strtoupper($row['ObservationStatus'])) . '</td>';
             $html .= '</tr>';
+            if (trim((string)$row['ObservationNotes']) !== '') {
+                $html .= '<tr><td colspan="10"><small>Notes / deviation: ' . efficacy_h($row['ObservationNotes']) . '</small></td></tr>';
+            }
             foreach ($row['AdditionalValues'] as $value) {
                 $displayValue = $value['NumericValue'] !== null ? $value['NumericValue'] : $value['TextValue'];
                 $html .= '<tr><td colspan="2"><small>↳ ' . efficacy_h($value['ParameterName']) . '</small></td><td colspan="3">' . efficacy_h($displayValue) . ' ' . efficacy_h($value['UnitOfMeasure']) . '</td><td colspan="3"></td></tr>';
