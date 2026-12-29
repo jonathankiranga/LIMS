@@ -232,12 +232,12 @@ function efficacy_render_report_html(array $data, $observationOnly = null)
         ['Test method', $study['MethodNameSnapshot'], 'Method reference', $study['StandardReferenceSnapshot']],
         ['Schedule', $study['ScheduleNameSnapshot'], 'Schedule revision', $study['ScheduleRevisionNo']],
         ['Study start', $study['StudyStartDate'], 'Study status', strtoupper($study['StudyStatus'])],
-        ['Observation points', implode(', ', array_map(function ($point) { return $point['PointLabel']; }, $data['points'])), 'Report generated', date('Y-m-d H:i')],
+        ['Observation points', implode(', ', array_map(function ($point) use ($observationOnly) { return $point['PointLabel']; }, array_values(array_filter($data['points'], function ($point) use ($observationOnly) { return $observationOnly === null || (int)$point['StudyPointID'] === (int)$observationOnly; }))), 'Report generated', date('Y-m-d H:i')],
     ];
     foreach ($meta as $row) {
         $html .= '<tr><td width="18%"><b>' . efficacy_h($row[0]) . '</b></td><td width="32%">' . efficacy_h($row[1]) . '</td><td width="18%"><b>' . efficacy_h($row[2]) . '</b></td><td width="32%">' . efficacy_h($row[3]) . '</td></tr>';
     }
-    $html .= '</table><br><h3 style="font-size:11pt;">Observation results</h3>';
+    $html .= '</table><br><h3 style="font-size:11pt;">' . ($observationOnly === null ? 'Observation results — complete study' : 'Observation results — selected observation period') . '</h3>';
     $html .= '<table cellpadding="3" cellspacing="0" border="1" style="font-size:7.5pt;">';
     $html .= '<tr style="background-color:#e8eef6;"><th width="8%">Point</th><th width="15%">Organism</th><th width="5%">Rep.</th><th width="12%">Observed at</th><th width="11%">Initial count</th><th width="12%">Observed count</th><th width="7%">Unit</th><th width="10%">Log reduction</th><th width="13%">Acceptance</th><th width="7%">Status</th></tr>';
 
@@ -289,7 +289,7 @@ function efficacy_generate_report_pdf(array $data, $observationOnly = null)
         throw new RuntimeException('TCPDF is not available through the LIMS vendor autoloader.');
     }
 
-    $pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+    $pdf = new TCPDF('L', 'mm', 'A4', true, 'UTF-8', false);
     $pdf->SetCreator('LIMS');
     $pdf->SetAuthor('Laboratory');
     $pdf->SetTitle('Antimicrobial Efficacy Report - ' . $data['study']['StudyCode']);
