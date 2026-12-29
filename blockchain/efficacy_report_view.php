@@ -51,7 +51,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:0;background:#f
   <a href="efficacy_reports.php">← Back to Efficacy Reports</a>
   <div>
     <button type="button" onclick="window.print()">Print report</button>
-    <button type="button" onclick="window.location.href='efficacy_reports.php'">Email PDF</button>
+    <a href="efficacy_reports.php?study_id=<?= (int)$studyId ?>">Email PDF</a>
   </div>
 </div>
 <main class="report-sheet">
