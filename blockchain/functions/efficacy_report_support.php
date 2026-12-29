@@ -151,7 +151,7 @@ function efficacy_get_study_report_data(mysqli $conn, $studyId)
             WHERE StudyID = ?
               AND (StudyOrganismID = ? OR StudyOrganismID IS NULL)
               AND (DayOffset = ? OR DayOffset IS NULL)
-            ORDER BY (StudyOrganismID IS NOT NULL) DESC, (DayOffset IS NOT NULL) DESC
+            ORDER BY (StudyOrganismID IS NOT NULL AND DayOffset IS NOT NULL) DESC, (StudyOrganismID IS NOT NULL) DESC, (DayOffset IS NOT NULL) DESC
             LIMIT 1
         ");
         if ($criterionStmt) {
