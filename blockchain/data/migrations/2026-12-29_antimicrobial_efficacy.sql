@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS efficacy_methods (
     SubmittedAt DATETIME DEFAULT NULL,
     ApprovedBy INT DEFAULT NULL,
     ApprovedAt DATETIME DEFAULT NULL,
+    EffectiveFrom DATE DEFAULT NULL,
+    EffectiveTo DATE DEFAULT NULL,
     PRIMARY KEY (MethodID),
     UNIQUE KEY uq_efficacy_method_revision (MethodCode, RevisionNo),
     KEY idx_efficacy_method_status (MethodStatus, MethodCode)
@@ -27,6 +29,7 @@ CREATE TABLE IF NOT EXISTS efficacy_method_organisms (
     OrganismCode VARCHAR(80) NOT NULL,
     OrganismName VARCHAR(255) NOT NULL,
     DisplayOrder INT NOT NULL DEFAULT 0,
+    RequiredReplicates INT NOT NULL DEFAULT 1,
     IsActive TINYINT(1) NOT NULL DEFAULT 1,
     PRIMARY KEY (MethodOrganismID),
     UNIQUE KEY uq_efficacy_method_organism (MethodID, OrganismCode),
@@ -83,6 +86,8 @@ CREATE TABLE IF NOT EXISTS efficacy_schedules (
     SubmittedAt DATETIME DEFAULT NULL,
     ApprovedBy INT DEFAULT NULL,
     ApprovedAt DATETIME DEFAULT NULL,
+    EffectiveFrom DATE DEFAULT NULL,
+    EffectiveTo DATE DEFAULT NULL,
     PRIMARY KEY (ScheduleID),
     UNIQUE KEY uq_efficacy_schedule_revision (ScheduleCode, RevisionNo),
     KEY idx_efficacy_schedule_method (MethodID, ScheduleStatus),
@@ -166,6 +171,7 @@ CREATE TABLE IF NOT EXISTS efficacy_study_organisms (
     OrganismCode VARCHAR(80) NOT NULL,
     OrganismName VARCHAR(255) NOT NULL,
     DisplayOrder INT NOT NULL DEFAULT 0,
+    RequiredReplicates INT NOT NULL DEFAULT 1,
     PRIMARY KEY (StudyOrganismID),
     UNIQUE KEY uq_efficacy_study_organism (StudyID, OrganismCode),
     CONSTRAINT fk_efficacy_study_organism_study FOREIGN KEY (StudyID)
