@@ -9,7 +9,7 @@ $studyId=(int)($_GET['study_id']??0);
 try{$data=efficacy_get_study_report_data($conn,$studyId);$study=$data['study'];}catch(Throwable $e){http_response_code(404);echo efficacy_h($e->getMessage());exit;}
 $points=$data['points'];
 $organismStmt=$conn->prepare("SELECT StudyOrganismID,OrganismCode,OrganismName,RequiredReplicates FROM efficacy_study_organisms WHERE StudyID=? ORDER BY DisplayOrder,OrganismName");$organismStmt->bind_param('i',$studyId);$organismStmt->execute();$organisms=$organismStmt->get_result()->fetch_all(MYSQLI_ASSOC);$organismStmt->close();
-$parameterStmt=$conn->prepare("SELECT StudyParameterID,ParameterCode,ParameterName,ValueType,UnitOfMeasure,IsMandatory FROM efficacy_study_parameters WHERE StudyID=? ORDER BY DisplayOrder,ParameterName");$parameterStmt->bind_param('i',$studyId);$parameterStmt->execute();$parameters=$parameterStmt->get_result()->fetch_all(MYSQLI_ASSOC);$parameterStmt->close();
+$parameterStmt=$conn->prepare("SELECT StudyParameterID,ParameterCode,ParameterName,ValueType,UnitOfMeasure,IsMandatory,DayOffset FROM efficacy_study_parameters WHERE StudyID=? ORDER BY DisplayOrder,ParameterName");$parameterStmt->bind_param('i',$studyId);$parameterStmt->execute();$parameters=$parameterStmt->get_result()->fetch_all(MYSQLI_ASSOC);$parameterStmt->close();
 ?>
 <div id="efficacyObservationEntry" style="font-family:Segoe UI,Arial,sans-serif;padding:14px;color:#1f2937">
 <style>
@@ -22,7 +22,7 @@ $parameterStmt=$conn->prepare("SELECT StudyParameterID,ParameterCode,ParameterNa
 <div class="eo-panel">
 <form id="eoForm">
 <input type="hidden" name="study_id" value="<?= (int)$studyId ?>">
-<label>Observation point<select name="study_point_id" required><option value="">Select period</option><?php foreach($points as $p):?><option value="<?= (int)$p['StudyPointID'] ?>"><?= efficacy_h($p['PointLabel'].' — Due '.$p['DueDate']) ?></option><?php endforeach;?></select></label>
+<label>Observation point<select name="study_point_id" required><option value="">Select period</option><?php foreach($points as $p):?><option value="<?= (int)$p['StudyPointID'] ?>" data-day-offset="<?= (int)$p['DayOffset'] ?>"><?= efficacy_h($p['PointLabel'].' — Due '.$p['DueDate']) ?></option><?php endforeach;?></select></label>
 <label>Test organism<select name="study_organism_id" required><option value="">Select organism</option><?php foreach($organisms as $o):?><option value="<?= (int)$o['StudyOrganismID'] ?>"><?= efficacy_h($o['OrganismName'].' — '.$o['RequiredReplicates'].' required replicate(s)') ?></option><?php endforeach;?></select></label>
 <label>Replicate number<input type="number" name="replicate_no" min="1" max="100" value="1" required></label>
 <label>Observed microbial count<input type="number" name="count_value" min="0" step="any" placeholder="Enter count where exact"></label>
@@ -31,7 +31,7 @@ $parameterStmt=$conn->prepare("SELECT StudyParameterID,ParameterCode,ParameterNa
 <label>Count unit<input name="count_unit" maxlength="50" placeholder="e.g. CFU/mL or CFU/g"></label>
 <label>Actual observation date<input type="datetime-local" name="observed_at" value="<?= date('Y-m-d\TH:i') ?>"></label>
 <?php foreach($parameters as $p):?>
-<label><?= efficacy_h($p['ParameterName']) ?><?= (int)$p['IsMandatory']===1?' *':'' ?> <span class="eo-note"><?= efficacy_h($p['UnitOfMeasure']) ?></span>
+<label class="eo-parameter" data-day-offset="<?= $p['DayOffset']===null?'':(int)$p['DayOffset'] ?>" <?= $p['DayOffset']===null?'':'hidden' ?>><?= efficacy_h($p['ParameterName']) ?><?= (int)$p['IsMandatory']===1?' *':'' ?> <span class="eo-note"><?= efficacy_h($p['UnitOfMeasure']) ?><?= $p['DayOffset']===null?'':' · Day '.(int)$p['DayOffset'] ?></span>
 <?php if($p['ValueType']==='numeric'):?><input type="number" step="any" name="values[<?= (int)$p['StudyParameterID'] ?>]" <?= (int)$p['IsMandatory']===1?'':'data-optional="1"' ?>><?php else:?><input type="text" name="values[<?= (int)$p['StudyParameterID'] ?>]" <?= (int)$p['IsMandatory']===1?'':'data-optional="1"' ?>><?php endif;?>
 </label>
 <?php endforeach;?>
@@ -49,7 +49,7 @@ $parameterStmt=$conn->prepare("SELECT StudyParameterID,ParameterCode,ParameterNa
 </tbody></table></div>
 </div>
 <script>
-(function(){const root=document.getElementById('efficacyObservationEntry');if(!root||root.dataset.ready==='1')return;root.dataset.ready='1';root.querySelector('#eoForm')?.addEventListener('submit',async e=>{e.preventDefault();const button=e.submitter;const action=button?.value||'save';const msg=root.querySelector('#eoMessage');button.disabled=true;msg.textContent='Saving observation…';const payload=new URLSearchParams(new FormData(e.target));payload.set('action',action);try{const r=await fetch('ajax/save_efficacy_observation.php',{method:'POST',body:payload});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Could not save observation.');msg.textContent=d.message;setTimeout(()=>location.reload(),700)}catch(err){msg.textContent=err.message}finally{button.disabled=false}});
+(function(){const root=document.getElementById('efficacyObservationEntry');if(!root||root.dataset.ready==='1')return;root.dataset.ready='1';const pointSelect=root.querySelector('[name="study_point_id"]');const syncParameters=()=>{const day=pointSelect?.selectedOptions[0]?.dataset.dayOffset??'';root.querySelectorAll('.eo-parameter').forEach(label=>{const scope=label.dataset.dayOffset;label.hidden=scope!==''&&scope!==day})};pointSelect?.addEventListener('change',syncParameters);syncParameters();root.querySelector('#eoForm')?.addEventListener('submit',async e=>{e.preventDefault();const button=e.submitter;const action=button?.value||'save';const msg=root.querySelector('#eoMessage');button.disabled=true;msg.textContent='Saving observation…';const payload=new URLSearchParams(new FormData(e.target));payload.set('action',action);try{const r=await fetch('ajax/save_efficacy_observation.php',{method:'POST',body:payload});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Could not save observation.');msg.textContent=d.message;setTimeout(()=>location.reload(),700)}catch(err){msg.textContent=err.message}finally{button.disabled=false}});
 })();
 </script>
 <?php $conn->close(); ?>
