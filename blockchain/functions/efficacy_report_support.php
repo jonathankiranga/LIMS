@@ -273,7 +273,7 @@ function efficacy_render_report_html(array $data, $observationOnly = null)
             }
             foreach ($row['AdditionalValues'] as $value) {
                 $displayValue = $value['NumericValue'] !== null ? $value['NumericValue'] : $value['TextValue'];
-                $html .= '<tr><td colspan="2"><small>↳ ' . efficacy_h($value['ParameterName']) . '</small></td><td colspan="3">' . efficacy_h($displayValue) . ' ' . efficacy_h($value['UnitOfMeasure']) . '</td><td colspan="3"></td></tr>';
+                $html .= '<tr><td colspan="2"><small>↳ ' . efficacy_h($value['ParameterName']) . '</small></td><td colspan="8">' . efficacy_h($displayValue) . ' ' . efficacy_h($value['UnitOfMeasure']) . '</td></tr>';
             }
         }
     }
