@@ -22,7 +22,7 @@ try{
   else throw new RuntimeException('The observation cannot perform that action from its current status.');
   $update->execute();$update->close();
   $audit=$conn->prepare("INSERT INTO efficacy_study_audit (StudyID,EntityType,EntityID,ActionType,OldValue,NewValue,Reason,UserID,UserName) VALUES (?,'OBSERVATION',?,?,?,?,?,?,?)");
-  $oldValue=json_encode(['status'=>$old]);$newValue=json_encode(['status'=>$new]);$auditAction='OBSERVATION_'.strtoupper($action);$audit->bind_param('iisssssis',$studyId,$observationId,$auditAction,$oldValue,$newValue,$reason,$userId,$userName);$audit->execute();$audit->close();
+  $oldValue=json_encode(['status'=>$old]);$newValue=json_encode(['status'=>$new]);$auditAction='OBSERVATION_'.strtoupper($action);$audit->bind_param('iissssis',$studyId,$observationId,$auditAction,$oldValue,$newValue,$reason,$userId,$userName);$audit->execute();$audit->close();
   if($new==='approved'){
    $pointQuery=$conn->prepare("SELECT StudyPointID FROM efficacy_observations WHERE ObservationID=?");$pointQuery->bind_param('i',$observationId);$pointQuery->execute();$pointId=(int)$pointQuery->get_result()->fetch_assoc()['StudyPointID'];$pointQuery->close();
    $coverage=$conn->prepare("SELECT COUNT(*) total,COUNT(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM efficacy_observations x WHERE x.StudyID=so.StudyID AND x.StudyPointID=? AND x.StudyOrganismID=so.StudyOrganismID AND x.ObservationStatus='approved') THEN so.StudyOrganismID END) approved FROM efficacy_study_organisms so WHERE so.StudyID=?");
