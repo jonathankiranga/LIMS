@@ -51,6 +51,7 @@ try {
         if (!$schedule || $schedule['ScheduleStatus'] !== 'approved' || (int)$schedule['MethodID'] !== (int)$study['MethodID']) {
             throw new RuntimeException('The replacement schedule must be approved and belong to the study method revision.');
         }
+        if ((int)$schedule['ScheduleID'] === (int)$study['ScheduleID']) throw new RuntimeException('Select a different schedule revision from the current study schedule.');
         if (($schedule['EffectiveFrom'] !== null && $study['StudyStartDate'] < $schedule['EffectiveFrom'])
             || ($schedule['EffectiveTo'] !== null && $study['StudyStartDate'] > $schedule['EffectiveTo'])) {
             throw new RuntimeException('The replacement schedule is not effective for this study start date.');
@@ -115,6 +116,7 @@ try {
             throw new RuntimeException('This amendment is no longer pending or its study is not in progress.');
         }
         if ((int)$amendment['ProposedBy'] === $userId) throw new RuntimeException('The person who requested an amendment cannot approve or reject it.');
+        if ((int)$amendment['CurrentScheduleID'] !== (int)$amendment['OldScheduleID']) throw new RuntimeException('The study schedule has changed since this amendment was requested. Submit a new amendment.');
         if ($action === 'reject') {
             $update = $conn->prepare("UPDATE efficacy_study_amendments SET AmendmentStatus='rejected',ReviewedBy=?,ReviewedAt=NOW(),ReviewReason=? WHERE AmendmentID=? AND AmendmentStatus='pending'");
             $update->bind_param('isi', $userId, $reason, $amendmentId);
@@ -202,8 +204,9 @@ try {
         $approve->close();
         $oldSnapshot = $amendment['OldScheduleSnapshot'];
         $newSnapshot = $amendment['NewScheduleSnapshot'];
+        $newAuditValue = json_encode(['schedule' => json_decode($newSnapshot, true), 'affected_observations' => $affectedAtApproval], JSON_UNESCAPED_UNICODE);
         $audit = $conn->prepare("INSERT INTO efficacy_study_audit (StudyID,EntityType,EntityID,ActionType,OldValue,NewValue,Reason,UserID,UserName) VALUES (?,'SCHEDULE_AMENDMENT',?,'AMENDMENT_APPROVED',?,?,?,?,?)");
-        $audit->bind_param('iisssis', $amendment['StudyID'], $amendmentId, $oldSnapshot, $newSnapshot, $amendment['Reason'], $userId, $userName);
+        $audit->bind_param('iisssis', $amendment['StudyID'], $amendmentId, $oldSnapshot, $newAuditValue, $amendment['Reason'], $userId, $userName);
         $audit->execute();
         $audit->close();
         $conn->commit();
