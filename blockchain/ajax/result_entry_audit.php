@@ -23,11 +23,23 @@ $componentAuditTable = $conn->query("SHOW TABLES LIKE 'test_result_component_aud
 $componentResultTable = $conn->query("SHOW TABLES LIKE 'test_result_component_results'");
 $revisionTable = $conn->query("SHOW TABLES LIKE 'testparameter_revisions'");
 $revisionAuditTable = $conn->query("SHOW TABLES LIKE 'testparameter_revision_audit'");
+$efficacyAuditTable = $conn->query("SHOW TABLES LIKE 'efficacy_study_audit'");
+$efficacyStudyTable = $conn->query("SHOW TABLES LIKE 'efficacy_studies'");
+$efficacyConfigAuditTable = $conn->query("SHOW TABLES LIKE 'efficacy_configuration_audit'");
+$efficacyMethodTable = $conn->query("SHOW TABLES LIKE 'efficacy_methods'");
+$efficacyScheduleTable = $conn->query("SHOW TABLES LIKE 'efficacy_schedules'");
+$efficacyCriteriaTable = $conn->query("SHOW TABLES LIKE 'efficacy_acceptance_criteria'");
 
 if ($componentAuditTable && $componentAuditTable->num_rows > 0
     && $componentResultTable && $componentResultTable->num_rows > 0
     && $revisionTable && $revisionTable->num_rows > 0
-    && $revisionAuditTable && $revisionAuditTable->num_rows > 0) {
+    && $revisionAuditTable && $revisionAuditTable->num_rows > 0
+    && $efficacyAuditTable && $efficacyAuditTable->num_rows > 0
+    && $efficacyStudyTable && $efficacyStudyTable->num_rows > 0
+    && $efficacyConfigAuditTable && $efficacyConfigAuditTable->num_rows > 0
+    && $efficacyMethodTable && $efficacyMethodTable->num_rows > 0
+    && $efficacyScheduleTable && $efficacyScheduleTable->num_rows > 0
+    && $efficacyCriteriaTable && $efficacyCriteriaTable->num_rows > 0) {
     $auditSourceSql = "(
         SELECT AuditID, CreatedAt, UserID, UserName, SampleID, ParameterName,
                ResultType,
@@ -67,6 +79,33 @@ if ($componentAuditTable && $componentAuditTable->num_rows > 0
                ra.ActionType, CONCAT('REV-', rev.RevisionID) AS resultsID
         FROM testparameter_revision_audit ra
         INNER JOIN testparameter_revisions rev ON rev.RevisionID = ra.RevisionID
+        UNION ALL
+        SELECT CONCAT('E-', ea.AuditID) AS AuditID,
+               ea.CreatedAt, ea.UserID, COALESCE(ea.UserName, '') AS UserName,
+               es.SampleID,
+               CONCAT('Efficacy ', ea.EntityType, ' / ', es.StudyCode) AS ParameterName,
+               'EFFICACY' AS ResultType,
+               CONCAT(COALESCE(ea.ActionType, ''), ' | Old: ', COALESCE(ea.OldValue, ''),
+                      ' | New: ', COALESCE(ea.NewValue, ''),
+                      ' | Reason: ', COALESCE(ea.Reason, '')) AS ResultValue,
+               ea.ActionType, CONCAT('EFF-', es.StudyID) AS resultsID
+        FROM efficacy_study_audit ea
+        INNER JOIN efficacy_studies es ON es.StudyID = ea.StudyID
+        UNION ALL
+        SELECT CONCAT('EC-', ca.ConfigAuditID) AS AuditID,
+               ca.CreatedAt, ca.UserID, COALESCE(ca.UserName, '') AS UserName,
+               '' AS SampleID,
+               CONCAT('Efficacy configuration / ',
+                      COALESCE(em.MethodCode, sch.ScheduleCode, CONCAT(ca.EntityType, ' #', ca.EntityID))) AS ParameterName,
+               'DEFINITION' AS ResultType,
+               CONCAT(ca.ActionType, ' | Old status: ', COALESCE(ca.OldStatus, ''),
+                      ' | New status: ', COALESCE(ca.NewStatus, ''),
+                      ' | Details: ', COALESCE(ca.Details, '')) AS ResultValue,
+               ca.ActionType, CONCAT('EFFCFG-', ca.EntityType, '-', ca.EntityID) AS resultsID
+        FROM efficacy_configuration_audit ca
+        LEFT JOIN efficacy_methods em ON ca.EntityType = 'METHOD' AND em.MethodID = ca.EntityID
+        LEFT JOIN efficacy_schedules sch ON ca.EntityType = 'SCHEDULE' AND sch.ScheduleID = ca.EntityID
+        LEFT JOIN efficacy_acceptance_criteria ec ON ca.EntityType = 'CRITERION' AND ec.CriterionID = ca.EntityID
     ) AS audit_records";
 } else {
     $auditSourceSql = "test_result_audit_trail";
