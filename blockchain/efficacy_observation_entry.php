@@ -22,7 +22,7 @@ $parameterStmt=$conn->prepare("SELECT StudyParameterID,ParameterCode,ParameterNa
 <div class="eo-panel">
 <form id="eoForm">
 <input type="hidden" name="study_id" value="<?= (int)$studyId ?>">
-<label>Observation point<select name="study_point_id" required><option value="">Select period</option><?php foreach($points as $p):?><option value="<?= (int)$p['StudyPointID'] ?>" data-day-offset="<?= (int)$p['DayOffset'] ?>"><?= efficacy_h($p['PointLabel'].' — Due '.$p['DueDate']) ?></option><?php endforeach;?></select></label>
+<label>Observation point<select name="study_point_id" required><option value="">Select period</option><?php foreach($points as $p):?><option value="<?= (int)$p['StudyPointID'] ?>" data-day-offset="<?= (int)$p['DayOffset'] ?>" <?= $p['PointStatus']==='waived'?'disabled':'' ?>><?= efficacy_h($p['PointLabel'].' — Due '.$p['DueDate']) ?></option><?php endforeach;?></select></label>
 <label>Test organism<select name="study_organism_id" required><option value="">Select organism</option><?php foreach($organisms as $o):?><option value="<?= (int)$o['StudyOrganismID'] ?>"><?= efficacy_h($o['OrganismName'].' — '.$o['RequiredReplicates'].' required replicate(s)') ?></option><?php endforeach;?></select></label>
 <label>Replicate number<input type="number" name="replicate_no" min="1" max="100" value="1" required></label>
 <label>Observed microbial count<input type="number" name="count_value" min="0" step="any" placeholder="Enter count where exact"></label>
