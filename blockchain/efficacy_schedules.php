@@ -19,6 +19,8 @@ $schedules=$conn->query("SELECT s.*,m.MethodCode,m.MethodName,(SELECT GROUP_CONC
 <label>Schedule code<input name="schedule_code" required maxlength="80" placeholder="e.g. AET-28D"></label>
 <label>Schedule name<input name="schedule_name" required maxlength="255" placeholder="28-day observation schedule"></label>
 <label class="es-wide">Approved test method<select name="method_id" required><option value="">Select method</option><?php if($methods):while($m=$methods->fetch_assoc()):?><option value="<?= (int)$m['MethodID'] ?>"><?= efficacy_h($m['MethodCode'].' — '.$m['MethodName'].' (Rev '.$m['RevisionNo'].')') ?></option><?php endwhile;endif;?></select></label>
+<label>Effective from<input type="date" name="effective_from"></label>
+<label>Effective to<input type="date" name="effective_to"></label>
 <label class="es-wide">Observation day offsets<input name="day_offsets" required placeholder="0, 7, 14, 28"><span class="es-note">Enter whole days from the study start. Day 0 is required. The list may contain any number of distinct periods.</span></label>
 <div class="es-wide"><button type="submit" class="es-primary" id="esSave">Save schedule revision</button> <span id="esMessage" class="es-note" aria-live="polite"></span></div>
 </form>
