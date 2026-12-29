@@ -156,7 +156,7 @@ $stmt->close();
    const scope=root.querySelector('#erScope');scope.innerHTML='<option value="study">Complete study report</option>';
    try{JSON.parse(btn.dataset.points||'[]').forEach(point=>{const option=document.createElement('option');option.value='observation:'+point.StudyPointID;option.textContent='Observation report — '+point.PointLabel+' (Day '+point.DayOffset+')';scope.appendChild(option)})}catch(error){}
    root.querySelector('#erStudyPointId').value='';
-   scope.onchange=()=>{const value=scope.value;root.querySelector('#erStudyPointId').value=value.startsWith('observation:')?value.split(':')[1]:'';if(value.startsWith('observation:'))scope.value='observation';};
+   scope.onchange=()=>{const value=scope.value;root.querySelector('#erStudyPointId').value=value.startsWith('observation:')?value.split(':')[1]:'';};
    root.querySelector('#erRecipient').value='';root.querySelector('#erCc').value='';
    message.textContent='The report will be attached as a PDF. Only approved studies can be emailed.';
    message.style.color='#475569';modal.classList.add('open');
