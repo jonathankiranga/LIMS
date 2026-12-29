@@ -13,12 +13,12 @@ $action=trim((string)($_POST['action']??'create'));
 try{
  if($action==='submit'||$action==='approve'){
   $methodId=(int)($_POST['method_id']??0);
-  $stmt=$conn->prepare("SELECT MethodStatus FROM efficacy_methods WHERE MethodID=? LIMIT 1");
+  $stmt=$conn->prepare("SELECT MethodStatus,SubmittedBy FROM efficacy_methods WHERE MethodID=? LIMIT 1");
   $stmt->bind_param('i',$methodId);$stmt->execute();$row=$stmt->get_result()->fetch_assoc();$stmt->close();
   if(!$row){throw new RuntimeException('Method revision not found.');}
   $old=$row['MethodStatus'];
   if($action==='submit'&&$old==='draft'){$new='under_review';}
-  elseif($action==='approve'&&$old==='under_review'){$new='approved';}
+  elseif($action==='approve'&&$old==='under_review'){$new='approved';if((int)($row['SubmittedBy']??0)===$userId)throw new RuntimeException('A different authorised user must approve this method revision.');}
   else{throw new RuntimeException('This method revision cannot perform that action from its current status.');}
   if($new==='approved'){
    $count=$conn->query("SELECT COUNT(*) total FROM efficacy_method_organisms WHERE MethodID=".(int)$methodId." AND IsActive=1")->fetch_assoc();
