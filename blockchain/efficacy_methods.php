@@ -21,7 +21,7 @@ $methods=$conn->query("SELECT m.*, (SELECT COUNT(*) FROM efficacy_method_organis
 <label>Effective from<input type="date" name="effective_from"></label>
 <label>Effective to<input type="date" name="effective_to"></label>
 <label>Test organisms <span class="em-note">One per line: CODE|Organism name|Required replicates (default 1)</span><textarea name="organisms" placeholder="ECOLI|Escherichia coli|1&#10;SAUREUS|Staphylococcus aureus|2"></textarea></label>
-<label>Method parameters <span class="em-note">One per line: CODE|Name|numeric or text|Unit|mandatory 1/0</span><textarea name="parameters" placeholder="TVC|Total viable count|numeric|CFU/mL|1&#10;PH|pH|numeric|pH|0"></textarea></label>
+<label>Method parameters <span class="em-note">One per line: CODE|Name|numeric or text|Unit|mandatory 1/0|Day offset (blank = every observation)</span><textarea name="parameters" placeholder="TVC|Total viable count|numeric|CFU/mL|1|&#10;PH|pH|numeric|pH|0|0"></textarea></label>
 <label class="em-wide">Method notes<textarea name="method_notes" style="min-height:55px" placeholder="Method-specific instructions or notes"></textarea></label>
 <div class="em-wide"><button type="submit" class="em-primary" id="emSave">Save method revision</button> <span id="emMessage" aria-live="polite" class="em-note"></span></div>
 </form>
