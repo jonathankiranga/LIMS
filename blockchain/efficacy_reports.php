@@ -121,6 +121,7 @@ $stmt->close();
 <td style="white-space:nowrap">
 <a class="er-link" target="_blank" rel="noopener" href="efficacy_report_view.php?study_id=<?= (int)$study['StudyID'] ?>">View</a>
 <button type="button" class="er-primary er-email" data-study-id="<?= (int)$study['StudyID'] ?>" data-study-code="<?= efficacy_h($study['StudyCode']) ?>" data-points="<?= $reportPointsJson ?>" <?= $study['StudyStatus'] !== 'approved' ? 'disabled title="Only approved studies can be emailed"' : '' ?>>Email PDF</button>
+<button type="button" class="er-history" data-study-id="<?= (int)$study['StudyID'] ?>" data-study-code="<?= efficacy_h($study['StudyCode']) ?>">History</button>
 </td>
 </tr>
 <?php endforeach; endif; ?>
@@ -142,11 +143,19 @@ $stmt->close();
     </form>
   </div>
 </div>
+<div id="erHistoryModal" class="er-modal" role="dialog" aria-modal="true" aria-labelledby="erHistoryTitle">
+  <div class="er-dialog" style="width:min(850px,100%)">
+    <h3 id="erHistoryTitle">Efficacy report email history</h3>
+    <div id="erHistoryBody" style="font-size:12px;max-height:60vh;overflow:auto">Loading…</div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button type="button" id="erHistoryClose">Close</button></div>
+  </div>
+</div>
 </div>
 <script>
 (function(){
  const root=document.getElementById('efficacyReports');if(!root||root.dataset.ready==='1')return;root.dataset.ready='1';
  const modal=root.querySelector('#erEmailModal'),form=root.querySelector('#erEmailForm'),message=root.querySelector('#erEmailMessage'),send=root.querySelector('#erSend');
+ const historyModal=root.querySelector('#erHistoryModal'),historyBody=root.querySelector('#erHistoryBody');
  root.querySelectorAll('.er-email').forEach(btn=>btn.addEventListener('click',()=>{
    root.querySelector('#erStudyId').value=btn.dataset.studyId;
    root.querySelector('#erEmailTitle').textContent='Email efficacy report — '+btn.dataset.studyCode;
@@ -160,14 +169,28 @@ $stmt->close();
  }));
  function close(){modal.classList.remove('open')}
  root.querySelector('#erCancel').addEventListener('click',close);
+ root.querySelector('#erHistoryClose').addEventListener('click',()=>historyModal.classList.remove('open'));
+ historyModal.addEventListener('click',e=>{if(e.target===historyModal)historyModal.classList.remove('open')});
+ root.querySelectorAll('.er-history').forEach(btn=>btn.addEventListener('click',async()=>{
+   historyModal.classList.add('open');root.querySelector('#erHistoryTitle').textContent='Email history — '+btn.dataset.studyCode;historyBody.textContent='Loading history…';
+   try{const response=await fetch('ajax/get_efficacy_email_history.php?study_id='+encodeURIComponent(btn.dataset.studyId));const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Could not load history.');
+     if(!data.records.length){historyBody.textContent='No email attempts have been recorded.';return}
+     const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;font-size:12px';
+     const head=document.createElement('thead');head.innerHTML='<tr><th style="text-align:left;padding:7px;background:#f1f5f9">Sent</th><th style="text-align:left;padding:7px;background:#f1f5f9">Report</th><th style="text-align:left;padding:7px;background:#f1f5f9">Recipient</th><th style="text-align:left;padding:7px;background:#f1f5f9">Status</th><th style="text-align:left;padding:7px;background:#f1f5f9">Sent by</th><th style="text-align:left;padding:7px;background:#f1f5f9">Message</th></tr>';table.appendChild(head);
+     const body=document.createElement('tbody');data.records.forEach(row=>{const tr=document.createElement('tr');[row.SentAt,(row.ReportScope==='observation'?(row.PointLabel||'Observation'):'Complete study'),row.RecipientEmail,row.DeliveryStatus,row.SentByName,row.DeliveryMessage].forEach(value=>{const td=document.createElement('td');td.style.cssText='padding:7px;border-top:1px solid #e2e8f0;vertical-align:top';td.textContent=value||'—';tr.appendChild(td)});body.appendChild(tr)});table.appendChild(body);historyBody.replaceChildren(table);
+   }catch(error){historyBody.textContent=error.message}
+ }));
  modal.addEventListener('click',e=>{if(e.target===modal)close()});
  root.querySelector('#erClear').addEventListener('click',()=>{window.location.href='efficacy_reports.php'});
  form.addEventListener('submit',async e=>{
    e.preventDefault();
    const selectedScope=root.querySelector('#erScope').value;
-   if(selectedScope.startsWith('observation:')){root.querySelector('#erStudyPointId').value=selectedScope.split(':')[1];root.querySelector('#erScope').value='observation';}send.disabled=true;send.textContent='Sending…';message.textContent='Preparing PDF and sending email…';message.style.color='#475569';
+   const payload=new URLSearchParams(new FormData(form));
+   if(selectedScope.startsWith('observation:')){payload.set('report_scope','observation');payload.set('study_point_id',selectedScope.split(':')[1]);}
+   else{payload.set('report_scope','study');payload.set('study_point_id','');}
+   send.disabled=true;send.textContent='Sending…';message.textContent='Preparing PDF and sending email…';message.style.color='#475569';
    try{
-     const response=await fetch('ajax/email_efficacy_report.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'},body:new URLSearchParams(new FormData(form))});
+     const response=await fetch('ajax/email_efficacy_report.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'},body:payload});
      const data=await response.json();
      if(!response.ok||!data.success)throw new Error(data.message||'Email could not be sent.');
      message.textContent=data.message+' Recipient: '+data.recipient;message.style.color='#166534';
