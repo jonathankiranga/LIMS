@@ -28,7 +28,7 @@ $methods=$conn->query("SELECT m.*, (SELECT COUNT(*) FROM efficacy_method_organis
 <table><thead><tr><th>Method</th><th>Reference</th><th>Revision</th><th>Organisms</th><th>Parameters</th><th>Status</th><th>Action</th></tr></thead><tbody>
 <?php if($methods): while($m=$methods->fetch_assoc()): ?>
 <tr><td><strong><?= efficacy_h($m['MethodCode']) ?></strong><br><?= efficacy_h($m['MethodName']) ?></td><td><?= efficacy_h($m['StandardReference']) ?></td><td><?= (int)$m['RevisionNo'] ?></td><td><?= (int)$m['OrganismCount'] ?></td><td><?= (int)$m['ParameterCount'] ?></td><td class="em-status"><?= efficacy_h(strtoupper($m['MethodStatus'])) ?></td><td><div class="em-actions">
-<?php if($m['MethodStatus']==='draft'): ?><button data-method-id="<?= (int)$m['MethodID'] ?>" data-action="submit">Submit</button><?php elseif($m['MethodStatus']==='under_review'): ?><button data-method-id="<?= (int)$m['MethodID'] ?>" data-action="approve" class="em-primary">Approve</button><?php endif; ?>
+<?php if($m['MethodStatus']==='draft'): ?><button data-method-id="<?= (int)$m['MethodID'] ?>" data-action="submit">Submit</button><?php elseif($m['MethodStatus']==='under_review'): ?><button data-method-id="<?= (int)$m['MethodID'] ?>" data-action="approve" class="em-primary">Approve</button><?php elseif($m['MethodStatus']==='approved'): ?><button data-method-id="<?= (int)$m['MethodID'] ?>" data-action="retire">Retire</button><?php endif; ?>
 </div></td></tr>
 <?php endwhile; else: ?><tr><td colspan="7">No efficacy methods configured.</td></tr><?php endif; ?>
 </tbody></table>
