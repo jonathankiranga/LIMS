@@ -54,7 +54,7 @@ if (!$stmt) {
     exit;
 }
 if ($types !== '') {
-    $stmt->bind_param($types, ...$params);
+    $stmt->bind_param('ssss', $params[0], $params[1], $params[2], $params[3]);
 }
 $stmt->execute();
 $studies = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -97,7 +97,7 @@ $stmt->close();
 </form>
 <div class="er-table-wrap">
 <table>
-<thead><tr><th>Study</th><th>Sample / Batch</th><th>Method</th><th>Schedule</th><th>Start date</th><th>Observations</th><th>Status</th><th>Last emailed</th><th>Reports</th></tr></thead>
+<thead><tr><th>Study</th><th>Sample / Batch</th><th>Method</th><th>Schedule</th><th>Start date</th><th>Observations</th><th>Status</th><th>Last email attempt</th><th>Reports</th></tr></thead>
 <tbody>
 <?php if (!$studies): ?>
 <tr><td colspan="9" class="er-muted" style="text-align:center;padding:24px">No efficacy studies found. Create a study before generating an observation report.</td></tr>
