@@ -19,7 +19,7 @@ $observations=$conn->query("SELECT eo.ObservationID,eo.StudyID,eo.ReplicateNo,eo
 <?php if($observations):while($o=$observations->fetch_assoc()):?>
 <tr><td><?= efficacy_h($o['StudyCode']) ?><br><?= efficacy_h($o['SampleID']) ?></td><td><?= efficacy_h($o['PointLabel']) ?> (Day <?= (int)$o['DayOffset'] ?>)</td><td><?= efficacy_h($o['OrganismName']) ?></td><td><?= (int)$o['ReplicateNo'] ?></td><td><?= efficacy_h($o['CountValue']) ?> <?= efficacy_h($o['CountUnit']) ?><br><?= efficacy_h($o['CountQualifier']) ?></td><td><?= efficacy_h($o['EnteredAt']) ?></td><td><?= efficacy_h(strtoupper($o['ObservationStatus'])) ?></td><td><div class="ev-actions">
 <?php if($o['ObservationStatus']==='submitted'):?><button data-observation-id="<?= (int)$o['ObservationID'] ?>" data-action="review">Mark reviewed</button><?php endif;?>
-<button class="ev-primary" data-observation-id="<?= (int)$o['ObservationID'] ?>" data-action="approve" <?= (int)$o['EnteredBy']===$userId?'disabled title="Independent approval: analyst cannot approve their own observation"':'' ?>>Approve</button>
+<button class="ev-primary" data-observation-id="<?= (int)$o['ObservationID'] ?>" data-action="approve" <?= ($o['ObservationStatus']!=='reviewed'||(int)$o['EnteredBy']===$userId)?'disabled title="Observation must be reviewed by someone other than the analyst before approval"':'' ?>>Approve</button>
 <button class="ev-danger" data-observation-id="<?= (int)$o['ObservationID'] ?>" data-action="reject">Reject</button>
 </div></td></tr>
 <?php endwhile;else:?><tr><td colspan="8">No observations are currently awaiting review.</td></tr><?php endif;?>
