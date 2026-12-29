@@ -126,7 +126,9 @@ try {
 
 $logStmt = $conn->prepare("
     INSERT INTO efficacy_report_email_log
-undefined");
+        (StudyID, ReportScope, StudyPointID, RecipientEmail, CcEmail, Subject, DeliveryStatus, DeliveryMessage, SentBy)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+");
 if ($logStmt) {
     $studyPointIdForLog = $scope === 'observation' ? $studyPointId : null;
     $logStmt->bind_param('isisssssi', $studyId, $scope, $studyPointIdForLog, $recipient, $cc, $subject, $deliveryStatus, $deliveryMessage, $userId);
@@ -140,7 +142,7 @@ if ($logStmt) {
         VALUES (?, 'REPORT', ?, 'REPORT_EMAILED', ?, ?, ?, ?)
     ");
     if ($auditStmt) {
-            $auditSummary = json_encode(['recipient' => $recipient, 'cc' => $cc, 'status' => $deliveryStatus, 'scope' => $scope, 'study_point_id' => $studyPointIdForLog], JSON_UNESCAPED_UNICODE);
+        $auditSummary = json_encode(['recipient' => $recipient, 'cc' => $cc, 'status' => $deliveryStatus, 'scope' => $scope, 'study_point_id' => $studyPointIdForLog], JSON_UNESCAPED_UNICODE);
         $auditStmt->bind_param('iissis', $studyId, $emailLogId, $auditSummary, $deliveryMessage, $userId, $userName);
         $auditStmt->execute();
         $auditStmt->close();
