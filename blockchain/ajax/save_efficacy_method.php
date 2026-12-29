@@ -11,6 +11,14 @@ if(($_SERVER['REQUEST_METHOD']??'GET')!=='POST'){efficacy_method_reply(false,'PO
 if(!efficacy_user_can_access_menu($conn,$userId,'efficacy_methods.php')&&$userId!==1){efficacy_method_reply(false,'Not authorised.',403);}
 $action=trim((string)($_POST['action']??'create'));
 try{
+ if($action==='retire'){
+  $stmt=$conn->prepare("SELECT MethodStatus FROM efficacy_methods WHERE MethodID=? LIMIT 1");$stmt->bind_param('i',$methodId);$stmt->execute();$row=$stmt->get_result()->fetch_assoc();$stmt->close();
+  if(!$row||$row['MethodStatus']!=='approved')throw new RuntimeException('Only an approved method revision can be retired.');
+  $conn->begin_transaction();
+  $update=$conn->prepare("UPDATE efficacy_methods SET MethodStatus='retired' WHERE MethodID=? AND MethodStatus='approved'");$update->bind_param('i',$methodId);$update->execute();$update->close();
+  $audit=$conn->prepare("INSERT INTO efficacy_configuration_audit (EntityType,EntityID,ActionType,OldStatus,NewStatus,Details,UserID,UserName) VALUES ('METHOD',?,'RETIRED','approved','retired','Retired method revision for future study selection.',?,?)");$audit->bind_param('iis',$methodId,$userId,$userName);$audit->execute();$audit->close();
+  $conn->commit();efficacy_method_reply(true,'Method revision retired. Existing studies retain their snapshots.');
+ }
  if($action==='submit'||$action==='approve'){
   $methodId=(int)($_POST['method_id']??0);
   $stmt=$conn->prepare("SELECT MethodStatus,SubmittedBy FROM efficacy_methods WHERE MethodID=? LIMIT 1");
