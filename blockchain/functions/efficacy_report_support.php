@@ -115,6 +115,7 @@ function efficacy_get_study_report_data(mysqli $conn, $studyId)
         $baseline = $baselineByReplicate[$key] ?? null;
         $count = $observation['CountValue'] === null ? null : (float)$observation['CountValue'];
         $observation['ReportLogReduction'] = null;
+        $observation['ReportInitialCount'] = $baseline;
         $observation['ReportInterpretation'] = 'Not evaluated';
 
         if ((int)$observation['DayOffset'] === 0) {
@@ -220,18 +221,20 @@ function efficacy_render_report_html(array $data, $observationOnly = null)
         ['Test method', $study['MethodNameSnapshot'], 'Method reference', $study['StandardReferenceSnapshot']],
         ['Schedule', $study['ScheduleNameSnapshot'], 'Schedule revision', $study['ScheduleRevisionNo']],
         ['Study start', $study['StudyStartDate'], 'Study status', strtoupper($study['StudyStatus'])],
+        ['Observation points', implode(', ', array_map(function ($point) { return $point['PointLabel']; }, $data['points'])), 'Report generated', date('Y-m-d H:i')],
     ];
     foreach ($meta as $row) {
         $html .= '<tr><td width="18%"><b>' . efficacy_h($row[0]) . '</b></td><td width="32%">' . efficacy_h($row[1]) . '</td><td width="18%"><b>' . efficacy_h($row[2]) . '</b></td><td width="32%">' . efficacy_h($row[3]) . '</td></tr>';
     }
     $html .= '</table><br><h3 style="font-size:11pt;">Observation results</h3>';
     $html .= '<table cellpadding="3" cellspacing="0" border="1" style="font-size:7.5pt;">';
-    $html .= '<tr style="background-color:#e8eef6;"><th width="9%">Point</th><th width="19%">Organism</th><th width="7%">Rep.</th><th width="15%">Count</th><th width="10%">Unit</th><th width="12%">Log reduction</th><th width="15%">Acceptance</th><th width="13%">Status</th></tr>';
+    $html .= '<tr style="background-color:#e8eef6;"><th width="8%">Point</th><th width="15%">Organism</th><th width="5%">Rep.</th><th width="12%">Observed at</th><th width="11%">Initial count</th><th width="12%">Observed count</th><th width="7%">Unit</th><th width="10%">Log reduction</th><th width="13%">Acceptance</th><th width="7%">Status</th></tr>';
 
     if (!$observations) {
-        $html .= '<tr><td colspan="8">No observations have been recorded.</td></tr>';
+        $html .= '<tr><td colspan="10">No observations have been recorded.</td></tr>';
     } else {
         foreach ($observations as $row) {
+            $initialCount = $row['ReportInitialCount'] === null ? '—' : number_format((float)$row['ReportInitialCount'], 4, '.', '');
             $count = $row['CountValue'] === null ? '—' : number_format((float)$row['CountValue'], 4, '.', '');
             $logReduction = $row['ReportLogReduction'] === null ? '—' : number_format((float)$row['ReportLogReduction'], 3, '.', '');
             $criterion = $row['Criterion'];
@@ -244,6 +247,8 @@ function efficacy_render_report_html(array $data, $observationOnly = null)
             $html .= '<td>' . efficacy_h($row['PointLabel']) . '<br><small>Day ' . (int)$row['DayOffset'] . '</small></td>';
             $html .= '<td>' . efficacy_h($row['OrganismName']) . '</td>';
             $html .= '<td>' . (int)$row['ReplicateNo'] . '</td>';
+            $html .= '<td>' . efficacy_h($row['ObservedAt']) . '</td>';
+            $html .= '<td>' . efficacy_h($initialCount) . '</td>';
             $html .= '<td>' . efficacy_h($count) . '<br><small>' . efficacy_h($row['CountQualifier']) . '</small></td>';
             $html .= '<td>' . efficacy_h($row['CountUnit']) . '</td>';
             $html .= '<td>' . efficacy_h($logReduction) . '</td>';
