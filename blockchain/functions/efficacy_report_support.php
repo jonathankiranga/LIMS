@@ -101,6 +101,7 @@ function efficacy_get_study_report_data(mysqli $conn, $studyId)
     $baselineByReplicate = [];
     foreach ($observations as $observation) {
         if ((int)$observation['DayOffset'] === 0
+            && in_array($observation['ObservationStatus'], ['submitted','reviewed','approved'], true)
             && $observation['CountQualifier'] === 'exact'
             && $observation['CountValue'] !== null
             && (float)$observation['CountValue'] > 0) {
