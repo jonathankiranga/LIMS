@@ -338,33 +338,46 @@ INSERT INTO role_security (role_id, security_id)
 SELECT DISTINCT rs.role_id, mi.id
 FROM role_security rs
 INNER JOIN menu_items existing ON existing.id = rs.security_id
-INNER JOIN menu_items mi ON mi.parent_id = @lims_eff_parent
+INNER JOIN menu_items mi ON (mi.id = @lims_eff_parent OR mi.parent_id = @lims_eff_parent)
 WHERE existing.url IN ('labresults_chemical.php','labresults_biological.php')
   AND NOT EXISTS (
       SELECT 1 FROM role_security already
       WHERE already.role_id = rs.role_id AND already.security_id = mi.id
   );
 
--- Configuration menus are granted to roles already authorised to maintain test standards/parameters.
+-- Configuration menus remain separate from analyst work menus.
 INSERT INTO menu_items (title, icon, url, parent_id, security_id)
-SELECT menu_def.title, menu_def.icon, menu_def.url, @lims_lab_parent, 0
+SELECT 'Laboratory Setup', 'fas fa-cogs', NULL, @lims_lab_parent, 0
+WHERE @lims_lab_parent IS NOT NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM menu_items WHERE title = 'Laboratory Setup' AND parent_id = @lims_lab_parent
+  );
+
+SET @lims_setup_parent := (
+    SELECT id FROM menu_items WHERE title = 'Laboratory Setup' AND parent_id = @lims_lab_parent LIMIT 1
+);
+
+INSERT INTO menu_items (title, icon, url, parent_id, security_id)
+SELECT menu_def.title, menu_def.icon, menu_def.url, @lims_setup_parent, 0
 FROM (
     SELECT 'Efficacy Schedules' AS title, 'fas fa-calendar-alt' AS icon, 'efficacy_schedules.php' AS url
     UNION ALL SELECT 'Efficacy Test Methods', 'fas fa-book-medical', 'efficacy_methods.php'
     UNION ALL SELECT 'Efficacy Parameters', 'fas fa-sliders-h', 'efficacy_parameters.php'
     UNION ALL SELECT 'Acceptance Criteria', 'fas fa-clipboard-check', 'efficacy_acceptance_criteria.php'
 ) AS menu_def
-WHERE @lims_lab_parent IS NOT NULL
+WHERE @lims_setup_parent IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM menu_items existing WHERE existing.url = menu_def.url);
 
 INSERT INTO role_security (role_id, security_id)
 SELECT DISTINCT rs.role_id, mi.id
 FROM role_security rs
 INNER JOIN menu_items existing ON existing.id = rs.security_id
-INNER JOIN menu_items mi ON mi.url IN (
-    'efficacy_schedules.php','efficacy_methods.php','efficacy_parameters.php','efficacy_acceptance_criteria.php'
-)
+INNER JOIN menu_items mi ON (mi.id = @lims_setup_parent OR mi.parent_id = @lims_setup_parent)
 WHERE existing.url IN ('teststandards.php','parameters.php','Baseparameters.php','parametergroups.php')
+  AND NOT EXISTS (
+      SELECT 1 FROM role_security already
+      WHERE already.role_id = rs.role_id AND already.security_id = mi.id
+  )
   AND NOT EXISTS (
       SELECT 1 FROM role_security already
       WHERE already.role_id = rs.role_id AND already.security_id = mi.id
