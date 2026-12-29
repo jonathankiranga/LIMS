@@ -47,10 +47,7 @@ if ($search !== '') {
     $params = [$like, $like, $like, $like];
     $types = 'ssss';
 }
-$sql .= " GROUP BY es.StudyID, es.StudyCode, es.SampleID, es.StudyStartDate, es.StudyStatus,
-                   es.MethodNameSnapshot, es.ScheduleNameSnapshot, sh.DocumentNo, sh.CustomerName,
-                   observation_totals.ObservationCount, observation_totals.ApprovedObservationCount, email_totals.LastEmailedAt
-          ORDER BY es.CreatedAt DESC LIMIT 200";
+$sql .= " ORDER BY es.CreatedAt DESC LIMIT 200";
 $stmt = $conn->prepare($sql);
 if (!$stmt) {
     echo '<div class="alert alert-danger">Could not load efficacy reports. Please check the efficacy database migration.</div>';
