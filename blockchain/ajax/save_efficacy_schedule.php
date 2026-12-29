@@ -10,6 +10,14 @@ if(($_SERVER['REQUEST_METHOD']??'GET')!=='POST'){efficacy_schedule_reply(false,'
 if(!efficacy_user_can_access_menu($conn,$userId,'efficacy_schedules.php')&&$userId!==1){efficacy_schedule_reply(false,'Not authorised.',403);}
 try{
  $action=trim((string)($_POST['action']??'create'));
+ if($action==='retire'){
+  $stmt=$conn->prepare("SELECT ScheduleStatus FROM efficacy_schedules WHERE ScheduleID=? LIMIT 1");$stmt->bind_param('i',$scheduleId);$stmt->execute();$row=$stmt->get_result()->fetch_assoc();$stmt->close();
+  if(!$row||$row['ScheduleStatus']!=='approved')throw new RuntimeException('Only an approved schedule revision can be retired.');
+  $conn->begin_transaction();
+  $update=$conn->prepare("UPDATE efficacy_schedules SET ScheduleStatus='retired' WHERE ScheduleID=? AND ScheduleStatus='approved'");$update->bind_param('i',$scheduleId);$update->execute();$update->close();
+  $audit=$conn->prepare("INSERT INTO efficacy_configuration_audit (EntityType,EntityID,ActionType,OldStatus,NewStatus,Details,UserID,UserName) VALUES ('SCHEDULE',?,'RETIRED','approved','retired','Retired schedule revision for future study selection.',?,?)");$audit->bind_param('iis',$scheduleId,$userId,$userName);$audit->execute();$audit->close();
+  $conn->commit();efficacy_schedule_reply(true,'Schedule revision retired. Existing studies retain their snapshots.');
+ }
  if(in_array($action,['submit','approve'],true)){
   $scheduleId=(int)($_POST['schedule_id']??0);
   $stmt=$conn->prepare("SELECT ScheduleStatus,SubmittedBy FROM efficacy_schedules WHERE ScheduleID=? LIMIT 1");$stmt->bind_param('i',$scheduleId);$stmt->execute();$row=$stmt->get_result()->fetch_assoc();$stmt->close();
