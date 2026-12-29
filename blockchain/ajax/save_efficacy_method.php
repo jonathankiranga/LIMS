@@ -40,21 +40,25 @@ try{
  $name=trim((string)($_POST['method_name']??''));
  $reference=trim((string)($_POST['standard_reference']??''));
  $notes=trim((string)($_POST['method_notes']??''));
+ $effectiveFrom=trim((string)($_POST['effective_from']??''));$effectiveTo=trim((string)($_POST['effective_to']??''));
+ foreach(['effectiveFrom'=>$effectiveFrom,'effectiveTo'=>$effectiveTo] as $dateName=>$dateValue){if($dateValue!==''&&(!DateTime::createFromFormat('Y-m-d',$dateValue)||DateTime::createFromFormat('Y-m-d',$dateValue)->format('Y-m-d')!==$dateValue))throw new RuntimeException('Invalid method effective date.');}
+ if($effectiveFrom!==''&&$effectiveTo!==''&&$effectiveTo<$effectiveFrom)throw new RuntimeException('Effective-to date cannot be earlier than effective-from date.');
+ $effectiveFrom=$effectiveFrom===''?null:$effectiveFrom;$effectiveTo=$effectiveTo===''?null:$effectiveTo;
  if($code===''||$name===''){throw new RuntimeException('Method code and method name are required.');}
  if(!preg_match('/^[A-Z0-9._-]{2,80}$/',$code)){throw new RuntimeException('Method code may contain letters, numbers, dots, underscores and hyphens.');}
  $organismLines=preg_split('/\r\n|\r|\n/',trim((string)($_POST['organisms']??'')));
  $parameterLines=preg_split('/\r\n|\r|\n/',trim((string)($_POST['parameters']??'')));
  $organisms=[];$parameters=[];
- foreach($organismLines as $line){$line=trim($line);if($line==='')continue;$parts=array_map('trim',explode('|',$line,2));if(count($parts)!==2||$parts[0]===''||$parts[1]==='')throw new RuntimeException('Each organism line must be CODE|Organism name.');$organisms[]=$parts;}
+ foreach($organismLines as $line){$line=trim($line);if($line==='')continue;$parts=array_map('trim',explode('|',$line,3));if(count($parts)<2||$parts[0]===''||$parts[1]==='')throw new RuntimeException('Each organism line must be CODE|Organism name|Required replicates.');$replicates=isset($parts[2])&&$parts[2]!==''?(int)$parts[2]:1;if($replicates<1||$replicates>100)throw new RuntimeException('Required replicates must be between 1 and 100.');$organisms[]=['code'=>$parts[0],'name'=>$parts[1],'replicates'=>$replicates];}
  foreach($parameterLines as $line){$line=trim($line);if($line==='')continue;$parts=array_map('trim',explode('|',$line,5));if(count($parts)<3||$parts[0]===''||$parts[1]===''||!in_array(strtolower($parts[2]),['numeric','text'],true))throw new RuntimeException('Each parameter line must be CODE|Name|numeric or text|Unit|mandatory 1/0.');$parameters[]=['code'=>$parts[0],'name'=>$parts[1],'type'=>strtolower($parts[2]),'unit'=>$parts[3]??'','mandatory'=>isset($parts[4])?(int)$parts[4]:1];}
  if(!$organisms){throw new RuntimeException('Enter at least one test organism.');}
  $conn->begin_transaction();
  $revStmt=$conn->prepare("SELECT COALESCE(MAX(RevisionNo),0)+1 AS NextRevision FROM efficacy_methods WHERE MethodCode=?");
  $revStmt->bind_param('s',$code);$revStmt->execute();$revision=(int)$revStmt->get_result()->fetch_assoc()['NextRevision'];$revStmt->close();
- $insert=$conn->prepare("INSERT INTO efficacy_methods (MethodCode,MethodName,StandardReference,RevisionNo,MethodStatus,MethodNotes,CreatedBy) VALUES (?,?,?,?,'draft',?,?)");
- $insert->bind_param('sssisi',$code,$name,$reference,$revision,$notes,$userId);$insert->execute();$methodId=(int)$insert->insert_id;$insert->close();
- $orgStmt=$conn->prepare("INSERT INTO efficacy_method_organisms (MethodID,OrganismCode,OrganismName,DisplayOrder) VALUES (?,?,?,?)");
- foreach($organisms as $index=>$organism){$orgStmt->bind_param('issi',$methodId,$organism[0],$organism[1],$index);$orgStmt->execute();}
+ $insert=$conn->prepare("INSERT INTO efficacy_methods (MethodCode,MethodName,StandardReference,RevisionNo,MethodStatus,MethodNotes,CreatedBy,EffectiveFrom,EffectiveTo) VALUES (?,?,?,?,'draft',?,?,?,?)");
+ $insert->bind_param('sssississ',$code,$name,$reference,$revision,$notes,$userId,$effectiveFrom,$effectiveTo);$insert->execute();$methodId=(int)$insert->insert_id;$insert->close();
+ $orgStmt=$conn->prepare("INSERT INTO efficacy_method_organisms (MethodID,OrganismCode,OrganismName,DisplayOrder,RequiredReplicates) VALUES (?,?,?,?,?)");
+ foreach($organisms as $index=>$organism){$orgStmt->bind_param('issii',$methodId,$organism['code'],$organism['name'],$index,$organism['replicates']);$orgStmt->execute();}
  $orgStmt->close();
  $paramStmt=$conn->prepare("INSERT INTO efficacy_method_parameters (MethodID,ParameterCode,ParameterName,ValueType,UnitOfMeasure,IsMandatory,DisplayOrder) VALUES (?,?,?,?,?,?,?)");
  foreach($parameters as $index=>$parameter){$paramStmt->bind_param('issssii',$methodId,$parameter['code'],$parameter['name'],$parameter['type'],$parameter['unit'],$parameter['mandatory'],$index);$paramStmt->execute();}
