@@ -15,7 +15,7 @@ try{
  $organismValue=$organismId>0?$organismId:null;
  if($organismValue!==null){$o=$conn->prepare("SELECT MethodOrganismID FROM efficacy_method_organisms WHERE MethodOrganismID=? AND MethodID=? LIMIT 1");$o->bind_param('ii',$organismValue,$methodId);$o->execute();$valid=$o->get_result()->num_rows>0;$o->close();if(!$valid)throw new RuntimeException('The selected organism does not belong to this method.');}
  $dayValue=$dayRaw===''?null:(int)$dayRaw;if($dayValue!==null&&($dayValue<0||$dayValue>3650))throw new RuntimeException('Observation day must be between 0 and 3650.');
- $min=$minRaw===''?null:(float)$minRaw;$max=$maxRaw===''?null:(float)$maxRaw;
+ if(($minRaw!==''&&!is_numeric($minRaw))||($maxRaw!==''&&!is_numeric($maxRaw)))throw new RuntimeException('Acceptance limits must be numeric.');$min=$minRaw===''?null:(float)$minRaw;$max=$maxRaw===''?null:(float)$maxRaw;if(($min!==null&&!is_finite($min))||($max!==null&&!is_finite($max)))throw new RuntimeException('Acceptance limits must be finite numbers.');
  if($rule==='minimum'&&$min===null)throw new RuntimeException('Minimum log reduction is required for this rule.');
  if($rule==='maximum'&&$max===null)throw new RuntimeException('Maximum log reduction is required for this rule.');
  if($rule==='range'&&($min===null||$max===null||$min>$max))throw new RuntimeException('A valid minimum and maximum are required for the range rule.');
