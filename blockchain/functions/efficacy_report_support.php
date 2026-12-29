@@ -118,9 +118,14 @@ function efficacy_get_study_report_data(mysqli $conn, $studyId)
         $observation['ReportInitialCount'] = $baseline;
         $observation['ReportInterpretation'] = 'Not evaluated';
 
-        if ((int)$observation['DayOffset'] === 0) {
+        if ((int)$observation['DayOffset'] === 0
+            && $observation['CountQualifier'] === 'exact'
+            && $count !== null
+            && $count > 0) {
             $observation['ReportLogReduction'] = 0.0;
             $observation['ReportInterpretation'] = 'Baseline';
+        } elseif ((int)$observation['DayOffset'] === 0) {
+            $observation['ReportInterpretation'] = 'Baseline recorded; method-specific detection rule required';
         } elseif ($baseline !== null
             && $count !== null
             && $count > 0
