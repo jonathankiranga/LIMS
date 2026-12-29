@@ -282,6 +282,33 @@ CREATE TABLE IF NOT EXISTS efficacy_study_audit (
         REFERENCES efficacy_studies (StudyID) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS efficacy_study_amendments (
+    AmendmentID BIGINT NOT NULL AUTO_INCREMENT,
+    StudyID BIGINT NOT NULL,
+    OldScheduleID INT NOT NULL,
+    NewScheduleID INT NOT NULL,
+    OldScheduleRevisionNo INT NOT NULL,
+    NewScheduleRevisionNo INT NOT NULL,
+    Reason TEXT NOT NULL,
+    OldScheduleSnapshot LONGTEXT NOT NULL,
+    NewScheduleSnapshot LONGTEXT NOT NULL,
+    AffectedObservations LONGTEXT DEFAULT NULL,
+    AmendmentStatus ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+    ProposedBy INT NOT NULL,
+    ProposedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ReviewedBy INT DEFAULT NULL,
+    ReviewedAt DATETIME DEFAULT NULL,
+    ReviewReason TEXT DEFAULT NULL,
+    PRIMARY KEY (AmendmentID),
+    KEY idx_efficacy_amendment_study (StudyID, AmendmentStatus, ProposedAt),
+    CONSTRAINT fk_efficacy_amendment_study FOREIGN KEY (StudyID)
+        REFERENCES efficacy_studies (StudyID) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_efficacy_amendment_old_schedule FOREIGN KEY (OldScheduleID)
+        REFERENCES efficacy_schedules (ScheduleID) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_efficacy_amendment_new_schedule FOREIGN KEY (NewScheduleID)
+        REFERENCES efficacy_schedules (ScheduleID) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS efficacy_configuration_audit (
     ConfigAuditID BIGINT NOT NULL AUTO_INCREMENT,
     EntityType VARCHAR(40) NOT NULL,
