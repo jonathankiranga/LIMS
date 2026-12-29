@@ -30,6 +30,10 @@ try{
  }
  if($action!=='create')throw new RuntimeException('Unsupported action.');
  $code=strtoupper(trim((string)($_POST['schedule_code']??'')));$name=trim((string)($_POST['schedule_name']??''));$methodId=(int)($_POST['method_id']??0);
+ $effectiveFrom=trim((string)($_POST['effective_from']??''));$effectiveTo=trim((string)($_POST['effective_to']??''));
+ foreach([$effectiveFrom,$effectiveTo] as $dateValue){if($dateValue!==''&&(!DateTime::createFromFormat('Y-m-d',$dateValue)||DateTime::createFromFormat('Y-m-d',$dateValue)->format('Y-m-d')!==$dateValue))throw new RuntimeException('Invalid schedule effective date.');}
+ if($effectiveFrom!==''&&$effectiveTo!==''&&$effectiveTo<$effectiveFrom)throw new RuntimeException('Effective-to date cannot be earlier than effective-from date.');
+ $effectiveFrom=$effectiveFrom===''?null:$effectiveFrom;$effectiveTo=$effectiveTo===''?null:$effectiveTo;
  if($code===''||$name===''||$methodId<=0)throw new RuntimeException('Schedule code, name and approved method are required.');
  if(!preg_match('/^[A-Z0-9._-]{2,80}$/',$code))throw new RuntimeException('Invalid schedule code.');
  $method=$conn->prepare("SELECT MethodCode,MethodName,MethodStatus FROM efficacy_methods WHERE MethodID=? LIMIT 1");$method->bind_param('i',$methodId);$method->execute();$methodRow=$method->get_result()->fetch_assoc();$method->close();
@@ -39,7 +43,7 @@ try{
  $days=array_values($days);sort($days,SORT_NUMERIC);if(!$days||$days[0]!==0)throw new RuntimeException('Day 0 must be included in every schedule.');
  $conn->begin_transaction();
  $rev=$conn->prepare("SELECT COALESCE(MAX(RevisionNo),0)+1 NextRevision FROM efficacy_schedules WHERE ScheduleCode=?");$rev->bind_param('s',$code);$rev->execute();$revision=(int)$rev->get_result()->fetch_assoc()['NextRevision'];$rev->close();
- $insert=$conn->prepare("INSERT INTO efficacy_schedules (MethodID,ScheduleCode,ScheduleName,RevisionNo,ScheduleStatus,CreatedBy) VALUES (?,?,?,?,'draft',?)");$insert->bind_param('issii',$methodId,$code,$name,$revision,$userId);$insert->execute();$scheduleId=(int)$insert->insert_id;$insert->close();
+ $insert=$conn->prepare("INSERT INTO efficacy_schedules (MethodID,ScheduleCode,ScheduleName,RevisionNo,ScheduleStatus,CreatedBy,EffectiveFrom,EffectiveTo) VALUES (?,?,?,?,'draft',?,?,?)");$insert->bind_param('issiiss',$methodId,$code,$name,$revision,$userId,$effectiveFrom,$effectiveTo);$insert->execute();$scheduleId=(int)$insert->insert_id;$insert->close();
  $pointStmt=$conn->prepare("INSERT INTO efficacy_schedule_points (ScheduleID,PointCode,PointLabel,DayOffset,DisplayOrder) VALUES (?,?,?,?,?)");
  foreach($days as $index=>$day){$pointCode='D'.$day;$pointLabel='Day '.$day;$pointStmt->bind_param('issii',$scheduleId,$pointCode,$pointLabel,$day,$index);$pointStmt->execute();}
  $pointStmt->close();
