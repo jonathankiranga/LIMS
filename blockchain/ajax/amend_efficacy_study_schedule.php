@@ -159,12 +159,13 @@ try {
             $obsStmt->close();
             if ($obsRows) {
                 $affectedAtApproval[] = ['point' => $oldPoint, 'observations' => $obsRows];
-            } else {
-                $waive = $conn->prepare("UPDATE efficacy_study_points SET PointStatus='waived' WHERE StudyPointID=?");
-                $waive->bind_param('i', $oldPoint['StudyPointID']);
-                $waive->execute();
-                $waive->close();
             }
+            // A removed period is no longer part of the active schedule. Keep its
+            // observations and audit history, but waive it from future completion checks.
+            $waive = $conn->prepare("UPDATE efficacy_study_points SET PointStatus='waived' WHERE StudyPointID=?");
+            $waive->bind_param('i', $oldPoint['StudyPointID']);
+            $waive->execute();
+            $waive->close();
         }
         $pointInsert = $conn->prepare("INSERT INTO efficacy_study_points (StudyID,SourceSchedulePointID,PointCode,PointLabel,DayOffset,DueDate) VALUES (?,?,?,?,?,?)");
         foreach ($newPoints as $point) {
@@ -175,12 +176,11 @@ try {
             $existingPoint = $exists->get_result()->fetch_assoc();
             $exists->close();
             if ($existingPoint) {
-                if ($existingPoint['PointStatus'] === 'waived') {
-                    $restore = $conn->prepare("UPDATE efficacy_study_points SET PointStatus='pending' WHERE StudyPointID=?");
-                    $restore->bind_param('i', $existingPoint['StudyPointID']);
-                    $restore->execute();
-                    $restore->close();
-                }
+                $restore = $conn->prepare("UPDATE efficacy_study_points SET SourceSchedulePointID=?,PointCode=?,PointLabel=?,PointStatus=CASE WHEN PointStatus='waived' THEN 'pending' ELSE PointStatus END WHERE StudyPointID=?");
+                $existingPointId = (int)$existingPoint['StudyPointID'];
+                $restore->bind_param('issi', $point['SchedulePointID'], $point['PointCode'], $point['PointLabel'], $existingPointId);
+                $restore->execute();
+                $restore->close();
                 continue;
             }
             $due = new DateTime($amendment['StudyStartDate']);
