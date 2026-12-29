@@ -12,11 +12,11 @@ try{
  $action=trim((string)($_POST['action']??'create'));
  if(in_array($action,['submit','approve'],true)){
   $scheduleId=(int)($_POST['schedule_id']??0);
-  $stmt=$conn->prepare("SELECT ScheduleStatus FROM efficacy_schedules WHERE ScheduleID=? LIMIT 1");$stmt->bind_param('i',$scheduleId);$stmt->execute();$row=$stmt->get_result()->fetch_assoc();$stmt->close();
+  $stmt=$conn->prepare("SELECT ScheduleStatus,SubmittedBy FROM efficacy_schedules WHERE ScheduleID=? LIMIT 1");$stmt->bind_param('i',$scheduleId);$stmt->execute();$row=$stmt->get_result()->fetch_assoc();$stmt->close();
   if(!$row)throw new RuntimeException('Schedule revision not found.');
   $old=$row['ScheduleStatus'];
   if($action==='submit'&&$old==='draft')$new='under_review';
-  elseif($action==='approve'&&$old==='under_review')$new='approved';
+  elseif($action==='approve'&&$old==='under_review'){$new='approved';if((int)($row['SubmittedBy']??0)===$userId)throw new RuntimeException('A different authorised user must approve this schedule revision.');}
   else throw new RuntimeException('The schedule cannot perform that action from its current status.');
   $check=$conn->prepare("SELECT COUNT(*) total, SUM(DayOffset=0) has_day_zero FROM efficacy_schedule_points WHERE ScheduleID=?");$check->bind_param('i',$scheduleId);$check->execute();$pointStats=$check->get_result()->fetch_assoc();$check->close();
   if((int)$pointStats['total']<1||(int)$pointStats['has_day_zero']<1)throw new RuntimeException('The schedule must contain Day 0 and at least one observation point.');
