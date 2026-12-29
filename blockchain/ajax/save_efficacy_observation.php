@@ -16,15 +16,15 @@ try{
  $pointStmt=$conn->prepare("SELECT StudyPointID,DayOffset,DueDate FROM efficacy_study_points WHERE StudyPointID=? AND StudyID=? LIMIT 1");$pointStmt->bind_param('ii',$pointId,$studyId);$pointStmt->execute();$point=$pointStmt->get_result()->fetch_assoc();$pointStmt->close();if(!$point)throw new RuntimeException('The observation point does not belong to this study.');
  $orgStmt=$conn->prepare("SELECT StudyOrganismID,OrganismName FROM efficacy_study_organisms WHERE StudyOrganismID=? AND StudyID=? LIMIT 1");$orgStmt->bind_param('ii',$organismId,$studyId);$orgStmt->execute();$organism=$orgStmt->get_result()->fetch_assoc();$orgStmt->close();if(!$organism)throw new RuntimeException('The organism does not belong to this study.');
  $qualifier=trim((string)($_POST['count_qualifier']??'exact'));$allowedQualifiers=['exact','below_detection','not_detected','too_numerous','not_applicable'];if(!in_array($qualifier,$allowedQualifiers,true))throw new RuntimeException('Invalid count qualifier.');
- $countRaw=trim((string)($_POST['count_value']??''));$limitRaw=trim((string)($_POST['detection_limit']??''));$countValue=$countRaw===''?null:(float)$countRaw;$detectionLimit=$limitRaw===''?null:(float)$limitRaw;
+ $countRaw=trim((string)($_POST['count_value']??''));$limitRaw=trim((string)($_POST['detection_limit']??''));if($countRaw!==''&&!is_numeric($countRaw))throw new RuntimeException('Microbial count must be numeric.');if($limitRaw!==''&&!is_numeric($limitRaw))throw new RuntimeException('Detection limit must be numeric.');$countValue=$countRaw===''?null:(float)$countRaw;$detectionLimit=$limitRaw===''?null:(float)$limitRaw;
  if($countValue!==null&&(!is_finite($countValue)||$countValue<0))throw new RuntimeException('Microbial count must be a non-negative number.');
  if($detectionLimit!==null&&(!is_finite($detectionLimit)||$detectionLimit<=0))throw new RuntimeException('Detection limit must be greater than zero.');
  if($qualifier==='exact'&&$countValue===null)throw new RuntimeException('Enter the observed count for an exact-count result.');
  if(in_array($qualifier,['below_detection','not_detected'],true)&&$detectionLimit===null)throw new RuntimeException('Enter the method-defined detection limit for this count qualifier.');
  if($qualifier==='not_applicable'){$countValue=null;$detectionLimit=null;}
  $observedRaw=trim((string)($_POST['observed_at']??''));$observedAt=$observedRaw!==''?str_replace('T',' ',$observedRaw).(strlen($observedRaw)===16?':00':''):date('Y-m-d H:i:s');
- $observedDate=DateTime::createFromFormat('Y-m-d H:i:s',$observedAt);if(!$observedDate)throw new RuntimeException('Enter a valid observation date and time.');
- $unit=trim((string)($_POST['count_unit']??''));$notes=trim((string)($_POST['observation_notes']??''));
+ $observedDate=DateTime::createFromFormat('Y-m-d H:i:s',$observedAt);if(!$observedDate||$observedDate->format('Y-m-d H:i:s')!==$observedAt)throw new RuntimeException('Enter a valid observation date and time.');
+ $unit=trim((string)($_POST['count_unit']??''));$notes=trim((string)($_POST['observation_notes']??''));if($qualifier!=='not_applicable'&&$unit==='')throw new RuntimeException('Enter the microbial count unit for this observation.');
  if(substr($observedAt,0,10)!==$point['DueDate']&&$notes==='')throw new RuntimeException('The actual observation date differs from the scheduled due date. Enter a note explaining the deviation.');
  $logReduction=null;$calculationStatus='Awaiting baseline';
  if((int)$point['DayOffset']===0&&$qualifier==='exact'&&$countValue!==null&&$countValue>0){$logReduction=0.0;$calculationStatus='Baseline';}
