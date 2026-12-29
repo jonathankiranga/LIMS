@@ -87,11 +87,15 @@ function efficacy_get_study_report_data(mysqli $conn, $studyId)
         SELECT eo.*,
                sp.PointCode, sp.PointLabel, sp.DayOffset, sp.DueDate,
                so.StudyOrganismID, so.OrganismCode, so.OrganismName,
-               u.full_name AS AnalystName
+               u.full_name AS AnalystName,
+               reviewer.full_name AS ReviewerName,
+               approver.full_name AS ApproverName
         FROM efficacy_observations eo
         INNER JOIN efficacy_study_points sp ON sp.StudyPointID = eo.StudyPointID
         INNER JOIN efficacy_study_organisms so ON so.StudyOrganismID = eo.StudyOrganismID
         LEFT JOIN users u ON u.user_id = eo.EnteredBy
+        LEFT JOIN users reviewer ON reviewer.user_id = eo.ReviewedBy
+        LEFT JOIN users approver ON approver.user_id = eo.ApprovedBy
         WHERE eo.StudyID = ?
         ORDER BY sp.DayOffset ASC, so.DisplayOrder ASC, so.OrganismName ASC, eo.ReplicateNo ASC
     ");
@@ -260,7 +264,9 @@ function efficacy_render_report_html(array $data, $observationOnly = null)
             $html .= '<td>' . efficacy_h($row['CountUnit']) . '</td>';
             $html .= '<td>' . efficacy_h($logReduction) . '</td>';
             $html .= '<td>' . efficacy_h($criterionText) . '<br>' . efficacy_h($row['ReportInterpretation']) . '</td>';
-            $html .= '<td>' . efficacy_h(strtoupper($row['ObservationStatus'])) . '</td>';
+            $html .= '<td>' . efficacy_h(strtoupper($row['ObservationStatus']))
+                . ($row['ReviewerName'] ? '<br><small>Reviewed: ' . efficacy_h($row['ReviewerName']) . '</small>' : '')
+                . ($row['ApproverName'] ? '<br><small>Approved: ' . efficacy_h($row['ApproverName']) . '</small>' : '') . '</td>';
             $html .= '</tr>';
             if (trim((string)$row['ObservationNotes']) !== '') {
                 $html .= '<tr><td colspan="10"><small>Notes / deviation: ' . efficacy_h($row['ObservationNotes']) . '</small></td></tr>';
