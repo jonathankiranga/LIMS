@@ -60,7 +60,7 @@ try{
  foreach($parameters as $index=>$parameter){$paramStmt->bind_param('issssii',$methodId,$parameter['code'],$parameter['name'],$parameter['type'],$parameter['unit'],$parameter['mandatory'],$index);$paramStmt->execute();}
  $paramStmt->close();
  $audit=$conn->prepare("INSERT INTO efficacy_configuration_audit (EntityType,EntityID,ActionType,NewStatus,Details,UserID,UserName) VALUES ('METHOD',?,'CREATED','draft',?,?,?)");
- $details='Created method revision '.$revision.' with '.count($organisms).' organism(s) and '.count($parameters).' parameter(s).';$audit->bind_param('issis',$methodId,$details,$userId,$userName);$audit->execute();$audit->close();
+ $details='Created method revision '.$revision.' with '.count($organisms).' organism(s) and '.count($parameters).' parameter(s).';$audit->bind_param('isis',$methodId,$details,$userId,$userName);$audit->execute();$audit->close();
  $conn->commit();
  efficacy_method_reply(true,'Method revision '.$revision.' saved as draft.');
-}catch(Throwable $e){if($conn->errno===0){@$conn->rollback();}error_log('Efficacy method save: '.$e->getMessage());efficacy_method_reply(false,$e->getMessage(),422);}
+}catch(Throwable $e){@$conn->rollback();error_log('Efficacy method save: '.$e->getMessage());efficacy_method_reply(false,$e->getMessage(),422);}
