@@ -8,7 +8,7 @@ if(!efficacy_user_can_access_menu($conn,$userId,'efficacy_observation_entry.php'
 $studyId=(int)($_GET['study_id']??0);
 try{$data=efficacy_get_study_report_data($conn,$studyId);$study=$data['study'];}catch(Throwable $e){http_response_code(404);echo efficacy_h($e->getMessage());exit;}
 $points=$data['points'];
-$organismStmt=$conn->prepare("SELECT StudyOrganismID,OrganismCode,OrganismName FROM efficacy_study_organisms WHERE StudyID=? ORDER BY DisplayOrder,OrganismName");$organismStmt->bind_param('i',$studyId);$organismStmt->execute();$organisms=$organismStmt->get_result()->fetch_all(MYSQLI_ASSOC);$organismStmt->close();
+$organismStmt=$conn->prepare("SELECT StudyOrganismID,OrganismCode,OrganismName,RequiredReplicates FROM efficacy_study_organisms WHERE StudyID=? ORDER BY DisplayOrder,OrganismName");$organismStmt->bind_param('i',$studyId);$organismStmt->execute();$organisms=$organismStmt->get_result()->fetch_all(MYSQLI_ASSOC);$organismStmt->close();
 $parameterStmt=$conn->prepare("SELECT StudyParameterID,ParameterCode,ParameterName,ValueType,UnitOfMeasure,IsMandatory FROM efficacy_study_parameters WHERE StudyID=? ORDER BY DisplayOrder,ParameterName");$parameterStmt->bind_param('i',$studyId);$parameterStmt->execute();$parameters=$parameterStmt->get_result()->fetch_all(MYSQLI_ASSOC);$parameterStmt->close();
 ?>
 <div id="efficacyObservationEntry" style="font-family:Segoe UI,Arial,sans-serif;padding:14px;color:#1f2937">
@@ -23,7 +23,7 @@ $parameterStmt=$conn->prepare("SELECT StudyParameterID,ParameterCode,ParameterNa
 <form id="eoForm">
 <input type="hidden" name="study_id" value="<?= (int)$studyId ?>">
 <label>Observation point<select name="study_point_id" required><option value="">Select period</option><?php foreach($points as $p):?><option value="<?= (int)$p['StudyPointID'] ?>"><?= efficacy_h($p['PointLabel'].' — Due '.$p['DueDate']) ?></option><?php endforeach;?></select></label>
-<label>Test organism<select name="study_organism_id" required><option value="">Select organism</option><?php foreach($organisms as $o):?><option value="<?= (int)$o['StudyOrganismID'] ?>"><?= efficacy_h($o['OrganismName']) ?></option><?php endforeach;?></select></label>
+<label>Test organism<select name="study_organism_id" required><option value="">Select organism</option><?php foreach($organisms as $o):?><option value="<?= (int)$o['StudyOrganismID'] ?>"><?= efficacy_h($o['OrganismName'].' — '.$o['RequiredReplicates'].' required replicate(s)') ?></option><?php endforeach;?></select></label>
 <label>Replicate number<input type="number" name="replicate_no" min="1" max="100" value="1" required></label>
 <label>Observed microbial count<input type="number" name="count_value" min="0" step="any" placeholder="Enter count where exact"></label>
 <label>Count qualifier<select name="count_qualifier"><option value="exact">Exact count</option><option value="below_detection">Below detection limit</option><option value="not_detected">Not detected</option><option value="too_numerous">Too numerous to count</option><option value="not_applicable">Not applicable</option></select></label>
