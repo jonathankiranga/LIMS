@@ -25,6 +25,7 @@ try{
  $observedRaw=trim((string)($_POST['observed_at']??''));$observedAt=$observedRaw!==''?str_replace('T',' ',$observedRaw).(strlen($observedRaw)===16?':00':''):date('Y-m-d H:i:s');
  $observedDate=DateTime::createFromFormat('Y-m-d H:i:s',$observedAt);if(!$observedDate)throw new RuntimeException('Enter a valid observation date and time.');
  $unit=trim((string)($_POST['count_unit']??''));$notes=trim((string)($_POST['observation_notes']??''));
+ if(substr($observedAt,0,10)!==$point['DueDate']&&$notes==='')throw new RuntimeException('The actual observation date differs from the scheduled due date. Enter a note explaining the deviation.');
  $logReduction=null;$calculationStatus='Awaiting baseline';
  if((int)$point['DayOffset']===0&&$qualifier==='exact'&&$countValue!==null&&$countValue>0){$logReduction=0.0;$calculationStatus='Baseline';}
  elseif((int)$point['DayOffset']>0&&$qualifier==='exact'&&$countValue!==null&&$countValue>0){
@@ -43,7 +44,7 @@ try{
  $existingStmt=$conn->prepare("SELECT ObservationID,ObservationStatus,EnteredBy,CountValue,CountQualifier FROM efficacy_observations WHERE StudyPointID=? AND StudyOrganismID=? AND ReplicateNo=? FOR UPDATE");$existingStmt->bind_param('iii',$pointId,$organismId,$replicate);$existingStmt->execute();$existing=$existingStmt->get_result()->fetch_assoc();$existingStmt->close();
  if($existing&&(!in_array($existing['ObservationStatus'],['draft','rejected'],true)||(int)$existing['EnteredBy']!==$userId))throw new RuntimeException('This observation has already been submitted or is owned by another analyst. Contact the reviewer for a controlled correction.');
  if($existing){
-  $observationId=(int)$existing['ObservationID'];$update=$conn->prepare("UPDATE efficacy_observations SET ObservedAt=?,CountValue=?,CountQualifier=?,DetectionLimit=?,CountUnit=?,CalculatedLogReduction=?,CalculationStatus=?,ObservationNotes=?,ObservationStatus=?,EnteredAt=NOW() WHERE ObservationID=?");
+  $observationId=(int)$existing['ObservationID'];$update=$conn->prepare("UPDATE efficacy_observations SET ObservedAt=?,CountValue=?,CountQualifier=?,DetectionLimit=?,CountUnit=?,CalculatedLogReduction=?,CalculationStatus=?,ObservationNotes=?,ObservationStatus=?,ReviewedBy=NULL,ReviewedAt=NULL,ApprovedBy=NULL,ApprovedAt=NULL,EnteredAt=NOW() WHERE ObservationID=?");
   $update->bind_param('sdsdsdsssi',$observedAt,$countValue,$qualifier,$detectionLimit,$unit,$logReduction,$calculationStatus,$notes,$newStatus,$observationId);$update->execute();$update->close();
   $conn->query("DELETE FROM efficacy_observation_values WHERE ObservationID=".(int)$observationId);
  }else{
