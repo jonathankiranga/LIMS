@@ -372,7 +372,7 @@ INSERT INTO role_security (role_id, security_id)
 SELECT DISTINCT rs.role_id, mi.id
 FROM role_security rs
 INNER JOIN menu_items existing ON existing.id = rs.security_id
-INNER JOIN menu_items mi ON (mi.id = @lims_eff_parent OR mi.url = 'efficacy_review.php')
+INNER JOIN menu_items mi ON (mi.id = @lims_eff_parent OR mi.url IN ('efficacy_review.php','efficacy_reports.php'))
 WHERE existing.url IN ('reviewtestresults.php','approvetestresultschemical.php','approvetestresultsbio.php')
   AND NOT EXISTS (
       SELECT 1 FROM role_security already
