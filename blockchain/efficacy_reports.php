@@ -23,14 +23,21 @@ $sql = "
     SELECT es.StudyID, es.StudyCode, es.SampleID, es.StudyStartDate, es.StudyStatus,
            es.MethodNameSnapshot, es.ScheduleNameSnapshot,
            sh.DocumentNo, sh.CustomerName,
-           COUNT(eo.ObservationID) AS ObservationCount,
-           SUM(CASE WHEN eo.ObservationStatus = 'approved' THEN 1 ELSE 0 END) AS ApprovedObservationCount,
-           MAX(el.SentAt) AS LastEmailedAt
+           COALESCE(observation_totals.ObservationCount, 0) AS ObservationCount,
+           COALESCE(observation_totals.ApprovedObservationCount, 0) AS ApprovedObservationCount,
+           email_totals.LastEmailedAt
     FROM efficacy_studies es
     INNER JOIN sample_tests st ON st.TestID = es.TestID
     INNER JOIN sample_header sh ON sh.HeaderID = st.HeaderID
-    LEFT JOIN efficacy_observations eo ON eo.StudyID = es.StudyID
-    LEFT JOIN efficacy_report_email_log el ON el.StudyID = es.StudyID
+    LEFT JOIN (
+        SELECT StudyID, COUNT(*) AS ObservationCount,
+               SUM(CASE WHEN ObservationStatus = 'approved' THEN 1 ELSE 0 END) AS ApprovedObservationCount
+        FROM efficacy_observations GROUP BY StudyID
+    ) observation_totals ON observation_totals.StudyID = es.StudyID
+    LEFT JOIN (
+        SELECT StudyID, MAX(SentAt) AS LastEmailedAt
+        FROM efficacy_report_email_log GROUP BY StudyID
+    ) email_totals ON email_totals.StudyID = es.StudyID
 ";
 $params = [];
 $types = '';
@@ -41,7 +48,8 @@ if ($search !== '') {
     $types = 'ssss';
 }
 $sql .= " GROUP BY es.StudyID, es.StudyCode, es.SampleID, es.StudyStartDate, es.StudyStatus,
-                   es.MethodNameSnapshot, es.ScheduleNameSnapshot, sh.DocumentNo, sh.CustomerName
+                   es.MethodNameSnapshot, es.ScheduleNameSnapshot, sh.DocumentNo, sh.CustomerName,
+                   observation_totals.ObservationCount, observation_totals.ApprovedObservationCount, email_totals.LastEmailedAt
           ORDER BY es.CreatedAt DESC LIMIT 200";
 $stmt = $conn->prepare($sql);
 if (!$stmt) {
@@ -96,7 +104,14 @@ $stmt->close();
 <tbody>
 <?php if (!$studies): ?>
 <tr><td colspan="9" class="er-muted" style="text-align:center;padding:24px">No efficacy studies found. Create a study before generating an observation report.</td></tr>
-<?php else: foreach ($studies as $study): ?>
+<?php else: foreach ($studies as $study):
+    $pointStmt = $conn->prepare("SELECT StudyPointID, PointLabel, DayOffset FROM efficacy_study_points WHERE StudyID = ? ORDER BY DayOffset ASC");
+    $pointStmt->bind_param('i', $study['StudyID']);
+    $pointStmt->execute();
+    $reportPoints = $pointStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $pointStmt->close();
+    $reportPointsJson = htmlspecialchars(json_encode($reportPoints), ENT_QUOTES, 'UTF-8');
+?>
 <tr>
 <td><strong><?= efficacy_h($study['StudyCode']) ?></strong></td>
 <td><?= efficacy_h($study['SampleID']) ?><br><span class="er-muted"><?= efficacy_h($study['DocumentNo']) ?></span></td>
@@ -108,7 +123,7 @@ $stmt->close();
 <td><?= efficacy_h($study['LastEmailedAt'] ?: '—') ?></td>
 <td style="white-space:nowrap">
 <a class="er-link" target="_blank" rel="noopener" href="efficacy_report_view.php?study_id=<?= (int)$study['StudyID'] ?>">View</a>
-<button type="button" class="er-primary er-email" data-study-id="<?= (int)$study['StudyID'] ?>" data-study-code="<?= efficacy_h($study['StudyCode']) ?>" <?= $study['StudyStatus'] !== 'approved' ? 'disabled title="Only approved studies can be emailed"' : '' ?>>Email PDF</button>
+<button type="button" class="er-primary er-email" data-study-id="<?= (int)$study['StudyID'] ?>" data-study-code="<?= efficacy_h($study['StudyCode']) ?>" data-points="<?= $reportPointsJson ?>" <?= $study['StudyStatus'] !== 'approved' ? 'disabled title="Only approved studies can be emailed"' : '' ?>>Email PDF</button>
 </td>
 </tr>
 <?php endforeach; endif; ?>
@@ -121,6 +136,7 @@ $stmt->close();
       <label class="er-field">Recipient email<input type="email" name="recipient" id="erRecipient" required maxlength="255" placeholder="customer@example.com"></label>
       <label class="er-field">CC (optional)<input type="email" name="cc" id="erCc" maxlength="255" placeholder="quality@example.com"></label>
       <label class="er-field">Report scope<select name="report_scope" id="erScope" style="display:block;width:100%;margin-top:4px;padding:8px;border:1px solid #cbd5e1;border-radius:6px"><option value="study">Complete study report</option></select></label>
+      <input type="hidden" name="study_point_id" id="erStudyPointId" value="">
       <div class="er-message" id="erEmailMessage" aria-live="polite"></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
         <button type="button" id="erCancel">Cancel</button>
@@ -137,6 +153,10 @@ $stmt->close();
  root.querySelectorAll('.er-email').forEach(btn=>btn.addEventListener('click',()=>{
    root.querySelector('#erStudyId').value=btn.dataset.studyId;
    root.querySelector('#erEmailTitle').textContent='Email efficacy report — '+btn.dataset.studyCode;
+   const scope=root.querySelector('#erScope');scope.innerHTML='<option value="study">Complete study report</option>';
+   try{JSON.parse(btn.dataset.points||'[]').forEach(point=>{const option=document.createElement('option');option.value='observation:'+point.StudyPointID;option.textContent='Observation report — '+point.PointLabel+' (Day '+point.DayOffset+')';scope.appendChild(option)})}catch(error){}
+   root.querySelector('#erStudyPointId').value='';
+   scope.onchange=()=>{const value=scope.value;root.querySelector('#erStudyPointId').value=value.startsWith('observation:')?value.split(':')[1]:'';if(value.startsWith('observation:'))scope.value='observation';};
    root.querySelector('#erRecipient').value='';root.querySelector('#erCc').value='';
    message.textContent='The report will be attached as a PDF. Only approved studies can be emailed.';
    message.style.color='#475569';modal.classList.add('open');
@@ -146,7 +166,9 @@ $stmt->close();
  modal.addEventListener('click',e=>{if(e.target===modal)close()});
  root.querySelector('#erClear').addEventListener('click',()=>{window.location.href='efficacy_reports.php'});
  form.addEventListener('submit',async e=>{
-   e.preventDefault();send.disabled=true;send.textContent='Sending…';message.textContent='Preparing PDF and sending email…';message.style.color='#475569';
+   e.preventDefault();
+   const selectedScope=root.querySelector('#erScope').value;
+   if(selectedScope.startsWith('observation:')){root.querySelector('#erStudyPointId').value=selectedScope.split(':')[1];root.querySelector('#erScope').value='observation';}send.disabled=true;send.textContent='Sending…';message.textContent='Preparing PDF and sending email…';message.style.color='#475569';
    try{
      const response=await fetch('ajax/email_efficacy_report.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'},body:new URLSearchParams(new FormData(form))});
      const data=await response.json();
