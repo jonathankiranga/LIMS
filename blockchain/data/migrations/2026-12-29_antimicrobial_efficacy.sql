@@ -274,6 +274,21 @@ CREATE TABLE IF NOT EXISTS efficacy_study_audit (
         REFERENCES efficacy_studies (StudyID) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS efficacy_configuration_audit (
+    ConfigAuditID BIGINT NOT NULL AUTO_INCREMENT,
+    EntityType VARCHAR(40) NOT NULL,
+    EntityID BIGINT NOT NULL,
+    ActionType VARCHAR(40) NOT NULL,
+    OldStatus VARCHAR(30) DEFAULT NULL,
+    NewStatus VARCHAR(30) DEFAULT NULL,
+    Details LONGTEXT DEFAULT NULL,
+    UserID INT NOT NULL,
+    UserName VARCHAR(255) DEFAULT NULL,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (ConfigAuditID),
+    KEY idx_efficacy_config_audit_entity (EntityType, EntityID, CreatedAt)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS efficacy_report_email_log (
     EmailLogID BIGINT NOT NULL AUTO_INCREMENT,
     StudyID BIGINT NOT NULL,
@@ -340,6 +355,19 @@ FROM role_security rs
 INNER JOIN menu_items existing ON existing.id = rs.security_id
 INNER JOIN menu_items mi ON (mi.id = @lims_eff_parent OR mi.parent_id = @lims_eff_parent)
 WHERE existing.url IN ('labresults_chemical.php','labresults_biological.php')
+  AND COALESCE(mi.url, '') <> 'efficacy_review.php'
+  AND NOT EXISTS (
+      SELECT 1 FROM role_security already
+      WHERE already.role_id = rs.role_id AND already.security_id = mi.id
+  );
+
+-- Efficacy review access follows the existing final/departmental result-review permissions.
+INSERT INTO role_security (role_id, security_id)
+SELECT DISTINCT rs.role_id, mi.id
+FROM role_security rs
+INNER JOIN menu_items existing ON existing.id = rs.security_id
+INNER JOIN menu_items mi ON mi.url = 'efficacy_review.php'
+WHERE existing.url IN ('reviewtestresults.php','approvetestresultschemical.php','approvetestresultsbio.php')
   AND NOT EXISTS (
       SELECT 1 FROM role_security already
       WHERE already.role_id = rs.role_id AND already.security_id = mi.id
