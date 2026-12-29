@@ -43,7 +43,7 @@ try{
   $conn->commit();efficacy_review_reply(true,'Study submitted for final approval.');
  }
  if($action==='approve_study'){
-  $studyStmt=$conn->prepare("SELECT StudyStatus FROM efficacy_studies WHERE StudyID=? FOR UPDATE");$studyStmt->bind_param('i',$studyId);$studyStmt->execute();$study=$studyStmt->get_result()->fetch_assoc();$studyStmt->close();
+  $studyStmt=$conn->prepare("SELECT StudyStatus,SubmittedBy FROM efficacy_studies WHERE StudyID=? FOR UPDATE");$studyStmt->bind_param('i',$studyId);$studyStmt->execute();$study=$studyStmt->get_result()->fetch_assoc();$studyStmt->close();
   if(!$study||$study['StudyStatus']!=='under_review')throw new RuntimeException('Only a study under review can be approved.');
   if((int)($study['SubmittedBy']??0)===$userId)throw new RuntimeException('A different authorised user must approve this study.');
   $coverage=$conn->prepare("SELECT COUNT(*) expected, SUM(CASE WHEN (SELECT COUNT(DISTINCT eo.ReplicateNo) FROM efficacy_observations eo WHERE eo.StudyID=sp.StudyID AND eo.StudyPointID=sp.StudyPointID AND eo.StudyOrganismID=so.StudyOrganismID AND eo.ObservationStatus='approved')>=so.RequiredReplicates THEN 1 ELSE 0 END) complete FROM efficacy_study_points sp CROSS JOIN efficacy_study_organisms so WHERE sp.StudyID=? AND so.StudyID=?");$coverage->bind_param('ii',$studyId,$studyId);$coverage->execute();$stats=$coverage->get_result()->fetch_assoc();$coverage->close();
