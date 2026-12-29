@@ -56,7 +56,7 @@ try{
  $revStmt=$conn->prepare("SELECT COALESCE(MAX(RevisionNo),0)+1 AS NextRevision FROM efficacy_methods WHERE MethodCode=?");
  $revStmt->bind_param('s',$code);$revStmt->execute();$revision=(int)$revStmt->get_result()->fetch_assoc()['NextRevision'];$revStmt->close();
  $insert=$conn->prepare("INSERT INTO efficacy_methods (MethodCode,MethodName,StandardReference,RevisionNo,MethodStatus,MethodNotes,CreatedBy,EffectiveFrom,EffectiveTo) VALUES (?,?,?,?,'draft',?,?,?,?)");
- $insert->bind_param('sssissss',$code,$name,$reference,$revision,$notes,$userId,$effectiveFrom,$effectiveTo);$insert->execute();$methodId=(int)$insert->insert_id;$insert->close();
+ $insert->bind_param('sssisiss',$code,$name,$reference,$revision,$notes,$userId,$effectiveFrom,$effectiveTo);$insert->execute();$methodId=(int)$insert->insert_id;$insert->close();
  $orgStmt=$conn->prepare("INSERT INTO efficacy_method_organisms (MethodID,OrganismCode,OrganismName,DisplayOrder,RequiredReplicates) VALUES (?,?,?,?,?)");
  foreach($organisms as $index=>$organism){$orgStmt->bind_param('issii',$methodId,$organism['code'],$organism['name'],$index,$organism['replicates']);$orgStmt->execute();}
  $orgStmt->close();
