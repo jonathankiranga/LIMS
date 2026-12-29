@@ -39,7 +39,7 @@ $amendments->bind_param('i', $studyId); $amendments->execute(); $amendmentRows =
 <?php else: ?><p class="ea-note">Only an in-progress study can request a schedule amendment.</p><?php endif; ?>
 </div>
 <div class="ea-panel"><strong>Amendment history</strong>
-<table><thead><tr><th>Requested</th><th>From</th><th>To</th><th>Reason</th><th>Status</th><th>Reviewed by</th><th>Review reason</th></tr></thead><tbody>
+<table><thead><tr><th>Requested</th><th>From</th><th>To</th><th>Reason</th><th>Affected existing observations</th><th>Status</th><th>Reviewed by</th><th>Review reason</th></tr></thead><tbody>
 <?php if (!$amendmentRows): ?><tr><td colspan="7">No schedule amendments recorded.</td></tr><?php else: foreach ($amendmentRows as $a): ?><tr><td><?= efficacy_h($a['ProposedAt']) ?><br><?= efficacy_h($a['ProposerName']) ?></td><td><?= efficacy_h($a['OldScheduleName']) ?></td><td><?= efficacy_h($a['NewScheduleName']) ?></td><td><?= efficacy_h($a['Reason']) ?></td><td><?= efficacy_h(strtoupper($a['AmendmentStatus'])) ?></td><td><?= efficacy_h($a['ReviewerName'] ?? '—') ?></td><td><?= efficacy_h($a['ReviewReason'] ?? '—') ?></td></tr><?php endforeach; endif; ?>
 </tbody></table>
 </div>
