@@ -142,19 +142,22 @@ try {
         $newPoints = $newPointsStmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $newPointsStmt->close();
         $newDays = array_map(static function ($point) { return (int)$point['DayOffset']; }, $newPoints);
-        $oldPointsStmt = $conn->prepare("SELECT StudyPointID,DayOffset FROM efficacy_study_points WHERE StudyID=? FOR UPDATE");
+        $oldPointsStmt = $conn->prepare("SELECT StudyPointID,PointCode,PointLabel,DayOffset,DueDate,PointStatus FROM efficacy_study_points WHERE StudyID=? FOR UPDATE");
         $oldPointsStmt->bind_param('i', $amendment['StudyID']);
         $oldPointsStmt->execute();
         $oldPoints = $oldPointsStmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $oldPointsStmt->close();
+        $affectedAtApproval = [];
         foreach ($oldPoints as $oldPoint) {
             if (in_array((int)$oldPoint['DayOffset'], $newDays, true)) continue;
-            $obsStmt = $conn->prepare("SELECT COUNT(*) total FROM efficacy_observations WHERE StudyPointID=?");
+            $obsStmt = $conn->prepare("SELECT ObservationID,ObservationStatus,ReplicateNo,StudyOrganismID FROM efficacy_observations WHERE StudyPointID=? ORDER BY ObservationID");
             $obsStmt->bind_param('i', $oldPoint['StudyPointID']);
             $obsStmt->execute();
-            $hasObservations = (int)$obsStmt->get_result()->fetch_assoc()['total'] > 0;
+            $obsRows = $obsStmt->get_result()->fetch_all(MYSQLI_ASSOC);
             $obsStmt->close();
-            if (!$hasObservations) {
+            if ($obsRows) {
+                $affectedAtApproval[] = ['point' => $oldPoint, 'observations' => $obsRows];
+            } else {
                 $waive = $conn->prepare("UPDATE efficacy_study_points SET PointStatus='waived' WHERE StudyPointID=?");
                 $waive->bind_param('i', $oldPoint['StudyPointID']);
                 $waive->execute();
@@ -192,8 +195,9 @@ try {
         $updateStudy->bind_param('iissi', $amendment['NewScheduleID'], $amendment['NewScheduleRevisionNo'], $schedule['ScheduleCode'], $schedule['ScheduleName'], $amendment['StudyID']);
         $updateStudy->execute();
         $updateStudy->close();
-        $approve = $conn->prepare("UPDATE efficacy_study_amendments SET AmendmentStatus='approved',ReviewedBy=?,ReviewedAt=NOW(),ReviewReason=? WHERE AmendmentID=? AND AmendmentStatus='pending'");
-        $approve->bind_param('isi', $userId, $reason, $amendmentId);
+        $affectedAtApprovalJson = json_encode($affectedAtApproval, JSON_UNESCAPED_UNICODE);
+        $approve = $conn->prepare("UPDATE efficacy_study_amendments SET AmendmentStatus='approved',ReviewedBy=?,ReviewedAt=NOW(),ReviewReason=?,AffectedObservations=? WHERE AmendmentID=? AND AmendmentStatus='pending'");
+        $approve->bind_param('issi', $userId, $reason, $affectedAtApprovalJson, $amendmentId);
         $approve->execute();
         $approve->close();
         $oldSnapshot = $amendment['OldScheduleSnapshot'];
