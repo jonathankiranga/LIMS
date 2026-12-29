@@ -314,12 +314,9 @@ INSERT INTO menu_items (title, icon, url, parent_id, security_id)
 SELECT 'Efficacy Testing', 'fas fa-vials', NULL, @lims_lab_parent, 0
 WHERE @lims_lab_parent IS NOT NULL AND @lims_eff_parent IS NULL;
 
-SET @lims_eff_parent := LAST_INSERT_ID();
-IF @lims_eff_parent = 0 THEN
-    SET @lims_eff_parent := (
-        SELECT id FROM menu_items WHERE title = 'Efficacy Testing' AND parent_id = @lims_lab_parent LIMIT 1
-    );
-END IF;
+SET @lims_eff_parent := (
+    SELECT id FROM menu_items WHERE title = 'Efficacy Testing' AND parent_id = @lims_lab_parent LIMIT 1
+);
 
 INSERT INTO menu_items (title, icon, url, parent_id, security_id)
 SELECT menu_def.title, menu_def.icon, menu_def.url, @lims_eff_parent, 0
