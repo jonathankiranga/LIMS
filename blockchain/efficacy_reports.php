@@ -102,7 +102,7 @@ $stmt->close();
 <?php if (!$studies): ?>
 <tr><td colspan="9" class="er-muted" style="text-align:center;padding:24px">No efficacy studies found. Create a study before generating an observation report.</td></tr>
 <?php else: foreach ($studies as $study):
-    $pointStmt = $conn->prepare("SELECT StudyPointID, PointLabel, DayOffset FROM efficacy_study_points WHERE StudyID = ? ORDER BY DayOffset ASC");
+    $pointStmt = $conn->prepare("SELECT sp.StudyPointID, sp.PointLabel, sp.DayOffset FROM efficacy_study_points sp WHERE sp.StudyID = ? AND sp.PointStatus <> 'waived' AND EXISTS (SELECT 1 FROM efficacy_observations eo WHERE eo.StudyPointID = sp.StudyPointID AND eo.ObservationStatus = 'approved') ORDER BY sp.DayOffset ASC");
     $pointStmt->bind_param('i', $study['StudyID']);
     $pointStmt->execute();
     $reportPoints = $pointStmt->get_result()->fetch_all(MYSQLI_ASSOC);
