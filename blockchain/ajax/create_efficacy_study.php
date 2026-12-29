@@ -23,7 +23,7 @@ try{
  $conn->begin_transaction();
  $studyCode='EFF-'.date('Ymd').'-'.$testId.'-'.substr(str_replace('.','',(string)microtime(true)),-6);
  $insert=$conn->prepare("INSERT INTO efficacy_studies (StudyCode,TestID,SampleID,MethodID,ScheduleID,MethodRevisionNo,ScheduleRevisionNo,MethodCodeSnapshot,MethodNameSnapshot,StandardReferenceSnapshot,ScheduleCodeSnapshot,ScheduleNameSnapshot,StudyStartDate,StudyStatus,CreatedBy) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'in_progress',?)");
- $insert->bind_param('si siiissssssi i',$studyCode,$testId,$test['SampleID'],$methodId,$scheduleId,$method['RevisionNo'],$schedule['RevisionNo'],$method['MethodCode'],$method['MethodName'],$method['StandardReference'],$schedule['ScheduleCode'],$schedule['ScheduleName'],$startDate,$userId);
+ $insert->bind_param('sisiiiissssssi',$studyCode,$testId,$test['SampleID'],$methodId,$scheduleId,$method['RevisionNo'],$schedule['RevisionNo'],$method['MethodCode'],$method['MethodName'],$method['StandardReference'],$schedule['ScheduleCode'],$schedule['ScheduleName'],$startDate,$userId);
  $insert->execute();$studyId=(int)$insert->insert_id;$insert->close();
  $pointInsert=$conn->prepare("INSERT INTO efficacy_study_points (StudyID,SourceSchedulePointID,PointCode,PointLabel,DayOffset,DueDate) VALUES (?,?,?,?,?,?)");
  foreach($points as $point){$offset=(int)$point['DayOffset'];$due=clone $date;$due->modify('+'.$offset.' days');$dueDate=$due->format('Y-m-d');$pointInsert->bind_param('iissis',$studyId,$point['SchedulePointID'],$point['PointCode'],$point['PointLabel'],$offset,$dueDate);$pointInsert->execute();}
